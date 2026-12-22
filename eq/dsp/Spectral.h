@@ -13,8 +13,8 @@ public:
         double quick = 0.31, slow = 157, bend = 6;
         double hold = 0.022, fall = 22.4, span = 3, curve = 0.659;
         double wide = 0.225, narrow = 0.105, least = 1.6, fewest = 1;
-        double gather = 0.8, lift = 0.427, recent = 0.233, late = 6, shift = 0.31, whole = 0.506, gap = 0.39;
-        double boost = 0.425, skirt = 1.14, room = 5;
+        double gather = 0.8, lift = 0.427, recent = 0.233, late = 6, shift = -0.79, crowd = 8, gap = 0.39;
+        double boost = 0.425, skirt = 1.14, room = 5, focus = 1.25, calm = 4330, root = 0.5;
     };
     Tuning tuning;
 

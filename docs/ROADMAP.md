@@ -19,7 +19,7 @@ Curve shapes, slopes, Q and dynamic bands are done, in zero latency mode. At 96 
 
 Dynamic bands follow the reference's level curve to within 0.15 dB. On noise they are 0.14 dB apart on average and 0.5 dB at worst, with a fixed or an automatic threshold.
 
-Spectral mode follows the reference to within 0.1 dB on steady tones with a fixed threshold. On noise and music it was not tuned on, it is 0.26 dB apart on average with a fixed threshold and 0.7 dB with an automatic one, and up to about 2 dB in places. It adds 91 ms of delay at 48 kHz, where the reference adds about 106 ms, and lets less of a sudden peak through.
+Spectral mode follows the reference to within 0.1 dB on steady tones with a fixed threshold. On noise and music with a range of 12 dB it is about 0.3 dB apart on average with a fixed threshold and 0.45 dB with an automatic one, and up to about 2.5 dB in places. Some of those signals were also used for tuning. With a range of 24 dB the shape of the cut differs more, by about 1 dB on average and up to 4.5 dB. That is left as it is: the shape is a matter of taste. It adds 91 ms of delay at 48 kHz, where the reference adds about 106 ms, and lets less of a sudden peak through.
 
 Natural phase follows analogue phase to within 0.1 degrees up to 20 kHz.
 

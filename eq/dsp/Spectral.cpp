@@ -149,7 +149,6 @@ void Spectral::update()
         const double a = std::clamp (b.attack / 100, 0.0, 1.0), r = std::clamp (b.release / 100, 0.0, 1.0), full = tuning.fall * std::exp (tuning.span * std::pow (r, tuning.curve));
         const auto glide = [this] (double milliseconds) { return 1 - std::exp (-1000 * hop / (milliseconds * rate)); };
         const double attack = glide (tuning.quick + tuning.slow * std::pow (a, tuning.bend) * slowness), hold = glide (tuning.hold * full), release = glide (full), range = std::abs (b.range);
-        double sum1 = 1e-14, sum2 = 0;
         for (size_t k = 0; k < (size_t) n; ++k)
         {
             double x = -140;
@@ -159,17 +158,23 @@ void Spectral::update()
             if (b.place == Place::side) x = std::max (x, level[3][k]);
             if (b.sloped) x += 3 * std::log2 (std::max (1.0, (double) k) * rate / size / 1000);
             heard[k] = x;
-            if (b.automatic && weight[i][k] > 0.01)
-            {
-                const double p = std::exp (x * std::numbers::ln10 / 10) * weight[i][k];
-                sum1 += p;
-                sum2 += p * p;
-            }
         }
         const double dense = b.density / 100;
         spread (tuning.wide * std::pow (tuning.narrow / tuning.wide, dense), tuning.least + (tuning.fewest - tuning.least) * dense);
-        const double most = std::max (-120.0, 10 * ((1 - tuning.whole) * std::log10 (sum2 / sum1 + 1e-14) + tuning.whole * std::log10 (sum1)) + 1.14 - 3.6 * tuning.whole);
-        usual[i] = most > usual[i] ? most : usual[i] + (most - usual[i]) * glide (1000);
+        if (b.automatic)
+        {
+            double sum = 1e-300;
+            const double shown = b.q * std::numbers::sqrt2;
+            for (size_t k = 1; k < (size_t) n; ++k)
+            {
+                if (weight[i][k] < 0.01) continue;
+                const double hz = (double) k * rate / size, off = shown * (hz / b.frequency - b.frequency / hz);
+                const double filter = isBand (b.shape) ? 1 / (1 + off * off) : weight[i][k];
+                sum += std::exp (tuning.crowd * std::numbers::ln10 / 10 * (wide[k] + tuning.focus * 10 * std::log10 (filter)));
+            }
+            const double now = std::max (-120.0, 10 / tuning.crowd * std::log10 (sum)), root = tuning.root / 10, fresh = std::pow (10, root * now), old = std::pow (10, root * usual[i]);
+            usual[i] = now > usual[i] ? now : std::log10 (old + (fresh - old) * glide (tuning.calm)) / root;
+        }
         const double threshold = b.automatic ? std::max (usual[i], -60.0) - range + tuning.shift : b.threshold;
         for (size_t k = 0; k < (size_t) n; ++k)
         {
