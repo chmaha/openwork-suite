@@ -10,7 +10,7 @@ Openwork is an original design built on published research. It is not affiliated
 
 | Plugin | State |
 |---|---|
-| Openwork EQ | Early version: 24 bands, eight shapes, slopes to 96 dB/oct, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency or linear phase, auto gain, gain scale, presets, A / B, analyser |
+| Openwork EQ | Early version: 24 bands, nine shapes, slopes to 96 dB/oct, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency or linear phase, auto gain, gain scale, presets, A / B, analyser |
 | Limiter, Compressor, Reverb | Planned next |
 | De-Esser, Gate, Multiband | Planned |
 | Saturator, Delay, Filter | Planned |
