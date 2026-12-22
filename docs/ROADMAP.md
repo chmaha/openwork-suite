@@ -15,10 +15,10 @@ We aim to match how the controls behave and how good the result sounds. Names, a
 
 ### Behaviour still to measure and compare
 
-Only the bell has been measured so far. These parts were built from published methods and our own judgement:
+Curve shapes, slopes and Q are done, in zero latency mode. At 96 kHz they follow the reference to within 0.1 dB in most settings. At 48 kHz, with bands from 5 to 20 kHz, ours stay closer to the ideal analogue curve in 321 of 336 settings, or within 0.05 dB of the reference's error.
 
-- Shelves, cuts, notch, band pass and tilt: curve shapes, and how Q acts on them
-- Every slope, including fractional ones
+These parts were built from published methods and our own judgement, and are still to be measured:
+
 - Dynamic bands: threshold, knee, attack, release, and how far a band moves
 - Spectral dynamics: what counts as sticking out, speed and resolution
 - Linear phase: latency and accuracy at each setting
@@ -31,12 +31,14 @@ Only the bell has been measured so far. These parts were built from published me
 - A phase mode between zero latency and linear phase
 - Automatic threshold for dynamic bands
 - Selectivity control for spectral mode
-- Slopes for bells, and a brickwall cut
+- A brickwall cut, an all pass, and slopes between the fixed steps
+- 6, 18 and 30 dB/oct for band passes, and 18 and 30 for bells and notches
 - Spectrum of another track behind your own, to spot clashes
 - Matching the tone of a reference track
 - Gentle saturation, unless Openwork Saturator covers it
 - Factory presets tuned by ear
-- Narrow notches close to 20 kHz at 44.1 and 48 kHz, up to 7 dB off beside the null
+- Very steep, wide notches from 10 kHz up at 44.1 and 48 kHz, up to about 3 dB off beside the null
+- Very steep high cuts near 20 kHz, up to 0.3 dB behind the reference
 - Checks with independent plugin validators and in more hosts
 
 ## Openwork Limiter

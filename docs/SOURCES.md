@@ -13,6 +13,9 @@ What each part of our code rests on. A part is added here in the same change tha
 | Part | Files | Basis | Licence | Notes |
 |---|---|---|---|---|
 | Analogue filter shapes | `eq/dsp/Bands.cpp` | Robert Bristow-Johnson, Audio EQ Cookbook, for the second-order prototypes; standard Butterworth pole positions for steeper slopes | Published formulas | Q follows the cookbook definition |
+| Steep bells, notches and band passes | `eq/dsp/Bands.cpp` | Butterworth prototypes turned into bands: Sophocles Orfanidis, High-Order Digital Parametric Equalizer Design, JAES 53, 2005; Martin Holters and Udo Zölzer, Parametric Higher-Order Shelving Filters, EUSIPCO 2006 | Published methods | Our own code, checked against the closed formula in `eq/tests/curves.cpp` |
+| Q on shelves | `eq/dsp/Bands.cpp` | Common practice; the exponent 5 / log2 1600 was chosen by measuring a leading plugin | GPL 3 | Acts more gently than on bells and cuts |
+| Flat tilt | `eq/dsp/Bands.cpp` | Evenly spaced real poles and zeros: Julius Orion Smith and Harrison Freeman Smith, Closed Form Fractional Integration and Differentiation via Real Exponentially Spaced Pole-Zero Pairs, 2016 | Published method | Our own code, one pair per octave |
 | Matching digital filters to analogue curves | `shared/dsp/Matched.h` | Our own work: a least-squares fit of the level curve, solved with the Levenberg-Marquardt method (Levenberg 1944, Marquardt 1963) | GPL 3 | Positive coefficients keep every filter stable. |
 | State-variable filter | `shared/dsp/Matched.h` | Vadim Zavalishin, The Art of VA Filter Design; Andrew Simper, Cytomic technical papers | Published formulas | Keeps moving filters stable |
 | Dynamic bands | `eq/dsp/Engine.cpp` | Our own work | GPL 3 | Peak detector with hold, soft knee, exponential approach to the range |

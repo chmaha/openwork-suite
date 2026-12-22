@@ -5,7 +5,7 @@ namespace openwork::eq
 {
 inline constexpr int maxBands = 24, maxSections = 8;
 
-enum class Shape { bell, lowShelf, highShelf, lowCut, highCut, notch, bandPass, tilt };
+enum class Shape { bell, lowShelf, highShelf, lowCut, highCut, notch, bandPass, tilt, flatTilt };
 enum class Place { stereo, left, right, mid, side };
 
 struct Band
@@ -30,8 +30,9 @@ struct Design
     bool inverted = false;
 };
 
-inline bool hasGain (Shape s) { return s == Shape::bell || s == Shape::lowShelf || s == Shape::highShelf || s == Shape::tilt; }
-inline bool hasSlope (Shape s) { return s != Shape::bell && s != Shape::notch && s != Shape::bandPass; }
+inline bool hasGain (Shape s) { return s == Shape::bell || s == Shape::lowShelf || s == Shape::highShelf || s == Shape::tilt || s == Shape::flatTilt; }
+inline bool isBand (Shape s) { return s == Shape::bell || s == Shape::notch || s == Shape::bandPass; }
+inline bool hasSlope (Shape s) { return s != Shape::flatTilt; }
 
 Design prototype (Shape shape, int order, double frequency, double gain, double q, double rate);
 Design design (Shape shape, int order, double frequency, double gain, double q, double rate);

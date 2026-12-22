@@ -23,7 +23,7 @@ private:
     {
         Band wanted, active;
         bool dirty = false, loaded = false, dynamic = false;
-        int sections = 0;
+        int sections = 0, entries = 1;
         double wet = 0, level = -120, offset = 0;
         std::array<Set, tableSize> table;
         Set now;

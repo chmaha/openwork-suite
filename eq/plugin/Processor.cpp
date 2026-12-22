@@ -5,7 +5,7 @@ using namespace openwork::eq;
 
 namespace
 {
-constexpr int orders[] { 1, 2, 3, 4, 6, 8, 12, 16 };
+constexpr int orders[] { 1, 2, 3, 4, 5, 6, 8, 12, 16 };
 
 juce::String show (float v, int places, const juce::String& unit)
 {
@@ -37,9 +37,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         auto group = std::make_unique<AudioProcessorParameterGroup> ("band" + String (b + 1), name.trim(), "|");
         const auto id = [b] (EqProcessor::Field f) { return ParameterID { EqProcessor::id (b, f), 1 }; };
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::on), name + "On", false));
-        group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::shape), name + "Shape", StringArray { "Bell", "Low Shelf", "High Shelf", "Low Cut", "High Cut", "Notch", "Band Pass", "Tilt" }, 0));
+        group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::shape), name + "Shape", StringArray { "Bell", "Low Shelf", "High Shelf", "Low Cut", "High Cut", "Notch", "Band Pass", "Tilt Shelf", "Flat Tilt" }, 0));
         group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::place), name + "Placement", StringArray { "Stereo", "Left", "Right", "Mid", "Side" }, 0));
-        group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::slope), name + "Slope", StringArray { "6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct", "72 dB/oct", "96 dB/oct" }, 1));
+        group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::slope), name + "Slope", StringArray { "6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct", "30 dB/oct", "36 dB/oct", "48 dB/oct", "72 dB/oct", "96 dB/oct" }, 1));
         number (*group, EqProcessor::id (b, EqProcessor::frequency), name + "Frequency", 10, 20000, 1000, 1, 1, "Hz");
         number (*group, EqProcessor::id (b, EqProcessor::gain), name + "Gain", -30, 30, 0, 0, 2, "dB");
         number (*group, EqProcessor::id (b, EqProcessor::q), name + "Q", 0.05f, 40, 0.7071f, 1, 3, "");
@@ -127,7 +127,7 @@ Band EqProcessor::band (int i) const
     b.shape = (Shape) (int) value (i, shape);
     b.place = (Place) (int) value (i, place);
     b.order = hasSlope (b.shape) ? orders[(int) value (i, slope)] : 2;
-    if (b.shape == Shape::lowShelf || b.shape == Shape::highShelf || b.shape == Shape::tilt) b.order = std::min (b.order, 4);
+    if (isBand (b.shape)) b.order = b.order + b.order % 2;
     b.frequency = value (i, frequency);
     b.gain = value (i, gain) * gainScale();
     b.q = value (i, q);

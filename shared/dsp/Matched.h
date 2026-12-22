@@ -31,16 +31,26 @@ struct Analogue
     }
 };
 
-inline Biquad match (const Analogue& h, double w0, double audible = std::numbers::pi)
+inline Biquad match (Analogue h, double w0, double audible = std::numbers::pi)
 {
+    if (h.d2 != 0 && h.d0 < h.d2)
+    {
+        const double own = std::sqrt (h.d0 / h.d2);
+        h = { h.n2 / h.d2, h.n1 / own / h.d2, h.n0 / (own * own) / h.d2, 1, h.d1 / own / h.d2, 1 };
+        w0 *= own;
+    }
     constexpr double pi = std::numbers::pi;
-    constexpr int points = 36, unknowns = 4;
+    constexpr int points = 44, unknowns = 4;
     const bool second = h.d2 != 0;
     const double t0 = std::tan (std::min (w0, 0.9 * pi) / 2), dc = std::sqrt (h.power (0)), top = std::sqrt (h.power (pi / w0));
     const double tiny = 1e-9;
 
     const double centre = second ? std::sqrt (h.d0 / h.d2) : h.d0 / h.d1;
     const double peak = w0 * centre, spread = second ? std::min (0.8, h.d1 / h.d2 / centre / 2) : 0.8;
+    const bool null = second && h.n1 == 0 && h.n0 > 0 && h.n2 > 0;
+    const double dip = second && h.n0 > 0 && h.n2 > 0 ? w0 * std::sqrt (h.n0 / h.n2) : peak;
+    const double dipSpread = null || dip == peak ? spread : std::min (0.8, h.n1 / h.n2 / (dip / w0) / 2);
+    const double pinned = null ? t0 / std::tan (std::min (dip, 0.999 * pi) / 2) : 0;
     constexpr double offsets[] { -1, -0.5, -0.2, 0, 0, 0.2, 0.5, 1 };
 
     std::array<double, points> t {}, target {}, weight {};
@@ -48,7 +58,9 @@ inline Biquad match (const Analogue& h, double w0, double audible = std::numbers
     {
         const double low = std::min (w0 / 16, 0.05 * pi);
         double w = low * std::pow (0.99 * pi / low, i / 21.0);
-        if (i >= 28) w = std::min (0.99 * pi, peak * (1 + spread * offsets[i - 28]));
+        if (i >= 36 && dip >= pi) w = audible * (0.3 + 0.1 * (i - 36));
+        else if (i >= 36) w = std::min (0.99 * pi, dip * (1 + dipSpread * offsets[i - 36]));
+        else if (i >= 28) w = std::min (0.99 * pi, peak * (1 + spread * offsets[i - 28]));
         else if (i >= 22) w = pi * (0.45 + 0.09 * (i - 22));
         const double p = h.power (w / w0);
         t[(size_t) i] = std::tan (w / 2) / t0;
@@ -57,7 +69,7 @@ inline Biquad match (const Analogue& h, double w0, double audible = std::numbers
     }
 
     std::array<double, unknowns> x {};
-    std::array<bool, unknowns> open { true, second, h.n1 != 0 || (h.n0 != 0 && h.n2 == 0), second && ! (h.n2 == 0 && top <= 0) };
+    std::array<bool, unknowns> open { true, second, h.n1 != 0 || (h.n0 != 0 && h.n2 == 0), second && ! null && ! (h.n2 == 0 && top <= 0) };
     if (! second && h.n0 == 0) open[2] = true;
     x[0] = std::log (h.d1);
     x[1] = std::log (h.d0);
@@ -69,6 +81,7 @@ inline Biquad match (const Analogue& h, double w0, double audible = std::numbers
     {
         Terms c { second ? 1.0 : 0.0, std::exp (v[0]), second ? std::exp (v[1]) : h.d0, open[3] ? std::exp (v[3]) : 0.0, open[2] ? std::exp (v[2]) : 0.0, 0.0 };
         c.n0 = h.n0 != 0 ? dc * c.d0 : 0.0;
+        if (null) c.n2 = c.n0 * pinned * pinned;
         return c;
     };
     const auto evaluate = [&] (const std::array<double, unknowns>& v, double* jt, double* rhs)
@@ -83,7 +96,7 @@ inline Biquad match (const Analogue& h, double w0, double audible = std::numbers
             const double e = std::log (n / d) - target[(size_t) i], g = weight[(size_t) i];
             cost += g * e * e;
             if (! jt) continue;
-            const std::array<double, unknowns> j { -2 * di / d, second ? 2 * nr * c.n0 / n - 2 * dr * c.d0 / d : 0, 2 * ni / n, -2 * nr * c.n2 * s2 / n };
+            const std::array<double, unknowns> j { -2 * di / d, second ? 2 * (null ? nr * nr : nr * c.n0) / n - 2 * dr * c.d0 / d : 0, 2 * ni / n, -2 * nr * c.n2 * s2 / n };
             for (int a = 0; a < unknowns; ++a)
             {
                 if (! open[(size_t) a]) continue;

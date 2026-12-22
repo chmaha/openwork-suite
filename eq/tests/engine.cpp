@@ -91,7 +91,7 @@ int main()
             for (int k = 0; k < maxBands; ++k)
             {
                 Band b;
-                b.on = flat (random) > -0.5; b.shape = (Shape) (at / 4800 % 8); b.order = 1 + (int) (8 * std::abs (flat (random)));
+                b.on = flat (random) > -0.5; b.shape = (Shape) (at / 4800 % 9); b.order = 1 + (int) (8 * std::abs (flat (random)));
                 b.frequency = 20 * std::pow (1000, std::abs (flat (random))); b.gain = 3 * flat (random); b.q = std::pow (4, flat (random)); b.range = 3 * flat (random);
                 if (at % 480 == 0) e.setBand (k, b);
             }

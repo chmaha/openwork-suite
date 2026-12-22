@@ -35,10 +35,10 @@ void Engine::build (Slot& s) const
 {
     const auto& b = s.active;
     s.dynamic = hasGain (b.shape) && ! b.spectral && std::abs (b.range) > 0.01;
-    const int entries = s.dynamic ? tableSize : 1;
-    for (int i = 0; i < entries; ++i)
+    s.entries = ! s.dynamic ? 1 : b.order > 4 || b.shape == Shape::flatTilt ? 9 : tableSize;
+    for (int i = 0; i < s.entries; ++i)
     {
-        const auto d = design (b.shape, b.order, b.frequency, b.gain + b.range * i / (tableSize - 1), b.q, rate);
+        const auto d = design (b.shape, b.order, b.frequency, b.gain + b.range * i / std::max (1, s.entries - 1), b.q, rate);
         s.sections = d.count;
         for (int k = 0; k < d.count; ++k) s.table[(size_t) i][(size_t) k] = SvfCoefficients::from (d.digital[(size_t) k]);
     }
@@ -144,8 +144,8 @@ void Engine::run (Slot& s, double* left, double* right, int count, const double*
         {
             if (s.active.external && sideLeft != nullptr) follow (s, sideLeft + at, sideRight + at, n, mid);
             else follow (s, l, r, n, false);
-            const double place17 = std::clamp (s.offset, 0.0, 1.0) * (tableSize - 1);
-            const int low = std::min ((int) place17, tableSize - 2);
+            const double place17 = std::clamp (s.offset, 0.0, 1.0) * (s.entries - 1);
+            const int low = std::min ((int) place17, s.entries - 2);
             const double f = place17 - low;
             for (int k = 0; k < s.sections; ++k)
             {

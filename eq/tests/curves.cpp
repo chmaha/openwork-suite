@@ -5,9 +5,9 @@ using namespace openwork::eq;
 
 int main()
 {
-    const char* names[] { "bell", "low shelf", "high shelf", "low cut", "high cut", "notch", "band pass", "tilt" };
+    const char* names[] { "bell", "low shelf", "high shelf", "low cut", "high cut", "notch", "band pass", "tilt", "flat tilt" };
     bool good = true;
-    for (int s = 0; s < 8; ++s)
+    for (int s = 0; s < 9; ++s)
         for (double rate : { 48000.0, 96000.0 })
         {
             double worst = 0, at = 0, wf = 0, wq = 0, wg = 0, typical = 0;
@@ -18,7 +18,7 @@ int main()
                         for (int n : { 1, 2, 4, 8, 16 })
                         {
                             const auto shape = (Shape) s;
-                            if ((! hasSlope (shape) && n != 2) || (! hasGain (shape) && g != 12) || (hasGain (shape) && n > 4)) continue;
+                            if ((! hasSlope (shape) && n != 2) || (! hasGain (shape) && g != 12) || (isBand (shape) && n == 1)) continue;
                             const auto d = design (shape, n, f, g, q, rate);
                             for (int i = 0; i < d.count; ++i)
                             {
@@ -37,6 +37,26 @@ int main()
                         }
             std::printf ("%-10s %6.0f  worst %.3f dB at %5.0f Hz (f %g g %g q %g n %d)  bands to 5 kHz %.3f dB\n", names[s], rate, worst, at, wf, wg, wq, wo, typical);
         }
+    double off = 0;
+    for (auto shape : { Shape::bell, Shape::notch, Shape::bandPass })
+        for (int n : { 2, 4, 6, 8, 12, 16 })
+            for (double q : { 0.1, 0.7071, 6.0 })
+                for (double x = 0.05; x < 20; x *= 1.07)
+                {
+                    const double u = std::pow (q * std::abs (x - 1 / x), n), a = std::pow (10, 9 / 20.0);
+                    const double p = shape == Shape::bell ? (u + a) / (u + 1 / a) : shape == Shape::notch ? u / (1 + u) : 1 / (1 + u);
+                    if (p < 1e-8) continue;
+                    const auto d = prototype (shape, n, 1000, 9, q, 96000);
+                    off = std::max (off, std::abs (10 * std::log10 (analoguePower (d, d.w0 * x) / p)));
+                }
+    std::printf ("steep bands against the published formula: %.2g dB\n", off);
+    good = good && off < 1e-6;
+    double bend = 0;
+    for (double g : { -30.0, 12.0, 30.0 })
+        for (double hz = 30; hz < 20000; hz *= 1.1)
+            bend = std::max (bend, std::abs (10 * std::log10 (analoguePower (prototype (Shape::flatTilt, 2, 1000, g, 0.7, 48000), 2 * std::numbers::pi * hz / 48000)) - g / 5 * std::log2 (hz / 1000)) / std::abs (g));
+    std::printf ("flat tilt away from a straight line: %.2f %% of its gain\n", 100 * bend);
+    good = good && bend < 0.05;
     const auto start = std::chrono::steady_clock::now();
     double keep = 0;
     for (int i = 0; i < 20000; ++i) keep += design (Shape::bell, 2, 20 + i * 0.9, 12, 1, 48000).digital[0].b0;

@@ -2,7 +2,7 @@
 
 ![Openwork EQ](docs/img/openwork-eq.png)
 
-Free, open source mixing and mastering plugins for Linux first, as VST3 and CLAP.
+Free, open source mixing and mastering plugins, as VST3 and CLAP.
 
 Openwork is an original design built on published research. It is not affiliated with or endorsed by any other plugin maker. [SOURCES.md](docs/SOURCES.md) lists what each part rests on. [ROADMAP.md](docs/ROADMAP.md) lists what comes next.
 
@@ -41,7 +41,7 @@ Turn **Range** away from zero to make a band move by up to that amount when the 
 
 ## Build
 
-There are no installers yet, so you build it yourself. It is developed and tested on Linux. Windows and macOS are untested.
+There are no installers yet, so you build it yourself. JUCE and CMake support Linux, Windows and macOS. So far we have only built and tested it on Linux, so please report anything that needs fixing elsewhere.
 
 You need Git, CMake 3.22 or later, Ninja and a C++20 compiler. On Debian or Ubuntu:
 
