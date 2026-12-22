@@ -1,0 +1,29 @@
+# Sources
+
+What each part of our code rests on. A part is added here in the same change that adds the code.
+
+## Rules
+
+- **Paper or standard**: give the author, title, year and where to find it.
+- **Open source code**: give the project, author, licence, link, exact commit and what we changed.
+- **Our own work**: say so.
+
+## In use
+
+| Part | Files | Basis | Licence | Notes |
+|---|---|---|---|---|
+| Analogue filter shapes | `eq/dsp/Bands.cpp` | Robert Bristow-Johnson, Audio EQ Cookbook, for the second-order prototypes; standard Butterworth pole positions for steeper slopes | Published formulas | Q follows the cookbook definition |
+| Matching digital filters to analogue curves | `shared/dsp/Matched.h` | Our own work: a least-squares fit of the level curve, solved with the Levenberg-Marquardt method (Levenberg 1944, Marquardt 1963) | GPL 3 | Positive coefficients keep every filter stable. |
+| State-variable filter | `shared/dsp/Matched.h` | Vadim Zavalishin, The Art of VA Filter Design; Andrew Simper, Cytomic technical papers | Published formulas | Keeps moving filters stable |
+| Dynamic bands | `eq/dsp/Engine.cpp` | Our own work | GPL 3 | Peak detector with hold, soft knee, exponential approach to the range |
+| Linear phase | `eq/dsp/Linear.cpp` | Overlap-save fast convolution and the window method for FIR design: Oppenheim and Schafer, Discrete-Time Signal Processing | Published methods | Uses the analogue curve directly |
+| Spectral dynamics | `eq/dsp/Spectral.cpp` | Our own work | GPL 3 | A frequency moves when it passes both the threshold and its neighbours' average |
+| FFT | `shared/dsp/Fft.h` | Cooley and Tukey, An Algorithm for the Machine Calculation of Complex Fourier Series, 1965 | Published method | |
+| Auto gain | `eq/dsp/Bands.cpp` | Our own work | GPL 3 | Averages the curve's power evenly over octaves |
+| Interface | `eq/plugin` | Our own work | GPL 3 | |
+| Factory presets | `eq/plugin/Presets.cpp` | Our own work, from common EQ practice | GPL 3 | Starting points, still to be tuned by ear |
+| Knobs | `eq/plugin/Skin.cpp` | Adapted from Septima by chmaha, `src/gui/Knob.cpp` | GPL 3 | Restyled, with a glow and a colour for each band |
+| Visual direction | `eq/plugin` | Inspired by [ReEQ2](https://github.com/Justin-Johnson/ReJJ) by Justin Johnson | MIT | Dark ground with one colour per band. No code, colours or artwork copied |
+| Plugin framework | `CMakeLists.txt` | [JUCE 8](https://github.com/juce-framework/JUCE) | AGPL 3 or commercial | Git submodule in `libs`, unmodified |
+| CLAP support | `CMakeLists.txt` | [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions) | MIT | Git submodule in `libs`, unmodified |
+| Typeface | `shared/fonts` | Figtree, Erik Kennedy | SIL Open Font License 1.1 | See `OFL.txt` |

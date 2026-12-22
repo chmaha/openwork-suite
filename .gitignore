@@ -1,0 +1,4 @@
+build*/
+*.f32
+__pycache__/
+private/

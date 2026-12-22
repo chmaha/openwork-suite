@@ -1,0 +1,59 @@
+cmake_minimum_required(VERSION 3.22)
+project(OpenworkSuite VERSION 0.1.0 LANGUAGES C CXX)
+if(APPLE)
+  enable_language(OBJC OBJCXX)
+endif()
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+option(OPENWORK_COPY_AFTER_BUILD "Copy each plugin into the user plugin folders after building" OFF)
+
+# Libraries
+
+set(OPENWORK_LIBS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs" CACHE PATH "Folder holding JUCE and clap-juce-extensions")
+if(NOT EXISTS "${OPENWORK_LIBS_DIR}/JUCE/CMakeLists.txt")
+  message(FATAL_ERROR "JUCE is missing. Run: git submodule update --init --recursive")
+endif()
+add_subdirectory("${OPENWORK_LIBS_DIR}/JUCE" "${CMAKE_BINARY_DIR}/JUCE" EXCLUDE_FROM_ALL)
+add_subdirectory("${OPENWORK_LIBS_DIR}/clap-juce-extensions" "${CMAKE_BINARY_DIR}/clap-juce-extensions" EXCLUDE_FROM_ALL)
+juce_add_binary_data(OpenworkFonts SOURCES shared/fonts/Figtree-Light.ttf shared/fonts/Figtree-Medium.ttf shared/fonts/Figtree-SemiBold.ttf)
+set_target_properties(OpenworkFonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# EQ
+
+add_library(openwork_eq_dsp STATIC eq/dsp/Bands.cpp eq/dsp/Engine.cpp eq/dsp/Spectral.cpp eq/dsp/Linear.cpp)
+target_include_directories(openwork_eq_dsp PUBLIC shared/dsp eq/dsp)
+set_target_properties(openwork_eq_dsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_options(openwork_eq_dsp PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-O3 -Wall -Wextra>)
+juce_add_plugin(OpenworkEQ
+  PRODUCT_NAME "Openwork EQ"
+  COMPANY_NAME "chmaha"
+  BUNDLE_ID com.github.chmaha.openwork.eq
+  PLUGIN_MANUFACTURER_CODE Chmh
+  PLUGIN_CODE OwEq
+  FORMATS VST3
+  VST3_CATEGORIES Fx EQ
+  COPY_PLUGIN_AFTER_BUILD ${OPENWORK_COPY_AFTER_BUILD})
+target_sources(OpenworkEQ PRIVATE eq/plugin/Processor.cpp eq/plugin/Presets.cpp eq/plugin/Skin.cpp eq/plugin/Graph.cpp eq/plugin/Editor.cpp)
+target_include_directories(OpenworkEQ PUBLIC eq/plugin)
+target_compile_definitions(OpenworkEQ PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(OpenworkEQ PRIVATE OpenworkFonts juce::juce_audio_processors juce::juce_dsp PUBLIC openwork_eq_dsp juce::juce_recommended_config_flags)
+clap_juce_extensions_plugin(TARGET OpenworkEQ CLAP_ID com.github.chmaha.openwork.eq CLAP_FEATURES audio-effect equalizer stereo)
+
+# Tests
+
+enable_testing()
+foreach(name curves engine spectrum)
+  add_executable(eq_${name} eq/tests/${name}.cpp)
+  target_link_libraries(eq_${name} PRIVATE openwork_eq_dsp)
+  add_test(NAME eq_${name} COMMAND eq_${name})
+endforeach()
+juce_add_console_app(eq_plugin PRODUCT_NAME "eq_plugin")
+target_sources(eq_plugin PRIVATE eq/tests/plugin.cpp)
+target_link_libraries(eq_plugin PRIVATE OpenworkEQ juce::juce_audio_processors juce::juce_dsp)
+target_include_directories(eq_plugin PRIVATE eq/plugin $<TARGET_PROPERTY:OpenworkEQ,INCLUDE_DIRECTORIES>)
+target_compile_definitions(eq_plugin PRIVATE $<FILTER:$<TARGET_PROPERTY:OpenworkEQ,COMPILE_DEFINITIONS>,EXCLUDE,^JUCE_STANDALONE_APPLICATION>)
+add_test(NAME eq_plugin COMMAND eq_plugin)

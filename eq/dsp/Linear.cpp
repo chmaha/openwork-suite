@@ -1,0 +1,173 @@
+#include "Linear.h"
+
+namespace openwork::eq
+{
+void Linear::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    const auto most = (size_t) sizeFor (2);
+    for (int i = 0; i < 3; ++i) ffts[(size_t) i] = Fft (sizeFor (i));
+    for (auto* set : { &input, &output })
+        for (auto& v : *set) v.assign (most, 0);
+    for (auto& v : level) v.assign (most / 2 + 1, 1);
+    for (auto& v : matrix) v.assign (most / 2 + 1, 0);
+    for (auto* v : { &spectrum, &work, &first, &second }) v->assign (most, {});
+    for (auto* k : { &now, &old })
+        for (auto& v : *k) v.assign (most / 2 + 1, {});
+    window.assign (most, 0);
+    const auto bins = (size_t) (1024 * (rate > 100000 ? 4 : rate > 50000 ? 2 : 1) + 1);
+    for (auto& s : spectra)
+        for (auto& v : s) v.assign (bins, 0);
+    choose (chosen);
+}
+
+void Linear::choose (int resolution)
+{
+    chosen = std::clamp (resolution, 0, 2);
+    size = sizeFor (chosen);
+    hop = size / 8;
+    length = size - hop;
+    for (int i = 0; i < length; ++i)
+    {
+        const double x = std::abs (i - length / 2) / (length / 2.0);
+        window[(size_t) i] = x < 0.5 ? 1 : 0.5 + 0.5 * std::cos (2 * std::numbers::pi * (x - 0.5));
+    }
+    reset();
+}
+
+void Linear::reset()
+{
+    for (auto* set : { &input, &output })
+        for (auto& v : *set) std::fill (v.begin(), v.end(), 0);
+    for (auto& h : history) h.fill (0);
+    for (auto& s : spectra)
+        for (auto& v : s) std::fill (v.begin(), v.end(), 0);
+    filled = turn = 0;
+    stale = true;
+}
+
+bool Linear::refresh()
+{
+    bool changed = stale;
+    const auto& offsets = history[(size_t) turn];
+    for (size_t i = 0; i < bands.size(); ++i)
+    {
+        const auto& b = bands[i];
+        if (! stale && b == used[i] && std::abs (offsets[i] - usedOffset[i]) < 1e-4) continue;
+        if (! b.on && ! used[i].on && ! stale) { used[i] = b; continue; }
+        used[i] = b;
+        usedOffset[i] = offsets[i];
+        changed = true;
+        if (! b.on) continue;
+        const auto d = prototype (b.shape, b.order, b.frequency, b.gain + offsets[i], b.q, rate);
+        for (int k = 0; k <= size / 2; ++k) level[i][(size_t) k] = std::sqrt (analoguePower (d, 2 * std::numbers::pi * k / size));
+    }
+    for (const auto& c : spectra[(size_t) turn])
+        for (double g : c) changed = changed || g != 0;
+    for (const auto& c : spectra[(size_t) ((turn + delay - 1) % delay)])
+        for (double g : c) changed = changed || g != 0;
+    stale = false;
+    return changed;
+}
+
+void Linear::build (Kernel& kernel)
+{
+    const int half = size / 2;
+    auto &ll = matrix[0], &lr = matrix[1], &rl = matrix[2], &rr = matrix[3];
+    for (int k = 0; k <= half; ++k)
+    {
+        ll[(size_t) k] = rr[(size_t) k] = 1;
+        lr[(size_t) k] = rl[(size_t) k] = 0;
+    }
+    const auto middle = [&] (size_t k, double m, double s)
+    {
+        const double p = (m + s) / 2, q = (m - s) / 2, a = ll[k], b = lr[k], c = rl[k], d = rr[k];
+        ll[k] = p * a + q * c;
+        lr[k] = p * b + q * d;
+        rl[k] = q * a + p * c;
+        rr[k] = q * b + p * d;
+    };
+    for (size_t i = 0; i < used.size(); ++i)
+    {
+        if (! used[i].on) continue;
+        const auto place = used[i].place;
+        for (size_t k = 0; k <= (size_t) half; ++k)
+        {
+            const double g = level[i][k];
+            if (place == Place::stereo || place == Place::left) { ll[k] *= g; lr[k] *= g; }
+            if (place == Place::stereo || place == Place::right) { rl[k] *= g; rr[k] *= g; }
+            if (place == Place::mid) middle (k, g, 1);
+            if (place == Place::side) middle (k, 1, g);
+        }
+    }
+    const auto& extra = spectra[(size_t) turn];
+    bool any = false;
+    for (const auto& c : extra)
+        for (double g : c) any = any || g != 0;
+    if (any)
+        for (int k = 0; k <= half; ++k)
+        {
+            const double at = (double) k / half * (double) (extra[0].size() - 1);
+            const auto low = std::min ((size_t) at, extra[0].size() - 2);
+            double g[4];
+            for (size_t c = 0; c < 4; ++c) g[c] = std::pow (10, (extra[c][low] + (at - (double) low) * (extra[c][low + 1] - extra[c][low])) / 20);
+            ll[(size_t) k] *= g[0];
+            lr[(size_t) k] *= g[0];
+            rl[(size_t) k] *= g[1];
+            rr[(size_t) k] *= g[1];
+            middle ((size_t) k, g[2], g[3]);
+        }
+    const auto& fft = ffts[(size_t) chosen];
+    for (size_t pair = 0; pair < 2; ++pair)
+    {
+        const auto &a = matrix[pair * 3], &b = matrix[pair == 0 ? 1 : 2];
+        for (int k = 0; k <= half; ++k) work[(size_t) k] = work[(size_t) ((size - k) % size)] = { a[(size_t) k], b[(size_t) k] };
+        fft.inverse (work.data());
+        for (int i = 0; i < size; ++i) first[(size_t) i] = i < length ? work[(size_t) ((i - length / 2 + size) % size)] * window[(size_t) i] : Complex();
+        fft.forward (first.data());
+        for (int k = 0; k <= half; ++k)
+        {
+            const auto [x, y] = Fft::split (first[(size_t) k], first[(size_t) ((size - k) % size)]);
+            kernel[pair * 3][(size_t) k] = x;
+            kernel[pair == 0 ? 1 : 2][(size_t) k] = y;
+        }
+    }
+}
+
+void Linear::apply (const Kernel& k, std::vector<Complex>& out) const
+{
+    for (int i = 0; i <= size / 2; ++i)
+    {
+        const auto at = (size_t) i, mirror = (size_t) ((size - i) % size);
+        const auto [l, r] = Fft::split (spectrum[at], spectrum[mirror]);
+        const Complex x = times (k[0][at], l) + times (k[1][at], r), y = times (k[2][at], l) + times (k[3][at], r);
+        out[at] = { x.real() - y.imag(), x.imag() + y.real() };
+        if (mirror != at) out[mirror] = { x.real() + y.imag(), y.real() - x.imag() };
+    }
+    ffts[(size_t) chosen].inverse (out.data());
+}
+
+void Linear::step()
+{
+    const bool start = stale, changed = refresh();
+    if (changed)
+    {
+        std::swap (now, old);
+        build (now);
+        if (start)
+            for (size_t i = 0; i < 4; ++i) old[i] = now[i];
+    }
+    for (int i = 0; i < size; ++i) spectrum[(size_t) i] = { input[0][(size_t) i], input[1][(size_t) i] };
+    ffts[(size_t) chosen].forward (spectrum.data());
+    apply (now, first);
+    if (changed) apply (old, second);
+    for (int i = 0; i < hop; ++i)
+    {
+        auto v = first[(size_t) (size - hop + i)];
+        if (changed) v = second[(size_t) (size - hop + i)] + (v - second[(size_t) (size - hop + i)]) * ((i + 1.0) / hop);
+        output[0][(size_t) i] = v.real();
+        output[1][(size_t) i] = v.imag();
+    }
+    for (auto& c : input) std::copy (c.begin() + hop, c.begin() + size, c.begin());
+}
+}

@@ -1,0 +1,375 @@
+#include "Editor.h"
+
+using namespace openwork::eq;
+using juce::Colour;
+
+// Meter
+
+void Meter::feed (float left, float right)
+{
+    const float now[] { left, right };
+    for (size_t c = 0; c < 2; ++c)
+    {
+        const float db = juce::Decibels::gainToDecibels (now[c], -80.0f);
+        level[c] = juce::jmax (db, level[c] - 1.1f);
+        hold[c] = juce::jmax (db, hold[c] - 0.25f);
+    }
+    repaint();
+}
+
+void Meter::paint (juce::Graphics& g)
+{
+    auto area = getLocalBounds().toFloat();
+    const float wide = (area.getWidth() - 3) / 2;
+    for (size_t c = 0; c < 2; ++c)
+    {
+        const auto bar = juce::Rectangle<float> (area.getX() + (float) c * (wide + 3), area.getY(), wide, area.getHeight());
+        const auto place = [&] (float db) { return juce::jmap (juce::jlimit (-60.0f, 3.0f, db), -60.0f, 3.0f, bar.getBottom(), bar.getY()); };
+        g.setColour (Skin::raised);
+        g.fillRoundedRectangle (bar, 2.5f);
+        juce::ColourGradient light (Skin::glass (2), 0, bar.getY(), Skin::glass (3), 0, bar.getBottom(), false);
+        light.addColour (0.12, Skin::glass (0));
+        light.addColour (0.35, Skin::glass (3));
+        g.setGradientFill (light);
+        g.fillRoundedRectangle (bar.withTop (place (level[c])), 2.5f);
+        if (hold[c] > -60)
+        {
+            g.setColour (hold[c] > 0 ? Skin::glass (2) : Skin::ivory.withAlpha (0.8f));
+            g.fillRect (bar.withTop (place (hold[c])).withHeight (1.5f));
+        }
+    }
+}
+
+// Editor
+
+EqEditor::EqEditor (EqProcessor& p) : AudioProcessorEditor (p), graph (p), processor (p), presets (p)
+{
+    setLookAndFeel (&skin);
+    const char* names[] { "Frequency", "Gain", "Q", "Range", "Threshold", "Attack", "Release" };
+    for (size_t i = 0; i < knobs.size(); ++i) setUp (knobs[i], names[i]);
+    setUp (output, "Output");
+    output.slider.setColour (juce::Slider::rotarySliderFillColourId, Skin::ivory);
+    output.link = std::make_unique<Tree::SliderAttachment> (p.tree, "output", output.slider);
+    output.slider.setDoubleClickReturnValue (true, 0);
+    setUp (scale, "Gain scale");
+    scale.slider.setColour (juce::Slider::rotarySliderFillColourId, Skin::ivory);
+    scale.slider.setTooltip ("Strengthens or softens every band at once");
+    scale.link = std::make_unique<Tree::SliderAttachment> (p.tree, "scale", scale.slider);
+    scale.slider.setDoubleClickReturnValue (true, 100);
+
+    const auto fill = [&] (juce::ComboBox& box, const juce::StringArray& items) { box.addItemList (items, 1); addAndMakeVisible (box); };
+    fill (shape, p.parameter (0, EqProcessor::shape).getAllValueStrings());
+    fill (slope, p.parameter (0, EqProcessor::slope).getAllValueStrings());
+    fill (place, p.parameter (0, EqProcessor::place).getAllValueStrings());
+    fill (phase, p.tree.getParameter ("mode")->getAllValueStrings());
+    fill (resolution, p.tree.getParameter ("resolution")->getAllValueStrings());
+    phaseLink = std::make_unique<Tree::ComboBoxAttachment> (p.tree, "mode", phase);
+    resolutionLink = std::make_unique<Tree::ComboBoxAttachment> (p.tree, "resolution", resolution);
+    resolution.setTooltip ("Higher settings are more exact in the bass and add more latency");
+
+    for (auto* b : { &undo, &redo, &bypass, &back, &next, &sideA, &sideB, &preset, &autoGain, &spectral, &external, &listen, &remove, &power, &analyser, &span }) addAndMakeVisible (*b);
+    for (auto* b : { &undo, &redo, &bypass, &listen, &remove, &power }) b->setTooltip (b->getName());
+    for (auto* b : { &bypass, &autoGain, &spectral, &external, &listen, &power }) b->setClickingTogglesState (true);
+    for (auto* b : { &sideA, &sideB }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+    autoGain.setColour (juce::TextButton::buttonOnColourId, Skin::glass (3));
+    bypass.setColour (juce::TextButton::buttonOnColourId, Skin::glass (2));
+    autoGain.setTooltip ("Balances the output level against the drawn curve");
+    spectral.setTooltip ("Moves only the frequencies that stick out, not the whole band");
+    external.setTooltip ("Follows the sidechain input instead of the main signal");
+    undo.onClick = [&p] { p.undo.undo(); };
+    redo.onClick = [&p] { p.undo.redo(); };
+    back.onClick = [this] { presets.step (-1); };
+    next.onClick = [this] { presets.step (1); };
+    preset.onClick = [this] { presetMenu(); };
+    sideA.onClick = [&p] { p.chooseSide (0); };
+    sideB.onClick = [&p] { p.chooseSide (1); };
+    remove.onClick = [this] { graph.removeGroup(); };
+    analyser.onClick = [this] { analyserMenu(); };
+    span.onClick = [this] { spanMenu(); };
+    span.setTooltip ("Height of the graph");
+    listen.onClick = [this] { processor.listen = listen.getToggleState() ? graph.chosen() : -1; };
+    bypassLink = std::make_unique<Tree::ButtonAttachment> (p.tree, "bypass", bypass);
+    autoLink = std::make_unique<Tree::ButtonAttachment> (p.tree, "auto", autoGain);
+
+    hint.setText ("Click the line and drag to shape the sound, or double-click anywhere", juce::dontSendNotification);
+    hint.setFont (Skin::font (17, Skin::light));
+    hint.setColour (juce::Label::textColourId, Skin::muted);
+    hint.setJustificationType (juce::Justification::centred);
+    for (auto* c : std::initializer_list<juce::Component*> { &hint, &meter, &graph }) addAndMakeVisible (*c);
+    analyser.toFront (false);
+    span.toFront (false);
+    graph.changed = [this] { follow(); };
+    shape.onChange = [this] { if (graph.chosen() >= 0) follow(); };
+    follow();
+    setResizable (true, true);
+    setResizeLimits (980, 560, 2800, 1800);
+    setSize (1180, 740);
+    timerCallback();
+    startTimerHz (40);
+}
+
+EqEditor::~EqEditor()
+{
+    stopTimer();
+    processor.listen = -1;
+    for (auto& k : knobs) k.slider.setLookAndFeel (nullptr);
+    output.slider.setLookAndFeel (nullptr);
+    scale.slider.setLookAndFeel (nullptr);
+    setLookAndFeel (nullptr);
+}
+
+void EqEditor::setUp (Knob& k, const juce::String& name)
+{
+    k.slider.setLookAndFeel (&skin);
+    k.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 86, 22);
+    k.slider.setMouseDragSensitivity (220);
+    k.slider.setTitle (name);
+    k.label.setText (name, juce::dontSendNotification);
+    k.label.setJustificationType (juce::Justification::centred);
+    k.label.setFont (Skin::font (13));
+    k.label.setColour (juce::Label::textColourId, Skin::muted);
+    addAndMakeVisible (k.slider);
+    addAndMakeVisible (k.label);
+}
+
+void EqEditor::presetMenu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (&skin);
+    const auto names = presets.factory();
+    for (int i = 0; i < names.size(); ++i) m.addItem (names[i], true, names[i] == presets.name(), [this, i] { presets.load (i); });
+    const auto files = presets.saved();
+    if (! files.isEmpty()) m.addSeparator();
+    for (const auto& f : files) m.addItem (f.getFileNameWithoutExtension(), true, f.getFileNameWithoutExtension() == presets.name(), [this, f] { presets.load (f); });
+    m.addSeparator();
+    m.addItem ("Save as...", [this]
+    {
+        Presets::folder().createDirectory();
+        chooser = std::make_unique<juce::FileChooser> ("Save preset", Presets::folder().getChildFile ("My preset.openworkeq"), "*.openworkeq");
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& c)
+        {
+            if (const auto file = c.getResult(); file != juce::File()) presets.save (file.withFileExtension ("openworkeq"));
+        });
+    });
+    m.addItem ("Open...", [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Open preset", Presets::folder(), "*.openworkeq");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c) { if (c.getResult().existsAsFile()) presets.load (c.getResult()); });
+    });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (preset));
+}
+
+void EqEditor::analyserMenu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (&skin);
+    auto& p = processor;
+    m.addItem ("Show before EQ", true, p.view ("before", 1) != 0, [&p] { p.setView ("before", p.view ("before", 1) == 0); });
+    m.addItem ("Show after EQ", true, p.view ("after", 1) != 0, [&p] { p.setView ("after", p.view ("after", 1) == 0); });
+    m.addItem ("Freeze", true, graph.frozen, [this] { graph.frozen = ! graph.frozen; });
+    m.addSeparator();
+    const auto choices = [&] (const char* title, const char* key, int normal, std::initializer_list<std::pair<const char*, int>> items)
+    {
+        juce::PopupMenu sub;
+        for (const auto& [text, v] : items) sub.addItem (text, true, p.view (key, normal) == v, [&p, key, v = v] { p.setView (key, v); });
+        m.addSubMenu (title, sub);
+    };
+    choices ("Speed", "speed", 1, { { "Slow", 0 }, { "Medium", 1 }, { "Fast", 2 } });
+    choices ("Range", "range", 90, { { "60 dB", 60 }, { "90 dB", 90 }, { "120 dB", 120 } });
+    choices ("Tilt", "tilt", 45, { { "None", 0 }, { "3 dB/oct", 30 }, { "4.5 dB/oct", 45 }, { "6 dB/oct", 60 } });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (analyser));
+}
+
+void EqEditor::spanMenu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (&skin);
+    for (int v : { 0, 3, 6, 12, 30 }) m.addItem (v == 0 ? juce::String ("Automatic") : juce::String (v) + " dB", true, processor.view ("span", 0) == v, [this, v] { processor.setView ("span", v); });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (span));
+}
+
+void EqEditor::timerCallback()
+{
+    graph.refresh();
+    meter.feed (processor.peak (2), processor.peak (3));
+    const auto title = presets.name() + (presets.edited() ? "  (edited)" : "");
+    if (preset.getButtonText() != title) preset.setButtonText (title);
+    const int tall = processor.view ("span", 0);
+    span.setButtonText (tall == 0 ? juce::String ("Auto") : juce::String (tall) + " dB");
+    analyser.setButtonText (graph.frozen ? "Frozen" : "Analyser");
+    sideA.setToggleState (processor.side() == 0, juce::dontSendNotification);
+    sideB.setToggleState (processor.side() == 1, juce::dontSendNotification);
+    undo.setEnabled (processor.undo.canUndo());
+    redo.setEnabled (processor.undo.canRedo());
+    resolution.setEnabled (processor.linearPhase());
+}
+
+void EqEditor::follow()
+{
+    const int b = graph.chosen();
+    const bool any = b >= 0;
+    const auto kind = any ? processor.band (b).shape : Shape::bell;
+    using P = EqProcessor;
+    constexpr P::Field which[] { P::frequency, P::gain, P::q, P::range, P::threshold, P::attack, P::release };
+    const auto tint = Skin::glass (b);
+    for (size_t i = 0; i < knobs.size(); ++i)
+    {
+        auto& k = knobs[i];
+        const auto wanted = any ? P::id (b, which[i]) : juce::String();
+        if (k.slider.getComponentID() != wanted)
+        {
+            k.link.reset();
+            if (any)
+            {
+                k.link = std::make_unique<Tree::SliderAttachment> (processor.tree, wanted, k.slider);
+                k.slider.setDoubleClickReturnValue (true, processor.parameter (b, which[i]).convertFrom0to1 (processor.parameter (b, which[i]).getDefaultValue()));
+            }
+            k.slider.setComponentID (wanted);
+        }
+        k.slider.setColour (juce::Slider::rotarySliderFillColourId, tint);
+        k.slider.setVisible (any);
+        k.label.setVisible (any);
+        k.slider.setEnabled (i == 0 || i == 2 || hasGain (kind));
+    }
+    juce::ComboBox* boxes[] { &shape, &slope, &place };
+    constexpr P::Field kinds[] { P::shape, P::slope, P::place };
+    for (size_t i = 0; i < 3; ++i)
+    {
+        const auto wanted = any ? P::id (b, kinds[i]) : juce::String();
+        if (boxes[i]->getComponentID() != wanted)
+        {
+            choices[i].reset();
+            boxes[i]->setComponentID (wanted);
+            if (any) choices[i] = std::make_unique<Tree::ComboBoxAttachment> (processor.tree, wanted, *boxes[i]);
+        }
+        boxes[i]->setVisible (any);
+    }
+    const auto bandNow = any ? P::id (b, P::spectral) : juce::String();
+    if (spectral.getComponentID() != bandNow)
+    {
+        spectralLink.reset();
+        externalLink.reset();
+        powerLink.reset();
+        if (any)
+        {
+            spectralLink = std::make_unique<Tree::ButtonAttachment> (processor.tree, bandNow, spectral);
+            externalLink = std::make_unique<Tree::ButtonAttachment> (processor.tree, P::id (b, P::external), external);
+            powerLink = std::make_unique<Tree::ButtonAttachment> (processor.tree, P::id (b, P::active), power);
+        }
+        spectral.setComponentID (bandNow);
+        if (! any) listen.setToggleState (false, juce::dontSendNotification);
+        processor.listen = listen.getToggleState() ? b : -1;
+    }
+    for (auto* t : { &spectral, &external, &listen, &remove, &power })
+    {
+        t->setVisible (any);
+        t->setColour (juce::TextButton::buttonOnColourId, tint);
+    }
+    spectral.setEnabled (hasGain (kind));
+    external.setEnabled (hasGain (kind));
+    slope.setEnabled (hasSlope (kind));
+    hint.setVisible (! any);
+    repaint (dock);
+}
+
+void EqEditor::paint (juce::Graphics& g)
+{
+    g.setGradientFill (juce::ColourGradient (Colour (0xff1b1d2f), 0, 0, Skin::panel, 0, 54, false));
+    g.fillRect (0, 0, getWidth(), 54);
+    g.setGradientFill (juce::ColourGradient (Colour (0xff191b2c), 0, (float) dock.getY(), Colour (0xff10121d), 0, (float) dock.getBottom(), false));
+    g.fillRect (dock);
+    g.setColour (Skin::rim.withAlpha (0.8f));
+    g.fillRect (0, 53, getWidth(), 1);
+    g.fillRect (dock.withHeight (1));
+
+    juce::Point<float> at { 28, 27 };
+    for (int i = 0; i < 4; ++i)
+    {
+        g.setColour (Skin::glass (i == 0 ? 0 : i == 1 ? 2 : i == 2 ? 4 : 1));
+        g.fillPath (Skin::lozenge (at.getPointOnCircumference (6.6f, (float) i * juce::MathConstants<float>::halfPi), 5.6f));
+    }
+    g.setColour (Skin::ivory);
+    g.setFont (Skin::font (20, Skin::light));
+    g.drawText ("Openwork", 47, 0, 110, 54, juce::Justification::centredLeft);
+    g.setFont (Skin::font (20, Skin::bold));
+    g.drawText ("EQ", 47 + (int) std::ceil (juce::GlyphArrangement::getStringWidth (Skin::font (20, Skin::light), "Openwork")) + 6, 0, 40, 54, juce::Justification::centredLeft);
+
+    g.setColour (Skin::rim);
+    for (int x : dividers)
+        if (x > 0 && (graph.chosen() >= 0 || x == dividers[1])) g.fillRect (x, dock.getY() + 22, 1, dock.getHeight() - 44);
+    if (const int b = graph.chosen(); b >= 0)
+    {
+        const auto c = badge.toFloat().getCentre();
+        const auto tint = Skin::glass (b);
+        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.35f), c.x, c.y, tint.withAlpha (0.0f), c.x + 30, c.y, true));
+        g.fillEllipse (juce::Rectangle<float> (60, 60).withCentre (c));
+        g.setGradientFill (juce::ColourGradient (tint.brighter (0.45f), c.x, c.y - 17, tint.darker (0.12f), c.x, c.y + 17, false));
+        g.fillPath (Skin::lozenge (c, 17));
+        g.setColour (Skin::night);
+        g.setFont (Skin::font (15, Skin::bold));
+        g.drawText (juce::String (b + 1), badge, juce::Justification::centred);
+    }
+}
+
+void EqEditor::resized()
+{
+    auto area = getLocalBounds();
+    auto top = area.removeFromTop (54).reduced (14, 11);
+    const auto right = [&] (juce::Component& c, int wide, int gap) { c.setBounds (top.removeFromRight (wide)); top.removeFromRight (gap); };
+    right (bypass, 34, 12);
+    right (resolution, 96, 6);
+    right (phase, 124, 12);
+    right (sideB, 30, 4);
+    right (sideA, 30, 12);
+    right (redo, 34, 4);
+    right (undo, 34, 12);
+    auto centre = juce::Rectangle<int> (280, 32).withCentre ({ juce::jmin (getWidth() / 2 - 60, top.getRight() - 150), 27 });
+    back.setBounds (centre.removeFromLeft (32));
+    next.setBounds (centre.removeFromRight (32));
+    preset.setBounds (centre.reduced (4, 0));
+
+    dock = area.removeFromBottom (164);
+    graph.setBounds (area);
+    analyser.setBounds (area.getX() + 12, area.getY() + 10, 84, 28);
+    span.setBounds (area.getRight() - 70, area.getY() + 10, 60, 28);
+    auto d = dock.reduced (18, 16);
+    auto end = d.removeFromRight (206);
+    meter.setBounds (end.removeFromRight (15).reduced (0, 4));
+    end.removeFromRight (10);
+    autoGain.setBounds (end.removeFromBottom (28).reduced (12, 0));
+    const auto put = [] (Knob& k, juce::Rectangle<int> r) { k.label.setBounds (r.removeFromTop (18)); k.slider.setBounds (r); };
+    end.removeFromBottom (2);
+    put (scale, end.removeFromLeft (end.getWidth() / 2));
+    put (output, end);
+    dividers[1] = d.getRight() - 8;
+    d.removeFromRight (22);
+    hint.setBounds (d);
+
+    auto left = d.removeFromLeft (190);
+    auto head = left.removeFromTop (38);
+    badge = head.removeFromLeft (42);
+    remove.setBounds (head.removeFromRight (34).withSizeKeepingCentre (34, 30));
+    head.removeFromRight (6);
+    listen.setBounds (head.removeFromRight (34).withSizeKeepingCentre (34, 30));
+    head.removeFromRight (6);
+    power.setBounds (head.removeFromRight (34).withSizeKeepingCentre (34, 30));
+    left.removeFromTop (8);
+    shape.setBounds (left.removeFromTop (32));
+    left.removeFromTop (8);
+    slope.setBounds (left.removeFromLeft (100).withHeight (32));
+    left.removeFromLeft (6);
+    place.setBounds (left.withHeight (32));
+    d.removeFromLeft (14);
+    auto flags = d.removeFromRight (90);
+    flags = flags.withSizeKeepingCentre (90, 74);
+    spectral.setBounds (flags.removeFromTop (32));
+    external.setBounds (flags.removeFromBottom (32));
+    d.removeFromRight (10);
+    const int each = (d.getWidth() - 20) / 7;
+    for (size_t i = 0; i < knobs.size(); ++i)
+    {
+        if (i == 3) { dividers[0] = d.getX() + 10; d.removeFromLeft (20); }
+        put (knobs[i], d.removeFromLeft (each).reduced (0, 6));
+    }
+}

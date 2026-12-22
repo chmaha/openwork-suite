@@ -1,0 +1,44 @@
+#pragma once
+#include "Bands.h"
+#include <atomic>
+#include <vector>
+
+namespace openwork::eq
+{
+class Engine
+{
+public:
+    void prepare (double sampleRate);
+    void reset();
+    void setBand (int index, const Band& band);
+    void process (double* left, double* right, int count, const double* sideLeft = nullptr, const double* sideRight = nullptr);
+    void sense (const double* left, const double* right, int count, const double* sideLeft, const double* sideRight);
+    double liveGain (int index) const { return live[(size_t) index].load (std::memory_order_relaxed); }
+
+private:
+    static constexpr int step = 16, tableSize = 17;
+    using Set = std::array<SvfCoefficients, maxSections>;
+
+    struct Slot
+    {
+        Band wanted, active;
+        bool dirty = false, loaded = false, dynamic = false;
+        int sections = 0;
+        double wet = 0, level = -120, offset = 0;
+        std::array<Set, tableSize> table;
+        Set now;
+        std::array<std::array<SvfState, maxSections>, 2> state;
+        std::array<SvfState, 2> sense;
+        SvfCoefficients senseFilter;
+    };
+
+    void build (Slot& slot) const;
+    void run (Slot& slot, double* left, double* right, int count, const double* sideLeft, const double* sideRight, std::atomic<double>& shown);
+    void follow (Slot& slot, const double* a, const double* b, int count, bool encode) const;
+    static bool sameKind (const Band& a, const Band& b) { return a.shape == b.shape && a.order == b.order && a.place == b.place; }
+
+    double rate = 48000;
+    std::array<Slot, maxBands> slots;
+    std::array<std::atomic<double>, maxBands> live {};
+};
+}

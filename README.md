@@ -1,0 +1,62 @@
+# Openwork Suite
+
+![Openwork EQ](docs/img/openwork-eq.png)
+
+Free, open source mixing and mastering plugins for Linux first, as VST3 and CLAP.
+
+Openwork is an original design built on published research. It is not affiliated with or endorsed by any other plugin maker. [SOURCES.md](docs/SOURCES.md) lists what each part rests on. [ROADMAP.md](docs/ROADMAP.md) lists what comes next.
+
+## Status
+
+| Plugin | State |
+|---|---|
+| Openwork EQ | Early version: 24 bands, eight shapes, slopes to 96 dB/oct, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency or linear phase, auto gain, gain scale, presets, A / B, analyser |
+| Limiter, Compressor, Reverb | Planned next |
+| De-Esser, Gate, Multiband | Planned |
+| Saturator, Delay, Filter | Planned |
+
+Plugin settings may change before version 1.0.
+
+## Using the EQ
+
+| Action | Result |
+|---|---|
+| Click the line and drag | Add a bell and shape it in one move |
+| Double-click the graph | Add a band. The shape depends on where you click |
+| Drag a band | Frequency and gain. A selected group moves together. Hold Shift for fine moves, Alt to keep the frequency |
+| Mouse wheel | Q |
+| Double-click a band | Reset its gain |
+| Right-click a band | Shape, reset or remove |
+| Shift-click, or drag a box | Select several bands |
+| Ctrl+C, Ctrl+V, Ctrl+A | Copy, paste and select all |
+| Ctrl+Z, Ctrl+Shift+Z | Undo and redo |
+| Delete | Remove the selected bands |
+
+Turn **Range** away from zero to make a band move by up to that amount when the signal passes the threshold.
+
+- **Spectral** moves only the frequencies that stick out inside the band.
+- **Sidechain** makes the band follow the sidechain input.
+- **Headphones** let you hear only the part of the sound the band works on.
+- **Linear phase** keeps the phase intact and adds latency: 48, 96 or 192 ms at 48 kHz for Low, Medium and High.
+
+## Build
+
+There are no installers yet, so you build it yourself. It is developed and tested on Linux. Windows and macOS are untested.
+
+You need Git, CMake 3.22 or later, Ninja and a C++20 compiler. On Debian or Ubuntu:
+
+    sudo apt install git cmake ninja-build g++ libasound2-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev \
+        libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev
+
+Then:
+
+    git clone --recursive https://github.com/chmaha/openwork-suite
+    cd openwork-suite
+    cmake -S . -B build/plugin -G Ninja -DOPENWORK_COPY_AFTER_BUILD=ON
+    cmake --build build/plugin
+
+This puts the VST3 in `~/.vst3` and the CLAP in `~/.clap`. Leave out `-DOPENWORK_COPY_AFTER_BUILD=ON` to keep them in the build folder. Run the tests with `ctest --test-dir build/plugin`.
+
+## Licence
+
+GPL 3. See [LICENSE](LICENSE).
