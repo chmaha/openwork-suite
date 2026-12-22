@@ -74,7 +74,7 @@ EqEditor::EqEditor (EqProcessor& p) : AudioProcessorEditor (p), graph (p), proce
     autoGain.setColour (juce::TextButton::buttonOnColourId, Skin::glass (3));
     bypass.setColour (juce::TextButton::buttonOnColourId, Skin::glass (2));
     autoGain.setTooltip ("Balances the output level against the drawn curve");
-    spectral.setTooltip ("Moves only the frequencies that pass the threshold, not the whole band");
+    spectral.setTooltip ("Moves only the frequencies that pass the threshold, not the whole band. Adds latency");
     sloped.setTooltip ("Lowers the spectral threshold by 3 dB per octave, so highs react as readily as lows");
     knobs[7].slider.setTooltip ("How narrow the spectral cuts are");
     external.setTooltip ("Follows the sidechain input instead of the main signal");

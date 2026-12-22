@@ -102,8 +102,20 @@ int main()
         const auto a = l;
         s.process (l.data(), r.data(), n, nullptr, nullptr, true);
         double d = 0;
-        for (int i = 0; i < n; ++i) d = std::max (d, std::abs (l[(size_t) i] - a[(size_t) i]));
-        check ("spectral: quiet audio passes unchanged, no delay", d, 1e-15);
+        const int late = s.latency();
+        for (int i = 0; i < n; ++i) d = std::max (d, std::abs (l[(size_t) i] - (i < late ? 0 : a[(size_t) (i - late)])));
+        check ("spectral: quiet audio is only delayed, by the stated time", d, 1e-14);
+
+        s.reset();
+        const int start = n / 2;
+        for (int i = 0; i < n; ++i) l[(size_t) i] = r[(size_t) i] = i < start ? 0 : 0.1 * std::sin (2 * pi * 3000 * i / rate);
+        s.process (l.data(), r.data(), n, nullptr, nullptr, true);
+        double jump = 0, early = 0;
+        for (int i = 0; i < start + late - 960; ++i) early = std::max (early, std::abs (l[(size_t) i]));
+        for (int i = start + late; i < start + late + 4800; ++i) jump = std::max (jump, std::abs (l[(size_t) i]));
+        std::printf ("     spectral: first 100 ms of a sudden tone peak at %+.1f dB, before it %.0f dB\n", 20 * std::log10 (jump / 0.1), 20 * std::log10 (early / 0.1 + 1e-9));
+        check ("spectral: a sudden tone is caught from the start, dB", 20 * std::log10 (jump / 0.1), -3);
+        check ("spectral: sound more than 20 ms ahead of it, dB", 20 * std::log10 (early / 0.1 + 1e-9), -30);
 
         Linear f;
         f.prepare (rate);
@@ -149,7 +161,7 @@ int main()
         Spectral s;
         s.prepare (rate);
         s.setBands (bands);
-        check ("spectral, percent of one core", time ([&] { for (int i = 0; i < n; i += 256) s.process (&l[(size_t) i], &r[(size_t) i], 256, nullptr, nullptr, true); }), 25);
+        check ("spectral, percent of one core", time ([&] { for (int i = 0; i < n; i += 256) s.process (&l[(size_t) i], &r[(size_t) i], 256, nullptr, nullptr, true); }), 12);
         for (int resolution = 0; resolution < 3; ++resolution)
         {
             Linear f;

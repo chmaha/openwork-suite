@@ -170,6 +170,15 @@ int main (int argc, char** argv)
         parameter ("mode", 0);
         q.refreshLatency();
         check ("zero latency mode has none", q.getLatencySamples() == 0 && arrives() == 0);
+        set (q, 0, P::on, 1);
+        set (q, 0, P::spectral, 1);
+        q.refreshLatency();
+        check ("spectral bands delay by the reported latency, also in bypass", q.getLatencySamples() > 0 && arrives() == q.getLatencySamples());
+        parameter ("bypass", 0);
+        check ("spectral band at rest passes the pulse at the reported time", arrives() == q.getLatencySamples());
+        set (q, 0, P::spectral, 0);
+        q.refreshLatency();
+        check ("the delay goes when no band is spectral", q.getLatencySamples() == 0 && arrives() == 0);
     }
 
     {

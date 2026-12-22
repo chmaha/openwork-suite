@@ -84,19 +84,36 @@ EqProcessor::EqProcessor()
             handles[(size_t) b][(size_t) f] = tree.getParameter (id (b, (Field) f));
             values[(size_t) b][(size_t) f] = tree.getRawParameterValue (id (b, (Field) f));
         }
-    for (auto* id : { "mode", "resolution" }) tree.addParameterListener (id, this);
+    listenTo (true);
 }
 
 EqProcessor::~EqProcessor()
 {
     cancelPendingUpdate();
-    for (auto* id : { "mode", "resolution" }) tree.removeParameterListener (id, this);
+    listenTo (false);
+}
+
+void EqProcessor::listenTo (bool start)
+{
+    juce::StringArray ids { "mode", "resolution" };
+    for (int b = 0; b < maxBands; ++b)
+        for (auto f : { on, active, spectral, shape }) ids.add (id (b, f));
+    for (const auto& name : ids)
+        if (start) tree.addParameterListener (name, this);
+        else tree.removeParameterListener (name, this);
+}
+
+int EqProcessor::wantedMode() const
+{
+    if (linearPhase()) return 1 + (int) *tree.getRawParameterValue ("resolution");
+    for (int i = 0; i < maxBands; ++i)
+        if (value (i, spectral) > 0.5f && Spectral::wants (band (i))) return spectralMode;
+    return 0;
 }
 
 void EqProcessor::handleAsyncUpdate()
 {
-    const int m = wantedMode();
-    setLatencySamples (m > 0 ? linear.latency (m - 1) : 0);
+    setLatencySamples (latencyOf (wantedMode()));
 }
 
 double EqProcessor::spectralGain (double hz) const
@@ -160,7 +177,7 @@ void EqProcessor::prepareToPlay (double rate, int block)
     spectra.prepare (rate);
     linear.prepare (rate);
     mode = wantedMode();
-    if (mode > 0) linear.choose (mode - 1);
+    if (mode > 0 && mode != spectralMode) linear.choose (mode - 1);
     modeFade = 1;
     spectralRan = false;
     for (auto* set : { &wetSignal, &drySignal, &sideSignal })
@@ -174,7 +191,7 @@ void EqProcessor::prepareToPlay (double rate, int block)
     wet.reset (rate, 0.01);
     level.setCurrentAndTargetValue (juce::Decibels::decibelsToGain ((double) *tree.getRawParameterValue ("output")) * (*tree.getRawParameterValue ("auto") > 0.5f ? compensation : 1));
     wet.setCurrentAndTargetValue (*tree.getRawParameterValue ("bypass") > 0.5f ? 0 : 1);
-    setLatencySamples (mode > 0 ? linear.latency (mode - 1) : 0);
+    setLatencySamples (latencyOf (mode));
 }
 
 template <typename Sample>
@@ -233,9 +250,9 @@ void EqProcessor::render (juce::AudioBuffer<Sample>& all)
             mode = wanted;
             engine.reset();
             spectra.reset();
-            if (mode > 0) linear.choose (mode - 1);
+            if (mode > 0 && mode != spectralMode) linear.choose (mode - 1);
         }
-        const int late = mode > 0 ? linear.latency (mode - 1) : 0, room = (int) history[0].size();
+        const int late = latencyOf (mode), room = (int) history[0].size();
         for (int i = 0; i < n; ++i)
         {
             for (size_t c = 0; c < 2; ++c)
@@ -249,12 +266,13 @@ void EqProcessor::render (juce::AudioBuffer<Sample>& all)
 
         const auto *sl = sideSignal[0].data(), *sr = sideSignal[1].data();
         const bool useSpectra = spectra.active();
-        if (useSpectra && ! spectralRan) spectra.reset();
+        if (useSpectra && ! spectralRan && mode != spectralMode) spectra.reset();
         spectralRan = useSpectra;
-        if (mode == 0)
+        if (mode == 0) engine.process (l, r, n, sl, sr);
+        else if (mode == spectralMode)
         {
             engine.process (l, r, n, sl, sr);
-            if (useSpectra) spectra.process (l, r, n, sl, sr, true);
+            spectra.process (l, r, n, sl, sr, true);
         }
         else
         {

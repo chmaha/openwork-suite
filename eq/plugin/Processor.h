@@ -77,7 +77,10 @@ private:
 
     void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
     void handleAsyncUpdate() override;
-    int wantedMode() const { return linearPhase() ? 1 + (int) *tree.getRawParameterValue ("resolution") : 0; }
+    void listenTo (bool);
+    static constexpr int spectralMode = 4;
+    int wantedMode() const;
+    int latencyOf (int m) const { return m == 0 ? 0 : m == spectralMode ? spectra.latency() : linear.latency (m - 1); }
 
     openwork::eq::Engine engine;
     openwork::eq::Spectral spectra;
