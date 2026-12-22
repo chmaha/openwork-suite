@@ -34,8 +34,8 @@ Still to settle:
 - Two finer linear phase settings for the deepest bass
 - Free choice of the frequencies a dynamic band listens to
 - Spectral mode: lighter on the processor, now about 15 % of one core, and finer detail in the bass
-- A brickwall cut, an all pass, and slopes between the fixed steps
-- 6, 18 and 30 dB/oct for band passes, and 18 and 30 for bells and notches
+- Controls for the brickwall cut, the all pass and slopes between the fixed steps. The filters themselves are done and tested
+- 6 dB/oct for band passes
 - Spectrum of another track behind your own, to spot clashes
 - Matching the tone of a reference track
 - Gentle saturation, unless Openwork Saturator covers it

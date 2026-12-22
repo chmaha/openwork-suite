@@ -131,7 +131,7 @@ Band EqProcessor::band (int i) const
     b.shape = (Shape) (int) value (i, shape);
     b.place = (Place) (int) value (i, place);
     b.order = hasSlope (b.shape) ? orders[(int) value (i, slope)] : 2;
-    if (isBand (b.shape)) b.order = b.order + b.order % 2;
+    if (isBand (b.shape)) b.order = std::max (b.order, 2.0);
     b.frequency = value (i, frequency);
     b.gain = value (i, gain) * gainScale();
     b.q = value (i, q);

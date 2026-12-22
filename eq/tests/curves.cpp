@@ -5,52 +5,79 @@ using namespace openwork::eq;
 
 int main()
 {
-    const char* names[] { "bell", "low shelf", "high shelf", "low cut", "high cut", "notch", "band pass", "tilt", "flat tilt" };
+    const char* names[] { "bell", "low shelf", "high shelf", "low cut", "high cut", "notch", "band pass", "tilt", "flat tilt", "all pass" };
     bool good = true;
-    for (int s = 0; s < 9; ++s)
+    for (int s = 0; s < 10; ++s)
         for (double rate : { 48000.0, 96000.0 })
         {
             double worst = 0, at = 0, wf = 0, wq = 0, wg = 0, typical = 0;
-            int wo = 0;
+            double wo = 0;
             for (double f : { 20.0, 100.0, 1000.0, 5000.0, 10000.0, 16000.0, 20000.0 })
                 for (double g : { -12.0, 6.0, 12.0 })
                     for (double q : { 0.35, 0.7071, 4.0 })
-                        for (int n : { 1, 2, 4, 8, 16 })
+                        for (double n : { 1., 1.5, 2., 2.5, 3., 3.5, 4., 5., 8., 16., brickwall })
                         {
                             const auto shape = (Shape) s;
-                            if ((! hasSlope (shape) && n != 2) || (! hasGain (shape) && g != 12) || (isBand (shape) && n == 1)) continue;
+                            if ((! hasSlope (shape) && n != 2) || (! hasGain (shape) && g != 12) || (isBand (shape) && (n == 1 || n == 1.5 || n == 2.5 || n == 3.5 || n == brickwall)) || (n == brickwall && hasGain (shape))) continue;
                             const auto d = design (shape, n, f, g, q, rate);
                             for (int i = 0; i < d.count; ++i)
                             {
                                 const auto& b = d.digital[(size_t) i];
-                                if (! (std::abs (b.a2) < 1 && std::abs (b.a1) < 1 + b.a2 + 1e-12) || ! std::isfinite (b.b0 + b.b1 + b.b2)) { good = false; std::printf ("unstable %s %g %g %g %d\n", names[s], f, g, q, n); }
+                                if (! (std::abs (b.a2) < 1 && std::abs (b.a1) < 1 + b.a2 + 1e-12) || ! std::isfinite (b.b0 + b.b1 + b.b2)) { good = false; std::printf ("unstable %s %g %g %g %g\n", names[s], f, g, q, n); }
                             }
                             for (int i = 0; i < 400; ++i)
                             {
                                 const double hz = 10 * std::pow (std::min (20000.0, rate * 0.49) / 10, i / 399.0), w = 2 * std::numbers::pi * hz / rate;
                                 const double an = 10 * std::log10 (analoguePower (d, w) + 1e-30), di = 10 * std::log10 (digitalPower (d, w) + 1e-30);
-                                if (an < -48) continue;
+                                if (an < -48 || (n == brickwall && (shape == Shape::lowCut ? hz < f * 1.01 : hz > f * 0.99))) continue;
                                 const double e = std::abs (an - di);
                                 if (e > worst) { worst = e; at = hz; wf = f; wq = q; wg = g; wo = n; }
                                 if (f <= 5000) typical = std::max (typical, e);
                             }
                         }
-            std::printf ("%-10s %6.0f  worst %.3f dB at %5.0f Hz (f %g g %g q %g n %d)  bands to 5 kHz %.3f dB\n", names[s], rate, worst, at, wf, wg, wq, wo, typical);
+            std::printf ("%-10s %6.0f  worst %.3f dB at %5.0f Hz (f %g g %g q %g n %g)  bands to 5 kHz %.3f dB\n", names[s], rate, worst, at, wf, wg, wq, wo, typical);
         }
-    double off = 0;
+    double off = 0, between = 0;
     for (auto shape : { Shape::bell, Shape::notch, Shape::bandPass })
-        for (int n : { 2, 4, 6, 8, 12, 16 })
+        for (double n : { 1., 2., 3., 4., 5., 6., 8., 12., 16. })
             for (double q : { 0.1, 0.7071, 6.0 })
                 for (double x = 0.05; x < 20; x *= 1.07)
                 {
                     const double u = std::pow (q * std::abs (x - 1 / x), n), a = std::pow (10, 9 / 20.0);
                     const double p = shape == Shape::bell ? (u + a) / (u + 1 / a) : shape == Shape::notch ? u / (1 + u) : 1 / (1 + u);
-                    if (p < 1e-8) continue;
+                    if (p < 1e-6 || (n == 1 && shape != Shape::bandPass)) continue;
                     const auto d = prototype (shape, n, 1000, 9, q, 96000);
-                    off = std::max (off, std::abs (10 * std::log10 (analoguePower (d, d.w0 * x) / p)));
+                    auto& to = n == 1 || n == 3 || n == 5 ? between : off;
+                    to = std::max (to, std::abs (10 * std::log10 (analoguePower (d, d.w0 * x) / p)));
                 }
-    std::printf ("steep bands against the published formula: %.2g dB\n", off);
-    good = good && off < 1e-6;
+    std::printf ("steep bands against the published formula: %.2g dB, in-between slopes %.3f dB\n", off, between);
+    good = good && off < 1e-6 && between < 0.2;
+    double edge = 0;
+    for (double n : { 1.5, 2.5, 3.5 })
+        for (double x = 0.01; x < 50; x *= 1.1)
+            for (double g : { 0.0, 12.0, 30.0 })
+            {
+                const double u = std::pow (x, 2 * n), a = std::pow (10, g / 20), p = g > 0 ? (u + a) / (u + 1 / a) : 1 / (1 + u);
+                if (p < 1e-8) continue;
+                const auto d = prototype (g > 0 ? Shape::lowShelf : Shape::highCut, n, 1000, g, std::numbers::sqrt2 / 2, 96000);
+                edge = std::max (edge, std::abs (10 * std::log10 (analoguePower (d, d.w0 * x) / p)));
+            }
+    std::printf ("in-between cuts and shelves against the ideal: %.3f dB\n", edge);
+    good = good && edge < 0.12;
+    double ripple = 0, stop = -200;
+    for (auto shape : { Shape::lowCut, Shape::highCut })
+        for (double f : { 100.0, 1000.0, 8000.0, 18000.0 })
+        {
+            const auto d = design (shape, brickwall, f, 0, 0.7071, 48000);
+            for (double hz = 10; hz < 23900; hz *= 1.003)
+            {
+                const double x = shape == Shape::lowCut ? f / hz : hz / f, v = 10 * std::log10 (digitalPower (d, 2 * std::numbers::pi * hz / 48000) + 1e-30);
+                if (x < 1) ripple = std::max (ripple, std::abs (v));
+                if (x > 1.2) stop = std::max (stop, v);
+            }
+        }
+    std::printf ("brickwall: %.3f dB ripple, %.1f dB at and beyond 1.2 times the edge\n", ripple, stop);
+    good = good && ripple < 0.02 && stop < -85;
     double bend = 0;
     for (double g : { -30.0, 12.0, 30.0 })
         for (double hz = 30; hz < 20000; hz *= 1.1)

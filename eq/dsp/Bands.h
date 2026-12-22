@@ -5,7 +5,8 @@ namespace openwork::eq
 {
 inline constexpr int maxBands = 24, maxSections = 8;
 
-enum class Shape { bell, lowShelf, highShelf, lowCut, highCut, notch, bandPass, tilt, flatTilt };
+enum class Shape { bell, lowShelf, highShelf, lowCut, highCut, notch, bandPass, tilt, flatTilt, allPass };
+inline constexpr double brickwall = 100;
 enum class Place { stereo, left, right, mid, side };
 
 struct Band
@@ -13,7 +14,7 @@ struct Band
     bool on = false;
     Shape shape = Shape::bell;
     Place place = Place::stereo;
-    int order = 2;
+    double order = 2;
     double frequency = 1000, gain = 0, q = std::numbers::sqrt2 / 2;
     double range = 0, threshold = -24, attack = 50, release = 50, density = 50;
     bool automatic = false, external = false, spectral = false, sloped = false;
@@ -49,8 +50,8 @@ inline double softKnee (double over, double range)
     return std::min (lift, r);
 }
 
-Design prototype (Shape shape, int order, double frequency, double gain, double q, double rate);
-Design design (Shape shape, int order, double frequency, double gain, double q, double rate);
+Design prototype (Shape shape, double order, double frequency, double gain, double q, double rate);
+Design design (Shape shape, double order, double frequency, double gain, double q, double rate);
 double digitalPower (const Design& d, double w);
 double analoguePower (const Design& d, double w);
 double autoGain (const std::array<Band, maxBands>& bands, double rate);

@@ -276,9 +276,9 @@ void EqEditor::follow()
     knobs[7].slider.setEnabled (sloped.isEnabled());
     external.setEnabled (hasGain (kind));
     slope.setEnabled (hasSlope (kind));
-    for (int id : { 1, 3, 5 }) slope.setItemEnabled (id, ! isBand (kind));
+    slope.setItemEnabled (1, ! isBand (kind));
     if (any && isBand (kind))
-        if (const int id = slope.getSelectedId(); id == 1 || id == 3 || id == 5) slope.setText (slope.getItemText (id), juce::dontSendNotification);
+        if (const int id = slope.getSelectedId(); id == 1) slope.setText (slope.getItemText (id), juce::dontSendNotification);
     hint.setVisible (! any);
     repaint (dock);
 }
