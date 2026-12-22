@@ -100,6 +100,7 @@ EqEditor::EqEditor (EqProcessor& p) : AudioProcessorEditor (p), graph (p), proce
     for (auto* c : std::initializer_list<juce::Component*> { &hint, &meter, &graph }) addAndMakeVisible (*c);
     analyser.toFront (false);
     span.toFront (false);
+    title.attach (*this);
     graph.changed = [this] { follow(); };
     shape.onChange = [this] { if (graph.chosen() >= 0) follow(); };
     follow();
@@ -292,18 +293,6 @@ void EqEditor::paint (juce::Graphics& g)
     g.fillRect (0, 53, getWidth(), 1);
     g.fillRect (dock.withHeight (1));
 
-    juce::Point<float> at { 28, 27 };
-    for (int i = 0; i < 4; ++i)
-    {
-        g.setColour (Skin::glass (i == 0 ? 0 : i == 1 ? 2 : i == 2 ? 4 : 1));
-        g.fillPath (Skin::lozenge (at.getPointOnCircumference (6.6f, (float) i * juce::MathConstants<float>::halfPi), 5.6f));
-    }
-    g.setColour (Skin::ivory);
-    g.setFont (Skin::font (20, Skin::light));
-    g.drawText ("Openwork", 47, 0, 110, 54, juce::Justification::centredLeft);
-    g.setFont (Skin::font (20, Skin::bold));
-    g.drawText ("EQ", 47 + (int) std::ceil (juce::GlyphArrangement::getStringWidth (Skin::font (20, Skin::light), "Openwork")) + 6, 0, 40, 54, juce::Justification::centredLeft);
-
     g.setColour (Skin::rim);
     for (int x : dividers)
         if (x > 0 && (graph.chosen() >= 0 || x == dividers[1])) g.fillRect (x, dock.getY() + 22, 1, dock.getHeight() - 44);
@@ -325,6 +314,7 @@ void EqEditor::resized()
 {
     auto area = getLocalBounds();
     auto top = area.removeFromTop (54).reduced (14, 11);
+    title.setBounds (top.withWidth (title.idealWidth()));
     const auto right = [&] (juce::Component& c, int wide, int gap) { c.setBounds (top.removeFromRight (wide)); top.removeFromRight (gap); };
     right (bypass, 34, 12);
     right (resolution, 96, 6);

@@ -172,6 +172,25 @@ int main (int argc, char** argv)
         check ("zero latency mode has none", q.getLatencySamples() == 0 && arrives() == 0);
     }
 
+    {
+        auto& about = editor.title.about;
+        const bool shut = ! about.isVisible();
+        editor.title.onClick();
+        const bool shown = about.isVisible() && about.getBounds() == editor.getLocalBounds();
+        if (argc > 3)
+        {
+            juce::FileOutputStream out (juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]));
+            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds()), out);
+        }
+        about.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+        check ("the title opens the About window and Escape closes it", shut && shown && ! about.isVisible());
+        editor.setSize (980, 560);
+        bool clear = true;
+        for (auto* c : editor.getChildren()) clear = clear && (c == &editor.title || ! c->isVisible() || ! c->getBounds().intersects (editor.title.getBounds()));
+        check ("the title has room in the smallest window", clear);
+        editor.setSize (1180, 740);
+    }
+
     if (argc > 1)
     {
         graph.choose (3);

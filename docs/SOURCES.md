@@ -23,9 +23,9 @@ What each part of our code rests on. A part is added here in the same change tha
 | Spectral dynamics | `eq/dsp/Spectral.cpp` | Our own work, with a lopsided analysis window for low delay after Dirk Mauler and Rainer Martin, A Low Delay, Variable Resolution, Perfect Reconstruction Spectral Analysis-Synthesis System for Speech Enhancement, EUSIPCO 2007 | GPL 3 | Each frequency moves by how far it passes the threshold. Widths, times and the automatic threshold were set by measuring a leading plugin |
 | FFT | `shared/dsp/Fft.h` | Cooley and Tukey, An Algorithm for the Machine Calculation of Complex Fourier Series, 1965 | Published method | |
 | Auto gain | `eq/dsp/Bands.cpp` | Our own work | GPL 3 | Averages the curve's amplitude evenly over octaves from 42 Hz to 14 kHz. The rule was set by measuring a leading plugin |
-| Interface | `eq/plugin` | Our own work | GPL 3 | |
+| Interface | `shared/interface`, `eq/plugin` | Our own work | GPL 3 | |
 | Factory presets | `eq/plugin/Presets.cpp` | Our own work, from common EQ practice | GPL 3 | Starting points, still to be tuned by ear |
-| Knobs | `eq/plugin/Skin.cpp` | Adapted from Septima by chmaha, `src/gui/Knob.cpp` | GPL 3 | Restyled, with a glow and a colour for each band |
+| Knobs | `shared/interface/Skin.cpp` | Adapted from Septima by chmaha, `src/gui/Knob.cpp` | GPL 3 | Restyled, with a glow and a colour for each band |
 | Visual direction | `eq/plugin` | Inspired by [ReEQ2](https://github.com/Justin-Johnson/ReJJ) by Justin Johnson | MIT | Dark ground with one colour per band. No code, colours or artwork copied |
 | Plugin framework | `CMakeLists.txt` | [JUCE 8](https://github.com/juce-framework/JUCE) | AGPL 3 or commercial | Git submodule in `libs`, unmodified |
 | CLAP support | `CMakeLists.txt` | [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions) | MIT | Git submodule in `libs`, unmodified |

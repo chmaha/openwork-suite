@@ -1,6 +1,7 @@
 #pragma once
 #include "Graph.h"
 #include "Presets.h"
+#include "Title.h"
 
 class Meter : public juce::Component
 {
@@ -21,6 +22,7 @@ public:
     void resized() override;
     void tick() { timerCallback(); }
     Graph graph;
+    Title title { { "EQ", JucePlugin_VersionString, "A dynamic and spectral equaliser" } };
 
 private:
     using Tree = juce::AudioProcessorValueTreeState;

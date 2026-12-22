@@ -37,8 +37,8 @@ juce_add_plugin(OpenworkEQ
   FORMATS VST3
   VST3_CATEGORIES Fx EQ
   COPY_PLUGIN_AFTER_BUILD ${OPENWORK_COPY_AFTER_BUILD})
-target_sources(OpenworkEQ PRIVATE eq/plugin/Processor.cpp eq/plugin/Presets.cpp eq/plugin/Skin.cpp eq/plugin/Graph.cpp eq/plugin/Editor.cpp)
-target_include_directories(OpenworkEQ PUBLIC eq/plugin)
+target_sources(OpenworkEQ PRIVATE eq/plugin/Processor.cpp eq/plugin/Presets.cpp shared/interface/Skin.cpp shared/interface/Title.cpp eq/plugin/Graph.cpp eq/plugin/Editor.cpp)
+target_include_directories(OpenworkEQ PUBLIC shared/interface eq/plugin)
 target_compile_definitions(OpenworkEQ PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(OpenworkEQ PRIVATE OpenworkFonts juce::juce_audio_processors juce::juce_dsp PUBLIC openwork_eq_dsp juce::juce_recommended_config_flags)
 clap_juce_extensions_plugin(TARGET OpenworkEQ CLAP_ID com.github.chmaha.openwork.eq CLAP_FEATURES audio-effect equalizer stereo)
