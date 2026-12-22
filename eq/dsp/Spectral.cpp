@@ -32,6 +32,8 @@ void Spectral::prepare (double sampleRate)
     heard.assign (n, 0);
     wide.assign (n, 0);
     run.assign (n + 1, 0);
+    runs.assign (n + 1, 0);
+    for (auto& v : goals) v.assign (n * memory, 0);
     queue.assign (n, 0);
     display = std::vector<std::atomic<double>> (n);
     bands = {};
@@ -45,6 +47,8 @@ void Spectral::reset()
     for (auto* set : { &held, &offset })
         for (auto& v : *set) std::fill (v.begin(), v.end(), 0);
     usual.fill (-120);
+    for (auto& v : goals) std::fill (v.begin(), v.end(), 0.0f);
+    turn = 0;
     for (auto& v : curves) std::fill (v.begin(), v.end(), 0);
     for (auto& v : display) v = 0;
     for (auto* set : { &late, &sum })
@@ -76,6 +80,7 @@ void Spectral::setBands (const std::array<Band, maxBands>& all)
         {
             std::fill (held[i].begin(), held[i].end(), 0);
             std::fill (offset[i].begin(), offset[i].end(), 0);
+            std::fill (goals[i].begin(), goals[i].end(), 0.0f);
             usual[i] = -120;
         }
         bands[i] = b;
@@ -100,24 +105,31 @@ void Spectral::analyse (const std::vector<double>& a, const std::vector<double>&
     }
 }
 
-void Spectral::spread (double octaves)
+void Spectral::spread (double octaves, double least)
 {
     const int n = bins();
-    const double up = std::exp2 (octaves), down = std::exp2 (-octaves);
+    const double up = std::exp2 (octaves), down = std::exp2 (-octaves), power = tuning.gather * std::numbers::ln10 / 10;
     int first = 0, last = 0, next = 0;
-    const double power = tuning.gather * std::numbers::ln10 / 10, single = 10 / tuning.gather * std::log10 (1 + 2 * std::pow (0.25, tuning.gather));
-    for (int k = 0; k < n; ++k) run[(size_t) k + 1] = run[(size_t) k] + std::exp (power * heard[(size_t) k]);
     for (int k = 0; k < n; ++k)
     {
-        const int low = std::min (k - tuning.bins, (int) std::ceil (k * down)), high = std::min (n - 1, std::max (k + tuning.bins, (int) (k * up)));
+        const double p = std::exp (power * heard[(size_t) k]);
+        run[(size_t) k + 1] = run[(size_t) k] + p;
+        runs[(size_t) k + 1] = runs[(size_t) k] + p * std::exp (heard[(size_t) k] * std::numbers::ln10 / 10);
+    }
+    for (int k = 0; k < n; ++k)
+    {
+        const int low = std::max (0, (int) std::lround (std::min (k - least, k * down))), high = std::min (n - 1, (int) std::lround (std::max (k + least, k * up)));
         for (; next <= high; ++next)
         {
             while (last > first && heard[(size_t) queue[(size_t) last - 1]] <= heard[(size_t) next]) --last;
             queue[(size_t) last++] = next;
         }
         while (queue[(size_t) first] < low) ++first;
-        const double sum = run[(size_t) high + 1] - run[(size_t) std::max (0, low)];
-        wide[(size_t) k] = std::max (heard[(size_t) queue[(size_t) first]], std::log (sum + 1e-300) / power - single);
+        const double most = heard[(size_t) queue[(size_t) first]];
+        const int from = std::min (low, std::max (0, k - (int) std::lround (tuning.room))), to = std::max (high, std::min (n - 1, k + (int) std::lround (tuning.room)));
+        const double a = run[(size_t) to + 1] - run[(size_t) from], b = runs[(size_t) to + 1] - runs[(size_t) from];
+        const double loose = a > 0 && b > 0 ? std::clamp (most - 10 * std::log10 (b / a) - tuning.lift, 0.0, 9.0) : 0;
+        wide[(size_t) k] = most + loose * tuning.boost;
     }
 }
 
@@ -127,14 +139,16 @@ void Spectral::update()
     if (outside) analyse (ring[2], ring[3], other);
     for (auto& c : curves) std::fill (c.begin(), c.end(), 0);
     const int n = bins();
+    turn = (turn + 1) % memory;
     for (size_t i = 0; i < bands.size(); ++i)
     {
         const auto& b = bands[i];
         if (! b.on || ! b.spectral || ! hasGain (b.shape) || std::abs (b.range) <= 0.01) continue;
         const auto& level = b.external ? other : main;
-        const auto pace = timesOf (b);
+        const double octave = std::log2 (std::max (b.frequency, 10.0) / 1000), slowness = std::exp2 (-octave * (octave < 0 ? 0.386 : 0.286));
+        const double a = std::clamp (b.attack / 100, 0.0, 1.0), r = std::clamp (b.release / 100, 0.0, 1.0), full = tuning.fall * std::exp (tuning.span * std::pow (r, tuning.curve));
         const auto glide = [this] (double milliseconds) { return 1 - std::exp (-1000 * hop / (milliseconds * rate)); };
-        const double attack = glide (tuning.attack * pace.attack), hold = glide (tuning.hold * pace.hold), release = glide (tuning.release * pace.release), range = std::abs (b.range);
+        const double attack = glide (tuning.quick + tuning.slow * std::pow (a, tuning.bend) * slowness), hold = glide (tuning.hold * full), release = glide (full), range = std::abs (b.range);
         double sum1 = 1e-14, sum2 = 0;
         for (size_t k = 0; k < (size_t) n; ++k)
         {
@@ -152,16 +166,24 @@ void Spectral::update()
                 sum2 += p * p;
             }
         }
-        spread (tuning.width * std::exp2 (1 - b.density / 100));
+        const double dense = b.density / 100;
+        spread (tuning.wide * std::pow (tuning.narrow / tuning.wide, dense), tuning.least + (tuning.fewest - tuning.least) * dense);
         const double most = std::max (-120.0, 10 * ((1 - tuning.whole) * std::log10 (sum2 / sum1 + 1e-14) + tuning.whole * std::log10 (sum1)) + 1.14 - 3.6 * tuning.whole);
         usual[i] = most > usual[i] ? most : usual[i] + (most - usual[i]) * glide (1000);
-        const double threshold = b.automatic ? std::max (usual[i], -60.0) - range : b.threshold;
+        const double threshold = b.automatic ? std::max (usual[i], -60.0) - range + tuning.shift : b.threshold;
         for (size_t k = 0; k < (size_t) n; ++k)
         {
             if (weight[i][k] < 0.01) continue;
-            const auto part = [&] (size_t j) { return std::clamp ((wide[j] - threshold) / range, 0.0, 1.0); };
+            const double edge = tuning.skirt * 10 * std::log10 (weight[i][k]);
+            const auto part = [&] (size_t j) { return std::clamp ((wide[j] + edge - threshold) / range, 0.0, 1.0); };
             const size_t below = k > 0 ? k - 1 : k, above = std::min (k + 1, (size_t) n - 1);
-            const double goal = (part (below) + 2 * part (k) + part (above)) / 4;
+            const double reach = (part (below) + 2 * part (k) + part (above)) / 4;
+            auto* past = goals[i].data() + k * memory;
+            past[turn] = (float) reach;
+            const double late = tuning.late * std::min (1.0, 2 * a);
+            const int back = std::clamp ((int) late, 0, memory - 2);
+            const double f = late - back;
+            const double old = past[(turn + memory - back) % memory] * (1 - f) + past[(turn + memory - back - 1) % memory] * f, goal = reach < old - tuning.gap ? reach : old;
             auto &h = held[i][k], &o = offset[i][k];
             h += (goal - h) * (goal > h ? attack : hold);
             o = h > o ? h : o + (h - o) * release;

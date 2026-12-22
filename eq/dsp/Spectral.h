@@ -8,7 +8,14 @@ namespace openwork::eq
 class Spectral
 {
 public:
-    struct Tuning { double attack = 8, hold = 0.25, release = 0.5, width = 0.11, recent = 0.125; int bins = 2, ahead = 1; double whole = 0.5, gather = 2.5; };
+    struct Tuning
+    {
+        double quick = 0.31, slow = 157, bend = 6;
+        double hold = 0.022, fall = 22.4, span = 3, curve = 0.659;
+        double wide = 0.225, narrow = 0.105, least = 1.6, fewest = 1;
+        double gather = 0.8, lift = 0.427, recent = 0.233, late = 6, shift = 0.31, whole = 0.506, gap = 0.39;
+        double boost = 0.425, skirt = 1.14, room = 5;
+    };
     Tuning tuning;
 
     static bool wants (const Band& b) { return b.on && b.spectral && hasGain (b.shape); }
@@ -17,7 +24,7 @@ public:
     void setBands (const std::array<Band, maxBands>& bands);
     bool active() const { return any || tail > 0; }
     void process (double* left, double* right, int count, const double* sideLeft, const double* sideRight, bool filter);
-    int latency() const { return size + tuning.ahead * hop; }
+    int latency() const { return size + hop; }
     int bins() const { return size / 2 + 1; }
     const std::vector<double>& gain (int curve) const { return curves[(size_t) curve]; }
     double shown (int bin) const { return display[(size_t) bin].load (std::memory_order_relaxed); }
@@ -25,7 +32,7 @@ public:
 private:
     void analyse (const std::vector<double>& a, const std::vector<double>& b, std::array<std::vector<double>, 4>& levels);
     void update();
-    void spread (double octaves);
+    void spread (double octaves, double least);
     void rebuild();
 
     double rate = 48000, scale = 1;
@@ -39,7 +46,10 @@ private:
     std::array<std::vector<double>, 4> main, other, curves;
     std::array<std::vector<double>, maxBands> weight, held, offset;
     std::array<double, maxBands> usual {};
-    std::vector<double> heard, wide, run;
+    static constexpr int memory = 13;
+    std::array<std::vector<float>, maxBands> goals;
+    int turn = 0;
+    std::vector<double> heard, wide, run, runs;
     std::vector<int> queue;
     std::vector<Complex> work;
     std::vector<std::atomic<double>> display;
