@@ -63,7 +63,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, "Output", NormalisableRange<float> (-30, 30), 0.0f, AudioParameterFloatAttributes()
         .withStringFromValueFunction ([] (float v, int) { return show (v, 1, "dB"); }).withValueFromStringFunction (read)));
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Phase", StringArray { "Zero latency", "Natural phase", "Linear phase" }, 0));
-    all.add (std::make_unique<AudioParameterChoice> (ParameterID { "resolution", 1 }, "Linear Phase Resolution", StringArray { "Low", "Medium", "High" }, 1));
+    all.add (std::make_unique<AudioParameterChoice> (ParameterID { "resolution", 1 }, "Linear Phase Resolution", StringArray { "Low", "Medium", "High", "Very high", "Highest" }, 1));
     all.add (std::make_unique<AudioParameterBool> (ParameterID { "auto", 1 }, "Auto Gain", false));
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "scale", 1 }, "Gain Scale", NormalisableRange<float> (0, 200), 100.0f, AudioParameterFloatAttributes()
         .withStringFromValueFunction ([] (float v, int) { return String (juce::roundToInt (v)) + " %"; }).withValueFromStringFunction (read)));
@@ -194,7 +194,7 @@ void EqProcessor::prepareToPlay (double rate, int block)
     spectralRan = false;
     for (auto* set : { &wetSignal, &drySignal, &sideSignal })
         for (auto& v : *set) v.assign ((size_t) std::max (1, block), 0);
-    for (auto& v : history) v.assign ((size_t) linear.latency (2) + 1, 0);
+    for (auto& v : history) v.assign ((size_t) linear.latency (openwork::eq::Linear::resolutions - 1) + 1, 0);
     historyHead = 0;
     for (auto& s : listenState) s = {};
     for (int i = 0; i < maxBands; ++i) bands[(size_t) i] = band (i);

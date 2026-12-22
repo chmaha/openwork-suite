@@ -1,4 +1,5 @@
 #pragma once
+#include <bit>
 #include <cmath>
 #include <complex>
 #include <numbers>
@@ -25,35 +26,48 @@ public:
 
     int size() const { return n; }
 
-    void forward (Complex* data) const
+    int parts() const { return std::bit_width ((unsigned) n); }
+
+    void part (Complex* data, int index) const
     {
-        for (int i = 0; i < n; ++i)
-            if (i < swap[(size_t) i]) std::swap (data[i], data[swap[(size_t) i]]);
-        auto* d = reinterpret_cast<double*> (data);
-        for (int span = 1; span < n; span *= 2)
+        if (index == 0)
         {
-            const auto* t = reinterpret_cast<const double*> (twiddle.data() + span);
-            for (int at = 0; at < n; at += 2 * span)
+            for (int i = 0; i < n; ++i)
+                if (i < swap[(size_t) i]) std::swap (data[i], data[swap[(size_t) i]]);
+            return;
+        }
+        auto* d = reinterpret_cast<double*> (data);
+        const int span = 1 << (index - 1);
+        const auto* t = reinterpret_cast<const double*> (twiddle.data() + span);
+        for (int at = 0; at < n; at += 2 * span)
+        {
+            auto *a = d + 2 * at, *b = a + 2 * span;
+            for (int i = 0; i < 2 * span; i += 2)
             {
-                auto *a = d + 2 * at, *b = a + 2 * span;
-                for (int i = 0; i < 2 * span; i += 2)
-                {
-                    const double r = b[i] * t[i] - b[i + 1] * t[i + 1], m = b[i] * t[i + 1] + b[i + 1] * t[i];
-                    b[i] = a[i] - r;
-                    b[i + 1] = a[i + 1] - m;
-                    a[i] += r;
-                    a[i + 1] += m;
-                }
+                const double r = b[i] * t[i] - b[i + 1] * t[i + 1], m = b[i] * t[i + 1] + b[i + 1] * t[i];
+                b[i] = a[i] - r;
+                b[i + 1] = a[i + 1] - m;
+                a[i] += r;
+                a[i + 1] += m;
             }
         }
     }
 
+    void forward (Complex* data) const
+    {
+        for (int i = 0; i < parts(); ++i) part (data, i);
+    }
+
+    void flip (Complex* data, double scale) const
+    {
+        for (int i = 0; i < n; ++i) data[i] = { data[i].imag() * scale, data[i].real() * scale };
+    }
+
     void inverse (Complex* data) const
     {
-        const double scale = 1.0 / n;
-        for (int i = 0; i < n; ++i) data[i] = { data[i].imag(), data[i].real() };
+        flip (data, 1);
         forward (data);
-        for (int i = 0; i < n; ++i) data[i] = { data[i].imag() * scale, data[i].real() * scale };
+        flip (data, 1.0 / n);
     }
 
     static std::pair<Complex, Complex> split (Complex at, Complex mirror)

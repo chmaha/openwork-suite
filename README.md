@@ -39,7 +39,7 @@ Turn **Range** away from zero to make a band move by up to that amount when the 
 - **Headphones** let you hear only the part of the sound the band works on.
 - **Character**, next to Auto gain, adds saturation. **Subtle** rounds off peaks above full scale. **Warm** adds second harmonics, most in the bass. Neither adds latency.
 - **Natural phase** gives the phase of analogue filters right up to the highest frequencies, and adds 320 samples of latency.
-- **Linear phase** keeps the phase intact and adds latency: 48, 96 or 192 ms at 48 kHz for Low, Medium and High.
+- **Linear phase** keeps the phase intact and adds latency: 48, 96, 192, 405 or 811 ms at 48 kHz, from Low to Highest. The longer settings are for narrow bands in deep bass.
 
 ## Build
 

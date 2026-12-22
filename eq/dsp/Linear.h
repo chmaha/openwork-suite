@@ -11,7 +11,8 @@ public:
     void prepare (double sampleRate);
     void choose (int resolution);
     void reset();
-    int latency (int resolution) const { const int n = sizeFor (resolution); return n / 8 + n * 7 / 16; }
+    static constexpr int resolutions = 5;
+    int latency (int resolution) const { const int n = sizeFor (resolution); return resolution < spread ? n / 8 + n * 7 / 16 : n / 8 + n * 15 / 32; }
     void setBands (const std::array<Band, maxBands>& all) { bands = all; }
 
     template <typename Offsets>
@@ -23,40 +24,55 @@ public:
             input[1][(size_t) (size - hop + filled)] = right[i];
             left[i] = output[0][(size_t) filled];
             right[i] = output[1][(size_t) filled];
-            if (++filled < hop) continue;
+            if (++filled < hop)
+            {
+                if (chosen >= spread && filled % 64 == 0) work (cost * (size_t) filled / (size_t) (hop - 64));
+                continue;
+            }
             filled = 0;
+            if (chosen >= spread) deliver();
             for (int b = 0; b < maxBands; ++b) history[(size_t) turn][(size_t) b] = offsets (b);
             for (size_t c = 0; c < 4; ++c)
                 if (spectral != nullptr) spectra[(size_t) turn][c] = spectral->gain ((int) c);
                 else std::fill (spectra[(size_t) turn][c].begin(), spectra[(size_t) turn][c].end(), 0);
             turn = (turn + 1) % delay;
-            step();
+            begin();
+            if (chosen < spread) deliver();
         }
     }
 
 private:
-    static constexpr int delay = 4;
+    static constexpr int spread = 3, chunk = 1024;
+    enum class Job { level, blend, fold, window, split, prime, multiply, turn, finish };
+    struct Unit { Job job; int a, b; size_t due; };
     using Kernel = std::array<std::vector<Complex>, 4>;
 
-    int sizeFor (int resolution) const { return (4096 << std::clamp (resolution, 0, 2)) * (rate > 100000 ? 4 : rate > 50000 ? 2 : 1); }
-    void step();
+    int sizeFor (int resolution) const { return (4096 << std::clamp (resolution, 0, resolutions - 1)) * (rate > 100000 ? 4 : rate > 50000 ? 2 : 1); }
+    void begin();
+    void deliver();
+    void add (Job job, int a, int b, size_t price);
+    void work (size_t until);
+    void run (const Unit&);
     bool refresh();
-    void build (Kernel& k);
-    void apply (const Kernel& k, std::vector<Complex>& out) const;
+    void blend (int from, int to);
+    void transform (int buffer);
 
     double rate = 48000;
-    int size = 8192, hop = 1024, length = 7168, filled = 0, turn = 0, chosen = 1;
-    bool stale = true;
+    int size = 8192, hop = 1024, length = 7168, filled = 0, turn = 0, chosen = 1, delay = 4;
+    bool stale = true, moving = false;
+    std::vector<Unit> plan;
+    size_t done = 0, cost = 0;
+    std::array<Design, maxBands> designs;
     std::array<Band, maxBands> bands, used;
     std::array<double, maxBands> usedOffset {};
-    std::array<std::array<double, maxBands>, delay> history {};
-    std::array<std::array<std::vector<double>, 4>, delay> spectra;
+    std::array<std::array<double, maxBands>, 8> history {};
+    std::array<std::array<std::vector<double>, 4>, 8> spectra;
     std::array<std::vector<double>, maxBands> level;
-    std::array<Fft, 3> ffts;
-    std::array<std::vector<double>, 2> input, output;
+    std::array<Fft, resolutions> ffts;
+    std::array<std::vector<double>, 2> input, output, next;
     std::array<std::vector<double>, 4> matrix;
     std::vector<double> window;
-    std::vector<Complex> spectrum, work, first, second;
+    std::array<std::vector<Complex>, 4> buffers;
     Kernel now, old;
 };
 }

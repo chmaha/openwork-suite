@@ -32,7 +32,6 @@ Linear phase is as accurate as the reference or better at Low, Medium and High, 
 ### Left for the next round
 
 - Surround
-- Two finer linear phase settings for the deepest bass
 - Spectral mode: finer detail in the bass, and a version without delay
 - Spectrum of another track behind your own, to spot clashes
 - Matching the tone of a reference track

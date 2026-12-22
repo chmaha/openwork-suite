@@ -37,7 +37,7 @@ int main()
 
     // Linear phase
 
-    for (int resolution = 0; resolution < 3; ++resolution)
+    for (int resolution = 0; resolution < Linear::resolutions; ++resolution)
     {
         Linear f;
         f.prepare (rate);
@@ -64,7 +64,7 @@ int main()
         for (int i = 0; i < n; i += 256) f.process (&l[(size_t) i], &r[(size_t) i], 256, none, nullptr);
         const int centre = f.latency (resolution);
         double skew = 0;
-        for (int i = 1; i < centre; ++i) skew = std::max (skew, std::abs (l[(size_t) (centre - i)] - l[(size_t) (centre + i)]));
+        for (int i = 1; i < centre && centre + i < n; ++i) skew = std::max (skew, std::abs (l[(size_t) (centre - i)] - l[(size_t) (centre + i)]));
         check ("linear: response is symmetric", skew, 1e-10);
         Fft fft (n);
         std::vector<Complex> x (l.begin(), l.end());
@@ -77,6 +77,24 @@ int main()
             worst = std::max (worst, std::abs (20 * std::log10 (std::abs (x[(size_t) k])) - 10 * std::log10 (want)));
         }
         check ("linear: matches the analogue curve, dB", worst, 0.1);
+
+        bands[1].on = bands[2].on = false;
+        bands[0].frequency = 30; bands[0].gain = 12; bands[0].q = 5;
+        f.reset();
+        f.setBands (bands);
+        constexpr int longer = 4 * n;
+        std::vector<double> a (longer), b (longer);
+        a[0] = b[0] = 1;
+        for (int i = 0; i < longer; i += 256) f.process (&a[(size_t) i], &b[(size_t) i], 256, none, nullptr);
+        double deep = 0;
+        for (double hz = 15; hz < 80; hz += 0.5)
+        {
+            Complex sum = 0;
+            for (int i = 0; i < longer; ++i) sum += a[(size_t) i] * std::polar (1.0, -2 * pi * hz * i / rate);
+            deep = std::max (deep, std::abs (20 * std::log10 (std::abs (sum)) - 10 * std::log10 (analoguePower (prototype (Shape::bell, 2, 30, 12, 5, rate), 2 * pi * hz / rate))));
+        }
+        std::printf ("     narrow boost at 30 Hz: off by %.3f dB with %.0f ms of delay\n", deep, 1000 * f.latency (resolution) / rate);
+        if (resolution == Linear::resolutions - 1) check ("linear: the finest setting holds deep bass, dB", deep, 0.05);
     }
 
     // Natural phase
@@ -263,7 +281,7 @@ int main()
             double move = 0;
             check ("natural, 24 moving bands, percent of one core", time ([&] { for (int i = 0; i < n; i += 256) { move += 0.1; f.process (&l[(size_t) i], &r[(size_t) i], 256, [&] (int b) { return 6 * std::sin (move + b); }); } }), 40);
         }
-        for (int resolution = 0; resolution < 3; ++resolution)
+        for (int resolution = 0; resolution < Linear::resolutions; ++resolution)
         {
             Linear f;
             f.prepare (rate);
