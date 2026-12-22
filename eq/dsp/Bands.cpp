@@ -119,7 +119,7 @@ double analoguePower (const Design& d, double w)
 
 double autoGain (const std::array<Band, maxBands>& bands, double rate)
 {
-    constexpr int points = 64;
+    constexpr int points = 96;
     std::array<double, points> power;
     power.fill (1);
     for (const auto& b : bands)
@@ -129,12 +129,12 @@ double autoGain (const std::array<Band, maxBands>& bands, double rate)
         const double share = b.place == Place::stereo ? 1 : 0.5;
         for (int i = 0; i < points; ++i)
         {
-            const double hz = 50 * std::pow (240, i / (points - 1.0));
+            const double hz = 42 * std::pow (14250.0 / 42, i / (points - 1.0));
             power[(size_t) i] *= 1 + share * (analoguePower (d, 2 * std::numbers::pi * hz / rate) - 1);
         }
     }
     double mean = 0;
-    for (double p : power) mean += p / points;
-    return std::clamp (1 / std::sqrt (std::max (mean, 1e-6)), 0.03, 30.0);
+    for (double p : power) mean += std::sqrt (std::max (p, 0.0)) / points;
+    return std::clamp (1 / std::max (mean, 1e-3), 0.03, 30.0);
 }
 }

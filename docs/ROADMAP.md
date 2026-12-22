@@ -21,16 +21,17 @@ Dynamic bands follow the reference's level curve to within 0.15 dB, and steady t
 
 Spectral mode follows the reference to within 0.15 dB on steady tones. It adds no delay, where the reference adds about 106 ms. The cost is that sudden peaks pass for the first 10 to 20 ms, and noise is treated up to about 4 dB differently.
 
-These parts were built from published methods and our own judgement, and are still to be measured:
+Linear phase is as accurate as the reference or better at Low, Medium and High, with the same delay or less. Auto gain agrees to within 0.2 dB.
 
-- Linear phase: latency and accuracy at each setting
-- Auto gain and gain scale
+Still to settle:
+
 - The meaning of the Q value. Ours is the textbook one
 
 ### Left for the next round
 
 - Surround
-- A phase mode between zero latency and linear phase
+- A phase mode between zero latency and linear phase, with a few milliseconds of delay
+- Two finer linear phase settings for the deepest bass
 - Free choice of the frequencies a dynamic band listens to
 - Spectral mode: lighter on the processor, now about 15 % of one core, and finer detail in the bass
 - A brickwall cut, an all pass, and slopes between the fixed steps
