@@ -63,13 +63,16 @@ EqEditor::EqEditor (EqProcessor& p) : AudioProcessorEditor (p), graph (p), proce
     fill (place, p.parameter (0, EqProcessor::place).getAllValueStrings());
     fill (phase, p.tree.getParameter ("mode")->getAllValueStrings());
     fill (resolution, p.tree.getParameter ("resolution")->getAllValueStrings());
+    fill (character, p.tree.getParameter ("character")->getAllValueStrings());
+    characterLink = std::make_unique<Tree::ComboBoxAttachment> (p.tree, "character", character);
+    character.setTooltip ("Subtle rounds off peaks above full scale. Warm adds second harmonics, most in the bass");
     phaseLink = std::make_unique<Tree::ComboBoxAttachment> (p.tree, "mode", phase);
     resolutionLink = std::make_unique<Tree::ComboBoxAttachment> (p.tree, "resolution", resolution);
     resolution.setTooltip ("Higher settings are more exact in the bass and add more latency");
 
-    for (auto* b : { &undo, &redo, &bypass, &back, &next, &sideA, &sideB, &preset, &autoGain, &spectral, &sloped, &external, &listen, &remove, &power, &analyser, &span }) addAndMakeVisible (*b);
+    for (auto* b : { &undo, &redo, &bypass, &invert, &back, &next, &sideA, &sideB, &preset, &autoGain, &spectral, &sloped, &external, &listen, &remove, &power, &analyser, &span }) addAndMakeVisible (*b);
     for (auto* b : { &undo, &redo, &bypass, &listen, &remove, &power }) b->setTooltip (b->getName());
-    for (auto* b : { &bypass, &autoGain, &spectral, &sloped, &external, &listen, &power }) b->setClickingTogglesState (true);
+    for (auto* b : { &bypass, &invert, &autoGain, &spectral, &sloped, &listen, &power }) b->setClickingTogglesState (true);
     for (auto* b : { &sideA, &sideB }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     autoGain.setColour (juce::TextButton::buttonOnColourId, Skin::glass (3));
     bypass.setColour (juce::TextButton::buttonOnColourId, Skin::glass (2));
@@ -77,7 +80,11 @@ EqEditor::EqEditor (EqProcessor& p) : AudioProcessorEditor (p), graph (p), proce
     spectral.setTooltip ("Moves only the frequencies that pass the threshold, not the whole band. Adds latency");
     sloped.setTooltip ("Lowers the spectral threshold by 3 dB per octave, so highs react as readily as lows");
     knobs[7].slider.setTooltip ("How narrow the spectral cuts are");
-    external.setTooltip ("Follows the sidechain input instead of the main signal");
+    external.setTooltip ("What the band listens to");
+    external.onClick = [this] { sideMenu(); };
+    invert.setTooltip ("Invert phase");
+    invert.setColour (juce::TextButton::buttonOnColourId, Skin::glass (2));
+    invertLink = std::make_unique<Tree::ButtonAttachment> (p.tree, "invert", invert);
     undo.onClick = [&p] { p.undo.undo(); };
     redo.onClick = [&p] { p.undo.redo(); };
     back.onClick = [this] { presets.step (-1); };
@@ -115,6 +122,7 @@ EqEditor::~EqEditor()
 {
     stopTimer();
     processor.listen = -1;
+    processor.hear = -1;
     for (auto& k : knobs) k.slider.setLookAndFeel (nullptr);
     output.slider.setLookAndFeel (nullptr);
     scale.slider.setLookAndFeel (nullptr);
@@ -192,8 +200,29 @@ void EqEditor::spanMenu()
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (span));
 }
 
+using P = EqProcessor;
+
+void EqEditor::sideMenu()
+{
+    const int b = graph.chosen();
+    if (b < 0) return;
+    juce::PopupMenu m;
+    m.setLookAndFeel (&skin);
+    const auto toggle = [this, b] (P::Field f, float v) { processor.undo.beginNewTransaction(); auto& q = processor.parameter (b, f); q.setValueNotifyingHost (q.convertTo0to1 (v)); };
+    const bool outside = processor.value (b, P::external) > 0.5f, free = processor.value (b, P::ranged) > 0.5f, heard = processor.hear == b;
+    m.addItem ("Listen to the main signal", true, ! outside, [toggle] { toggle (P::external, 0); });
+    m.addItem ("Listen to the sidechain input", true, outside, [toggle] { toggle (P::external, 1); });
+    m.addSeparator();
+    m.addItem ("Only around the band", true, ! free, [toggle] { toggle (P::ranged, 0); });
+    m.addItem ("Choose the range on the graph", true, free, [toggle] { toggle (P::ranged, 1); });
+    m.addSeparator();
+    m.addItem ("Hear what the band hears", true, heard, [this, b, heard] { processor.hear = heard ? -1 : b; });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (external));
+}
+
 void EqEditor::timerCallback()
 {
+    if (const int b = graph.chosen(); b >= 0) external.setToggleState (processor.value (b, P::external) > 0.5f || processor.value (b, P::ranged) > 0.5f || processor.hear == b, juce::dontSendNotification);
     graph.refresh();
     meter.feed (processor.peak (2), processor.peak (3));
     const auto title = presets.name() + (presets.edited() ? "  (edited)" : "");
@@ -213,7 +242,6 @@ void EqEditor::follow()
     const int b = graph.chosen();
     const bool any = b >= 0;
     const auto kind = any ? processor.band (b).shape : Shape::bell;
-    using P = EqProcessor;
     constexpr P::Field which[] { P::frequency, P::gain, P::q, P::range, P::threshold, P::attack, P::release, P::density };
     const auto tint = Skin::glass (b);
     for (size_t i = 0; i < knobs.size(); ++i)
@@ -253,18 +281,17 @@ void EqEditor::follow()
     {
         spectralLink.reset();
         slopedLink.reset();
-        externalLink.reset();
         powerLink.reset();
         if (any)
         {
             spectralLink = std::make_unique<Tree::ButtonAttachment> (processor.tree, bandNow, spectral);
             slopedLink = std::make_unique<Tree::ButtonAttachment> (processor.tree, P::id (b, P::sloped), sloped);
-            externalLink = std::make_unique<Tree::ButtonAttachment> (processor.tree, P::id (b, P::external), external);
             powerLink = std::make_unique<Tree::ButtonAttachment> (processor.tree, P::id (b, P::active), power);
         }
         spectral.setComponentID (bandNow);
         if (! any) listen.setToggleState (false, juce::dontSendNotification);
         processor.listen = listen.getToggleState() ? b : -1;
+        processor.hear = -1;
     }
     for (auto* t : { &spectral, &sloped, &external, &listen, &remove, &power })
     {
@@ -319,7 +346,8 @@ void EqEditor::resized()
     auto top = area.removeFromTop (54).reduced (14, 11);
     title.setBounds (top.withWidth (title.idealWidth()));
     const auto right = [&] (juce::Component& c, int wide, int gap) { c.setBounds (top.removeFromRight (wide)); top.removeFromRight (gap); };
-    right (bypass, 34, 12);
+    right (bypass, 34, 4);
+    right (invert, 30, 10);
     right (resolution, 96, 6);
     right (phase, 124, 12);
     right (sideB, 30, 4);
@@ -339,7 +367,9 @@ void EqEditor::resized()
     auto end = d.removeFromRight (206);
     meter.setBounds (end.removeFromRight (15).reduced (0, 4));
     end.removeFromRight (10);
-    autoGain.setBounds (end.removeFromBottom (28).reduced (12, 0));
+    auto row = end.removeFromBottom (28);
+    character.setBounds (row.removeFromLeft (row.getWidth() / 2).withTrimmedRight (3));
+    autoGain.setBounds (row.withTrimmedLeft (3));
     const auto put = [] (Knob& k, juce::Rectangle<int> r) { k.label.setBounds (r.removeFromTop (18)); k.slider.setBounds (r); };
     end.removeFromBottom (2);
     put (scale, end.removeFromLeft (end.getWidth() / 2));

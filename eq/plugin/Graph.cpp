@@ -178,8 +178,25 @@ void Graph::menu (int band)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }
 
+int Graph::edgeAt (juce::Point<float> at) const
+{
+    if (selected < 0 || ! used (selected) || processor.value (selected, EqProcessor::ranged) < 0.5f) return -1;
+    const float y = (float) getHeight() - 42, a = toX (processor.value (selected, EqProcessor::low)), b = toX (processor.value (selected, EqProcessor::high));
+    if (std::abs (at.y - y) > 13) return -1;
+    const float da = std::abs (at.x - std::max (8.0f, a)), db = std::abs (at.x - std::min ((float) getWidth() - 8, b));
+    return std::min (da, db) > 13 ? -1 : da < db ? 0 : 1;
+}
+
 void Graph::look (juce::Point<float> at)
 {
+    if (edgeAt (at) >= 0)
+    {
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        hovered = -1;
+        ghost = -1;
+        repaint();
+        return;
+    }
     const int hit = bandAt (at);
     float line = -1;
     if (hit < 0 && std::abs (onLine (at.x).y - at.y) < 11)
@@ -218,6 +235,13 @@ void Graph::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
     look (e.position);
+    edge = e.mods.isPopupMenu() ? -1 : edgeAt (e.position);
+    if (edge >= 0)
+    {
+        processor.undo.beginNewTransaction();
+        processor.parameter (selected, edge == 0 ? EqProcessor::low : EqProcessor::high).beginChangeGesture();
+        return;
+    }
     const bool more = e.mods.isShiftDown() || e.mods.isCommandDown();
     if (hovered < 0 && ghost >= 0 && ! e.mods.isPopupMenu() && ! more)
     {
@@ -258,6 +282,14 @@ void Graph::mouseDown (const juce::MouseEvent& e)
 
 void Graph::mouseDrag (const juce::MouseEvent& e)
 {
+    if (edge >= 0)
+    {
+        const float hz = (float) toHz (e.position.x), low = processor.value (selected, EqProcessor::low), high = processor.value (selected, EqProcessor::high);
+        if (edge == 0) set (selected, EqProcessor::low, juce::jlimit (10.0f, std::max (10.0f, high / 1.2f), hz));
+        else set (selected, EqProcessor::high, juce::jlimit (std::min (20000.0f, low * 1.2f), 20000.0f, hz));
+        repaint();
+        return;
+    }
     if (dragged < 0)
     {
         if (! e.mouseWasDraggedSinceMouseDown() || e.mods.isPopupMenu()) return;
@@ -289,6 +321,13 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
 
 void Graph::mouseUp (const juce::MouseEvent& e)
 {
+    if (edge >= 0)
+    {
+        processor.parameter (selected, edge == 0 ? EqProcessor::low : EqProcessor::high).endChangeGesture();
+        edge = -1;
+        look (e.position);
+        return;
+    }
     lasso = {};
     repaint();
     if (dragged < 0) return;
@@ -493,6 +532,33 @@ void Graph::drawReadout (juce::Graphics& g, int band) const
     g.drawText (text, box, juce::Justification::centred);
 }
 
+void Graph::drawRange (juce::Graphics& g) const
+{
+    if (selected < 0 || ! used (selected) || processor.value (selected, EqProcessor::ranged) < 0.5f) return;
+    const auto tint = Skin::glass (selected);
+    const float y = (float) getHeight() - 42, a = std::max (8.0f, toX (processor.value (selected, EqProcessor::low))), b = std::min ((float) getWidth() - 8, toX (processor.value (selected, EqProcessor::high)));
+    g.setColour (tint.withAlpha (0.10f));
+    g.fillRect (juce::Rectangle<float> (a, y - 13, b - a, 26));
+    g.setColour (tint.withAlpha (0.8f));
+    g.fillRect (juce::Rectangle<float> (a, y - 1, b - a, 2));
+    for (float x : { a, b })
+    {
+        g.setColour (Skin::night);
+        g.fillPath (Skin::lozenge ({ x, y }, 8));
+        g.setColour (tint);
+        g.strokePath (Skin::lozenge ({ x, y }, 8), juce::PathStrokeType (2));
+    }
+    if (b - a < 190) return;
+    g.setFont (Skin::font (12));
+    const auto label = processor.parameter (selected, EqProcessor::low).getCurrentValueAsText() + "  to  " + processor.parameter (selected, EqProcessor::high).getCurrentValueAsText();
+    const float wide = juce::GlyphArrangement::getStringWidth (Skin::font (12), label) + 20;
+    const auto box = juce::Rectangle<float> (wide, 20).withCentre ({ (a + b) / 2, y });
+    g.setColour (Skin::night);
+    g.fillRoundedRectangle (box, 6);
+    g.setColour (Skin::ivory);
+    g.drawText (label, box, juce::Justification::centred);
+}
+
 void Graph::paint (juce::Graphics& g)
 {
     const auto w = (float) getWidth(), h = (float) getHeight();
@@ -608,6 +674,7 @@ void Graph::paint (juce::Graphics& g)
             g.setFont (Skin::font (11.5f, Skin::bold));
             g.drawText (juce::String (i + 1), juce::Rectangle<float> (26, 16).withCentre (at), juce::Justification::centred);
         }
+    drawRange (g);
     if (! lasso.isEmpty())
     {
         g.setColour (Skin::ivory.withAlpha (0.06f));

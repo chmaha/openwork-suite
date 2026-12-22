@@ -45,9 +45,16 @@ void Engine::build (Slot& s) const
     }
     if (s.dynamic)
     {
-        const auto shape = b.shape == Shape::lowShelf ? Shape::highCut : b.shape == Shape::highShelf ? Shape::lowCut : Shape::bandPass;
-        s.senseFilter = SvfCoefficients::from (design (shape, 2, b.frequency, 0, b.q * std::numbers::sqrt2, rate).digital[0]);
+        s.senseFilter = senseFilters (b, rate);
     }
+}
+
+std::array<SvfCoefficients, 2> senseFilters (const Band& b, double rate)
+{
+    const auto make = [rate] (Shape shape, double hz, double q) { return SvfCoefficients::from (design (shape, 2, hz, 0, q, rate).digital[0]); };
+    if (b.ranged) return { make (Shape::lowCut, b.low, std::numbers::sqrt2 / 2), make (Shape::highCut, std::min (b.high, rate * 0.45), std::numbers::sqrt2 / 2) };
+    const auto shape = b.shape == Shape::lowShelf ? Shape::highCut : b.shape == Shape::highShelf ? Shape::lowCut : Shape::bandPass;
+    return { make (shape, b.frequency, b.q * std::numbers::sqrt2), SvfCoefficients {} };
 }
 
 void Engine::follow (Slot& s, const double* a, const double* b, int n, bool encode) const
@@ -55,11 +62,16 @@ void Engine::follow (Slot& s, const double* a, const double* b, int n, bool enco
     const auto place = s.active.place;
     const bool useA = place != Place::right && place != Place::side, useB = place != Place::left && place != Place::mid;
     double peak = 0;
+    const auto hear = [&s] (size_t c, double x)
+    {
+        x = s.sense[c][0].tick (x, s.senseFilter[0]);
+        return std::abs (s.active.ranged ? s.sense[c][1].tick (x, s.senseFilter[1]) : x);
+    };
     for (int i = 0; i < n; ++i)
     {
         const double x = encode ? (a[i] + b[i]) / 2 : a[i], y = encode ? (a[i] - b[i]) / 2 : b[i];
-        if (useA) peak = std::max (peak, std::abs (s.sense[0].tick (x, s.senseFilter)));
-        if (useB) peak = std::max (peak, std::abs (s.sense[1].tick (y, s.senseFilter)));
+        if (useA) peak = std::max (peak, hear (0, x));
+        if (useB) peak = std::max (peak, hear (1, y));
     }
     const auto& band = s.active;
     const auto pace = timesOf (band);

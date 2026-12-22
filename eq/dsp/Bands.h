@@ -17,7 +17,8 @@ struct Band
     double order = 2;
     double frequency = 1000, gain = 0, q = std::numbers::sqrt2 / 2;
     double range = 0, threshold = -24, attack = 50, release = 50, density = 50;
-    bool automatic = false, external = false, spectral = false, sloped = false;
+    bool automatic = false, external = false, spectral = false, sloped = false, ranged = false;
+    double low = 10, high = 20000;
 
     bool operator== (const Band&) const = default;
 };

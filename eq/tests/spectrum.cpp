@@ -1,6 +1,7 @@
 #include "Engine.h"
 #include "Linear.h"
 #include "Natural.h"
+#include "Character.h"
 #include <chrono>
 #include <cstdio>
 #include <random>
@@ -124,6 +125,38 @@ int main()
         check ("natural: level is unchanged, dB", level2, 0.05);
     }
 
+    // Character
+
+    {
+        const auto shaped = [&] (int kind, double hz, double db, bool check2 = false)
+        {
+            Character c;
+            c.prepare (rate);
+            for (int i = 0; i < n; ++i) l[(size_t) i] = r[(size_t) i] = std::pow (10, db / 20) * std::sin (2 * pi * hz * i / rate);
+            const auto dry = l;
+            c.process (l.data(), r.data(), n, kind);
+            double off = 0;
+            if (check2) for (int i = 0; i < n; ++i) off = std::max (off, std::abs (l[(size_t) i] - dry[(size_t) i]));
+            return off;
+        };
+        shaped (Character::warm, 1000, 0);
+        std::printf ("     warm at full scale, 1 kHz: harmonics %.1f %.1f %.1f dB\n", level (l, 1000), level (l, 2000), level (l, 3000));
+        check ("character: warm second harmonic at 1 kHz, dB from -27.9", std::abs (level (l, 2000) + 27.9), 0.3);
+        shaped (Character::warm, 100, 0);
+        check ("character: warm second harmonic at 100 Hz, dB from -21.9", std::abs (level (l, 200) + 21.9), 0.3);
+        shaped (Character::warm, 15000, 0);
+        check ("character: a high tone leaves no false tone, dB", level (l, 18000), -80);
+        check ("character: subtle leaves quiet sound alone", shaped (Character::subtle, 1000, -4, true), 1e-9);
+        shaped (Character::subtle, 1000, 6);
+        std::printf ("     subtle at +6 dB, 1 kHz: harmonics %.1f %.1f %.1f dB\n", level (l, 1000) - 6, level (l, 2000) - 6, level (l, 3000) - 6);
+        check ("character: subtle third harmonic at +6 dB, from -32.1", std::abs (level (l, 3000) - 6 + 32.1), 4);
+        shaped (Character::subtle, 11000, 12);
+        double stray = -200;
+        for (double hz : { 3000.0, 4000.0, 7000.0, 15000.0, 18000.0 }) stray = std::max (stray, level (l, hz) - 12);
+        check ("character: hard driven high tone, false tones, dB", stray, -50);
+        check ("character, percent of one core", 100 * [&] { Character c; c.prepare (rate); const auto t = std::chrono::steady_clock::now(); c.process (l.data(), r.data(), n, Character::warm); return std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count() * rate / n; }(), 5);
+    }
+
     // Spectral dynamics
 
     std::mt19937 random (4);
@@ -193,6 +226,18 @@ int main()
         a = l; c = r;
         e.process (a.data(), c.data(), n, loud.data(), loud.data());
         check ("sidechain: loud key moves the band, dB from -12", std::abs (level (a, 1000) - before + 12), 2);
+        b.ranged = true; b.low = 4000; b.high = 9000;
+        e.setBand (0, b);
+        a = l; c = r;
+        e.process (a.data(), c.data(), n, loud.data(), loud.data());
+        const double shut = level (a, 1000) - before;
+        b.low = 500; b.high = 2000;
+        e.setBand (0, b);
+        a = l; c = r;
+        e.process (a.data(), c.data(), n, loud.data(), loud.data());
+        std::printf ("     sidechain range away from the key %.1f dB, around it %.1f dB\n", shut, level (a, 1000) - before);
+        check ("sidechain: a range away from the key eases the band", -shut, 11);
+        check ("sidechain: a range around the key moves it, dB from -12", std::abs (level (a, 1000) - before + 12), 2);
     }
     {
         std::array<Band, maxBands> some;

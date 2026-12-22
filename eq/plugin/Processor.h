@@ -2,6 +2,7 @@
 #include "Engine.h"
 #include "Linear.h"
 #include "Natural.h"
+#include "Character.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
 struct Tap
@@ -27,7 +28,7 @@ struct Tap
 class EqProcessor : public juce::AudioProcessor, private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
 {
 public:
-    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, fields };
+    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, ranged, low, high, fields };
 
     EqProcessor();
     ~EqProcessor() override;
@@ -71,7 +72,7 @@ public:
     juce::UndoManager undo;
     juce::AudioProcessorValueTreeState tree;
     Tap before, after;
-    std::atomic<int> listen { -1 };
+    std::atomic<int> listen { -1 }, hear { -1 };
 
 private:
     template <typename Sample> void render (juce::AudioBuffer<Sample>&);
@@ -87,6 +88,8 @@ private:
     openwork::eq::Spectral spectra;
     openwork::eq::Linear linear;
     openwork::eq::Natural natural;
+    openwork::eq::Character character;
+    std::array<std::array<openwork::SvfState, 2>, 2> hearState;
     std::array<openwork::eq::Band, openwork::eq::maxBands> bands;
     std::array<std::array<juce::RangedAudioParameter*, fields>, openwork::eq::maxBands> handles {};
     std::array<std::array<std::atomic<float>*, fields>, openwork::eq::maxBands> values {};

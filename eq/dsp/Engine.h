@@ -5,6 +5,8 @@
 
 namespace openwork::eq
 {
+std::array<SvfCoefficients, 2> senseFilters (const Band& band, double rate);
+
 class Engine
 {
 public:
@@ -28,8 +30,8 @@ private:
         std::array<Set, tableSize> table;
         Set now;
         std::array<std::array<SvfState, maxSections>, 2> state;
-        std::array<SvfState, 2> sense;
-        SvfCoefficients senseFilter;
+        std::array<std::array<SvfState, 2>, 2> sense;
+        std::array<SvfCoefficients, 2> senseFilter;
     };
 
     void build (Slot& slot) const;

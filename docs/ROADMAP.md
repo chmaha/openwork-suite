@@ -23,17 +23,20 @@ Spectral mode follows the reference to within 0.15 dB on steady tones. It adds 9
 
 Natural phase follows analogue phase to within 0.1 degrees up to 20 kHz.
 
+The free sidechain range follows the reference to within 0.6 dB in most tests, and 1.5 dB at worst, at 12 kHz.
+
+Character: the second harmonic of Warm is within 0.1 dB from 100 Hz to 7 kHz below clipping. When driven past full scale, harmonics differ by up to a few dB. Warm keeps the level of the sound, where the reference turns it up by 0.6 dB.
+
 Linear phase is as accurate as the reference or better at Low, Medium and High, with the same delay or less. Auto gain agrees to within 0.2 dB.
 
 ### Left for the next round
 
 - Surround
 - Two finer linear phase settings for the deepest bass
-- Free choice of the frequencies a dynamic band listens to
 - Spectral mode: finer detail in the bass, and a version without delay
 - Spectrum of another track behind your own, to spot clashes
 - Matching the tone of a reference track
-- Gentle saturation, unless Openwork Saturator covers it
+- Free sidechain range for spectral bands. It works on dynamic bands only
 - Factory presets tuned by ear
 - Very steep, wide notches from 10 kHz up at 44.1 and 48 kHz, up to about 3 dB off beside the null
 - Very steep high cuts near 20 kHz, up to 0.3 dB behind the reference

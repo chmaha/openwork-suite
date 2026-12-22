@@ -52,10 +52,12 @@ private:
     void analyse (const Tap&, Spectrum&);
     juce::Path trace (const Spectrum&) const;
     void drawBackdrop();
+    int edgeAt (juce::Point<float>) const;
+    void drawRange (juce::Graphics&) const;
     void drawReadout (juce::Graphics&, int band) const;
 
     EqProcessor& processor;
-    int selected = -1, dragged = -1, hovered = -1;
+    int selected = -1, dragged = -1, hovered = -1, edge = -1;
     float ghost = -1;
     std::array<bool, openwork::eq::maxBands> group {};
     std::array<float, openwork::eq::maxBands> startFrequency {}, startGain {};

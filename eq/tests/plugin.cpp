@@ -78,6 +78,17 @@ int main (int argc, char** argv)
     check ("a cut can be a brickwall", p.band (5).order == openwork::eq::brickwall);
     for (auto f : { P::q, P::slope, P::shape }) p.parameter (5, f).setValueNotifyingHost (p.parameter (5, f).getDefaultValue());
 
+    set (p, 3, P::ranged, 1);
+    set (p, 3, P::low, 200);
+    graph.choose (3);
+    {
+        const auto place = [&] (double hz) { return juce::Point<float> ((float) (std::log (hz / 10) / std::log (2200.0) * graph.getWidth()), (float) graph.getHeight() - 42); };
+        graph.mouseDown (event (place (200), place (200), 1));
+        graph.mouseDrag (event (place (600), place (200), 1));
+        graph.mouseUp (event (place (600), place (200), 1));
+        check ("the sidechain range drags on the graph", std::abs (p.value (3, P::low) - 600) < 12 && graph.chosen() == 3);
+    }
+
     juce::MemoryBlock state;
     p.getStateInformation (state);
     P other;
