@@ -49,7 +49,7 @@ struct Times { double attack, hold, release; };
 inline Times timesOf (const Band& b)
 {
     const double octave = std::log2 (std::max (b.frequency, 10.0) / 1000), a = std::clamp (b.attack / 100, 0.0, 1.0), r = std::clamp (b.release / 100, 0.0, 1.0);
-    return { std::max (1.05, 360 / b.frequency) + 37.3 * std::pow (a, 4) * std::exp2 (-octave * (octave < 0 ? 0.375 : 0.286)), 8 + 178 * std::pow (r, 1.9), 111 * std::exp (1.71 * std::pow (r, 1.2)) };
+    return { std::max (1.05, 150 / b.frequency) + 37.3 * std::pow (a, 4) * std::exp2 (-octave * (octave < 0 ? 0.386 : 0.286)), 8 + 178 * std::pow (r, 1.9), 111 * std::exp (1.71 * std::pow (r, 1.2)) };
 }
 
 inline double softKnee (double over, double range)
@@ -60,7 +60,7 @@ inline double softKnee (double over, double range)
 }
 
 Design prototype (Shape shape, double order, double frequency, double gain, double q, double rate);
-Design design (Shape shape, double order, double frequency, double gain, double q, double rate);
+Design design (Shape shape, double order, double frequency, double gain, double q, double rate, bool exact = true);
 double digitalPower (const Design& d, double w);
 double analoguePower (const Design& d, double w);
 double autoGain (const std::array<Band, maxBands>& bands, double rate);

@@ -1,5 +1,6 @@
 #include "Bands.h"
 #include "Prototypes.h"
+#include "Refine.h"
 
 namespace openwork::eq
 {
@@ -239,7 +240,7 @@ Design prototype (Shape shape, double order, double frequency, double gain, doub
     return d;
 }
 
-Design design (Shape shape, double order, double frequency, double gain, double q, double rate)
+Design design (Shape shape, double order, double frequency, double gain, double q, double rate, bool exact)
 {
     auto d = prototype (shape, order, frequency, gain, q, rate);
     for (int i = 0; i < d.count; ++i)
@@ -268,6 +269,9 @@ Design design (Shape shape, double order, double frequency, double gain, double 
         s = match (d.analogue[(size_t) i], d.w0, 2 * std::numbers::pi * 20500 / rate);
         if (d.inverted) s = s.inverse();
     }
+    const double audible = std::min (0.99 * std::numbers::pi, 2 * std::numbers::pi * 20500 / rate);
+    if (exact && d.count > 1 && order < brickwall && shape != Shape::flatTilt && shape != Shape::allPass && d.w0 > 0.05 * std::numbers::pi)
+        refine<maxSections> (d.digital.data(), d.count, d.w0, audible, [&d] (double w) { return analoguePower (d, w) / (d.scale * d.scale); });
     auto& first = d.digital[0];
     first.b0 *= d.scale;
     first.b1 *= d.scale;

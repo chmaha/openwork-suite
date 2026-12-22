@@ -18,6 +18,7 @@ void Engine::reset()
         s.level = -120;
         s.offset = s.held = 0;
         s.usual = -120;
+        s.kept = 0;
         s.state = {};
         s.sense = {};
     }
@@ -32,6 +33,28 @@ void Engine::setBand (int index, const Band& b)
     s.dirty = true;
 }
 
+namespace
+{
+std::array<double, 2> edges (const Band& b)
+{
+    constexpr double octaves[] { 0, 1, 2, 4, 6 }, sharp[] { 1.355, 1.1, 0.918, 0.751, 0.7071 }, wide[] { 1.414, 1.204, 1.069, 1, 1 };
+    const double at = std::clamp (std::log2 (std::max (b.high / b.low, 1.0)), 0.0, 6.0);
+    int i = 0;
+    while (i < 3 && at > octaves[i + 1]) ++i;
+    const double f = (at - octaves[i]) / (octaves[i + 1] - octaves[i]);
+    return { sharp[i] + f * (sharp[i + 1] - sharp[i]), wide[i] + f * (wide[i + 1] - wide[i]) };
+}
+
+double rangeLift (const Band& b, double rate)
+{
+    const auto [q, widen] = edges (b);
+    const auto warp = [rate] (double hz) { return std::tan (std::numbers::pi * std::min (0.49, hz / rate)); };
+    const double middle = warp (std::sqrt (b.low * b.high)), x = warp (b.low / widen) / middle, y = middle / warp (b.high * widen);
+    const auto loss = [q = q] (double v) { return (1 - v * v) * (1 - v * v) + v * v / (q * q); };
+    return 10 * std::log10 (loss (x) * loss (y));
+}
+}
+
 void Engine::build (Slot& s) const
 {
     const auto& b = s.active;
@@ -39,22 +62,35 @@ void Engine::build (Slot& s) const
     s.entries = ! s.dynamic ? 1 : b.order > 4 || b.shape == Shape::flatTilt ? 9 : tableSize;
     for (int i = 0; i < s.entries; ++i)
     {
-        const auto d = design (b.shape, b.order, b.frequency, b.gain + b.range * i / std::max (1, s.entries - 1), b.q, rate);
+        const auto d = design (b.shape, b.order, b.frequency, b.gain + b.range * i / std::max (1, s.entries - 1), b.q, rate, ! s.dynamic);
         s.sections = d.count;
         for (int k = 0; k < d.count; ++k) s.table[(size_t) i][(size_t) k] = SvfCoefficients::from (d.digital[(size_t) k]);
     }
     if (s.dynamic)
     {
         s.senseFilter = senseFilters (b, rate);
+        const bool shelf = b.shape == Shape::lowShelf || b.shape == Shape::highShelf;
+        s.lift = b.ranged ? rangeLift (b, rate) : shelf ? 0.92 : 2.03 / (1 + std::pow (b.q * std::numbers::sqrt2 / 0.44, 3.27)) - 0.12;
     }
 }
 
 std::array<SvfCoefficients, 2> senseFilters (const Band& b, double rate)
 {
-    const auto make = [rate] (Shape shape, double hz, double q) { return SvfCoefficients::from (design (shape, 2, hz, 0, q, rate).digital[0]); };
-    if (b.ranged) return { make (Shape::lowCut, b.low, std::numbers::sqrt2 / 2), make (Shape::highCut, std::min (b.high, rate * 0.45), std::numbers::sqrt2 / 2) };
+    const auto make = [rate] (Shape shape, double hz, double q)
+    {
+        const double g = std::tan (std::numbers::pi * std::min (0.49, hz / rate)), k = 1 / q;
+        if (shape == Shape::lowCut) return SvfCoefficients { g, k, 1, -k, -1 };
+        if (shape == Shape::highCut) return SvfCoefficients { g, k, 0, 0, 1 };
+        return SvfCoefficients { g, k, 0, k, 0 };
+    };
+    if (b.ranged)
+    {
+        const auto [q, widen] = edges (b);
+        return { make (Shape::lowCut, b.low / widen, q), make (Shape::highCut, b.high * widen, q) };
+    }
     const auto shape = b.shape == Shape::lowShelf ? Shape::highCut : b.shape == Shape::highShelf ? Shape::lowCut : Shape::bandPass;
-    return { make (shape, b.frequency, b.q * std::numbers::sqrt2), SvfCoefficients {} };
+    const double shown = b.q * std::numbers::sqrt2, q = shape == Shape::bandPass ? shown : 1.072 * std::pow (shown, 0.925);
+    return { make (shape, b.frequency, q / std::cbrt (1 + std::pow (q / 7.69, 3))), SvfCoefficients {} };
 }
 
 void Engine::follow (Slot& s, const double* a, const double* b, int n, bool encode) const
@@ -77,10 +113,15 @@ void Engine::follow (Slot& s, const double* a, const double* b, int n, bool enco
     const auto pace = timesOf (band);
     const double r = std::abs (band.range), passed = 1000 * n / rate;
     const auto glide = [passed] (double milliseconds) { return 1 - std::exp (-passed / milliseconds); };
-    const double fall = std::clamp (1500 / band.frequency, 2.0, 30.0);
-    s.level = 20 * std::log10 (std::max ({ peak, std::pow (10, s.level / 20) * std::exp (-passed / fall), 1e-6 }));
-    s.usual = s.level > s.usual ? s.level : s.usual + (s.level - s.usual) * glide (1000);
-    const double threshold = band.automatic ? std::max (s.usual, -40.0) - r : band.threshold;
+    const double fall = std::clamp (709 / band.frequency, 0.23, 60.0);
+    peak *= std::pow (10, s.lift / 20);
+    const double top = std::pow (10, s.level / 20);
+    s.kept = peak >= top ? 0.7 + 117 / band.frequency : s.kept - passed;
+    s.level = 20 * std::log10 (std::max ({ peak, top * std::exp (-std::clamp (-s.kept, 0.0, passed) / fall), 1e-6 }));
+    constexpr double root = 6.3 / 20;
+    const double now = std::pow (10, root * s.level), old = std::pow (10, root * s.usual), slower = 1 + 432 / band.frequency;
+    s.usual = std::max (-120.0, std::log10 (old + (now - old) * glide ((now > old ? 17.9 : 2334) * slower)) / root);
+    const double threshold = band.automatic ? std::max (s.usual, -41.54) - r + 1.54 : band.threshold;
     const double goal = softKnee (s.level - threshold, r) / std::max (r, 1e-3);
     s.held += (goal - s.held) * glide (goal > s.held ? pace.attack : pace.hold);
     s.offset = s.held > s.offset ? s.held : s.offset + (s.held - s.offset) * glide (pace.release);

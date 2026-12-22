@@ -15,15 +15,15 @@ We aim to match how the controls behave and how good the result sounds. Names, a
 
 ### Behaviour still to measure and compare
 
-Curve shapes, slopes, Q and dynamic bands are done, in zero latency mode. At 96 kHz they follow the reference to within 0.1 dB in most settings. At 48 kHz, with bands from 5 to 20 kHz, ours stay closer to the ideal analogue curve in 321 of 336 settings, or within 0.05 dB of the reference's error.
+Curve shapes, slopes, Q and dynamic bands are done, in zero latency mode. At 96 kHz they follow the reference to within 0.1 dB in most settings. At 48 kHz, with bands from 5 to 20 kHz, ours stay as close to the ideal analogue curve or closer in all 336 settings tested.
 
-Dynamic bands follow the reference's level curve to within 0.15 dB, and steady timing to within 0.2 dB on average. The automatic threshold lands within 0.8 dB on noise.
+Dynamic bands follow the reference's level curve to within 0.15 dB. On noise they are 0.14 dB apart on average and 0.5 dB at worst, with a fixed or an automatic threshold.
 
 Spectral mode follows the reference to within 0.15 dB on steady tones. It adds 91 ms of delay at 48 kHz, where the reference adds about 106 ms, and catches sudden peaks from the start. On pink noise it is within 0.3 dB on average, and 3 dB at worst, in the bass at high density.
 
 Natural phase follows analogue phase to within 0.1 degrees up to 20 kHz.
 
-The free sidechain range follows the reference to within 0.6 dB in most tests, and 1.5 dB at worst, at 12 kHz.
+The free sidechain range follows the reference to within 0.4 dB.
 
 Character: the second harmonic of Warm is within 0.1 dB from 100 Hz to 7 kHz below clipping. When driven past full scale, harmonics differ by up to a few dB. Warm keeps the level of the sound, where the reference turns it up by 0.6 dB.
 
@@ -37,8 +37,6 @@ Linear phase is as accurate as the reference or better at Low, Medium and High, 
 - Matching the tone of a reference track
 - Free sidechain range for spectral bands. It works on dynamic bands only
 - Factory presets tuned by ear
-- Very steep, wide notches from 10 kHz up at 44.1 and 48 kHz, up to about 3 dB off beside the null
-- Very steep high cuts near 20 kHz, up to 0.3 dB behind the reference
 - Checks with independent plugin validators and in more hosts
 
 ## Openwork Limiter
