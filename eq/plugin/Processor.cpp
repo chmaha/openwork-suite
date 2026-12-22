@@ -51,6 +51,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         number (*group, EqProcessor::id (b, EqProcessor::release), name + "Release", 0, 100, 50, 0, 0, "%");
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::external), name + "Sidechain", false));
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::spectral), name + "Spectral", false));
+        number (*group, EqProcessor::id (b, EqProcessor::density), name + "Spectral Density", 0, 100, 50, 0, 0, "%");
+        group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::sloped), name + "Spectral Tilt", false));
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::active), name + "Active", true));
         all.add (std::move (group));
     }
@@ -68,7 +70,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
 
 juce::String EqProcessor::id (int band, Field field)
 {
-    static const char* names[] { "on", "shape", "place", "slope", "freq", "gain", "q", "range", "threshold", "attack", "release", "ext", "spectral", "active" };
+    static const char* names[] { "on", "shape", "place", "slope", "freq", "gain", "q", "range", "threshold", "attack", "release", "ext", "spectral", "density", "sloped", "active" };
     return "b" + juce::String (band + 1) + "_" + names[field];
 }
 
@@ -140,6 +142,8 @@ Band EqProcessor::band (int i) const
     b.release = value (i, release);
     b.external = value (i, external) > 0.5f;
     b.spectral = value (i, spectral) > 0.5f;
+    b.density = value (i, density);
+    b.sloped = value (i, sloped) > 0.5f;
     return b;
 }
 

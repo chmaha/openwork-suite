@@ -57,3 +57,4 @@ target_link_libraries(eq_plugin PRIVATE OpenworkEQ juce::juce_audio_processors j
 target_include_directories(eq_plugin PRIVATE eq/plugin $<TARGET_PROPERTY:OpenworkEQ,INCLUDE_DIRECTORIES>)
 target_compile_definitions(eq_plugin PRIVATE $<FILTER:$<TARGET_PROPERTY:OpenworkEQ,COMPILE_DEFINITIONS>,EXCLUDE,^JUCE_STANDALONE_APPLICATION>)
 add_test(NAME eq_plugin COMMAND eq_plugin)
+set_tests_properties(eq_engine eq_spectrum PROPERTIES RUN_SERIAL ON)

@@ -36,7 +36,7 @@ private:
     EqProcessor& processor;
     Presets presets;
     Skin skin;
-    std::array<Knob, 7> knobs;
+    std::array<Knob, 8> knobs;
     Knob output, scale;
     juce::ComboBox shape, slope, place, phase, resolution;
     std::array<std::unique_ptr<Tree::ComboBoxAttachment>, 3> choices;
@@ -44,8 +44,8 @@ private:
     Tool undo { "Undo", Skin::Icon::undo }, redo { "Redo", Skin::Icon::redo }, bypass { "Bypass", Skin::Icon::power }, back { "Previous preset", Skin::Icon::back }, next { "Next preset", Skin::Icon::next };
     Tool sideA { "A" }, sideB { "B" }, preset { "Default" }, autoGain { "Auto gain" };
     Tool power { "Band on or off", Skin::Icon::power }, analyser { "Analyser" }, span { "Auto" };
-    Tool spectral { "Spectral" }, external { "Sidechain" }, listen { "Listen", Skin::Icon::listen }, remove { "Remove band", Skin::Icon::remove };
-    std::unique_ptr<Tree::ButtonAttachment> bypassLink, autoLink, spectralLink, externalLink, powerLink;
+    Tool spectral { "Spectral" }, sloped { "Tilt" }, external { "Sidechain" }, listen { "Listen", Skin::Icon::listen }, remove { "Remove band", Skin::Icon::remove };
+    std::unique_ptr<Tree::ButtonAttachment> bypassLink, autoLink, spectralLink, slopedLink, externalLink, powerLink;
     std::unique_ptr<juce::FileChooser> chooser;
     juce::TooltipWindow tips { this, 600 };
     juce::Label hint;

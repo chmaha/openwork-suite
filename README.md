@@ -34,7 +34,7 @@ Plugin settings may change before version 1.0.
 
 Turn **Range** away from zero to make a band move by up to that amount when the signal passes the threshold.
 
-- **Spectral** moves only the frequencies that stick out inside the band.
+- **Spectral** moves only the frequencies that pass the threshold, not the whole band. **Density** sets how narrow the cuts are, and **Tilt** makes highs react as readily as lows.
 - **Sidechain** makes the band follow the sidechain input.
 - **Headphones** let you hear only the part of the sound the band works on.
 - **Linear phase** keeps the phase intact and adds latency: 48, 96 or 192 ms at 48 kHz for Low, Medium and High.

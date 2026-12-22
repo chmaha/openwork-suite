@@ -26,7 +26,7 @@ struct Tap
 class EqProcessor : public juce::AudioProcessor, private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
 {
 public:
-    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, active, fields };
+    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, fields };
 
     EqProcessor();
     ~EqProcessor() override;

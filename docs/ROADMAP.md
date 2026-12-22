@@ -19,9 +19,10 @@ Curve shapes, slopes, Q and dynamic bands are done, in zero latency mode. At 96 
 
 Dynamic bands follow the reference's level curve to within 0.15 dB, and steady timing to within 0.2 dB on average. The automatic threshold lands within 0.8 dB on noise.
 
+Spectral mode follows the reference to within 0.15 dB on steady tones. It adds no delay, where the reference adds about 106 ms. The cost is that sudden peaks pass for the first 10 to 20 ms, and noise is treated up to about 4 dB differently.
+
 These parts were built from published methods and our own judgement, and are still to be measured:
 
-- Spectral dynamics: what counts as sticking out, speed and resolution
 - Linear phase: latency and accuracy at each setting
 - Auto gain and gain scale
 - The meaning of the Q value. Ours is the textbook one
@@ -31,7 +32,7 @@ These parts were built from published methods and our own judgement, and are sti
 - Surround
 - A phase mode between zero latency and linear phase
 - Free choice of the frequencies a dynamic band listens to
-- Selectivity control for spectral mode
+- Spectral mode: lighter on the processor, now about 15 % of one core, and finer detail in the bass
 - A brickwall cut, an all pass, and slopes between the fixed steps
 - 6, 18 and 30 dB/oct for band passes, and 18 and 30 for bells and notches
 - Spectrum of another track behind your own, to spot clashes

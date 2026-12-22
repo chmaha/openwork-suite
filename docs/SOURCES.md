@@ -20,7 +20,7 @@ What each part of our code rests on. A part is added here in the same change tha
 | State-variable filter | `shared/dsp/Matched.h` | Vadim Zavalishin, The Art of VA Filter Design; Andrew Simper, Cytomic technical papers | Published formulas | Keeps moving filters stable |
 | Dynamic bands | `eq/dsp/Bands.h`, `eq/dsp/Engine.cpp` | Soft knee and smoothing in the gain domain: Dimitrios Giannoulis, Michael Massberg and Joshua Reiss, Digital Dynamic Range Compressor Design, JAES 60, 2012 | Published method | Our own code. Knee width, times and the automatic threshold were set by measuring a leading plugin |
 | Linear phase | `eq/dsp/Linear.cpp` | Overlap-save fast convolution and the window method for FIR design: Oppenheim and Schafer, Discrete-Time Signal Processing | Published methods | Uses the analogue curve directly |
-| Spectral dynamics | `eq/dsp/Spectral.cpp` | Our own work | GPL 3 | A frequency moves when it passes both the threshold and its neighbours' average |
+| Spectral dynamics | `eq/dsp/Spectral.cpp` | Our own work, with a lopsided analysis window for low delay after Dirk Mauler and Rainer Martin, A Low Delay, Variable Resolution, Perfect Reconstruction Spectral Analysis-Synthesis System for Speech Enhancement, EUSIPCO 2007 | GPL 3 | Each frequency moves by how far it passes the threshold. Widths, times and the automatic threshold were set by measuring a leading plugin |
 | FFT | `shared/dsp/Fft.h` | Cooley and Tukey, An Algorithm for the Machine Calculation of Complex Fourier Series, 1965 | Published method | |
 | Auto gain | `eq/dsp/Bands.cpp` | Our own work | GPL 3 | Averages the curve's power evenly over octaves |
 | Interface | `eq/plugin` | Our own work | GPL 3 | |
