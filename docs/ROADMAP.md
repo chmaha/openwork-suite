@@ -15,11 +15,12 @@ We aim to match how the controls behave and how good the result sounds. Names, a
 
 ### Behaviour still to measure and compare
 
-Curve shapes, slopes and Q are done, in zero latency mode. At 96 kHz they follow the reference to within 0.1 dB in most settings. At 48 kHz, with bands from 5 to 20 kHz, ours stay closer to the ideal analogue curve in 321 of 336 settings, or within 0.05 dB of the reference's error.
+Curve shapes, slopes, Q and dynamic bands are done, in zero latency mode. At 96 kHz they follow the reference to within 0.1 dB in most settings. At 48 kHz, with bands from 5 to 20 kHz, ours stay closer to the ideal analogue curve in 321 of 336 settings, or within 0.05 dB of the reference's error.
+
+Dynamic bands follow the reference's level curve to within 0.15 dB, and steady timing to within 0.2 dB on average. The automatic threshold lands within 0.8 dB on noise.
 
 These parts were built from published methods and our own judgement, and are still to be measured:
 
-- Dynamic bands: threshold, knee, attack, release, and how far a band moves
 - Spectral dynamics: what counts as sticking out, speed and resolution
 - Linear phase: latency and accuracy at each setting
 - Auto gain and gain scale
@@ -29,7 +30,7 @@ These parts were built from published methods and our own judgement, and are sti
 
 - Surround
 - A phase mode between zero latency and linear phase
-- Automatic threshold for dynamic bands
+- Free choice of the frequencies a dynamic band listens to
 - Selectivity control for spectral mode
 - A brickwall cut, an all pass, and slopes between the fixed steps
 - 6, 18 and 30 dB/oct for band passes, and 18 and 30 for bells and notches

@@ -107,6 +107,14 @@ int main (int argc, char** argv)
     set (p, 2, P::active, 0);
     check ("a band can be off without being removed", ! p.band (2).on && p.value (2, P::on) > 0.5f);
     set (p, 2, P::active, 1);
+    {
+        auto& t = p.parameter (6, P::threshold);
+        const bool rests = p.band (6).automatic && t.getCurrentValueAsText() == "Auto";
+        t.setValueNotifyingHost (t.getValueForText ("-31.5"));
+        const bool typed = ! p.band (6).automatic && std::abs (p.band (6).threshold + 31.5) < 0.1;
+        t.setValueNotifyingHost (t.getValueForText ("auto"));
+        check ("threshold knob has an automatic position", rests && typed && p.band (6).automatic);
+    }
     p.tree.getParameter ("scale")->setValueNotifyingHost (0.25f);
     check ("gain scale halves every gain", std::abs (p.band (2).gain - g2 / 2) < 0.01);
     p.tree.getParameter ("scale")->setValueNotifyingHost (0.5f);

@@ -24,7 +24,7 @@ private:
         Band wanted, active;
         bool dirty = false, loaded = false, dynamic = false;
         int sections = 0, entries = 1;
-        double wet = 0, level = -120, offset = 0;
+        double wet = 0, level = -120, offset = 0, held = 0, usual = -120;
         std::array<Set, tableSize> table;
         Set now;
         std::array<std::array<SvfState, maxSections>, 2> state;

@@ -3,7 +3,7 @@
 namespace
 {
 using P = EqProcessor;
-struct Point { float shape, slope, frequency, gain, q, range = 0, threshold = -24; bool spectral = false; };
+struct Point { float shape, slope, frequency, gain, q, range = 0, threshold = 1; bool spectral = false; };
 struct Preset { const char* name; std::vector<Point> points; };
 
 const std::vector<Preset>& all()

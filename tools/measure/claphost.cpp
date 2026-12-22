@@ -130,6 +130,7 @@ static int usage()
                "  --plugin ID        plugin inside the file, first by default\n"
                "  --set PARAM=VALUE  PARAM is an id or an exact name, VALUE is in the parameter's own range\n"
                "  --say PARAM=TEXT   set by displayed text\n"
+               "  --late PARAM=VALUE like --set, sent halfway through the preroll\n"
                "  --rate HZ --block N --channels N --preroll SAMPLES\n"
                "Audio files are raw interleaved 32-bit float.");
     return 2;
@@ -144,7 +145,7 @@ int main (int argc, char** argv)
     if ((mode != "list" && mode != "params" && mode != "text" && mode != "render") || argc < fixed) return usage();
 
     std::string pluginId;
-    std::vector<std::pair<std::string, std::string>> sets, says;
+    std::vector<std::pair<std::string, std::string>> sets, says, lates;
     double rate = 48000;
     long block = 512, channels = 2, preroll = 48000;
     for (int i = fixed; i < argc; ++i)
@@ -155,6 +156,7 @@ int main (int argc, char** argv)
         const auto pair = [&] { const auto at = value.find ('='); return std::make_pair (value.substr (0, at), at == std::string::npos ? std::string() : value.substr (at + 1)); };
         if (key == "--plugin") pluginId = value;
         else if (key == "--set") sets.push_back (pair());
+        else if (key == "--late") lates.push_back (pair());
         else if (key == "--say") says.push_back (pair());
         else if (key == "--rate") rate = std::atof (value.c_str());
         else if (key == "--block") block = std::atol (value.c_str());
@@ -204,15 +206,16 @@ int main (int argc, char** argv)
         return std::string (text);
     };
 
-    Events events, none;
-    for (const auto& [name, value] : sets)
-    {
-        const auto* p = find (name);
-        char* end = nullptr;
-        const double v = std::strtod (value.c_str(), &end);
-        if (! p || value.empty() || *end) return 1;
-        events.add (*p, v);
-    }
+    Events events, late, none;
+    for (const auto* group : { &sets, &lates })
+        for (const auto& [name, value] : *group)
+        {
+            const auto* p = find (name);
+            char* end = nullptr;
+            const double v = std::strtod (value.c_str(), &end);
+            if (! p || value.empty() || *end) return 1;
+            (group == &sets ? events : late).add (*p, v);
+        }
     for (const auto& [name, text] : says)
     {
         const auto* p = find (name);
@@ -287,7 +290,7 @@ int main (int argc, char** argv)
 
         std::vector<float> output ((size_t) (frames * channels));
         long position = -preroll;
-        bool first = true;
+        bool first = true, waiting = true;
         while (position < frames && result == 0)
         {
             const long limit = position < 0 ? -position : frames - position;
@@ -302,7 +305,9 @@ int main (int argc, char** argv)
             process.audio_outputs = outs.data();
             process.audio_inputs_count = (uint32_t) ins.size();
             process.audio_outputs_count = (uint32_t) outs.size();
-            process.in_events = first ? &events.in : &none.in;
+            const bool second = ! first && waiting && position >= -preroll / 2;
+            if (second) waiting = false;
+            process.in_events = first ? &events.in : second ? &late.in : &none.in;
             process.out_events = &none.out;
             inAudioCall = true;
             if (plugin->process (plugin, &process) == CLAP_PROCESS_ERROR) result = 1;

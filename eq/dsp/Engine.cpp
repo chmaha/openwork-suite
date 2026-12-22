@@ -16,7 +16,8 @@ void Engine::reset()
         s.dirty = true;
         s.wet = 0;
         s.level = -120;
-        s.offset = 0;
+        s.offset = s.held = 0;
+        s.usual = -120;
         s.state = {};
         s.sense = {};
     }
@@ -44,8 +45,8 @@ void Engine::build (Slot& s) const
     }
     if (s.dynamic)
     {
-        const auto shape = b.shape == Shape::bell ? Shape::bandPass : b.shape == Shape::lowShelf ? Shape::highCut : Shape::lowCut;
-        s.senseFilter = SvfCoefficients::from (design (shape, 2, b.frequency, 0, b.shape == Shape::bell ? std::max (0.5, b.q) : 0.7071, rate).digital[0]);
+        const auto shape = b.shape == Shape::lowShelf ? Shape::highCut : b.shape == Shape::highShelf ? Shape::lowCut : Shape::bandPass;
+        s.senseFilter = SvfCoefficients::from (design (shape, 2, b.frequency, 0, b.q * std::numbers::sqrt2, rate).digital[0]);
     }
 }
 
@@ -60,12 +61,17 @@ void Engine::follow (Slot& s, const double* a, const double* b, int n, bool enco
         if (useA) peak = std::max (peak, std::abs (s.sense[0].tick (x, s.senseFilter)));
         if (useB) peak = std::max (peak, std::abs (s.sense[1].tick (y, s.senseFilter)));
     }
-    const double hold = std::pow (10, s.level / 20) * std::exp (-n / (0.02 * rate));
-    s.level = 20 * std::log10 (std::max ({ peak, hold, 1e-6 }));
-    const double over = s.level - s.active.threshold, soft = over <= -3 ? 0 : over >= 3 ? over : (over + 3) * (over + 3) / 12;
-    const double amount = 1 - std::exp (-soft / (std::abs (s.active.range) + 3));
-    const double milliseconds = amount > s.offset ? std::max (0.05, s.active.attack) : std::max (1.0, s.active.release);
-    s.offset += (amount - s.offset) * (1 - std::exp (-n / (0.001 * milliseconds * rate)));
+    const auto& band = s.active;
+    const auto pace = timesOf (band);
+    const double r = std::abs (band.range), passed = 1000 * n / rate;
+    const auto glide = [passed] (double milliseconds) { return 1 - std::exp (-passed / milliseconds); };
+    const double fall = std::clamp (1500 / band.frequency, 2.0, 30.0);
+    s.level = 20 * std::log10 (std::max ({ peak, std::pow (10, s.level / 20) * std::exp (-passed / fall), 1e-6 }));
+    s.usual = s.level > s.usual ? s.level : s.usual + (s.level - s.usual) * glide (1000);
+    const double threshold = band.automatic ? std::max (s.usual, -40.0) - r : band.threshold;
+    const double goal = softKnee (s.level - threshold, r) / std::max (r, 1e-3);
+    s.held += (goal - s.held) * glide (goal > s.held ? pace.attack : pace.hold);
+    s.offset = s.held > s.offset ? s.held : s.offset + (s.held - s.offset) * glide (pace.release);
 }
 
 void Engine::sense (const double* left, const double* right, int count, const double* sideLeft, const double* sideRight)
@@ -82,7 +88,7 @@ void Engine::sense (const double* left, const double* right, int count, const do
         }
         if (! s.dynamic)
         {
-            s.offset = 0;
+            s.offset = s.held = 0;
             live[k].store (0, std::memory_order_relaxed);
             continue;
         }
@@ -107,8 +113,8 @@ void Engine::run (Slot& s, double* left, double* right, int count, const double*
             s.now = s.table[0];
             s.state = {};
             s.sense = {};
-            s.offset = 0;
-            s.level = -120;
+            s.offset = s.held = 0;
+            s.level = s.usual = -120;
         }
         s.loaded = true;
     }

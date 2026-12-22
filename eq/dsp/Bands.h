@@ -15,8 +15,8 @@ struct Band
     Place place = Place::stereo;
     int order = 2;
     double frequency = 1000, gain = 0, q = std::numbers::sqrt2 / 2;
-    double range = 0, threshold = -24, attack = 10, release = 120;
-    bool external = false, spectral = false;
+    double range = 0, threshold = -24, attack = 50, release = 50;
+    bool automatic = false, external = false, spectral = false;
 
     bool operator== (const Band&) const = default;
 };
@@ -33,6 +33,21 @@ struct Design
 inline bool hasGain (Shape s) { return s == Shape::bell || s == Shape::lowShelf || s == Shape::highShelf || s == Shape::tilt || s == Shape::flatTilt; }
 inline bool isBand (Shape s) { return s == Shape::bell || s == Shape::notch || s == Shape::bandPass; }
 inline bool hasSlope (Shape s) { return s != Shape::flatTilt; }
+
+struct Times { double attack, hold, release; };
+
+inline Times timesOf (const Band& b)
+{
+    const double octave = std::log2 (std::max (b.frequency, 10.0) / 1000), a = std::clamp (b.attack / 100, 0.0, 1.0), r = std::clamp (b.release / 100, 0.0, 1.0);
+    return { std::max (1.05, 360 / b.frequency) + 37.3 * std::pow (a, 4) * std::exp2 (-octave * (octave < 0 ? 0.375 : 0.286)), 8 + 178 * std::pow (r, 1.9), 111 * std::exp (1.71 * std::pow (r, 1.2)) };
+}
+
+inline double softKnee (double over, double range)
+{
+    const double r = std::abs (range), width = 4 + 0.0466 * r * r;
+    const double lift = over <= -width / 2 ? 0 : over >= width / 2 ? over : (over + width / 2) * (over + width / 2) / (2 * width);
+    return std::min (lift, r);
+}
 
 Design prototype (Shape shape, int order, double frequency, double gain, double q, double rate);
 Design design (Shape shape, int order, double frequency, double gain, double q, double rate);

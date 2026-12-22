@@ -44,9 +44,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         number (*group, EqProcessor::id (b, EqProcessor::gain), name + "Gain", -30, 30, 0, 0, 2, "dB");
         number (*group, EqProcessor::id (b, EqProcessor::q), name + "Q", 0.05f, 40, 0.7071f, 1, 3, "");
         number (*group, EqProcessor::id (b, EqProcessor::range), name + "Dynamic Range", -30, 30, 0, 0, 2, "dB");
-        number (*group, EqProcessor::id (b, EqProcessor::threshold), name + "Threshold", -80, 0, -24, 0, 1, "dB");
-        number (*group, EqProcessor::id (b, EqProcessor::attack), name + "Attack", 0.1f, 250, 10, 1, 1, "ms");
-        number (*group, EqProcessor::id (b, EqProcessor::release), name + "Release", 5, 2500, 120, 1, 0, "ms");
+        group->addChild (std::make_unique<AudioParameterFloat> (id (EqProcessor::threshold), name + "Threshold", NormalisableRange<float> (-90, 1), 1.0f, AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([] (float v, int) { return v > 0 ? String ("Auto") : show (v, 1, "dB"); })
+            .withValueFromStringFunction ([] (const String& t) { return t.trim().startsWithIgnoreCase ("a") ? 1.0f : jmin (0.0f, read (t)); })));
+        number (*group, EqProcessor::id (b, EqProcessor::attack), name + "Attack", 0, 100, 50, 0, 0, "%");
+        number (*group, EqProcessor::id (b, EqProcessor::release), name + "Release", 0, 100, 50, 0, 0, "%");
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::external), name + "Sidechain", false));
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::spectral), name + "Spectral", false));
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::active), name + "Active", true));
@@ -133,6 +135,7 @@ Band EqProcessor::band (int i) const
     b.q = value (i, q);
     b.range = value (i, range) * gainScale();
     b.threshold = value (i, threshold);
+    b.automatic = b.threshold > 0;
     b.attack = value (i, attack);
     b.release = value (i, release);
     b.external = value (i, external) > 0.5f;

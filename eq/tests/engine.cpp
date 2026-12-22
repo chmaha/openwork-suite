@@ -79,7 +79,38 @@ int main()
         }
         std::printf ("     dynamic band: quiet %.2f dB, loud %.2f dB\n", out[0], out[1]);
         check ("dynamic band rests when quiet, dB", std::abs (out[0]), 0.05);
-        check ("dynamic band cuts when loud, dB from -10", std::abs (out[1] + 10), 2);
+        check ("dynamic band cuts when loud, dB from -10", std::abs (out[1] + 10), 0.05);
+    }
+    {
+        double off = 0;
+        for (double above : { -8.0, -3.0, 0.0, 3.0, 8.0, 20.0 })
+        {
+            Engine e;
+            e.prepare (rate);
+            Band b;
+            b.on = true; b.range = -12; b.threshold = -40; b.attack = 0;
+            e.setBand (0, b);
+            sine (1000, std::pow (10, (above - 40) / 20));
+            const double before = rms (l);
+            run (e);
+            off = std::max (off, std::abs (20 * std::log10 (rms (l) / before) + softKnee (above, 12)));
+        }
+        check ("band follows the soft knee curve, dB", off, 0.15);
+        double cut[2];
+        int i = 0;
+        for (double level : { 0.05, 0.8 })
+        {
+            Engine e;
+            e.prepare (rate);
+            Band b;
+            b.on = b.automatic = true; b.range = -9;
+            e.setBand (0, b);
+            sine (1000, level);
+            const double before = rms (l);
+            run (e);
+            cut[i++] = 20 * std::log10 (rms (l) / before);
+        }
+        check ("automatic threshold works alike at any loud level, dB", std::abs (cut[0] - cut[1]), 0.05);
     }
     {
         Engine e;
