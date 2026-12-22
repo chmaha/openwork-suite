@@ -5,7 +5,7 @@ using namespace openwork::eq;
 
 namespace
 {
-constexpr int orders[] { 1, 2, 3, 4, 5, 6, 8, 12, 16 };
+constexpr double orders[] { 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, brickwall };
 
 juce::String show (float v, int places, const juce::String& unit)
 {
@@ -37,12 +37,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         auto group = std::make_unique<AudioProcessorParameterGroup> ("band" + String (b + 1), name.trim(), "|");
         const auto id = [b] (EqProcessor::Field f) { return ParameterID { EqProcessor::id (b, f), 1 }; };
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::on), name + "On", false));
-        group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::shape), name + "Shape", StringArray { "Bell", "Low Shelf", "High Shelf", "Low Cut", "High Cut", "Notch", "Band Pass", "Tilt Shelf", "Flat Tilt" }, 0));
+        group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::shape), name + "Shape", StringArray { "Bell", "Low Shelf", "High Shelf", "Low Cut", "High Cut", "Notch", "Band Pass", "Tilt Shelf", "Flat Tilt", "All Pass" }, 0));
         group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::place), name + "Placement", StringArray { "Stereo", "Left", "Right", "Mid", "Side" }, 0));
-        group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::slope), name + "Slope", StringArray { "6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct", "30 dB/oct", "36 dB/oct", "48 dB/oct", "72 dB/oct", "96 dB/oct" }, 1));
+        group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::slope), name + "Slope", StringArray { "6 dB/oct", "9 dB/oct", "12 dB/oct", "15 dB/oct", "18 dB/oct", "21 dB/oct", "24 dB/oct", "30 dB/oct", "36 dB/oct", "48 dB/oct", "72 dB/oct", "96 dB/oct", "Brickwall" }, 2));
         number (*group, EqProcessor::id (b, EqProcessor::frequency), name + "Frequency", 10, 20000, 1000, 1, 1, "Hz");
         number (*group, EqProcessor::id (b, EqProcessor::gain), name + "Gain", -30, 30, 0, 0, 2, "dB");
-        number (*group, EqProcessor::id (b, EqProcessor::q), name + "Q", 0.05f, 40, 0.7071f, 1, 3, "");
+        group->addChild (std::make_unique<AudioParameterFloat> (id (EqProcessor::q), name + "Q", NormalisableRange<float> (0.025f, 40, [] (float a, float z, float x) { return a * std::pow (z / a, x); }, [] (float a, float z, float v) { return std::log (v / a) / std::log (z / a); }), 0.70710678f, AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([] (float v, int) { return show (v * MathConstants<float>::sqrt2, 2, ""); }).withValueFromStringFunction ([] (const String& t) { return read (t) / MathConstants<float>::sqrt2; })));
         number (*group, EqProcessor::id (b, EqProcessor::range), name + "Dynamic Range", -30, 30, 0, 0, 2, "dB");
         group->addChild (std::make_unique<AudioParameterFloat> (id (EqProcessor::threshold), name + "Threshold", NormalisableRange<float> (-90, 1), 1.0f, AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return v > 0 ? String ("Auto") : show (v, 1, "dB"); })
@@ -58,7 +59,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
     }
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, "Output", NormalisableRange<float> (-30, 30), 0.0f, AudioParameterFloatAttributes()
         .withStringFromValueFunction ([] (float v, int) { return show (v, 1, "dB"); }).withValueFromStringFunction (read)));
-    all.add (std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Phase", StringArray { "Zero latency", "Linear phase" }, 0));
+    all.add (std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Phase", StringArray { "Zero latency", "Natural phase", "Linear phase" }, 0));
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "resolution", 1 }, "Linear Phase Resolution", StringArray { "Low", "Medium", "High" }, 1));
     all.add (std::make_unique<AudioParameterBool> (ParameterID { "auto", 1 }, "Auto Gain", false));
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "scale", 1 }, "Gain Scale", NormalisableRange<float> (0, 200), 100.0f, AudioParameterFloatAttributes()
@@ -105,10 +106,11 @@ void EqProcessor::listenTo (bool start)
 
 int EqProcessor::wantedMode() const
 {
-    if (linearPhase()) return 1 + (int) *tree.getRawParameterValue ("resolution");
+    if (linearPhase()) return linearMode + (int) *tree.getRawParameterValue ("resolution");
+    const int base = *tree.getRawParameterValue ("mode") > 0.5f ? naturalMode : 0;
     for (int i = 0; i < maxBands; ++i)
-        if (value (i, spectral) > 0.5f && Spectral::wants (band (i))) return spectralMode;
-    return 0;
+        if (value (i, spectral) > 0.5f && Spectral::wants (band (i))) return base + spectralMode;
+    return base;
 }
 
 void EqProcessor::handleAsyncUpdate()
@@ -147,8 +149,7 @@ Band EqProcessor::band (int i) const
     b.on = value (i, on) > 0.5f && value (i, active) > 0.5f;
     b.shape = (Shape) (int) value (i, shape);
     b.place = (Place) (int) value (i, place);
-    b.order = hasSlope (b.shape) ? orders[(int) value (i, slope)] : 2;
-    if (isBand (b.shape)) b.order = std::max (b.order, 2.0);
+    b.order = usableOrder (b.shape, orders[(int) value (i, slope)]);
     b.frequency = value (i, frequency);
     b.gain = value (i, gain) * gainScale();
     b.q = value (i, q);
@@ -176,8 +177,9 @@ void EqProcessor::prepareToPlay (double rate, int block)
     engine.prepare (rate);
     spectra.prepare (rate);
     linear.prepare (rate);
+    natural.prepare (rate);
     mode = wantedMode();
-    if (mode > 0 && mode != spectralMode) linear.choose (mode - 1);
+    if (mode >= linearMode) linear.choose (mode - linearMode);
     modeFade = 1;
     spectralRan = false;
     for (auto* set : { &wetSignal, &drySignal, &sideSignal })
@@ -216,6 +218,7 @@ void EqProcessor::render (juce::AudioBuffer<Sample>& all)
     for (int i = 0; i < maxBands; ++i) engine.setBand (i, bands[(size_t) i]);
     spectra.setBands (bands);
     linear.setBands (bands);
+    natural.setBands (bands);
     level.setTargetValue (juce::Decibels::decibelsToGain ((double) *tree.getRawParameterValue ("output")) * (*tree.getRawParameterValue ("auto") > 0.5f ? compensation : 1));
     wet.setTargetValue (*tree.getRawParameterValue ("bypass") > 0.5f ? 0 : 1);
 
@@ -250,7 +253,8 @@ void EqProcessor::render (juce::AudioBuffer<Sample>& all)
             mode = wanted;
             engine.reset();
             spectra.reset();
-            if (mode > 0 && mode != spectralMode) linear.choose (mode - 1);
+            natural.reset();
+            if (mode >= linearMode) linear.choose (mode - linearMode);
         }
         const int late = latencyOf (mode), room = (int) history[0].size();
         for (int i = 0; i < n; ++i)
@@ -266,13 +270,13 @@ void EqProcessor::render (juce::AudioBuffer<Sample>& all)
 
         const auto *sl = sideSignal[0].data(), *sr = sideSignal[1].data();
         const bool useSpectra = spectra.active();
-        if (useSpectra && ! spectralRan && mode != spectralMode) spectra.reset();
+        if (useSpectra && ! spectralRan && mode >= linearMode) spectra.reset();
         spectralRan = useSpectra;
-        if (mode == 0) engine.process (l, r, n, sl, sr);
-        else if (mode == spectralMode)
+        if (mode < linearMode)
         {
             engine.process (l, r, n, sl, sr);
-            spectra.process (l, r, n, sl, sr, true);
+            if (mode & spectralMode) spectra.process (l, r, n, sl, sr, true);
+            if (mode & naturalMode) natural.process (l, r, n, [this] (int b) { return engine.liveGain (b); });
         }
         else
         {

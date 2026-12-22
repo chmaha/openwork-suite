@@ -1,6 +1,7 @@
 #pragma once
 #include "Engine.h"
 #include "Linear.h"
+#include "Natural.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
 struct Tap
@@ -37,7 +38,7 @@ public:
     double liveGain (int band) const { return engine.liveGain (band); }
     double spectralGain (double hz) const;
     double gainScale() const { return *tree.getRawParameterValue ("scale") / 100; }
-    bool linearPhase() const { return *tree.getRawParameterValue ("mode") > 0.5f; }
+    bool linearPhase() const { return *tree.getRawParameterValue ("mode") > 1.5f; }
     float peak (int channel) { return peaks[(size_t) channel].exchange (0, std::memory_order_relaxed); }
     int side() const { return chosenSide; }
     void chooseSide (int);
@@ -78,13 +79,14 @@ private:
     void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
     void handleAsyncUpdate() override;
     void listenTo (bool);
-    static constexpr int spectralMode = 4;
+    static constexpr int naturalMode = 1, spectralMode = 2, linearMode = 4;
     int wantedMode() const;
-    int latencyOf (int m) const { return m == 0 ? 0 : m == spectralMode ? spectra.latency() : linear.latency (m - 1); }
+    int latencyOf (int m) const { return m >= linearMode ? linear.latency (m - linearMode) : (m & spectralMode ? spectra.latency() : 0) + (m & naturalMode ? openwork::eq::Natural::latency : 0); }
 
     openwork::eq::Engine engine;
     openwork::eq::Spectral spectra;
     openwork::eq::Linear linear;
+    openwork::eq::Natural natural;
     std::array<openwork::eq::Band, openwork::eq::maxBands> bands;
     std::array<std::array<juce::RangedAudioParameter*, fields>, openwork::eq::maxBands> handles {};
     std::array<std::array<std::atomic<float>*, fields>, openwork::eq::maxBands> values {};

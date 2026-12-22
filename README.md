@@ -10,7 +10,7 @@ Openwork is an original design built on published research. It is not affiliated
 
 | Plugin | State |
 |---|---|
-| Openwork EQ | Early version: 24 bands, nine shapes, slopes to 96 dB/oct, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency or linear phase, auto gain, gain scale, presets, A / B, analyser |
+| Openwork EQ | Early version: 24 bands, ten shapes, slopes from 6 dB/oct to brickwall, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, auto gain, gain scale, presets, A / B, analyser |
 | Limiter, Compressor, Reverb | Planned next |
 | De-Esser, Gate, Multiband | Planned |
 | Saturator, Delay, Filter | Planned |
@@ -37,6 +37,7 @@ Turn **Range** away from zero to make a band move by up to that amount when the 
 - **Spectral** moves only the frequencies that pass the threshold, not the whole band. **Density** sets how narrow the cuts are, and **Tilt** makes highs react as readily as lows. Using it adds 91 ms of latency at 48 kHz.
 - **Sidechain** makes the band follow the sidechain input.
 - **Headphones** let you hear only the part of the sound the band works on.
+- **Natural phase** gives the phase of analogue filters right up to the highest frequencies, and adds 320 samples of latency.
 - **Linear phase** keeps the phase intact and adds latency: 48, 96 or 192 ms at 48 kHz for Low, Medium and High.
 
 ## Build

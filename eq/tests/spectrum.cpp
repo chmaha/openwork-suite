@@ -1,5 +1,6 @@
 #include "Engine.h"
 #include "Linear.h"
+#include "Natural.h"
 #include <chrono>
 #include <cstdio>
 #include <random>
@@ -75,6 +76,52 @@ int main()
             worst = std::max (worst, std::abs (20 * std::log10 (std::abs (x[(size_t) k])) - 10 * std::log10 (want)));
         }
         check ("linear: matches the analogue curve, dB", worst, 0.1);
+    }
+
+    // Natural phase
+
+    {
+        double worst = 0, level2 = 0, before = 0;
+        struct Case { Shape shape; double order, frequency, gain, q; Place place; };
+        for (const auto& c : { Case { Shape::bell, 2, 1000, 12, 0.7071, Place::stereo }, Case { Shape::bell, 2, 12000, 12, 0.7071, Place::mid }, Case { Shape::highCut, 2, 10000, 0, 0.7071, Place::stereo }, Case { Shape::highShelf, 4, 8000, -9, 0.7071, Place::stereo }, Case { Shape::lowCut, 4, 100, 0, 0.7071, Place::left }, Case { Shape::allPass, 4, 6000, 0, 0.7071, Place::stereo } })
+        {
+            std::array<Band, maxBands> one;
+            auto& b = one[0];
+            b.on = true; b.shape = c.shape; b.order = c.order; b.frequency = c.frequency; b.gain = c.gain; b.q = c.q; b.place = c.place;
+            Engine e;
+            e.prepare (rate);
+            Natural f;
+            f.prepare (rate);
+            f.setBands (one);
+            e.setBand (0, b);
+            std::vector<double> x (n), y (n);
+            e.process (x.data(), y.data(), 4800);
+            f.process (x.data(), y.data(), 4800, none);
+            std::fill (x.begin(), x.end(), 0);
+            y = x;
+            x[0] = y[0] = 1;
+            e.process (x.data(), y.data(), n);
+            const auto plain = x;
+            f.process (x.data(), y.data(), n, none);
+            Fft fft (n);
+            std::vector<Complex> a (x.begin(), x.end()), z (plain.begin(), plain.end());
+            fft.forward (a.data());
+            fft.forward (z.data());
+            const auto d = prototype (b.shape, b.order, b.frequency, b.gain, b.q, rate);
+            for (int k = 40; k < n * 20 / 48; k += 7)
+            {
+                const double w = 2 * pi * k / n;
+                Complex want = d.scale;
+                for (int s = 0; s < d.count; ++s) { const auto h = d.analogue[(size_t) s].response (w / d.w0); want *= d.inverted ? 1.0 / h : h; }
+                if (std::abs (want) < 0.01) continue;
+                worst = std::max (worst, 180 / pi * std::abs (std::arg (a[(size_t) k] * std::polar (1.0, w * Natural::latency) * std::conj (want))));
+                before = std::max (before, 180 / pi * std::abs (std::arg (z[(size_t) k] * std::conj (want))));
+                level2 = std::max (level2, std::abs (20 * std::log10 (std::abs (a[(size_t) k]) / std::abs (z[(size_t) k]))));
+            }
+        }
+        std::printf ("     natural: phase error up to 20 kHz without it %.0f degrees\n", before);
+        check ("natural: phase follows analogue to 20 kHz, degrees", worst, 1);
+        check ("natural: level is unchanged, dB", level2, 0.05);
     }
 
     // Spectral dynamics
@@ -162,6 +209,15 @@ int main()
         s.prepare (rate);
         s.setBands (bands);
         check ("spectral, percent of one core", time ([&] { for (int i = 0; i < n; i += 256) s.process (&l[(size_t) i], &r[(size_t) i], 256, nullptr, nullptr, true); }), 12);
+        {
+            Natural f;
+            f.prepare (rate);
+            auto many = bands;
+            for (auto& b : many) b.on = true;
+            f.setBands (many);
+            double move = 0;
+            check ("natural, 24 moving bands, percent of one core", time ([&] { for (int i = 0; i < n; i += 256) { move += 0.1; f.process (&l[(size_t) i], &r[(size_t) i], 256, [&] (int b) { return 6 * std::sin (move + b); }); } }), 40);
+        }
         for (int resolution = 0; resolution < 3; ++resolution)
         {
             Linear f;

@@ -61,7 +61,7 @@ int main (int argc, char** argv)
 
     struct Item { P::Field f; float v; };
     const auto band = [&] (int b, std::initializer_list<Item> items) { for (const auto& i : items) set (p, b, i.f, i.v); set (p, b, P::on, 1); };
-    band (0, { { P::shape, 3 }, { P::frequency, 32 }, { P::slope, 3 } });
+    band (0, { { P::shape, 3 }, { P::frequency, 32 }, { P::slope, 6 } });
     band (1, { { P::shape, 1 }, { P::frequency, 110 }, { P::gain, 3.5f } });
     band (2, { { P::frequency, 420 }, { P::gain, -4 }, { P::q, 1.4f } });
     band (3, { { P::frequency, 2800 }, { P::gain, 2.5f }, { P::q, 1.1f }, { P::range, -6 }, { P::threshold, -50 } });
@@ -69,6 +69,14 @@ int main (int argc, char** argv)
     play (300);
     check ("dynamic band is moving", p.liveGain (3) < -0.1);
     check ("output is finite", std::isfinite (buffer.getMagnitude (0, 512)) && buffer.getMagnitude (0, 512) < 10);
+
+    set (p, 5, P::q, juce::MathConstants<float>::sqrt2 / 2);
+    check ("a plain bell shows Q 1", p.parameter (5, P::q).getCurrentValueAsText() == "1.00" && std::abs (p.parameter (5, P::q).convertFrom0to1 (p.parameter (5, P::q).getValueForText ("2")) - juce::MathConstants<float>::sqrt2) < 0.001f);
+    set (p, 5, P::slope, 12);
+    check ("brickwall is only for cuts", p.band (5).order == 16);
+    set (p, 5, P::shape, 3);
+    check ("a cut can be a brickwall", p.band (5).order == openwork::eq::brickwall);
+    for (auto f : { P::q, P::slope, P::shape }) p.parameter (5, f).setValueNotifyingHost (p.parameter (5, f).getDefaultValue());
 
     juce::MemoryBlock state;
     p.getStateInformation (state);
@@ -145,7 +153,7 @@ int main (int argc, char** argv)
         check ("presets leave the view settings alone", q.view ("span", 0) == 6);
         file.deleteFile();
         list.load (0);
-        parameter ("mode", 1);
+        parameter ("mode", 0.5f);
         q.refreshLatency();
         juce::AudioBuffer<float> one (2, 512);
         const auto silence = [&] (int blocks) { for (int i = 0; i < blocks; ++i) { one.clear(); q.processBlock (one, midi); } };
@@ -164,6 +172,15 @@ int main (int argc, char** argv)
             }
             return -1;
         };
+        const bool natural = q.getLatencySamples() == 320 && arrives() == 320;
+        set (q, 0, P::on, 1);
+        set (q, 0, P::spectral, 1);
+        q.refreshLatency();
+        check ("natural phase delay matches the reported latency, with spectral bands too", natural && q.getLatencySamples() > 320 && arrives() == q.getLatencySamples());
+        set (q, 0, P::spectral, 0);
+        set (q, 0, P::on, 0);
+        parameter ("mode", 1);
+        q.refreshLatency();
         check ("linear phase delay matches the reported latency", q.getLatencySamples() > 0 && arrives() == q.getLatencySamples());
         parameter ("bypass", 1);
         check ("bypass keeps the same delay", arrives() == q.getLatencySamples());

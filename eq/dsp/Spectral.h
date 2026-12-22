@@ -8,7 +8,7 @@ namespace openwork::eq
 class Spectral
 {
 public:
-    struct Tuning { double attack = 8, hold = 0.25, release = 0.5, width = 0.1, recent = 0.125; int bins = 2, ahead = 1; double whole = 0.33; };
+    struct Tuning { double attack = 8, hold = 0.25, release = 0.5, width = 0.11, recent = 0.125; int bins = 2, ahead = 1; double whole = 0.5, gather = 2.5; };
     Tuning tuning;
 
     static bool wants (const Band& b) { return b.on && b.spectral && hasGain (b.shape); }
@@ -39,7 +39,7 @@ private:
     std::array<std::vector<double>, 4> main, other, curves;
     std::array<std::vector<double>, maxBands> weight, held, offset;
     std::array<double, maxBands> usual {};
-    std::vector<double> heard, wide;
+    std::vector<double> heard, wide, run;
     std::vector<int> queue;
     std::vector<Complex> work;
     std::vector<std::atomic<double>> display;

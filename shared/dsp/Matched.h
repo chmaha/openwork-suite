@@ -24,6 +24,8 @@ struct Analogue
 {
     double n2 = 0, n1 = 0, n0 = 1, d2 = 1, d1 = 1, d0 = 1;
 
+    std::complex<double> response (double s) const { return std::complex<double> (n0 - n2 * s * s, n1 * s) / std::complex<double> (d0 - d2 * s * s, d1 * s); }
+
     double power (double s) const
     {
         const double nr = n0 - n2 * s * s, ni = n1 * s, dr = d0 - d2 * s * s, di = d1 * s;

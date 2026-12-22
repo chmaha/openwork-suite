@@ -478,7 +478,7 @@ void Graph::drawReadout (juce::Graphics& g, int band) const
     const auto at = handle (band);
     juce::String text = processor.parameter (band, EqProcessor::frequency).getCurrentValueAsText();
     if (hasGain (processor.band (band).shape)) text << "    " << processor.parameter (band, EqProcessor::gain).getCurrentValueAsText();
-    text << "    Q " << juce::String (processor.value (band, EqProcessor::q), 2);
+    text << "    Q " << processor.parameter (band, EqProcessor::q).getCurrentValueAsText();
     const auto font = Skin::font (13);
     const float wide = juce::GlyphArrangement::getStringWidth (font, text) + 26;
     auto box = juce::Rectangle<float> (wide, 28).withCentre ({ at.x, at.y - 36 });

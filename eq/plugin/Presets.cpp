@@ -10,14 +10,14 @@ const std::vector<Preset>& all()
 {
     static const std::vector<Preset> list {
         { "Default", {} },
-        { "Rumble off", { { 3, 3, 30, 0, 0.71f } } },
+        { "Rumble off", { { 3, 6, 30, 0, 0.71f } } },
         { "Open the top", { { 2, 0, 9000, 3, 0.71f } } },
-        { "Warm and round", { { 1, 1, 160, 2.5f, 0.6f }, { 2, 0, 8000, -2, 0.71f } } },
-        { "Clear the mud", { { 3, 1, 28, 0, 0.71f }, { 0, 1, 280, -3, 0.9f }, { 0, 1, 3200, 1.5f, 0.7f } } },
-        { "Voice, gentle shape", { { 3, 2, 80, 0, 0.71f }, { 0, 1, 250, -2, 1 }, { 0, 1, 4000, 2, 0.8f }, { 0, 1, 7000, 0, 1.6f, -5, -38 } } },
-        { "Tame boomy lows", { { 0, 1, 120, 0, 1.1f, -6, -26 } } },
-        { "Soften harshness", { { 0, 1, 3500, 0, 0.6f, -8, -56, true } } },
-        { "Resonance control", { { 0, 1, 1200, 0, 0.25f, -9, -60, true } } },
+        { "Warm and round", { { 1, 2, 160, 2.5f, 0.6f }, { 2, 0, 8000, -2, 0.71f } } },
+        { "Clear the mud", { { 3, 2, 28, 0, 0.71f }, { 0, 2, 280, -3, 0.9f }, { 0, 2, 3200, 1.5f, 0.7f } } },
+        { "Voice, gentle shape", { { 3, 4, 80, 0, 0.71f }, { 0, 2, 250, -2, 1 }, { 0, 2, 4000, 2, 0.8f }, { 0, 2, 7000, 0, 1.6f, -5, -38 } } },
+        { "Tame boomy lows", { { 0, 2, 120, 0, 1.1f, -6, -26 } } },
+        { "Soften harshness", { { 0, 2, 3500, 0, 0.6f, -8, -56, true } } },
+        { "Resonance control", { { 0, 2, 1200, 0, 0.25f, -9, -60, true } } },
         { "Tilt brighter", { { 7, 0, 900, 1.5f, 0.71f } } },
         { "Tilt darker", { { 7, 0, 900, -1.5f, 0.71f } } }
     };

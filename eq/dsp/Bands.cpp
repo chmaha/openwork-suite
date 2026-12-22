@@ -153,7 +153,7 @@ Design prototype (Shape shape, double order, double frequency, double gain, doub
     if (shape == Shape::allPass)
     {
         const int n = std::clamp ((int) std::ceil (order), 1, 2 * maxSections);
-        if (n % 2) add ({ 0, -1, 1, 0, 1, 1 });
+        if (n % 2) add ({ 0, 1, -1, 0, 1, 1 });
         for (int k = 0; k < n / 2; ++k)
         {
             double damp = 2 * std::cos (n % 2 ? (k + 1) * pi / n : (2 * k + 1) * pi / (2 * n));
@@ -249,7 +249,7 @@ Design design (Shape shape, double order, double frequency, double gain, double 
         {
             const auto& a = d.analogue[(size_t) i];
             const double t = std::tan (d.w0 / 2), z = a.d2 + a.d1 * t + t * t;
-            if (a.d2 == 0) s = { (t - 1) / (t + 1), 1, 0, (t - 1) / (t + 1), 0 };
+            if (a.d2 == 0) s = { (1 - t) / (t + 1), -1, 0, (t - 1) / (t + 1), 0 };
             else
             {
                 const double a1 = 2 * (t * t - 1) / z, a2 = (1 - a.d1 * t + t * t) / z;

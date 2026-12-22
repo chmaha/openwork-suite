@@ -276,9 +276,12 @@ void EqEditor::follow()
     knobs[7].slider.setEnabled (sloped.isEnabled());
     external.setEnabled (hasGain (kind));
     slope.setEnabled (hasSlope (kind));
-    slope.setItemEnabled (1, ! isBand (kind));
-    if (any && isBand (kind))
-        if (const int id = slope.getSelectedId(); id == 1) slope.setText (slope.getItemText (id), juce::dontSendNotification);
+    const bool cut = kind == Shape::lowCut || kind == Shape::highCut, whole = isBand (kind) || kind == Shape::allPass;
+    slope.setItemEnabled (1, ! isBand (kind) || kind == Shape::bandPass);
+    for (int id : { 2, 4, 6 }) slope.setItemEnabled (id, ! whole);
+    slope.setItemEnabled (13, cut);
+    if (any)
+        if (const int id = slope.getSelectedId(); id > 0 && ! slope.isItemEnabled (id)) slope.setText (slope.getItemText (id == 13 ? 11 : id == 1 ? 2 : id), juce::dontSendNotification);
     hint.setVisible (! any);
     repaint (dock);
 }

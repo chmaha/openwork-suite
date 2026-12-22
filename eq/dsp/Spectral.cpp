@@ -31,6 +31,7 @@ void Spectral::prepare (double sampleRate)
     work.assign ((size_t) size, {});
     heard.assign (n, 0);
     wide.assign (n, 0);
+    run.assign (n + 1, 0);
     queue.assign (n, 0);
     display = std::vector<std::atomic<double>> (n);
     bands = {};
@@ -63,11 +64,12 @@ void Spectral::setBands (const std::array<Band, maxBands>& all)
             any = true;
             outside = outside || b.external;
             const auto& w = bands[i];
-            if (! live (w) || w.shape != b.shape || w.order != b.order || w.frequency != b.frequency || w.q != b.q)
+            if (! live (w) || w.shape != b.shape || w.order != b.order || w.frequency != b.frequency || w.q != b.q || w.range != b.range)
             {
                 const auto shape = b.shape == Shape::tilt || b.shape == Shape::flatTilt ? Shape::highShelf : b.shape;
-                const auto d = prototype (shape, b.order, b.frequency, 6, b.q, rate);
-                for (int k = 0; k < bins(); ++k) weight[i][(size_t) k] = std::clamp (10 * std::log10 (analoguePower (d, 2 * std::numbers::pi * k / size)) / 6, 0.0, 1.0);
+                const double reach = std::abs (b.range);
+                const auto d = prototype (shape, b.order, b.frequency, reach, isBand (shape) ? b.q * std::numbers::sqrt2 : b.q, rate);
+                for (int k = 0; k < bins(); ++k) weight[i][(size_t) k] = std::clamp (10 * std::log10 (analoguePower (d, 2 * std::numbers::pi * k / size)) / reach, 0.0, 1.0);
             }
         }
         else if (live (bands[i]))
@@ -103,6 +105,8 @@ void Spectral::spread (double octaves)
     const int n = bins();
     const double up = std::exp2 (octaves), down = std::exp2 (-octaves);
     int first = 0, last = 0, next = 0;
+    const double power = tuning.gather * std::numbers::ln10 / 10, single = 10 / tuning.gather * std::log10 (1 + 2 * std::pow (0.25, tuning.gather));
+    for (int k = 0; k < n; ++k) run[(size_t) k + 1] = run[(size_t) k] + std::exp (power * heard[(size_t) k]);
     for (int k = 0; k < n; ++k)
     {
         const int low = std::min (k - tuning.bins, (int) std::ceil (k * down)), high = std::min (n - 1, std::max (k + tuning.bins, (int) (k * up)));
@@ -112,7 +116,8 @@ void Spectral::spread (double octaves)
             queue[(size_t) last++] = next;
         }
         while (queue[(size_t) first] < low) ++first;
-        wide[(size_t) k] = heard[(size_t) queue[(size_t) first]];
+        const double sum = run[(size_t) high + 1] - run[(size_t) std::max (0, low)];
+        wide[(size_t) k] = std::max (heard[(size_t) queue[(size_t) first]], std::log (sum + 1e-300) / power - single);
     }
 }
 

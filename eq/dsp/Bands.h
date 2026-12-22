@@ -34,6 +34,14 @@ struct Design
 inline bool hasGain (Shape s) { return s == Shape::bell || s == Shape::lowShelf || s == Shape::highShelf || s == Shape::tilt || s == Shape::flatTilt; }
 inline bool isBand (Shape s) { return s == Shape::bell || s == Shape::notch || s == Shape::bandPass; }
 inline bool hasSlope (Shape s) { return s != Shape::flatTilt; }
+inline double usableOrder (Shape s, double order)
+{
+    if (! hasSlope (s)) return 2;
+    if (s == Shape::lowCut || s == Shape::highCut) return order;
+    order = std::min (order, 16.0);
+    if (isBand (s)) return s == Shape::bandPass && order <= 1 ? 1 : std::max (2.0, std::ceil (order));
+    return s == Shape::allPass ? std::ceil (order) : order;
+}
 
 struct Times { double attack, hold, release; };
 

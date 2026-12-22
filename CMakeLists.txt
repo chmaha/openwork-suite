@@ -24,7 +24,7 @@ set_target_properties(OpenworkFonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # EQ
 
-add_library(openwork_eq_dsp STATIC eq/dsp/Bands.cpp eq/dsp/Engine.cpp eq/dsp/Spectral.cpp eq/dsp/Linear.cpp)
+add_library(openwork_eq_dsp STATIC eq/dsp/Bands.cpp eq/dsp/Engine.cpp eq/dsp/Spectral.cpp eq/dsp/Linear.cpp eq/dsp/Natural.cpp)
 target_include_directories(openwork_eq_dsp PUBLIC shared/dsp eq/dsp)
 set_target_properties(openwork_eq_dsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(openwork_eq_dsp PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-O3 -Wall -Wextra>)
