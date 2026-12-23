@@ -1,4 +1,5 @@
 #include "Drift.h"
+#include <algorithm>
 #include <cmath>
 #include <numeric>
 

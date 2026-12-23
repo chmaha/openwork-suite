@@ -1,6 +1,8 @@
 #include "../../shared/tests/Tidy.h"
 #include "Editor.h"
+#include <cmath>
 #include <cstdio>
+#include <memory>
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 

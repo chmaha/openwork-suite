@@ -1,4 +1,7 @@
 #include "Linear.h"
+#include <cmath>
+#include <numbers>
+#include <utility>
 
 namespace openwork::eq
 {

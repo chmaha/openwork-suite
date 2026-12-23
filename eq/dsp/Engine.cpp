@@ -1,4 +1,7 @@
 #include "Engine.h"
+#include <algorithm>
+#include <cmath>
+#include <numbers>
 
 namespace openwork::eq
 {

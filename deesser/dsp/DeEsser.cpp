@@ -1,4 +1,8 @@
 #include "DeEsser.h"
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <numbers>
 
 namespace openwork::deesser
 {

@@ -1,5 +1,7 @@
 #include "Sheet.h"
+#include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace openwork::reverb
 {

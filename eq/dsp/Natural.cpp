@@ -1,4 +1,7 @@
 #include "Natural.h"
+#include <cmath>
+#include <complex>
+#include <numbers>
 
 namespace openwork::eq
 {

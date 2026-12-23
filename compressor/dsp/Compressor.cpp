@@ -1,4 +1,5 @@
 #include "Compressor.h"
+#include <numbers>
 
 namespace openwork::compressor
 {

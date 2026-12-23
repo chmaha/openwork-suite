@@ -3,7 +3,9 @@
 #include <complex>
 #include <cstdio>
 #include <functional>
+#include <numbers>
 #include <random>
+#include <utility>
 
 using namespace openwork::compressor;
 using Sound = std::array<std::vector<double>, 2>;

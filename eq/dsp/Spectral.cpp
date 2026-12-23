@@ -1,4 +1,7 @@
 #include "Spectral.h"
+#include <algorithm>
+#include <cmath>
+#include <numbers>
 
 namespace openwork::eq
 {

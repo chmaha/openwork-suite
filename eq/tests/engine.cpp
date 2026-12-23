@@ -1,7 +1,11 @@
 #include "Engine.h"
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
+#include <numbers>
 #include <random>
+#include <utility>
 using namespace openwork::eq;
 
 static bool good = true;

@@ -1,5 +1,7 @@
 #include "Bench.h"
 #include "Editor.h"
+#include <cmath>
+#include <memory>
 
 int main (int argc, char** argv)
 {

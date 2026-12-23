@@ -1,7 +1,12 @@
 #pragma once
 #include "Frame.h"
 #include "Tidy.h"
+#include <cmath>
+#include <cstddef>
 #include <cstdio>
+#include <functional>
+#include <memory>
+#include <vector>
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 

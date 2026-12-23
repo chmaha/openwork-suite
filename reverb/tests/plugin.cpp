@@ -1,5 +1,11 @@
 #include "Bench.h"
 #include "Editor.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <memory>
+#include <vector>
 
 int main (int argc, char** argv)
 {

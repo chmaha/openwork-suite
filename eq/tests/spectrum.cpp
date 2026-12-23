@@ -3,6 +3,7 @@
 #include "Natural.h"
 #include "Character.h"
 #include <chrono>
+#include <complex>
 #include <cstdio>
 #include <random>
 using namespace openwork;

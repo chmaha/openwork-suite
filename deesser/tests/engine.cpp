@@ -1,7 +1,12 @@
 #include "DeEsser.h"
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstddef>
 #include <cstdio>
+#include <numbers>
 #include <random>
+#include <tuple>
 
 using namespace openwork::deesser;
 using Sound = std::array<std::vector<double>, 2>;
