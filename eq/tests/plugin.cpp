@@ -104,7 +104,7 @@ int main (int argc, char** argv)
 
     struct Item { P::Field f; float v; };
     const auto band = [&] (int b, std::initializer_list<Item> items) { for (const auto& i : items) set (p, b, i.f, i.v); set (p, b, P::on, 1); };
-    band (0, { { P::shape, 3 }, { P::frequency, 32 }, { P::slope, 6 } });
+    band (0, { { P::shape, 3 }, { P::frequency, 32 }, { P::slope, 24 } });
     band (1, { { P::shape, 1 }, { P::frequency, 110 }, { P::gain, 3.5f } });
     band (2, { { P::frequency, 420 }, { P::gain, -4 }, { P::q, 1.4f } });
     band (3, { { P::frequency, 2800 }, { P::gain, 2.5f }, { P::q, 1.1f }, { P::range, -6 }, { P::threshold, -50 } });
@@ -115,7 +115,7 @@ int main (int argc, char** argv)
 
     set (p, 5, P::q, juce::MathConstants<float>::sqrt2 / 2);
     check ("a plain bell shows Q 1", p.parameter (5, P::q).getCurrentValueAsText() == "1.00" && std::abs (p.parameter (5, P::q).convertFrom0to1 (p.parameter (5, P::q).getValueForText ("2")) - juce::MathConstants<float>::sqrt2) < 0.001f);
-    set (p, 5, P::slope, 12);
+    set (p, 5, P::slope, 100);
     check ("brickwall is only for cuts", p.band (5).order == 16);
     set (p, 5, P::shape, 3);
     check ("a cut can be a brickwall", p.band (5).order == openwork::eq::brickwall);
@@ -125,7 +125,7 @@ int main (int argc, char** argv)
     set (p, 3, P::low, 200);
     graph.choose (3);
     {
-        const auto place = [&] (double hz) { return juce::Point<float> ((float) (std::log (hz / 10) / std::log (2200.0) * graph.getWidth()), (float) graph.getHeight() - 42); };
+        const auto place = [&] (double hz) { return juce::Point<float> ((float) (std::log (hz / 10) / std::log (3000.0) * graph.getWidth()), (float) graph.getHeight() - 42); };
         graph.mouseDown (event (place (200), place (200), 1));
         graph.mouseDrag (event (place (600), place (200), 1));
         graph.mouseUp (event (place (600), place (200), 1));
@@ -177,7 +177,7 @@ int main (int argc, char** argv)
         t.setValueNotifyingHost (t.getValueForText ("auto"));
         const auto typed2 = [&] (P::Field f, const char* words) { auto& q = p.parameter (6, f); return q.convertFrom0to1 (q.getValueForText (words)); };
         check ("notes, factors and percentages can be typed", std::abs (typed2 (P::frequency, "A4") - 440) < 0.5f && std::abs (typed2 (P::frequency, "C#3+13") - 139.63f) < 0.2f && std::abs (typed2 (P::frequency, "Bb2") - 116.54f) < 0.2f && std::abs (typed2 (P::frequency, "1,5k") - 1500) < 2
-            && std::abs (typed2 (P::gain, "2x") - 6.02f) < 0.02f && std::abs (typed2 (P::gain, "50%")) < 0.02f && std::abs (typed2 (P::frequency, "50%") - 447.2f) < 1);
+            && std::abs (typed2 (P::gain, "2x") - 6.02f) < 0.02f && std::abs (typed2 (P::gain, "50%")) < 0.02f && std::abs (typed2 (P::frequency, "50%") - 547.7f) < 1);
         check ("threshold knob has an automatic position", rests && typed && p.band (6).automatic);
     }
     p.tree.getParameter ("scale")->setValueNotifyingHost (0.25f);
@@ -265,6 +265,106 @@ int main (int argc, char** argv)
         check ("the delay goes when no band is spectral", q.getLatencySamples() == 0 && arrives() == 0);
     }
 
+    // Slopes, linked width, output
+
+    {
+        P q;
+        q.prepareToPlay (48000, 512);
+        const auto text = [&] (P::Field f, const char* t) { auto& x = q.parameter (0, f); x.setValueNotifyingHost (x.getValueForText (t)); return x.getCurrentValueAsText(); };
+        set (q, 0, P::on, 1);
+        set (q, 0, P::shape, 3);
+        const auto one = text (P::slope, "7.5"), two = text (P::slope, "brickwall"), three = text (P::slope, "48 dB/oct");
+        check ("any slope can be typed", one == "7.5 dB/oct" && two == "Brickwall" && three == "48 dB/oct");
+        bool steady = true;
+        auto& slope = q.parameter (0, P::slope);
+        for (float v = 0; v <= 96; v += 0.1f) steady = steady && std::abs (slope.convertFrom0to1 (slope.convertTo0to1 (v)) - v) < 0.06f;
+        check ("every slope keeps its value through the host", steady);
+        set (q, 0, P::slope, 0);
+        const bool flat = q.band (0).order == 0;
+        set (q, 0, P::shape, 0);
+        check ("a cut goes down to flat, a bell to 12 dB/oct", flat && q.band (0).order == 2);
+        set (q, 0, P::q, 1);
+        set (q, 0, P::linked, 1);
+        set (q, 0, P::gain, 3);
+        const double small = q.band (0).q;
+        set (q, 0, P::gain, -18);
+        const double large = q.band (0).q;
+        set (q, 0, P::shape, 1);
+        const double shelf = q.band (0).q;
+        set (q, 0, P::shape, 0);
+        set (q, 0, P::linked, 0);
+        check ("linked bells get narrower with gain, others do not", small < 1 && large > 1.6 && std::abs (shelf - 1) < 1e-6 && std::abs (q.band (0).q - 1) < 1e-6);
+        check ("bands reach 30 kHz", text (P::frequency, "30k").contains ("30") && q.band (0).frequency > 29999);
+        set (q, 0, P::on, 0);
+
+        juce::AudioBuffer<float> two2 (2, 512);
+        struct Level { double l, r, m, s; };
+        const auto measure = [&] (float output, float pan, float sides)
+        {
+            const auto to = [&] (const char* id, float v) { auto* x = q.tree.getParameter (id); x->setValueNotifyingHost (x->convertTo0to1 (v)); };
+            to ("output", output); to ("pan", pan); to ("panside", sides);
+            Level sum {}, in {};
+            for (int k = 0; k < 20; ++k)
+            {
+                for (int i = 0; i < 512; ++i) { two2.setSample (0, i, random.nextFloat() - 0.5f); two2.setSample (1, i, random.nextFloat() - 0.5f); }
+                const auto add = [&] (Level& t) { for (int i = 0; i < 512; ++i) { const double a = two2.getSample (0, i), b = two2.getSample (1, i); t.l += a * a; t.r += b * b; t.m += (a + b) * (a + b); t.s += (a - b) * (a - b); } };
+                if (k > 9) add (in);
+                q.processBlock (two2, midi);
+                if (k > 9) add (sum);
+            }
+            return Level { std::sqrt (sum.l / in.l), std::sqrt (sum.r / in.r), std::sqrt (sum.m / in.m), std::sqrt (sum.s / in.s) };
+        };
+        const auto near = [] (double a, double b) { return std::abs (a - b) < 1e-4 * std::max (1.0, b); };
+        const auto right = measure (0, 100, 0), half = measure (0, -50, 0), side = measure (0, 100, 1), middle = measure (0, -25, 1), loud = measure (36, 0, 0), none = measure (-72, 0, 0), plain = measure (0, 0, 0);
+        check ("pan turns down the other side only", near (right.l, 0) && near (right.r, 1) && near (half.l, 1) && near (half.r, 0.5));
+        check ("pan works between mid and side", near (side.m, 0) && near (side.s, 1) && near (middle.m, 1) && near (middle.s, 0.75));
+        check ("output goes from silence to 36 dB", near (none.l, 0) && near (none.r, 0) && near (loud.l, std::pow (10, 1.8)) && near (plain.l, 1) && q.tree.getParameter ("output")->getText (0, 20) == "-inf dB");
+
+        set (q, 0, P::on, 1);
+        set (q, 0, P::spectral, 1);
+        set (q, 0, P::range, -6);
+        set (q, 0, P::threshold, -20);
+        bool delays = true;
+        int last = 0;
+        for (int fine = 0; fine < 3; ++fine)
+        {
+            auto* x = q.tree.getParameter ("resolution");
+            x->setValueNotifyingHost (x->convertTo0to1 ((float) fine));
+            for (int k = 0; k < 60; ++k) { two2.clear(); q.processBlock (two2, midi); }
+            q.refreshLatency();
+            two2.setSample (0, 0, 0.05f);
+            int seen = -1;
+            for (int k = 0; k < 40 && seen < 0; ++k)
+            {
+                q.processBlock (two2, midi);
+                for (int i = 0; i < 512; ++i) if (std::abs (two2.getSample (0, i)) > 0.02f) { seen = k * 512 + i; break; }
+                two2.clear();
+            }
+            delays = delays && seen == q.getLatencySamples() && seen > last;
+            std::printf ("     spectral resolution %d: %d samples, reported %d\n", fine, seen, q.getLatencySamples());
+            last = seen;
+        }
+        check ("each spectral resolution has its own delay, and reports it", delays);
+    }
+    {
+        P q;
+        juce::AudioProcessor::BusesLayout narrow = q.getBusesLayout();
+        for (auto* set2 : { &narrow.inputBuses, &narrow.outputBuses }) set2->getReference (0) = juce::AudioChannelSet::mono();
+        const bool took = q.setBusesLayout (narrow);
+        q.prepareToPlay (48000, 512);
+        set (q, 0, P::on, 1);
+        set (q, 0, P::gain, 12);
+        std::array<bool, 5> on {};
+        for (int i = 0; i < 5; ++i) { set (q, 0, P::place, (float) i); on[(size_t) i] = q.band (0).on; }
+        std::unique_ptr<juce::AudioProcessorEditor> made3 (q.createEditor());
+        auto& e = dynamic_cast<EqEditor&> (*made3);
+        e.graph.choose (0);
+        e.tick();
+        bool hidden = true;
+        for (auto* c : e.getChildren()) if (auto* box = dynamic_cast<juce::ComboBox*> (c); box != nullptr && box->isVisible()) hidden = hidden && ! box->getText().containsIgnoreCase ("side");
+        check ("on a mono track placement is hidden, and right and side bands rest", took && q.mono() && on[0] && on[1] && ! on[2] && on[3] && ! on[4] && hidden);
+    }
+
     {
         auto& about = editor.title.about;
         const bool shut = ! about.isVisible();
@@ -291,7 +391,7 @@ int main (int argc, char** argv)
         band (0, { { P::frequency, 200 }, { P::gain, 4 } });
         band (1, { { P::frequency, 1000 }, { P::gain, -6 } });
         band (2, { { P::frequency, 5000 }, { P::gain, 2 }, { P::range, -8 } });
-        band (3, { { P::shape, 3 }, { P::frequency, 40 }, { P::slope, 2 } });
+        band (3, { { P::shape, 3 }, { P::frequency, 40 }, { P::slope, 12 } });
         graph.choose (-1);
         editor.tick();
         p.tree.copyState();
@@ -354,8 +454,8 @@ int main (int argc, char** argv)
         const bool shaped = is (1, P::shape, 1);
         set (p, 1, P::shape, 0);
         tap (alt | sh, graph.handle (1));
-        check ("Alt-click turns off, with Ctrl next shape, with Shift next slope", off && p.value (1, P::active) > 0.5f && shaped && is (1, P::slope, 4));
-        set (p, 1, P::slope, 2);
+        check ("Alt-click turns off, with Ctrl next shape, with Shift next slope", off && p.value (1, P::active) > 0.5f && shaped && is (1, P::slope, 18));
+        set (p, 1, P::slope, 12);
 
         auto at = graph.handle (1);
         act (alt, at, at.translated (60, 9));
@@ -386,9 +486,35 @@ int main (int argc, char** argv)
         wheel (alt | ctrl, at, 0.5f);
         check ("the wheel sets Q, with Ctrl gain, with Alt range, with both it trades them", narrower && louder && deeper && is (1, P::gain, 0) && is (1, P::range, -9));
         wheel (0, graph.handle (3), 0.2f);
-        const bool steeper = is (3, P::slope, 3);
+        const bool steeper = is (3, P::slope, 18);
         key ('z', ctrl);
-        check ("the wheel sets the slope of cuts, and can be undone", steeper && is (3, P::slope, 2));
+        check ("the wheel sets the slope of cuts, and can be undone", steeper && is (3, P::slope, 12));
+        wheel (sh, graph.handle (3), 0.2f);
+        const float finer = p.value (3, P::slope);
+        key ('z', ctrl);
+        check ("with Shift the wheel finds slopes in between", finer > 12 && finer < 18 && is (3, P::slope, 12));
+        tap (0, graph.handle (3));
+        editor.tick();
+        for (auto* c : editor.getChildren())
+            if (auto* s = dynamic_cast<Stepper*> (c))
+            {
+                const auto now2 = juce::Time::getCurrentTime();
+                const auto one = [&] (float dx, bool moved) { const auto b = s->getLocalBounds().toFloat().getCentre(); return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), b.translated (dx, 0), Keys (left), 0, 0, 0, 0, 0, s, s, now2, b, now2, 1, moved); };
+                s->mouseDown (one (0, false));
+                s->mouseDrag (one (10, true));
+                s->mouseUp (one (10, true));
+                const float dragged = p.value (3, P::slope);
+                key ('z', ctrl);
+                check ("dragging the slope box gives any slope, as one undo step", dragged > 12 && dragged < 18 && std::abs (dragged - std::round (dragged / 6) * 6) > 0.05f && is (3, P::slope, 12));
+                set (p, 3, P::shape, 0);
+                editor.tick();
+                s->mouseDown (one (0, false));
+                s->mouseDrag (one (-250, true));
+                s->mouseUp (one (-250, true));
+                check ("the slope box stops where the shape stops", is (3, P::slope, 12));
+                set (p, 3, P::shape, 3);
+                set (p, 3, P::slope, 12);
+            }
 
         set (p, 1, P::range, 0);
         set (p, 1, P::gain, -6);
@@ -472,7 +598,7 @@ int main (int argc, char** argv)
         act (0, { wide * 0.5f, low }, { wide * 0.4f, low });
         const bool panned = graph.handle (0).x < seen.x - wide * 0.09f;
         graph.mouseDoubleClick (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { wide * 0.5f, low }, Keys (left), 0, 0, 0, 0, 0, &graph, &graph, now, { wide * 0.5f, low }, now, 2, false));
-        check ("the frequency scale zooms, moves and resets", closer && panned && std::abs (graph.lowEdge() - 10) < 0.01 && std::abs (graph.highEdge() - 22000) < 1);
+        check ("the frequency scale zooms, moves and resets", closer && panned && std::abs (graph.lowEdge() - 10) < 0.01 && std::abs (graph.highEdge() - 30000) < 1);
         check ("notes have names", graph.noteName (440) == "A4" && graph.noteName (261.63) == "C4" && graph.noteName (450) == "A4 +39");
         p.show ("keys", 1);
         at = graph.handle (0);
@@ -527,9 +653,10 @@ int main (int argc, char** argv)
                 editor.tick();
             };
             const auto along = [&] (auto&& y, bool leftward = false) { Points all; for (float x = 6; x < wide - 6; x += 5 + 6 * random.nextFloat()) all.push_back ({ x, y (x) + (random.nextFloat() - 0.5f) * 3 }); if (leftward) std::reverse (all.begin(), all.end()); return all; };
-            const auto gap = [&] (auto&& y, float a = 20, float b = 0) { float off = 0; for (float x = a; x < (b > 0 ? b : wide - 20); x += 8) off = std::max (off, std::abs (graph.onLine (x).y - y (x))); return off; };
+            float where = 0;
+            const auto gap = [&] (auto&& y, float a = 20, float b = 0) { float off = 0; for (float x = a; x < (b > 0 ? b : wide - 20); x += 8) if (const float o = std::abs (graph.onLine (x).y - y (x)); o > off) { off = o; where = x / wide; } return off; };
             const auto humps = [&] (float x) { float v = mid; for (int k = 0; k < 5; ++k) { const float a = (x / wide - (0.1f + 0.2f * (float) k)) / 0.06f; v += (k % 2 ? 70.0f : -70.0f) * std::exp (-a * a); } return v; };
-            const auto told = [&] (const char* name, float off, float most) { std::printf ("     %s: %.1f pixels off at most\n", name, off); check (name, off < most); };
+            const auto told = [&] (const char* name, float off, float most) { std::printf ("     %s: %.1f pixels off at most, at %.0f Hz\n", name, off, 10 * std::pow (3000.0, where)); check (name, off < most); };
 
             clean();
             draw (along (humps));

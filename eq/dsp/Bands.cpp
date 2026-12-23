@@ -36,67 +36,112 @@ std::array<std::array<double, 2>, 2> bandPair (double w, double z, double q)
     return { { { -2 * s.real(), n }, { -2 * s.real() / n, 1 / n } } };
 }
 
-void halfCut (Design& d, int row, bool low, double sharpen)
+constexpr int mostBend = 8;
+using Bend = std::array<double, mostBend>;
+
+Bend bend (double x, int degree)
 {
-    const auto& t = prototypes::halfCuts[(size_t) row];
-    std::array<std::array<double, 2>, 6> firsts;
-    int count = 0;
-    const auto add = [&] (const Analogue& a) { d.analogue[(size_t) d.count++] = settled (low ? flipped (a) : a); };
-    for (size_t i = 0; i < t.pole.size(); ++i) firsts[(size_t) count++] = { t.pole[i], t.zero[i] };
-    if (t.reals) firsts[(size_t) count++] = { t.real[0], 0 };
-    for (int i = 0; i < count; i += 2)
-    {
-        const auto [a, b] = firsts[(size_t) i];
-        const double x = b > 0 ? 1 / b : 0;
-        if (i + 1 == count) { add ({ 0, x * a, a, 0, 1, a }); break; }
-        const auto [c, e] = firsts[(size_t) i + 1];
-        const double y = e > 0 ? 1 / e : 0, g = a * c;
-        add ({ g * x * y, g * (x + y), g, 1, a + c, a * c });
-    }
-    if (t.pairs) add ({ 0, 0, t.w[0] * t.w[0], 1, 2 * t.z[0] * t.w[0] * sharpen, t.w[0] * t.w[0] });
+    Bend t {};
+    t[0] = 1;
+    t[1] = 2 * x - 1;
+    for (int i = 2; i <= degree; ++i) t[(size_t) i] = 2 * t[1] * t[(size_t) i - 1] - t[(size_t) i - 2];
+    return t;
 }
 
-void halfBand (Design& d, int row, bool notch, double q)
+struct Factors
 {
-    const auto& t = prototypes::halfCuts[(size_t) row];
-    const auto add = [&] (const Analogue& a) { d.analogue[(size_t) d.count++] = a; };
-    if (t.pairs)
+    int pairs = 0, singles = 0;
+    std::array<double, 8> w {}, z {};
+    std::array<double, 6> pole {}, zero {};
+};
+
+Factors cutFactors (double order)
+{
+    const int row = std::clamp ((int) order, 0, (int) prototypes::cuts.size() - 1);
+    const auto& t = prototypes::cuts[(size_t) row];
+    const int across = 2 * t.pairs + t.reals + 2 * t.extra;
+    const auto bends = bend (order - row, t.bend);
+    const auto read = [&] (int column) { double v = 0; for (int i = 0; i <= t.bend; ++i) v += bends[(size_t) i] * t.terms[i * across + column]; return std::exp (v); };
+    Factors f;
+    f.pairs = t.pairs;
+    f.singles = t.reals + t.extra;
+    for (int i = 0; i < t.pairs; ++i) { f.w[(size_t) i] = read (i); f.z[(size_t) i] = read (t.pairs + i); }
+    for (int i = 0; i < f.singles; ++i)
     {
-        const double w = notch ? 1 / t.w[0] : t.w[0];
-        for (const auto& [mid, size] : bandPair (w, t.z[0], q))
+        f.pole[(size_t) i] = read (2 * t.pairs + i);
+        f.zero[(size_t) i] = i < t.reals ? 0 : read (2 * t.pairs + t.extra + i);
+    }
+    return f;
+}
+
+void fineCut (Design& d, double order, bool low, double sharpen)
+{
+    const auto f = cutFactors (order);
+    const auto add = [&] (const Analogue& a) { d.analogue[(size_t) d.count++] = settled (low ? flipped (a) : a); };
+    for (int i = 0; i < f.singles; i += 2)
+    {
+        const double a = f.pole[(size_t) i], b = f.zero[(size_t) i], x = b > 0 ? 1 / b : 0;
+        if (i + 1 == f.singles) { add ({ 0, x * a, a, 0, 1, a }); break; }
+        const double c = f.pole[(size_t) i + 1], e = f.zero[(size_t) i + 1], y = e > 0 ? 1 / e : 0, g = a * c;
+        add ({ g * x * y, g * (x + y), g, 1, a + c, a * c });
+    }
+    for (int i = 0; i < f.pairs; ++i)
+    {
+        const double w = f.w[(size_t) i], damp = 2 * f.z[(size_t) i] * (i == f.pairs - 1 ? std::pow (sharpen, std::clamp (order - 1, 0.0, 1.0)) : 1);
+        add ({ 0, 0, w * w, 1, damp * w, w * w });
+    }
+}
+
+void fineBand (Design& d, double order, bool notch, double q)
+{
+    const auto f = cutFactors (order);
+    const auto add = [&] (const Analogue& a) { d.analogue[(size_t) d.count++] = a; };
+    for (int i = 0; i < f.pairs; ++i)
+    {
+        const double w = notch ? 1 / f.w[(size_t) i] : f.w[(size_t) i];
+        for (const auto& [mid, size] : bandPair (w, f.z[(size_t) i], q))
             if (notch) add ({ 1, 0, 1, 1, mid, size });
             else add ({ 0, w / q, 0, 1, mid, size });
     }
-    if (t.reals)
+    for (int i = 0; i < f.singles; ++i)
     {
-        const double w = notch ? 1 / t.real[0] : t.real[0];
-        if (notch) add ({ 1, 0, 1, 1, w / q, 1 });
-        else add ({ 0, w / q, 0, 1, w / q, 1 });
-    }
-    for (size_t i = 0; i < t.pole.size(); ++i)
-    {
-        const double a = notch ? 1 / t.pole[i] : t.pole[i], b = notch ? 1 / t.zero[i] : t.zero[i], g = notch ? 1 : a / b;
+        const double a = notch ? 1 / f.pole[(size_t) i] : f.pole[(size_t) i], z = f.zero[(size_t) i];
+        if (z == 0)
+        {
+            if (notch) add ({ 1, 0, 1, 1, a / q, 1 });
+            else add ({ 0, a / q, 0, 1, a / q, 1 });
+            continue;
+        }
+        const double b = notch ? 1 / z : z, g = notch ? 1 : a / b;
         add ({ g, g * b / q, g, 1, a / q, 1 });
     }
 }
 
 struct Step { double size, damp; bool pair; };
 
-int halfShelf (std::array<Step, 3>& steps, int row, double gain)
+int fineShelf (std::array<Step, 5>& steps, double order, double gain)
 {
-    const auto& t = prototypes::halfShelves[(size_t) row];
-    const double x = std::clamp (gain / 60, 0.0, 1.0);
-    const auto read = [x] (const std::array<double, prototypes::shelfTerms>& c) { double v = 0; for (size_t i = c.size(); i-- > 0;) v = v * x + c[i]; return v; };
-    double left = gain / 40 * std::numbers::ln10;
+    const int row = std::clamp ((int) order, 1, (int) prototypes::shelves.size());
+    const auto& t = prototypes::shelves[(size_t) row - 1];
+    const int across = 2 * t.pairs + t.reals - 1;
+    const auto along = bend (order - row, t.bend), up = bend (std::clamp (gain / 60, 0.0, 1.0), t.rise);
+    const auto read = [&] (int column)
+    {
+        double v = 0;
+        for (int i = 0; i <= t.bend; ++i)
+            for (int k = 0; k <= t.rise; ++k) v += along[(size_t) i] * up[(size_t) k] * t.terms[(i * (t.rise + 1) + k) * across + column];
+        return v;
+    };
+    const double whole = gain / 40 * std::numbers::ln10;
+    double left = 1;
     int count = 0;
     for (int i = 0; i < t.pairs; ++i)
     {
-        const bool last = i == t.pairs - 1 && ! t.reals;
-        const double size = last ? left / 2 : x * read (t.terms[(size_t) i]);
+        const double size = i == t.pairs - 1 && ! t.reals ? left / 2 : read (i);
         left -= 2 * size;
-        steps[(size_t) count++] = { std::exp (size), 2 * std::exp (read (t.terms[(size_t) (t.pairs + i)])), true };
+        steps[(size_t) count++] = { std::exp (size * whole), 2 * std::exp (read (t.pairs + t.reals - 1 + i)), true };
     }
-    if (t.reals) steps[(size_t) count++] = { std::exp (left), 0, false };
+    if (t.reals) steps[(size_t) count++] = { std::exp (left * whole), 0, false };
     return count;
 }
 }
@@ -106,10 +151,11 @@ Design prototype (Shape shape, double order, double frequency, double gain, doub
     constexpr double pi = std::numbers::pi;
     order = usableOrder (shape, order);
     Design d;
-    d.w0 = 2 * pi * std::clamp (frequency, 1.0, rate * 0.499) / rate;
+    d.w0 = 2 * pi * std::max (frequency, 1.0) / rate;
     const auto add = [&d] (const Analogue& a) { d.analogue[(size_t) d.count++] = a; };
     const bool cut = shape == Shape::lowCut || shape == Shape::highCut;
     const double half2 = isBand (shape) ? order / 2 : order;
+    if (half2 < 1e-3) return d;
     if (cut && order >= brickwall)
     {
         const auto put = [&] (const Analogue& a) { add (settled (shape == Shape::lowCut ? flipped (a) : a)); };
@@ -121,18 +167,17 @@ Design prototype (Shape shape, double order, double frequency, double gain, doub
         put ({ 0, 0, prototypes::wallReal, 0, 1, prototypes::wallReal });
         return d;
     }
-    if (half2 < 4 && half2 != std::floor (half2) && shape != Shape::flatTilt && shape != Shape::allPass)
+    if (std::abs (half2 - std::round (half2)) > 1e-5 && shape != Shape::flatTilt && shape != Shape::allPass)
     {
-        const int row = (int) half2;
-        if (cut) halfCut (d, row, shape == Shape::lowCut, std::numbers::sqrt2 / 2 / q);
-        else if (shape == Shape::notch || shape == Shape::bandPass) halfBand (d, row, shape == Shape::notch, q);
+        if (cut) fineCut (d, half2, shape == Shape::lowCut, std::numbers::sqrt2 / 2 / q);
+        else if (shape == Shape::notch || shape == Shape::bandPass) fineBand (d, half2, shape == Shape::notch, q);
         else
         {
             const double total = shape == Shape::tilt ? 2 * gain : gain;
             if (shape == Shape::tilt) d.scale = std::pow (10, -gain / 20);
             d.inverted = total < 0;
-            std::array<Step, 3> steps;
-            const int count = halfShelf (steps, row - 1, std::abs (total));
+            std::array<Step, 5> steps;
+            const int count = fineShelf (steps, half2, std::abs (total));
             int sharp = 0;
             for (int i = 1; i < count; ++i)
                 if (steps[(size_t) i].pair && steps[(size_t) i].damp < steps[(size_t) sharp].damp) sharp = i;
@@ -146,7 +191,7 @@ Design prototype (Shape shape, double order, double frequency, double gain, doub
                     for (size_t k = 0; k < 2; ++k) add ({ 1, up[k][0], up[k][1], 1, down[k][0], down[k][1] });
                     continue;
                 }
-                const double damp = z * (i == sharp ? std::pow (std::numbers::sqrt2 / 2 / q, 5 / std::log2 (1600)) : 1);
+                const double damp = z * (i == sharp ? std::pow (std::numbers::sqrt2 / 2 / q, 5 / std::log2 (1600) * std::min (1.0, half2 - 1)) : 1);
                 const Analogue a = pair ? Analogue { 1, damp * g, g * g, 1, damp / g, 1 / (g * g) } : Analogue { 0, 1, g, 0, 1, 1 / g };
                 add (shape == Shape::lowShelf ? a : settled (flipped (a)));
             }
@@ -155,7 +200,7 @@ Design prototype (Shape shape, double order, double frequency, double gain, doub
     }
     if (shape == Shape::allPass)
     {
-        const int n = std::clamp ((int) std::ceil (order), 1, 2 * maxSections);
+        const int n = std::clamp ((int) std::round (order), 1, 2 * maxSections);
         if (n % 2) add ({ 0, 1, -1, 0, 1, 1 });
         for (int k = 0; k < n / 2; ++k)
         {
@@ -166,7 +211,7 @@ Design prototype (Shape shape, double order, double frequency, double gain, doub
     }
     else if (isBand (shape))
     {
-        const int half = std::clamp ((int) std::ceil (order / 2), 1, maxSections);
+        const int half = std::clamp ((int) std::round (order / 2), 1, maxSections);
         const double edge = shape == Shape::bell ? std::pow (10, std::abs (gain) / 40 / half) : 1;
         d.inverted = shape == Shape::bell && gain < 0;
         const auto top = [&] (double middle, double size)
@@ -210,7 +255,7 @@ Design prototype (Shape shape, double order, double frequency, double gain, doub
     }
     else
     {
-        const int n = std::clamp ((int) std::ceil (order), 1, 2 * maxSections);
+        const int n = std::clamp ((int) std::round (order), 1, 2 * maxSections);
         double total = gain;
         if (shape == Shape::tilt)
         {
@@ -251,7 +296,7 @@ Design design (Shape shape, double order, double frequency, double gain, double 
         if (shape == Shape::allPass)
         {
             const auto& a = d.analogue[(size_t) i];
-            const double t = std::tan (d.w0 / 2), z = a.d2 + a.d1 * t + t * t;
+            const double t = std::tan (std::min (d.w0, 0.98 * std::numbers::pi) / 2), z = a.d2 + a.d1 * t + t * t;
             if (a.d2 == 0) s = { (1 - t) / (t + 1), -1, 0, (t - 1) / (t + 1), 0 };
             else
             {
@@ -271,9 +316,11 @@ Design design (Shape shape, double order, double frequency, double gain, double 
         s = match (d.analogue[(size_t) i], d.w0, 2 * std::numbers::pi * 20500 / rate);
         if (d.inverted) s = s.inverse();
     }
+    const double half = usableOrder (shape, order) / (isBand (shape) ? 2 : 1);
+    const bool within = std::abs (half - std::round (half)) > 1e-5;
     const double audible = std::min (0.99 * std::numbers::pi, 2 * std::numbers::pi * 20500 / rate);
     if (exact && d.count > 1 && order < brickwall && shape != Shape::flatTilt && shape != Shape::allPass && d.w0 > 0.05 * std::numbers::pi)
-        refine<maxSections> (d.digital.data(), d.count, d.w0, audible, [&d] (double w) { return analoguePower (d, w) / (d.scale * d.scale); });
+        refine<maxSections> (d.digital.data(), d.count, d.w0, audible, [&d] (double w) { return analoguePower (d, w) / (d.scale * d.scale); }, within ? 2 * std::numbers::pi * 12 / rate : 0.02 * std::numbers::pi);
     auto& first = d.digital[0];
     first.b0 *= d.scale;
     first.b1 *= d.scale;

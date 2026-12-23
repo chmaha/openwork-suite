@@ -5,7 +5,7 @@ class Skin : public juce::LookAndFeel_V4
 {
 public:
     enum Weight { light, medium, bold };
-    enum class Icon { none, undo, redo, back, next, listen, remove, power, size, star, starred, close, down };
+    enum class Icon { none, undo, redo, back, next, listen, remove, power, size, star, starred, close, down, link };
 
     Skin();
     static juce::Font font (float height, Weight weight = medium);
@@ -62,5 +62,28 @@ public:
 
 private:
     juce::Point<float> last, slow;
+    Grip grip;
+};
+
+class Stepper : public juce::Slider
+{
+public:
+    Stepper() : juce::Slider (juce::Slider::LinearBarVertical, juce::Slider::NoTextBox) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void put (double value);
+    std::vector<double> steps;
+    std::function<bool (double)> fits;
+    std::function<juce::String()> words;
+
+private:
+    void menu();
+    double inside (double value) const;
+    juce::Point<float> last;
+    double from = 0, wheel = 0;
+    std::unique_ptr<ScopedDragNotification> drag;
     Grip grip;
 };

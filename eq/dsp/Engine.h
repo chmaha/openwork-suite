@@ -40,7 +40,7 @@ private:
     void build (Slot& slot) const;
     void run (Slot& slot, double* left, double* right, int count, const double* sideLeft, const double* sideRight, std::atomic<double>& shown);
     void follow (Slot& slot, const double* a, const double* b, int count, bool encode) const;
-    static bool sameKind (const Band& a, const Band& b) { return a.shape == b.shape && a.order == b.order && a.place == b.place; }
+    static bool sameKind (const Band& a, const Band& b) { return a.shape == b.shape && a.place == b.place && (a.order == b.order || (a.order < brickwall && b.order < brickwall && a.shape != Shape::allPass)); }
 
     double rate = 48000;
     std::array<Slot, maxBands> slots;

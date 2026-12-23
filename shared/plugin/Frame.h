@@ -110,7 +110,7 @@ private:
 class Frame : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    struct Item { const char* id; const char* name; const char* help; int tint, page; enum Spot { usual, left, row } spot = usual; };
+    struct Item { const char* id; const char* name; const char* help; int tint, page; enum Spot { usual, left, row, steps } spot = usual; };
     Frame (Base&, juce::String purpose, juce::StringArray pages, std::vector<Item>, bool showsChange = true, bool showsTime = true);
     ~Frame() override;
     void paint (juce::Graphics&) override;

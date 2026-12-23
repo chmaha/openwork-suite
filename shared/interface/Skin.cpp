@@ -78,6 +78,11 @@ juce::Path Skin::icon (Icon kind, juce::Rectangle<float> a)
         p.lineTo (0.5f, 0.72f);
         p.lineTo (0.9f, 0.32f);
     }
+    else if (kind == Icon::link)
+    {
+        p.addRoundedRectangle (0.0f, 0.3f, 0.58f, 0.4f, 0.2f);
+        p.addRoundedRectangle (0.42f, 0.3f, 0.58f, 0.4f, 0.2f);
+    }
     else if (kind == Icon::listen)
     {
         p.addCentredArc (0.5f, 0.55f, 0.4f, 0.42f, 0, -pi / 2, pi / 2, true);
@@ -323,4 +328,94 @@ void Dial::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDeta
         less.deltaY *= 0.1f;
     }
     juce::Slider::mouseWheelMove (e, less);
+}
+
+// A value with steps, that also moves freely
+
+void Stepper::paint (juce::Graphics& g)
+{
+    const auto box = getLocalBounds().toFloat().reduced (0.5f);
+    const float fade = isEnabled() ? 1.0f : 0.4f;
+    g.setColour (Skin::raised.withMultipliedAlpha (fade));
+    g.fillRoundedRectangle (box, 7);
+    g.setColour (Skin::rim.brighter (isMouseOverOrDragging() && isEnabled() ? 0.3f : 0.0f).withMultipliedAlpha (fade));
+    g.drawRoundedRectangle (box, 7, 1);
+    g.setColour (Skin::ivory.withMultipliedAlpha (fade));
+    g.setFont (Skin::font (13.5f));
+    g.drawText (words != nullptr ? words() : getTextFromValue (getValue()), getLocalBounds().withTrimmedLeft (10).withTrimmedRight (20), juce::Justification::centredLeft);
+    g.setColour (Skin::muted.withMultipliedAlpha (fade));
+    g.strokePath (Skin::icon (Skin::Icon::down, juce::Rectangle<float> (9, 9).withCentre ({ box.getRight() - 14, box.getCentreY() })), juce::PathStrokeType (1.5f));
+}
+
+void Stepper::put (double v)
+{
+    const ScopedDragNotification whole (*this);
+    setValue (v, juce::sendNotificationSync);
+}
+
+double Stepper::inside (double v) const
+{
+    double low = getMaximum(), high = getMinimum();
+    for (double s : steps)
+        if (fits == nullptr || fits (s)) { low = std::min (low, s); high = std::max (high, s); }
+    return low <= high ? juce::jlimit (low, high, v) : v;
+}
+
+void Stepper::menu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (&getLookAndFeel());
+    const juce::Component::SafePointer<Stepper> me (this);
+    for (double v : steps)
+        if (fits == nullptr || fits (v)) m.addItem (getTextFromValue (v), true, std::abs (v - inside (getValue())) < 0.05, [me, v] { if (me != nullptr) me->put (v); });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
+}
+
+void Stepper::mouseDown (const juce::MouseEvent& e)
+{
+    if (! isEnabled()) return;
+    if (e.mods.isCommandDown() && isDoubleClickReturnEnabled()) return put (getDoubleClickReturnValue());
+    grip.press (e);
+    last = e.position;
+    from = valueToProportionOfLength (inside (getValue()));
+}
+
+void Stepper::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! isEnabled() || (drag == nullptr && (e.mods.isCommandDown() || e.getDistanceFromDragStart() < 4))) return;
+    if (drag == nullptr) drag = std::make_unique<ScopedDragNotification> (*this);
+    grip.drag (e);
+    const auto by = e.position - last;
+    last = e.position;
+    from = juce::jlimit (0.0, 1.0, from + (by.x - by.y) * (e.mods.isShiftDown() ? 0.1 : 1.0) / 300);
+    const double v = inside (proportionOfLengthToValue (from));
+    from = juce::jlimit (valueToProportionOfLength (inside (getMinimum())), valueToProportionOfLength (inside (getMaximum())), from);
+    setValue (v, juce::sendNotificationSync);
+}
+
+void Stepper::mouseUp (const juce::MouseEvent& e)
+{
+    grip.release (*this, e);
+    if (drag != nullptr) drag.reset();
+    else if (isEnabled() && ! e.mods.isCommandDown()) menu();
+}
+
+void Stepper::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (! isEnabled() || steps.empty()) return;
+    const float turn = std::abs (w.deltaY) > std::abs (w.deltaX) ? w.deltaY : w.deltaX;
+    if (e.mods.isShiftDown()) return put (inside (inside (getValue()) + (turn > 0 ? 0.5 : -0.5)));
+    wheel += turn * 4;
+    if (std::abs (wheel) < 1) return;
+    const bool up = wheel > 0;
+    wheel = 0;
+    const double now = inside (getValue());
+    double best = now;
+    for (double v : steps)
+    {
+        if (fits != nullptr && ! fits (v)) continue;
+        if (up && v > now + 0.05) { best = v; break; }
+        if (! up && v < now - 0.05) best = v;
+    }
+    if (best != now) put (best);
 }

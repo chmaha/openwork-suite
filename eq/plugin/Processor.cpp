@@ -5,7 +5,21 @@ using namespace openwork::eq;
 
 namespace
 {
-constexpr double orders[] { 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, brickwall };
+constexpr float silence = -72;
+
+float slopeAt (float x)
+{
+    const float at = juce::jlimit (0.0f, 1.0f, x) * (float) (slopes.size() - 1);
+    const auto i = (size_t) std::min ((int) at, (int) slopes.size() - 2);
+    return slopes[i] + (at - (float) i) * (slopes[i + 1] - slopes[i]);
+}
+
+float slopePlace (float v)
+{
+    size_t i = 0;
+    while (i + 2 < slopes.size() && v > slopes[i + 1]) ++i;
+    return ((float) i + (v - slopes[i]) / (slopes[i + 1] - slopes[i])) / (float) (slopes.size() - 1);
+}
 
 juce::String written (float v, int places, const juce::String& unit)
 {
@@ -34,8 +48,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::on), name + "On", false));
         group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::shape), name + "Shape", StringArray { "Bell", "Low Shelf", "High Shelf", "Low Cut", "High Cut", "Notch", "Band Pass", "Tilt Shelf", "Flat Tilt", "All Pass" }, 0));
         group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::place), name + "Placement", StringArray { "Stereo", "Left", "Right", "Mid", "Side" }, 0));
-        group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::slope), name + "Slope", StringArray { "6 dB/oct", "9 dB/oct", "12 dB/oct", "15 dB/oct", "18 dB/oct", "21 dB/oct", "24 dB/oct", "30 dB/oct", "36 dB/oct", "48 dB/oct", "72 dB/oct", "96 dB/oct", "Brickwall" }, 2));
-        number (*group, EqProcessor::id (b, EqProcessor::frequency), name + "Frequency", 10, 20000, 1000, 1, 1, "Hz");
+        group->addChild (std::make_unique<AudioParameterFloat> (id (EqProcessor::slope), name + "Slope", NormalisableRange<float> (0, 100, [] (float, float, float x) { return slopeAt (x); }, [] (float, float, float v) { return slopePlace (v); },
+            [] (float, float, float v) { return v > 96.5f ? 100.0f : jlimit (0.0f, 96.0f, std::round (v * 10) / 10); }), 12.0f, AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([] (float v, int) { return EqProcessor::slopeText (v); }).withValueFromStringFunction ([] (const String& t) { return t.trim().startsWithIgnoreCase ("b") ? 100.0f : jlimit (0.0f, 96.0f, t.trim().replaceCharacter (',', '.').getFloatValue()); })));
+        number (*group, EqProcessor::id (b, EqProcessor::frequency), name + "Frequency", 10, 30000, 1000, 1, 1, "Hz");
         number (*group, EqProcessor::id (b, EqProcessor::gain), name + "Gain", -30, 30, 0, 0, 2, "dB");
         group->addChild (std::make_unique<AudioParameterFloat> (id (EqProcessor::q), name + "Q", NormalisableRange<float> (0.025f, 40, [] (float a, float z, float x) { return a * std::pow (z / a, x); }, [] (float a, float z, float v) { return std::log (v / a) / std::log (z / a); }), 0.70710678f, AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float v, int) { return written (v * MathConstants<float>::sqrt2, 2, ""); }).withValueFromStringFunction ([] (const String& t) { return typed (t, "", { 0.025f, 40 }) / MathConstants<float>::sqrt2; })));
@@ -54,12 +70,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         number (*group, EqProcessor::id (b, EqProcessor::low), name + "Sidechain Low", 10, 20000, 10, 1, 1, "Hz");
         number (*group, EqProcessor::id (b, EqProcessor::high), name + "Sidechain High", 10, 20000, 20000, 1, 1, "Hz");
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::moving), name + "Dynamics", true));
+        group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::linked), name + "Linked Gain and Q", false));
         all.add (std::move (group));
     }
-    all.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, "Output", NormalisableRange<float> (-30, 30), 0.0f, AudioParameterFloatAttributes()
-        .withStringFromValueFunction ([] (float v, int) { return written (v, 1, "dB"); }).withValueFromStringFunction ([] (const String& t) { return typed (t, "dB", { -30, 30 }); })));
+    all.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, "Output", NormalisableRange<float> (silence, 36, [] (float, float, float x) { return x < 0.5f ? silence * square (1 - 2 * x) : 36 * (2 * x - 1); }, [] (float, float, float v) { return v < 0 ? (1 - std::sqrt (v / silence)) / 2 : (1 + v / 36) / 2; }), 0.0f, AudioParameterFloatAttributes()
+        .withStringFromValueFunction ([] (float v, int) { return v <= silence + 0.05f ? String ("-inf dB") : written (v, 1, "dB"); })
+        .withValueFromStringFunction ([] (const String& t) { return t.containsIgnoreCase ("inf") ? silence : jlimit (silence, 36.0f, typed (t, "dB", { silence, 36 })); })));
+    all.add (std::make_unique<AudioParameterFloat> (ParameterID { "pan", 1 }, "Pan", NormalisableRange<float> (-100, 100), 0.0f, AudioParameterFloatAttributes()
+        .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " %"; }).withValueFromStringFunction ([] (const String& t) { return typed (t, "%", { -100, 100 }); })));
+    all.add (std::make_unique<AudioParameterBool> (ParameterID { "panside", 1 }, "Pan Mid/Side", false));
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Phase", StringArray { "Zero latency", "Natural phase", "Linear phase" }, 0));
-    all.add (std::make_unique<AudioParameterChoice> (ParameterID { "resolution", 1 }, "Linear Phase Resolution", StringArray { "Low", "Medium", "High", "Very high", "Highest" }, 1));
+    all.add (std::make_unique<AudioParameterChoice> (ParameterID { "resolution", 1 }, "Resolution", StringArray { "Low", "Medium", "High", "Very high", "Highest" }, 1));
     all.add (std::make_unique<AudioParameterBool> (ParameterID { "auto", 1 }, "Auto Gain", false));
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "scale", 1 }, "Gain Scale", NormalisableRange<float> (0, 200), 100.0f, AudioParameterFloatAttributes()
         .withStringFromValueFunction ([] (float v, int) { return String (juce::roundToInt (v)) + " %"; }).withValueFromStringFunction ([] (const String& t) { return typed (t, "%", { 0, 200 }); })));
@@ -73,16 +94,16 @@ std::vector<Preset> factory()
     struct Point { float shape, slope, frequency, gain, q, range = 0, threshold = 1; bool spectral = false; };
     const std::vector<std::pair<const char*, std::vector<Point>>> all {
         { "Default", {} },
-        { "Rumble off", { { 3, 6, 30, 0, 0.71f } } },
-        { "Open the top", { { 2, 0, 9000, 3, 0.71f } } },
-        { "Warm and round", { { 1, 2, 160, 2.5f, 0.6f }, { 2, 0, 8000, -2, 0.71f } } },
-        { "Clear the mud", { { 3, 2, 28, 0, 0.71f }, { 0, 2, 280, -3, 0.9f }, { 0, 2, 3200, 1.5f, 0.7f } } },
-        { "Voice, gentle shape", { { 3, 4, 80, 0, 0.71f }, { 0, 2, 250, -2, 1 }, { 0, 2, 4000, 2, 0.8f }, { 0, 2, 7000, 0, 1.6f, -5, -38 } } },
-        { "Tame boomy lows", { { 0, 2, 120, 0, 1.1f, -6, -26 } } },
-        { "Soften harshness", { { 0, 2, 3500, 0, 0.6f, -8, -56, true } } },
-        { "Resonance control", { { 0, 2, 1200, 0, 0.25f, -9, -60, true } } },
-        { "Tilt brighter", { { 7, 0, 900, 1.5f, 0.71f } } },
-        { "Tilt darker", { { 7, 0, 900, -1.5f, 0.71f } } }
+        { "Rumble off", { { 3, 24, 30, 0, 0.71f } } },
+        { "Open the top", { { 2, 6, 9000, 3, 0.71f } } },
+        { "Warm and round", { { 1, 12, 160, 2.5f, 0.6f }, { 2, 6, 8000, -2, 0.71f } } },
+        { "Clear the mud", { { 3, 12, 28, 0, 0.71f }, { 0, 12, 280, -3, 0.9f }, { 0, 12, 3200, 1.5f, 0.7f } } },
+        { "Voice, gentle shape", { { 3, 18, 80, 0, 0.71f }, { 0, 12, 250, -2, 1 }, { 0, 12, 4000, 2, 0.8f }, { 0, 12, 7000, 0, 1.6f, -5, -38 } } },
+        { "Tame boomy lows", { { 0, 12, 120, 0, 1.1f, -6, -26 } } },
+        { "Soften harshness", { { 0, 12, 3500, 0, 0.6f, -8, -56, true } } },
+        { "Resonance control", { { 0, 12, 1200, 0, 0.25f, -9, -60, true } } },
+        { "Tilt brighter", { { 7, 6, 900, 1.5f, 0.71f } } },
+        { "Tilt darker", { { 7, 6, 900, -1.5f, 0.71f } } }
     };
     using P = EqProcessor;
     std::vector<Preset> list;
@@ -102,7 +123,7 @@ std::vector<Preset> factory()
 
 juce::String EqProcessor::id (int band, Field field)
 {
-    static const char* names[] { "on", "shape", "place", "slope", "freq", "gain", "q", "range", "threshold", "attack", "release", "ext", "spectral", "density", "sloped", "active", "ranged", "low", "high", "moving" };
+    static const char* names[] { "on", "shape", "place", "slope", "freq", "gain", "q", "range", "threshold", "attack", "release", "ext", "spectral", "density", "sloped", "active", "ranged", "low", "high", "moving", "linked" };
     return "b" + juce::String (band + 1) + "_" + names[field];
 }
 
@@ -120,13 +141,33 @@ EqProcessor::EqProcessor() : Base ("EQ", layout(), factory(), true)
     }
 }
 
+juce::String EqProcessor::slopeText (double slope)
+{
+    if (slope > 96.5) return "Brickwall";
+    const double tenth = std::round (slope * 10) / 10;
+    return fixed (tenth, tenth == std::round (tenth) ? 0 : 1) + " dB/oct";
+}
+
+bool EqProcessor::usesSpectra() const
+{
+    for (int i = 0; i < maxBands; ++i)
+        if (value (i, spectral) > 0.5f && Spectral::wants (band (i))) return true;
+    return false;
+}
+
 int EqProcessor::wantedMode() const
 {
-    if (linearPhase()) return linearMode + (int) value ("resolution");
+    const int fine = (int) value ("resolution") << 4;
+    if (linearPhase()) return linearMode | fine;
     const int base = value ("mode") > 0.5f ? naturalMode : 0;
-    for (int i = 0; i < maxBands; ++i)
-        if (value (i, spectral) > 0.5f && Spectral::wants (band (i))) return base + spectralMode;
-    return base;
+    return usesSpectra() ? base | spectralMode | std::min (fine, (Spectral::resolutions - 1) << 4) : base;
+}
+
+void EqProcessor::choose (int m)
+{
+    mode = m;
+    if (mode & (spectralMode | linearMode)) spectra.choose (std::min (resolutionOf (mode), Spectral::resolutions - 1));
+    if (mode & linearMode) linear.choose (resolutionOf (mode));
 }
 
 double EqProcessor::spectralGain (double hz) const
@@ -143,11 +184,17 @@ Band EqProcessor::band (int i) const
     b.on = value (i, on) > 0.5f && value (i, active) > 0.5f;
     b.shape = (Shape) (int) value (i, shape);
     b.place = (Place) (int) value (i, place);
-    b.order = usableOrder (b.shape, orders[(int) value (i, slope)]);
+    if (mono())
+    {
+        b.on = b.on && b.place != Place::right && b.place != Place::side;
+        b.place = Place::stereo;
+    }
+    b.order = usableOrder (b.shape, value (i, slope) / 6);
     b.frequency = value (i, frequency);
     b.gain = value (i, gain) * gainScale();
     b.q = value (i, q);
     b.range = value (i, moving) > 0.5f ? value (i, range) * gainScale() : 0;
+    if (b.shape == Shape::bell && value (i, linked) > 0.5f) b.q = linkedQ (b.q, std::max (std::abs (b.gain), std::abs (b.gain + b.range)));
     b.threshold = value (i, threshold);
     b.automatic = b.threshold > 0;
     b.attack = value (i, attack);
@@ -162,7 +209,13 @@ Band EqProcessor::band (int i) const
     return b;
 }
 
-double EqProcessor::gainOut() const { return juce::Decibels::decibelsToGain ((double) value ("output")) * (Base::on ("auto") ? compensation : 1) * (Base::on ("invert") ? -1 : 1); }
+std::array<double, 3> EqProcessor::gainsOut() const
+{
+    const double all = juce::Decibels::decibelsToGain ((double) value ("output"), (double) silence) * (Base::on ("auto") ? compensation : 1) * (Base::on ("invert") ? -1 : 1);
+    const double pan = mono() ? 0 : value ("pan") / 100, a = all * std::min (1.0, 1 - pan), b = all * std::min (1.0, 1 + pan);
+    if (Base::on ("panside")) return { (a + b) / 2, (a + b) / 2, (a - b) / 2 };
+    return { a, b, 0 };
+}
 
 void EqProcessor::begin (double rate, int)
 {
@@ -173,14 +226,18 @@ void EqProcessor::begin (double rate, int)
     character.prepare (rate);
     hearState = {};
     listenState = {};
-    mode = wanted = wantedMode();
-    if (mode >= linearMode) linear.choose (mode - linearMode);
+    wanted = wantedMode();
+    choose (wanted);
     modeFade = 1;
     spectralRan = false;
     for (int i = 0; i < maxBands; ++i) bands[(size_t) i] = band (i);
     compensation = autoGain (bands, rate);
-    level.reset (rate, 0.03);
-    level.setCurrentAndTargetValue (gainOut());
+    const auto gains = gainsOut();
+    for (size_t i = 0; i < 3; ++i)
+    {
+        level[i].reset (rate, 0.03);
+        level[i].setCurrentAndTargetValue (gains[i]);
+    }
 }
 
 int EqProcessor::update()
@@ -198,15 +255,16 @@ int EqProcessor::update()
     spectra.setBands (bands);
     linear.setBands (bands);
     natural.setBands (bands);
-    level.setTargetValue (gainOut());
+    const auto gains = gainsOut();
+    for (size_t i = 0; i < 3; ++i) level[i].setTargetValue (gains[i]);
     wanted = wantedMode();
     if (wanted != mode && modeFade <= 0)
     {
-        mode = wanted;
+        choose (wanted);
+        spectra.setBands (bands);
         engine.reset();
         spectra.reset();
         natural.reset();
-        if (mode >= linearMode) linear.choose (mode - linearMode);
     }
     return latencyOf (mode);
 }
@@ -218,9 +276,9 @@ void EqProcessor::work (const Block& b)
     const int n = b.count;
     if (b.channels == 1) std::copy_n (l, n, r);
     const bool useSpectra = spectra.active();
-    if (useSpectra && ! spectralRan && mode >= linearMode) spectra.reset();
+    if (useSpectra && ! spectralRan && (mode & linearMode)) spectra.reset();
     spectralRan = useSpectra;
-    if (mode < linearMode)
+    if (! (mode & linearMode))
     {
         engine.process (l, r, n, sl, sr);
         if (mode & spectralMode) spectra.process (l, r, n, sl, sr, true);
@@ -235,9 +293,9 @@ void EqProcessor::work (const Block& b)
     character.process (l, r, n, pick ("character"));
     for (int i = 0; i < n; ++i)
     {
-        const double g = level.getNextValue();
-        l[i] *= g;
-        r[i] *= g;
+        const double a = level[0].getNextValue(), c = level[1].getNextValue(), x = level[2].getNextValue(), left = l[i], right = r[i];
+        l[i] = a * left + x * right;
+        r[i] = x * left + c * right;
     }
 }
 

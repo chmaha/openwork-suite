@@ -15,7 +15,7 @@ Line level (const Band& b, const Line& hz, double rate)
 {
     const auto d = prototype (b.shape, b.order, b.frequency, b.gain, b.q, rate);
     Line out (hz.size());
-    for (size_t i = 0; i < hz.size(); ++i) out[i] = decibel (analoguePower (d, 2 * std::numbers::pi * std::min (hz[i], rate * 0.4999) / rate));
+    for (size_t i = 0; i < hz.size(); ++i) out[i] = decibel (analoguePower (d, 2 * std::numbers::pi * hz[i] / rate));
     return out;
 }
 
@@ -24,6 +24,7 @@ struct Set
     std::vector<Band> bands;
     std::vector<Line> parts;
     double cost = 0;
+    double score() const { double sum = 0; for (const auto& b : bands) sum += std::abs (b.gain); return cost * (1 + sum / 20); }
 };
 
 class Fitter
@@ -145,7 +146,7 @@ private:
     Band held (Band b) const
     {
         const bool bell = b.shape == Shape::bell;
-        b.frequency = std::clamp (b.frequency, std::max (10.0, goal.hz.front()), std::min (20000.0, goal.hz.back()));
+        b.frequency = std::clamp (b.frequency, std::max (10.0, goal.hz.front()), std::min (30000.0, goal.hz.back()));
         b.gain = isCut (b.shape) ? 0 : std::clamp (b.gain, -30.0, 30.0);
         b.q = std::clamp (b.q, bell ? 0.18 : 0.5, bell ? 12.0 : isCut (b.shape) ? 1.0 : 0.9);
         b.on = true;
@@ -266,33 +267,44 @@ std::vector<Band> fit (const Goal& g)
             if (g.weight[i] >= 1) most = std::max (most, std::abs (r[i]));
         return s.cost <= aim && most < 3 * g.close;
     };
-    auto now = best;
+    std::vector<Set> paths { best };
     int idle = 0;
-    while ((int) now.bands.size() < g.most && ! near (now) && idle < 2)
+    while ((int) paths[0].bands.size() < g.most && ! near (best) && idle < 2)
     {
-        Set next;
-        next.cost = std::numeric_limits<double>::max();
-        for (const auto& b : guesses (g, fitter.left (now)))
+        std::vector<Set> next;
+        for (const auto& p : paths)
+            for (const auto& b : guesses (g, fitter.left (p)))
+            {
+                next.push_back (fitter.with (p, b));
+                fitter.refine (next.back(), 10);
+            }
+        if (next.empty()) break;
+        const auto lower = [] (const Set& a, const Set& b) { return a.score() < b.score(); };
+        std::sort (next.begin(), next.end(), lower);
+        paths.clear();
+        for (auto& s : next)
         {
-            auto s = fitter.with (now, b);
-            fitter.refine (s, 10);
-            if (s.cost < next.cost) next = std::move (s);
+            if (paths.size() == 3) break;
+            if (std::any_of (paths.begin(), paths.end(), [&] (const Set& p) { return std::abs (p.cost - s.cost) < 0.01 * p.cost; })) continue;
+            fitter.refine (s, 30);
+            paths.push_back (std::move (s));
         }
-        if (next.bands.empty()) break;
-        fitter.refine (next, 30);
-        idle = next.cost > best.cost * 0.95 ? idle + 1 : 0;
-        if (next.cost < best.cost) best = next;
-        now = std::move (next);
+        std::sort (paths.begin(), paths.end(), lower);
+        const Set* chosen = nullptr;
+        for (const auto& p : paths)
+            if (near (p)) { chosen = &p; break; }
+        if (chosen == nullptr) chosen = &paths[0];
+        idle = chosen->cost > best.cost * 0.95 ? idle + 1 : 0;
+        if (chosen->cost < best.cost) best = *chosen;
     }
     while (best.bands.size() > 1)
     {
         Set least;
-        least.cost = std::numeric_limits<double>::max();
         for (size_t i = 0; i < best.bands.size(); ++i)
         {
             auto s = fitter.without (best, i);
             fitter.refine (s, 20);
-            if (s.cost < least.cost) least = std::move (s);
+            if (least.bands.empty() || s.score() < least.score()) least = std::move (s);
         }
         if (! near (least) && least.cost > best.cost * 1.04) break;
         best = std::move (least);

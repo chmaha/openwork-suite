@@ -8,7 +8,7 @@
 class EqProcessor : public Base
 {
 public:
-    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, ranged, low, high, moving, fields };
+    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, ranged, low, high, moving, linked, fields };
 
     EqProcessor();
     static juce::String id (int band, Field field);
@@ -20,6 +20,9 @@ public:
     double spectralGain (double hz) const;
     double gainScale() const { return value ("scale") / 100; }
     bool linearPhase() const { return value ("mode") > 1.5f; }
+    bool mono() const { return getMainBusNumOutputChannels() == 1; }
+    bool usesSpectra() const;
+    static juce::String slopeText (double slope);
     bool soloed() const override { return listen >= 0 || hear >= 0; }
     juce::AudioProcessorEditor* createEditor() override;
     std::atomic<int> listen { -1 }, hear { -1 };
@@ -32,8 +35,10 @@ private:
     int longest() const override { return linear.latency (openwork::eq::Linear::resolutions - 1); }
     static constexpr int naturalMode = 1, spectralMode = 2, linearMode = 4;
     int wantedMode() const;
-    int latencyOf (int m) const { return m >= linearMode ? linear.latency (m - linearMode) : (m & spectralMode ? spectra.latency() : 0) + (m & naturalMode ? openwork::eq::Natural::latency : 0); }
-    double gainOut() const;
+    static int resolutionOf (int m) { return m >> 4; }
+    int latencyOf (int m) const { return m & linearMode ? linear.latency (resolutionOf (m)) : (m & spectralMode ? spectra.latency (std::min (resolutionOf (m), openwork::eq::Spectral::resolutions - 1)) : 0) + (m & naturalMode ? openwork::eq::Natural::latency : 0); }
+    void choose (int m);
+    std::array<double, 3> gainsOut() const;
 
     openwork::eq::Engine engine;
     openwork::eq::Spectral spectra;
@@ -48,5 +53,5 @@ private:
     int mode = 0, wanted = 0;
     double modeFade = 1, compensation = 1;
     bool spectralRan = false;
-    juce::SmoothedValue<double> level;
+    std::array<juce::SmoothedValue<double>, 3> level;
 };

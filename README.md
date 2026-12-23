@@ -10,7 +10,7 @@ Openwork is an original design built on published research. It is not affiliated
 
 | Plugin | State |
 |---|---|
-| Openwork EQ | Early version: 24 bands, ten shapes, slopes from 6 dB/oct to brickwall, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, presets, A / B, analyser |
+| Openwork EQ | Early version: 24 bands, ten shapes, any slope from flat to brickwall, up to 30 kHz, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, pan, presets, A / B, analyser |
 | Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target, dither with noise shaping, unity gain, hear what is removed, presets, A / B |
 | Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with filters, ducking to the beat or MIDI notes, mid or side, three colours, oversampling, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
@@ -48,7 +48,7 @@ Plugin settings may change before version 1.0.
 | Drag a band | Frequency and gain. Hold Shift for fine moves, Alt to keep to one direction |
 | Ctrl-drag a band | Q |
 | Drag the small mark of a dynamic band | Range |
-| Mouse wheel | Q, or the slope of a cut. With Ctrl gain, with Alt range, with both it trades one for the other |
+| Mouse wheel | Q, or the slope of a cut (hold Shift for slopes in between). With Ctrl gain, with Alt range, with both it trades one for the other |
 | Double-click a band | Type its values. Tab goes to the next one |
 | Alt-click a band | Turn it on or off. With Ctrl the next shape, with Shift the next slope |
 | Click a coloured area | Select that band |
@@ -75,10 +75,16 @@ When bands work on left, right, mid or side only, the graph shows a separate lin
 
 **Analyser** has a menu for speed, range, resolution, the sidechain's spectrum, and a freeze that keeps the highest level.
 
+**Slope** can be anything, not only the usual steps. Click the box for steps, or drag it for values in between. Cuts and band passes start at 0 dB/oct (flat), shelves at 6, bells and notches at 12. Shelves above 48 dB/oct go in steps of 6. On the graph, double-click a cut to type its slope.
+
+The small chain between **Gain** and **Q** links them for a bell: the more gain, the narrower the bell, as on many analogue desks.
+
+**Pan** turns one side down and leaves the other alone. With **M/S** it works between the middle and the sides. **Output** goes from silence to +36 dB. On a mono track pan and placement are switched off, and bands set to right or side rest.
+
 Turn **Range** away from zero to make a band move by up to that amount when the signal passes the threshold.
 
 - **Dynamics** turns that movement off and on without losing the range.
-- **Spectral** moves only the frequencies that pass the threshold, not the whole band. **Density** sets how narrow the cuts are, and **Tilt** makes highs react as readily as lows. Using it adds 91 ms of latency at 48 kHz.
+- **Spectral** moves only the frequencies that pass the threshold, not the whole band. **Density** sets how narrow the cuts are, and **Tilt** makes highs react as readily as lows. **Resolution**, at the top, sets how finely it hears: Low, Medium and High add 48, 91 and 181 ms of latency at 48 kHz. Low reacts more tightly in time, High separates bass notes better.
 - **Sidechain** sets what a dynamic band listens to: the main signal or the sidechain input, around the band or in a range you drag on the graph. You can also hear what the band hears.
 - **Headphones** let you hear only the part of the sound the band works on.
 - **Character**, next to Auto gain, adds saturation. **Subtle** rounds off peaks above full scale. **Warm** adds second harmonics, most in the bass. Neither adds latency.

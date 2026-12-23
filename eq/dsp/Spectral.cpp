@@ -8,10 +8,18 @@ namespace openwork::eq
 void Spectral::prepare (double sampleRate)
 {
     rate = sampleRate;
-    const int factor = rate > 100000 ? 4 : rate > 50000 ? 2 : 1;
-    size = 4096 * factor;
-    hop = 256 * factor;
-    fft = Fft (size);
+    for (int i = 0; i < resolutions; ++i) ffts[(size_t) i] = Fft (sizeFor (i));
+    display = std::vector<std::atomic<double>> ((size_t) sizeFor (resolutions - 1) / 2 + 1);
+    const int was = chosen;
+    choose (resolutions - 1);
+    choose (was);
+}
+
+void Spectral::choose (int resolution)
+{
+    chosen = std::clamp (resolution, 0, resolutions - 1);
+    size = sizeFor (chosen);
+    hop = hopFor (chosen);
     window.resize ((size_t) size);
     const int recent = (int) (size * tuning.recent), past = size - recent;
     double total = 0;
@@ -38,7 +46,6 @@ void Spectral::prepare (double sampleRate)
     runs.assign (n + 1, 0);
     for (auto& v : goals) v.assign (n * memory, 0);
     queue.assign (n, 0);
-    display = std::vector<std::atomic<double>> (n);
     bands = {};
     any = outside = false;
     reset();
@@ -104,7 +111,7 @@ void Spectral::analyse (const std::vector<double>& a, const std::vector<double>&
         const auto at = (size_t) ((head + i) % size);
         work[(size_t) i] = Complex (a[at], b[at]) * window[(size_t) i];
     }
-    fft.forward (work.data());
+    ffts[(size_t) chosen].forward (work.data());
     const int n = bins();
     for (int k = 0; k < n; ++k)
     {
@@ -138,7 +145,7 @@ void Spectral::spread (double octaves, double least)
         const int from = std::min (low, std::max (0, k - (int) std::lround (tuning.room))), to = std::max (high, std::min (n - 1, k + (int) std::lround (tuning.room)));
         const double a = run[(size_t) to + 1] - run[(size_t) from], b = runs[(size_t) to + 1] - runs[(size_t) from];
         const double loose = a > 0 && b > 0 ? std::clamp (most - 10 * std::log10 (b / a) - tuning.lift, 0.0, 9.0) : 0;
-        wide[(size_t) k] = most + loose * tuning.boost;
+        wide[(size_t) k] = most + loose * tuning.boost[(size_t) chosen];
     }
 }
 
@@ -184,7 +191,7 @@ void Spectral::update()
             const double now = std::max (-120.0, 10 / tuning.crowd * std::log10 (sum)), root = tuning.root / 10, fresh = std::pow (10, root * now), old = std::pow (10, root * usual[i]);
             usual[i] = now > usual[i] ? now : std::log10 (old + (fresh - old) * glide (tuning.calm)) / root;
         }
-        const double threshold = b.automatic ? std::max (usual[i], -60.0) - range + tuning.shift : b.threshold;
+        const double threshold = b.automatic ? std::max (usual[i], -60.0) - range + tuning.shift[(size_t) chosen] : b.threshold;
         for (size_t k = 0; k < (size_t) n; ++k)
         {
             if (weight[i][k] < 0.01) continue;
@@ -194,7 +201,7 @@ void Spectral::update()
             const double reach = (part (below) + 2 * part (k) + part (above)) / 4;
             auto* past = goals[i].data() + k * memory;
             past[turn] = (float) reach;
-            const double late = tuning.late * std::min (1.0, 2 * a);
+            const double late = tuning.late * size / (16.0 * hop) * std::min (1.0, 2 * a);
             const int back = std::clamp ((int) late, 0, memory - 2);
             const double f = late - back;
             const double old = past[(turn + memory - back) % memory] * (1 - f) + past[(turn + memory - back - 1) % memory] * f, goal = reach < old - tuning.gap ? reach : old;
@@ -220,7 +227,7 @@ void Spectral::rebuild()
 {
     const double toLog = std::numbers::ln10 / 20;
     for (int i = 0; i < size; ++i) work[(size_t) i] = Complex (late[0][(size_t) i], late[1][(size_t) i]) * frame[(size_t) i];
-    fft.forward (work.data());
+    ffts[(size_t) chosen].forward (work.data());
     for (int k = 0; k <= size / 2; ++k)
     {
         const auto at = (size_t) k, mirror = (size_t) ((size - k) % size);
@@ -233,7 +240,7 @@ void Spectral::rebuild()
         work[at] = { l.real() - r.imag(), l.imag() + r.real() };
         if (mirror != at) work[mirror] = { l.real() + r.imag(), r.real() - l.imag() };
     }
-    fft.inverse (work.data());
+    ffts[(size_t) chosen].inverse (work.data());
     const double level = 2.0 * hop / size;
     for (auto& v : sum)
     {

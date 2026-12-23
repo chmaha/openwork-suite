@@ -52,6 +52,23 @@ int main()
             if (expected > 1e-4) worst = std::max (worst, std::abs (20 * std::log10 (rms (l) / before / expected)));
         }
     check ("sine level matches the drawn curve, dB", worst, 0.02);
+    {
+        Engine e;
+        e.prepare (rate);
+        Band b;
+        b.on = true; b.shape = Shape::lowCut; b.frequency = 300; b.order = 1;
+        sine (1000, 0.5);
+        double step = 0;
+        const double steepest = 0.5 * 2 * pi * 1000 / rate, fastest = steepest * 2 * pi * 1000 / rate;
+        for (int i = 0; i < n; i += 480)
+        {
+            b.order = 1 + 7.0 * i / n;
+            e.setBand (0, b);
+            e.process (&l[(size_t) i], &r[(size_t) i], 480);
+        }
+        for (int i = 4802; i < n; ++i) step = std::max (step, std::abs (l[(size_t) i] - 2 * l[(size_t) i - 1] + l[(size_t) i - 2]) / fastest);
+        check ("the slope moves without clicks, bend against a sine", step, 1.3);
+    }
     for (auto [place, name] : { std::pair { Place::mid, "mid band leaves the side alone" }, { Place::left, "left band leaves the right alone" } })
     {
         Engine e;

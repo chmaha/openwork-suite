@@ -10,23 +10,35 @@ EqEditor::EqEditor (EqProcessor& p)
     : Frame (p, "A dynamic and spectral equaliser", { "Bands" },
              { { "*freq", "Frequency", "", 0, 0 }, { "*gain", "Gain", "", 0, 0 }, { "*q", "Q", "", 0, 0 }, { "*range", "Range", "", 0, 0 }, { "*threshold", "Threshold", "", 0, 0 }, { "*attack", "Attack", "", 0, 0 }, { "*release", "Release", "", 0, 0 },
                { "*density", "Density", "How narrow the spectral cuts are", 0, 0 },
-               { "*shape", "Shape", "", 0, 0 }, { "*slope", "Slope", "", 0, 0 }, { "*place", "Placement", "", 0, 0 },
+               { "*shape", "Shape", "", 0, 0 }, { "*slope", "Slope", "Click for steps, drag for any slope in between", 0, 0, Item::steps }, { "*linked", "Linked gain and Q", "The more gain, the narrower the bell, as on many analogue desks", 0, 0 }, { "*place", "Placement", "", 0, 0 },
                { "*active", "Band on or off", "Band on or off", 0, 0 },
                { "*moving", "Dynamics", "Turns the band's movement off without losing its range", 0, 0 },
                { "*spectral", "Spectral", "Moves only the frequencies that pass the threshold, not the whole band. Adds latency", 0, 0 },
                { "*sloped", "Tilt", "Lowers the spectral threshold by 3 dB per octave, so highs react as readily as lows", 0, 0 },
-               { "scale", "Gain scale", "Strengthens or softens every band at once", 0, 0 }, { "output", "Output", "", 0, 0 },
+               { "scale", "Gain scale", "Strengthens or softens every band at once", 0, 0 }, { "output", "Output", "", 0, 0 }, { "pan", "Pan", "Turns one side down", 0, 0 }, { "panside", "M/S", "Pans between mid and side instead of left and right", 5, 0 },
                { "character", "Character", "Subtle rounds off peaks above full scale. Warm adds second harmonics, most in the bass", 0, 0 },
                { "auto", "Auto gain", "Balances the output level against the drawn curve", 3, 0 }, { "invert", "Invert phase", "Invert phase", 2, 0 },
-               { "mode", "Phase", "", 0, 0 }, { "resolution", "Linear phase resolution", "Higher settings are more exact in the bass and add more latency", 0, 0 } }, false, false),
+               { "mode", "Phase", "", 0, 0 }, { "resolution", "Resolution", "For linear phase and spectral bands. Higher settings are more exact in the bass and add more latency", 0, 0 } }, false, false),
       graph (p), processor (p)
 {
     add (graph);
     levels.setVisible (false);
     notes.setVisible (false);
     bind ("b1_");
-    for (const char* id : { "scale", "output" }) static_cast<juce::Slider&> (control (id)).setColour (juce::Slider::rotarySliderFillColourId, Skin::ivory);
+    for (const char* id : { "scale", "output", "pan" }) static_cast<juce::Slider&> (control (id)).setColour (juce::Slider::rotarySliderFillColourId, Skin::ivory);
     static_cast<Tool&> (control ("*active")).icon = Skin::Icon::power;
+    static_cast<Tool&> (control ("*linked")).icon = Skin::Icon::link;
+    auto& slope = static_cast<Stepper&> (control ("*slope"));
+    slope.steps.assign (slopes.begin(), slopes.end());
+    slope.fits = [this] (double v) { return graph.chosen() >= 0 && slopeFits (processor.band (graph.chosen()).shape, (float) v); };
+    slope.words = [this] { return graph.chosen() < 0 ? juce::String() : P::slopeText (processor.band (graph.chosen()).order * 6); };
+    static_cast<juce::Slider&> (control ("pan")).textFromValueFunction = [this] (double v)
+    {
+        const int part = juce::roundToInt (std::abs (v));
+        const bool sides = (processor.value ("panside") > 0.5f);
+        return part == 0 ? juce::String ("Centre") : juce::String (part) + (v < 0 ? (sides ? " % mid" : " % left") : (sides ? " % side" : " % right"));
+    };
+    static_cast<juce::Slider&> (control ("pan")).updateText();
     static_cast<Tool&> (control ("invert")).setButtonText (juce::String::fromUTF8 ("\xc3\x98"));
     for (auto* b : { &external, &listen, &remove, &earlier, &later }) addChildComponent (*b);
     for (auto* b : { &analyser, &height, &sketch, &keys }) addAndMakeVisible (*b);
@@ -126,7 +138,7 @@ void EqEditor::follow()
     {
         const auto tint = Skin::glass (b);
         for (const char* id : dials) static_cast<juce::Slider&> (control (id)).setColour (juce::Slider::rotarySliderFillColourId, tint);
-        for (const char* id : { "*active", "*moving", "*spectral", "*sloped" }) control (id).setColour (juce::TextButton::buttonOnColourId, tint);
+        for (const char* id : { "*active", "*moving", "*spectral", "*sloped", "*linked" }) control (id).setColour (juce::TextButton::buttonOnColourId, tint);
         for (auto* t : { &external, &listen, &remove, &earlier, &later }) t->setColour (juce::TextButton::buttonOnColourId, tint);
         if (b != shown)
         {
@@ -139,7 +151,16 @@ void EqEditor::follow()
     }
     listen.setToggleState (any && processor.listen == b, juce::dontSendNotification);
     for (const char* id : dials) show (id, any);
-    for (const char* id : { "*shape", "*slope", "*place", "*active", "*moving", "*spectral", "*sloped" }) show (id, any);
+    for (const char* id : { "*shape", "*slope", "*active", "*moving", "*spectral", "*sloped", "*linked" }) show (id, any);
+    const bool mono = processor.mono(), sides = (processor.value ("panside") > 0.5f);
+    show ("*place", any && ! mono);
+    enable ("pan", ! mono);
+    enable ("panside", ! mono);
+    if (sides != pannedSides)
+    {
+        pannedSides = sides;
+        static_cast<juce::Slider&> (control ("pan")).updateText();
+    }
     for (auto* t : { &external, &listen, &remove, &earlier, &later }) t->setVisible (any);
     hint.setVisible (! any);
     sketch.setToggleState (graph.sketching, juce::dontSendNotification);
@@ -147,7 +168,10 @@ void EqEditor::follow()
     analyser.setButtonText (graph.frozen ? "Frozen" : "Analyser");
     const int tall = processor.view ("span", 0);
     height.setButtonText (tall == 0 ? juce::String ("Auto") : juce::String (tall) + " dB");
-    enable ("resolution", processor.linearPhase());
+    enable ("resolution", processor.linearPhase() || processor.usesSpectra());
+    auto& fine = static_cast<juce::ComboBox&> (control ("resolution"));
+    for (int i = 4; i <= 5; ++i) fine.setItemEnabled (i, processor.linearPhase());
+    if (! processor.linearPhase() && fine.getSelectedId() > 3) fine.setText (fine.getItemText (2), juce::dontSendNotification);
     if (! any) return;
 
     const bool moves = hasGain (kind), narrow = moves && processor.value (b, P::spectral) > 0.5f;
@@ -157,9 +181,8 @@ void EqEditor::follow()
     external.setEnabled (moves);
     external.setToggleState (processor.value (b, P::external) > 0.5f || processor.value (b, P::ranged) > 0.5f || processor.hear == b, juce::dontSendNotification);
     enable ("*slope", hasSlope (kind));
-    auto& slope = static_cast<juce::ComboBox&> (control ("*slope"));
-    for (int i = 0; i < 13; ++i) slope.setItemEnabled (i + 1, slopeFits (kind, i));
-    if (const int id = slope.getSelectedId(); id > 0 && ! slope.isItemEnabled (id)) slope.setText (slope.getItemText (id == 13 ? 11 : id == 1 ? 2 : id), juce::dontSendNotification);
+    control ("*slope").repaint();
+    enable ("*linked", kind == Shape::bell);
 }
 
 void EqEditor::paint (juce::Graphics& g)
@@ -198,15 +221,20 @@ bool EqEditor::arrange (juce::Rectangle<int> area)
     for (auto [b, wide] : { std::pair { &analyser, 84 }, std::pair { &sketch, 72 }, std::pair { &keys, 60 } }) { b->setBounds (row.removeFromLeft (wide)); row.removeFromLeft (6); }
     height.setBounds (row.removeFromRight (60));
     auto d = dock.reduced (18, 16);
-    auto end = d.removeFromRight (218);
+    auto end = d.removeFromRight (252);
     slim.setBounds (end.removeFromRight (Slim::wide).expanded (0, 6).translated (8, 0));
     end.removeFromRight (2);
     auto low = end.removeFromBottom (28);
-    set ("character", low.removeFromLeft (low.getWidth() / 2).withTrimmedRight (3));
-    set ("auto", low.withTrimmedLeft (3));
+    set ("auto", low.removeFromRight (72));
+    low.removeFromRight (4);
+    set ("panside", low.removeFromRight (40));
+    low.removeFromRight (4);
+    set ("character", low);
     end.removeFromBottom (2);
-    set ("scale", end.removeFromLeft (end.getWidth() / 2));
-    set ("output", end);
+    const int third = end.getWidth() / 3;
+    set ("scale", end.removeFromLeft (third));
+    set ("output", end.removeFromLeft (third));
+    set ("pan", end);
     dividers[1] = d.getRight() - 8;
     d.removeFromRight (22);
     hint.setBounds (d);
@@ -235,6 +263,7 @@ bool EqEditor::arrange (juce::Rectangle<int> area)
     for (int i = 0; i < 8; ++i)
     {
         if (i == 3) { dividers[0] = d.getX() + 10; d.removeFromLeft (20); }
+        if (i == 2) set ("*linked", { d.getX() - 11, d.getY() + 5, 22, 18 });
         set (dials[i], d.removeFromLeft (each).reduced (0, 6));
     }
     return true;

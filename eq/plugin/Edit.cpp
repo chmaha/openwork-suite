@@ -325,8 +325,13 @@ void Graph::choices (juce::PopupMenu& m, P::Field f)
 {
     const auto names = processor.parameter (selected, f).getAllValueStrings();
     const auto kind = (Shape) (int) processor.value (selected, P::shape);
-    for (int i = 0; i < names.size(); ++i)
-        if (f != P::slope || slopeFits (kind, i)) m.addItem (names[i], true, i == (int) processor.value (selected, f), [this, f, i] { apply (f, (float) i); });
+    if (f == P::slope)
+    {
+        for (float v : slopes)
+            if (slopeFits (kind, v)) m.addItem (P::slopeText (v), true, std::abs (v - processor.band (selected).order * 6) < 0.05, [this, v] { apply (P::slope, v); });
+        return;
+    }
+    for (int i = 0; i < names.size(); ++i) m.addItem (names[i], true, i == (int) processor.value (selected, f), [this, f, i] { apply (f, (float) i); });
 }
 
 void Graph::pop (juce::PopupMenu& m) { m.setLookAndFeel (&getLookAndFeel()); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition()); }
@@ -356,7 +361,9 @@ void Graph::menu()
     choices (places, P::place);
     m.addSubMenu ("Shape", shapes);
     m.addSubMenu ("Slope", slopes, hasSlope (kind));
-    m.addSubMenu ("Placement", places);
+    m.addSubMenu ("Placement", places, ! processor.mono());
+    if (processor.mono() && processor.value (selected, P::place) > 1.5f && processor.value (selected, P::place) != (float) Place::mid) m.addItem ("Reset placement", [this] { apply (P::place, 0); });
+    if (kind == Shape::bell) m.addItem ("Link gain and Q", true, processor.value (selected, P::linked) > 0.5f, [this] { apply (P::linked, processor.value (selected, P::linked) > 0.5f ? 0.0f : 1.0f); });
     m.addSeparator();
     m.addItem ("Make dynamic", moves, false, [this] { makeMoving (false); });
     m.addItem ("Make spectral", moves, false, [this] { makeMoving (true); });
@@ -378,19 +385,15 @@ void Graph::nextSlope (int by, bool round)
 {
     const auto kind = (Shape) (int) processor.value (selected, P::shape);
     if (! hasSlope (kind)) return;
-    const int count = processor.parameter (selected, P::slope).getAllValueStrings().size();
-    int at = (int) processor.value (selected, P::slope);
-    for (int i = 0; i < count; ++i)
-    {
-        at += by;
-        if (at < 0 || at >= count)
-        {
-            if (! round) return;
-            at = (at + count) % count;
-        }
-        if (slopeFits (kind, at)) break;
-    }
-    if (slopeFits (kind, at)) apply (P::slope, (float) at);
+    std::vector<float> all;
+    for (float v : slopes)
+        if (slopeFits (kind, v)) all.push_back (v);
+    const float now = std::clamp (processor.value (selected, P::slope), all.front(), all.back());
+    const auto above = std::find_if (all.begin(), all.end(), [now] (float v) { return v > now + 0.05f; });
+    const auto below = std::find_if (all.rbegin(), all.rend(), [now] (float v) { return v < now - 0.05f; });
+    if (by > 0 && above != all.end()) apply (P::slope, *above);
+    else if (by < 0 && below != all.rend()) apply (P::slope, *below);
+    else if (round) apply (P::slope, by > 0 ? all.front() : all.back());
 }
 
 // Finding things under the mouse
@@ -589,10 +592,10 @@ void Graph::settle()
     const double left = toHz ((float) first * 4), right = toHz ((float) end * 4);
     for (int k = 0; k < points; ++k)
     {
-        const double hz = lowest * std::pow (20000 / lowest, k / (points - 1.0));
+        const double hz = lowest * std::pow (highest / lowest, k / (points - 1.0));
         double y = 0, weight = 1, still = 0;
         for (int i = 0; i < maxBands; ++i)
-            if (const auto b = processor.band (i); b.on && (b.place == Place::stereo)) still += 10 * std::log10 (analoguePower (prototype (b.shape, b.order, b.frequency, b.gain, b.q, goal.rate), 2 * std::numbers::pi * std::min (hz, goal.rate * 0.4999) / goal.rate) + 1e-14);
+            if (const auto b = processor.band (i); b.on && (b.place == Place::stereo)) still += 10 * std::log10 (analoguePower (prototype (b.shape, b.order, b.frequency, b.gain, b.q, goal.rate), 2 * std::numbers::pi * hz / goal.rate) + 1e-14);
         if (hz >= left && hz <= right)
         {
             double sum = 0, count = 0;
@@ -625,7 +628,7 @@ void Graph::settle()
         set (i, P::frequency, (float) b.frequency);
         set (i, P::gain, (float) (b.gain / std::max (0.1, processor.gainScale())));
         set (i, P::q, (float) b.q);
-        set (i, P::slope, b.order <= 1 ? 0.0f : b.order <= 2 ? 2.0f : b.order <= 4 ? 6.0f : 9.0f);
+        set (i, P::slope, (float) b.order * 6);
         set (i, P::on, 1);
         made[(size_t) i] = true;
         if (lead < 0) lead = i;
@@ -854,8 +857,7 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
         const auto f = opened.front();
         const auto& p = processor.parameter (leader, f);
         const float run = moved.x - moved.y;
-        if (f != P::slope) pull (f, p.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, p.convertTo0to1 (from (f)) + run / 400)));
-        else if (const int at = (int) from (f) + juce::roundToInt (run / 16); slopeFits ((Shape) (int) processor.value (leader, P::shape), at)) pull (f, (float) at);
+        pull (f, p.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, p.convertTo0to1 (from (f)) + run / 400)));
     }
     show();
 }
@@ -991,7 +993,7 @@ void Graph::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDet
     turned = band;
     turnedOver = over;
     wheeledAt = e.position;
-    if (fields.front() == P::slope || fields.front() == P::shape)
+    if ((fields.front() == P::slope && ! e.mods.isShiftDown()) || fields.front() == P::shape)
     {
         notches = more ? notches + amount * 4 : amount > 0 ? 1.0f : -1.0f;
         while (std::abs (notches) >= 1)
@@ -1055,7 +1057,7 @@ bool Graph::write (const juce::KeyPress& k)
         const bool level = hasGain (processor.band (panel).shape);
         std::vector<Part> all { Part::hz };
         if (level) all.push_back (Part::level);
-        if (fieldOf (Part::width) == P::q) all.push_back (Part::width);
+        all.push_back (Part::width);
         const int at = (int) (std::find (all.begin(), all.end(), entry.part) - all.begin()), count = (int) all.size();
         const auto next = all[(size_t) ((at + (k.getModifiers().isShiftDown() ? count - 1 : 1)) % count)];
         finish (true);

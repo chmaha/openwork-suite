@@ -27,5 +27,6 @@ private:
     juce::Rectangle<int> badge;
     std::array<int, 2> dividers {};
     int shown = -2;
+    bool pannedSides = false;
     openwork::eq::Shape shownKind = openwork::eq::Shape::bell;
 };

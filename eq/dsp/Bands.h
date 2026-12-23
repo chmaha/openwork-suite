@@ -39,22 +39,20 @@ struct Design
 inline bool hasGain (Shape s) { return s == Shape::bell || s == Shape::lowShelf || s == Shape::highShelf || s == Shape::tilt || s == Shape::flatTilt; }
 inline bool isBand (Shape s) { return s == Shape::bell || s == Shape::notch || s == Shape::bandPass; }
 inline bool hasSlope (Shape s) { return s != Shape::flatTilt; }
+inline double leastOrder (Shape s) { return s == Shape::lowCut || s == Shape::highCut || s == Shape::bandPass ? 0 : s == Shape::bell || s == Shape::notch ? 2 : 1; }
 inline double usableOrder (Shape s, double order)
 {
     if (! hasSlope (s)) return 2;
-    if (s == Shape::lowCut || s == Shape::highCut) return order;
-    order = std::min (order, 16.0);
-    if (isBand (s)) return s == Shape::bandPass && order <= 1 ? 1 : std::max (2.0, std::ceil (order));
-    return s == Shape::allPass ? std::ceil (order) : order;
+    const bool cut = s == Shape::lowCut || s == Shape::highCut;
+    if (cut && order > 16) return brickwall;
+    order = std::clamp (order, leastOrder (s), 16.0);
+    if (s == Shape::allPass) return std::ceil (order - 1e-6);
+    return cut || isBand (s) || order < 8 ? order : std::round (order);
 }
 
-inline bool slopeFits (Shape s, int choice)
-{
-    if (choice < 0 || choice > 12 || ! hasSlope (s)) return false;
-    if (choice == 12) return s == Shape::lowCut || s == Shape::highCut;
-    if (choice == 0) return ! isBand (s) || s == Shape::bandPass;
-    return (choice != 1 && choice != 3 && choice != 5) || ! (isBand (s) || s == Shape::allPass);
-}
+inline constexpr std::array<float, 11> slopes { 0, 6, 12, 18, 24, 30, 36, 48, 72, 96, 100 };
+inline bool slopeFits (Shape s, float slope) { return hasSlope (s) && slope / 6 >= leastOrder (s) && (slope <= 96 || s == Shape::lowCut || s == Shape::highCut); }
+inline double linkedQ (double q, double gain) { return std::clamp (q * std::exp2 ((std::abs (gain) - 6) / 15), 0.025, 40.0); }
 
 struct Times { double attack, hold, release; };
 

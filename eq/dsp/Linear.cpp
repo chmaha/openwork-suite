@@ -19,7 +19,7 @@ void Linear::prepare (double sampleRate)
     for (auto* k : { &now, &old })
         for (auto& v : *k) v.assign (most / 2 + 1, {});
     window.assign (most, 0);
-    const auto bins = (size_t) (1024 * (rate > 100000 ? 4 : rate > 50000 ? 2 : 1) + 1);
+    const auto bins = (size_t) (4096 * (rate > 100000 ? 4 : rate > 50000 ? 2 : 1) + 1);
     for (auto& s : spectra)
         for (auto& v : s) v.assign (bins, 0);
     choose (chosen);

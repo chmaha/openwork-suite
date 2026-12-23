@@ -50,8 +50,8 @@ inline Biquad match (Analogue h, double w0, double audible = std::numbers::pi)
 
     const double centre = second ? std::sqrt (h.d0 / h.d2) : h.d0 / h.d1;
     const double peak = w0 * centre, spread = second ? std::min (0.8, h.d1 / h.d2 / centre / 2) : 0.8;
-    const bool null = second && h.n1 == 0 && h.n0 > 0 && h.n2 > 0;
     const double dip = second && h.n0 > 0 && h.n2 > 0 ? w0 * std::sqrt (h.n0 / h.n2) : peak;
+    const bool zero = second && h.n1 == 0 && h.n0 > 0 && h.n2 > 0, null = zero && dip < pi, beyond = zero && ! null;
     const double dipSpread = null || dip == peak ? spread : std::min (0.8, h.n1 / h.n2 / (dip / w0) / 2);
     const double pinned = null ? t0 / std::tan (std::min (dip, 0.999 * pi) / 2) : 0;
     constexpr double offsets[] { -1, -0.5, -0.2, 0, 0, 0.2, 0.5, 1 };
@@ -72,7 +72,7 @@ inline Biquad match (Analogue h, double w0, double audible = std::numbers::pi)
     }
 
     std::array<double, unknowns> x {};
-    std::array<bool, unknowns> open { true, second, h.n1 != 0 || (h.n0 != 0 && h.n2 == 0), second && ! null && ! (h.n2 == 0 && top <= 0) };
+    std::array<bool, unknowns> open { true, second, beyond || h.n1 != 0 || (h.n0 != 0 && h.n2 == 0), second && ! null && ! (h.n2 == 0 && top <= 0) };
     if (! second && h.n0 == 0) open[2] = true;
     x[0] = std::log (h.d1);
     x[1] = std::log (h.d0);

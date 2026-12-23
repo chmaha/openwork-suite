@@ -23,14 +23,35 @@ void Graph::resolve (int order)
     for (auto* s : { &pre, &post, &rest, &side }) s->assign ((size_t) length / 2 + 1, -160.0f);
 }
 
+namespace
+{
+struct Curve
+{
+    Curve (const Band& b, double gain, double sampleRate, bool linear)
+        : rate (sampleRate), analogue (linear), d (linear ? prototype (b.shape, b.order, b.frequency, gain, b.q, rate) : design (b.shape, b.order, b.frequency, gain, b.q, rate))
+    {
+        if (! analogue) step = std::clamp (level (digitalPower (d, std::numbers::pi * 0.9998)) - level (analoguePower (d, std::numbers::pi * 0.9998)), -3.0, 3.0);
+    }
+    static double level (double power) { return 10 * std::log10 (power + 1e-14); }
+    double operator() (double hz) const
+    {
+        const double w = 2 * std::numbers::pi * hz / rate;
+        if (analogue || w > std::numbers::pi * 0.9998) return level (analoguePower (d, w)) + step;
+        return level (digitalPower (d, w));
+    }
+    double rate, step = 0;
+    bool analogue;
+    Design d;
+};
+}
+
 // Where things are
 
 double Graph::liftOf (int i, double hz) const
 {
     const auto b = processor.band (i);
     if (! b.on) return 0;
-    const double r = rate(), w = 2 * std::numbers::pi * std::min (hz, r * 0.4999) / r, gain = b.gain + processor.liveGain (i);
-    return 10 * std::log10 ((processor.linearPhase() ? analoguePower (prototype (b.shape, b.order, b.frequency, gain, b.q, r), w) : digitalPower (design (b.shape, b.order, b.frequency, gain, b.q, r), w)) + 1e-14);
+    return Curve (b, b.gain + processor.liveGain (i), rate(), processor.linearPhase()) (hz);
 }
 
 juce::Point<float> Graph::handle (int i) const
@@ -206,13 +227,12 @@ void Graph::measure()
         if (! b.on) continue;
         own.resize (columns);
         const double gain = b.gain + processor.liveGain (i);
-        const auto d = linear ? prototype (b.shape, b.order, b.frequency, gain, b.q, r) : design (b.shape, b.order, b.frequency, gain, b.q, r);
+        const Curve lift (b, gain, r, linear);
         auto& sum = b.place == Place::stereo ? total : placed[(size_t) b.place - 1];
         if (b.place != Place::stereo) any[(size_t) b.place - 1] = true;
         for (size_t c = 0; c < columns; ++c)
         {
-            const double w = 2 * std::numbers::pi * std::min (toHz ((float) c * 2), r * 0.4999) / r;
-            sum[c] += own[c] = 10 * std::log10 ((linear ? analoguePower (d, w) : digitalPower (d, w)) + 1e-14);
+            sum[c] += own[c] = lift (toHz ((float) c * 2));
         }
     }
     for (size_t p = 0; p < 4; ++p) places[p] = any[p];
@@ -491,7 +511,7 @@ void Graph::drawPreview (juce::Graphics& g) const
     juce::Path p;
     for (float x = 0; x <= (float) getWidth() + 4; x += 4)
     {
-        const float y = juce::jlimit (-20.0f, (float) getHeight() + 20, toY (10 * std::log10 (analoguePower (d, 2 * std::numbers::pi * std::min (toHz (x), r * 0.4999) / r) + 1e-14)));
+        const float y = juce::jlimit (-20.0f, (float) getHeight() + 20, toY (10 * std::log10 (analoguePower (d, 2 * std::numbers::pi * toHz (x) / r) + 1e-14)));
         if (x == 0) p.startNewSubPath (x, y);
         else p.lineTo (x, y);
     }
@@ -711,7 +731,7 @@ void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
         {
             if (processor.value (i, EqProcessor::on) < 0.5f || (i == scene.selected) != (pass == 1)) continue;
             const auto at = handle (i);
-            const bool chosenOne = i == scene.selected, over = i == scene.hovered, lit = processor.value (i, EqProcessor::active) > 0.5f, joined = scene.group[(size_t) i];
+            const bool chosenOne = i == scene.selected, over = i == scene.hovered, lit = processor.band (i).on, joined = scene.group[(size_t) i];
             const auto tint = lit ? Skin::glass (i) : Colour (0xff5b5f7c);
             const float grown = scene.born[(size_t) i] && ! ink.empty() ? melted() : 1.0f, r = (chosenOne ? 13.0f : over ? 12.0f : 10.5f) * grown;
             if (grown < 0.05f) continue;
@@ -729,7 +749,7 @@ void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
             g.setColour (Skin::night);
             g.setFont (Skin::font (11.5f, Skin::bold));
             g.drawText (juce::String (i + 1), juce::Rectangle<float> (26, 16).withCentre (at), juce::Justification::centred);
-            if (const int where = (int) processor.value (i, EqProcessor::place); where > 0)
+            if (const int where = (int) processor.value (i, EqProcessor::place); where > 0 && ! processor.mono())
             {
                 static const char* const letters[] { "", "L", "R", "M", "S" };
                 g.setColour (Skin::ivory);
@@ -744,7 +764,7 @@ void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
     {
         const double hz = toHz (scene.pointer.x);
         const auto& f = processor.parameter (0, EqProcessor::frequency);
-        const auto text = f.getText (f.convertTo0to1 ((float) juce::jlimit (10.0, 20000.0, hz)), 0) + "   " + noteName (hz);
+        const auto text = f.getText (f.convertTo0to1 ((float) juce::jlimit (10.0, 30000.0, hz)), 0) + "   " + noteName (hz);
         const float wide = juce::GlyphArrangement::getStringWidth (Skin::font (12), text) + 18;
         const auto box = juce::Rectangle<float> (wide, 20).withCentre ({ juce::jlimit (wide / 2 + 4, w - wide / 2 - 4, scene.pointer.x), scene.keys ? foot() - 12 : h - 15 });
         g.setColour (Skin::panel.withAlpha (0.96f));

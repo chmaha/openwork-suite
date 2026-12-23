@@ -9,10 +9,9 @@
 namespace openwork
 {
 template <int most, typename Target>
-void refine (Biquad* digital, int count, double w0, double audible, const Target& target)
+void refine (Biquad* digital, int count, double w0, double audible, const Target& target, double lowest = 0.02 * std::numbers::pi)
 {
     constexpr int points = 96, unknowns = 4 * most;
-    constexpr double pi = std::numbers::pi;
     struct Part { double n2, n1, n0, d1, d0, hold; bool null, tied; };
     struct Knob { int part, kind; };
     std::array<Part, most> parts;
@@ -40,7 +39,7 @@ void refine (Biquad* digital, int count, double w0, double audible, const Target
     std::array<double, points> t, want, weight, error;
     for (int i = 0; i < points; ++i)
     {
-        const double x = (i % 48 + 0.5) / 48, w = i < 48 ? 0.02 * pi * std::pow (audible / (0.02 * pi), x) : i < 80 ? audible * (0.3 + 0.7 * (i - 47) / 32) : std::min (audible, w0 * std::exp2 ((i - 87.5) / 24));
+        const double x = (i % 48 + 0.5) / 48, w = i < 48 ? lowest * std::pow (audible / lowest, x) : i < 80 ? audible * (0.3 + 0.7 * (i - 47) / 32) : std::min (audible, w0 * std::exp2 ((i - 87.5) / 24));
         const double power = target (w);
         t[(size_t) i] = std::tan (w / 2);
         want[(size_t) i] = std::log (power + 1e-30);

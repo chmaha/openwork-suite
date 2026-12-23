@@ -16,10 +16,10 @@ int main()
             for (double f : { 20.0, 100.0, 1000.0, 5000.0, 10000.0, 16000.0, 20000.0 })
                 for (double g : { -12.0, 6.0, 12.0 })
                     for (double q : { 0.35, 0.7071, 4.0 })
-                        for (double n : { 1., 1.5, 2., 2.5, 3., 3.5, 4., 5., 8., 16., brickwall })
+                        for (double n : { 1., 1.3, 2., 2.5, 3., 4., 5.5, 8., 13.7, 16., brickwall })
                         {
                             const auto shape = (Shape) s;
-                            if ((! hasSlope (shape) && n != 2) || (! hasGain (shape) && g != 12) || (isBand (shape) && (n == 1 || n == 1.5 || n == 2.5 || n == 3.5 || n == brickwall)) || (n == brickwall && hasGain (shape))) continue;
+                            if ((! hasSlope (shape) && n != 2) || (! hasGain (shape) && g != 12) || (isBand (shape) && (n < leastOrder (shape) || n == brickwall)) || (n == brickwall && hasGain (shape))) continue;
                             const auto d = design (shape, n, f, g, q, rate);
                             for (int i = 0; i < d.count; ++i)
                             {
@@ -40,31 +40,57 @@ int main()
         }
     double off = 0, between = 0;
     for (auto shape : { Shape::bell, Shape::notch, Shape::bandPass })
-        for (double n : { 1., 2., 3., 4., 5., 6., 8., 12., 16. })
+        for (double n : { 1., 2., 2.4, 3., 4., 5., 6., 8., 9.5, 12., 14.6, 16. })
             for (double q : { 0.1, 0.7071, 6.0 })
                 for (double x = 0.05; x < 20; x *= 1.07)
                 {
-                    const double u = std::pow (q * std::abs (x - 1 / x), n), a = std::pow (10, 9 / 20.0);
-                    const double p = shape == Shape::bell ? (u + a) / (u + 1 / a) : shape == Shape::notch ? u / (1 + u) : 1 / (1 + u);
+                    const double bent = n < 2 ? 1 - std::pow (1 - n / 2, 2.4) : 1;
+                    const double u = std::pow (q * std::abs (x - 1 / x), n / bent), a = std::pow (10, 9 / 20.0);
+                    const double p = shape == Shape::bell ? (u + a) / (u + 1 / a) : shape == Shape::notch ? u / (1 + u) : std::pow (1 + u, -bent);
                     if (p < 1e-6 || (n == 1 && shape != Shape::bandPass)) continue;
                     const auto d = prototype (shape, n, 1000, 9, q, 96000);
-                    auto& to = n == 1 || n == 3 || n == 5 ? between : off;
+                    auto& to = n / 2 != std::floor (n / 2) ? between : off;
                     to = std::max (to, std::abs (10 * std::log10 (analoguePower (d, d.w0 * x) / p)));
                 }
     std::printf ("steep bands against the published formula: %.2g dB, in-between slopes %.3f dB\n", off, between);
     good = good && off < 1e-6 && between < 0.2;
     double edge = 0;
-    for (double n : { 1.5, 2.5, 3.5 })
+    for (double n : { 0.2, 0.6, 1.1, 1.5, 1.9, 2.5, 3.5, 4.3, 6.8, 7.5, 9.4, 12.2, 15.7 })
         for (double x = 0.01; x < 50; x *= 1.1)
             for (double g : { 0.0, 12.0, 30.0 })
             {
-                const double u = std::pow (x, 2 * n), a = std::pow (10, g / 20), p = g > 0 ? (u + a) / (u + 1 / a) : 1 / (1 + u);
-                if (p < 1e-8) continue;
+                const double bent = n < 1 ? 1 - std::pow (1 - n, 2.4) : 1, u = std::pow (x, 2 * n / bent), a = std::pow (10, g / 20), p = g > 0 ? (u + a) / (u + 1 / a) : std::pow (1 + u, -bent);
+                if (p < 1e-8 || (g > 0 && (n < 1 || n > 8))) continue;
                 const auto d = prototype (g > 0 ? Shape::lowShelf : Shape::highCut, n, 1000, g, std::numbers::sqrt2 / 2, 96000);
                 edge = std::max (edge, std::abs (10 * std::log10 (analoguePower (d, d.w0 * x) / p)));
             }
     std::printf ("in-between cuts and shelves against the ideal: %.3f dB\n", edge);
     good = good && edge < 0.12;
+    double high = 0;
+    for (int s = 0; s < 8; ++s)
+        for (double rate : { 44100.0, 48000.0 })
+            for (double f : { 22000.0, 26000.0, 30000.0 })
+                for (double n : { 2., 2.7, 8. })
+                {
+                    const auto d = design ((Shape) s, n, f, 12, 0.7071, rate);
+                    for (double hz = 20; hz < 20000; hz *= 1.05)
+                    {
+                        const double w = 2 * std::numbers::pi * hz / rate, an = 10 * std::log10 (analoguePower (d, w) + 1e-30);
+                        if (an > -48) high = std::max (high, std::abs (an - 10 * std::log10 (digitalPower (d, w) + 1e-30)));
+                    }
+                }
+    std::printf ("bands above 20 kHz against their analogue curves: %.2f dB\n", high);
+    good = good && high < 0.7;
+    double jump = 0;
+    for (auto shape : { Shape::bell, Shape::highShelf, Shape::lowCut, Shape::highCut, Shape::bandPass, Shape::notch })
+        for (double n = leastOrder (shape); n + 0.1 < (shape == Shape::highShelf ? 8 : 16); n += 0.1)
+            for (double hz : { 300.0, 700.0, 1500.0 })
+            {
+                const auto at = [&] (double order) { const auto d = prototype (shape, order, 1000, 9, 0.7071, 48000); return 10 * std::log10 (analoguePower (d, d.w0 * hz / 1000)); };
+                jump = std::max (jump, std::abs (at (n + 0.1) - at (n)));
+            }
+    std::printf ("largest change for 0.6 dB/oct more slope: %.2f dB\n", jump);
+    good = good && jump < 1.4;
     double ripple = 0, stop = -200;
     for (auto shape : { Shape::lowCut, Shape::highCut })
         for (double f : { 100.0, 1000.0, 8000.0, 18000.0 })

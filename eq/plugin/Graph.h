@@ -55,7 +55,7 @@ public:
 private:
     using Spectrum = std::vector<float>;
     struct Peak { double hz = 0, q = 1; float level = 0; };
-    static constexpr double lowest = 10, highest = 22000;
+    static constexpr double lowest = 10, highest = 30000;
 
     float toX (double hz) const { return (float) (std::log (hz / from) / std::log (to / from) * getWidth()); }
     double toHz (float x) const { return from * std::pow (to / from, x / getWidth()); }

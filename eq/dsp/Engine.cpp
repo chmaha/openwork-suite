@@ -62,13 +62,22 @@ void Engine::build (Slot& s) const
 {
     const auto& b = s.active;
     s.dynamic = hasGain (b.shape) && ! b.spectral && std::abs (b.range) > 0.01;
-    s.entries = ! s.dynamic ? 1 : b.order > 4 || b.shape == Shape::flatTilt ? 9 : tableSize;
+    s.entries = ! s.dynamic ? 1 : b.order > 4 || b.shape == Shape::flatTilt || b.order != std::round (b.order) ? 9 : tableSize;
+    const int before = s.sections;
     for (int i = 0; i < s.entries; ++i)
     {
         const auto d = design (b.shape, b.order, b.frequency, b.gain + b.range * i / std::max (1, s.entries - 1), b.q, rate, ! s.dynamic);
         s.sections = d.count;
         for (int k = 0; k < d.count; ++k) s.table[(size_t) i][(size_t) k] = SvfCoefficients::from (d.digital[(size_t) k]);
     }
+    for (int k = s.sections; k < before; ++k)
+        for (int i = 0; i < s.entries; ++i) s.table[(size_t) i][(size_t) k] = { s.now[(size_t) k].g, s.now[(size_t) k].k, 1, 0, 0 };
+    for (int k = before; k < s.sections; ++k)
+    {
+        s.now[(size_t) k] = { s.table[0][(size_t) k].g, s.table[0][(size_t) k].k, 1, 0, 0 };
+        s.state[0][(size_t) k] = s.state[1][(size_t) k] = {};
+    }
+    s.sections = std::max (s.sections, before);
     if (s.dynamic)
     {
         s.senseFilter = senseFilters (b, rate);
@@ -163,6 +172,7 @@ void Engine::run (Slot& s, double* left, double* right, int count, const double*
         const bool fresh = swap || s.wet == 0;
         s.active = s.wanted;
         s.dirty = false;
+        if (fresh) s.sections = 0;
         build (s);
         if (fresh)
         {

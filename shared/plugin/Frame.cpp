@@ -561,7 +561,7 @@ std::vector<std::pair<juce::String, juce::Rectangle<int>>> Frame::spots() const
         if (c->body != nullptr && c->body->isVisible())
         {
             const auto body = c->body->getBounds();
-            all.push_back ({ c->item.id, dynamic_cast<const juce::Slider*> (c->body.get()) != nullptr ? body.getUnion (c->label.getBounds().withSizeKeepingCentre (juce::jmin (body.getWidth(), 100), 18)) : body });
+            all.push_back ({ c->item.id, dynamic_cast<const Dial*> (c->body.get()) != nullptr ? body.getUnion (c->label.getBounds().withSizeKeepingCentre (juce::jmin (body.getWidth(), 100), 18)) : body });
         }
     all.push_back ({ "bypass", bypass.getBounds() });
     return all;
@@ -659,6 +659,20 @@ void Frame::link (Control& c)
         }
         c.button = std::make_unique<Tree::ButtonAttachment> (base.tree, id, static_cast<Tool&> (*c.body));
     }
+    else if (c.item.spot == Item::steps)
+    {
+        if (c.body == nullptr)
+        {
+            auto s = std::make_unique<Stepper>();
+            s->setTitle (c.item.name);
+            s->setTooltip (c.item.help);
+            c.body = std::move (s);
+            addChildComponent (*c.body);
+        }
+        auto& s = static_cast<juce::Slider&> (*c.body);
+        c.slider = std::make_unique<Tree::SliderAttachment> (base.tree, id, s);
+        s.setDoubleClickReturnValue (true, p->convertFrom0to1 (p->getDefaultValue()));
+    }
     else
     {
         if (c.body == nullptr)
@@ -706,7 +720,7 @@ void Frame::set (const juce::String& id, juce::Rectangle<int> area)
     for (auto& c : controls)
         if (id == c->item.id)
         {
-            if (dynamic_cast<juce::Slider*> (c->body.get()) != nullptr) c->label.setBounds (area.removeFromTop (18));
+            if (dynamic_cast<Dial*> (c->body.get()) != nullptr) c->label.setBounds (area.removeFromTop (18));
             c->body->setBounds (area);
         }
 }
@@ -717,7 +731,7 @@ void Frame::show (const juce::String& id, bool visible)
         if (id == c->item.id)
         {
             c->body->setVisible (visible);
-            c->label.setVisible (visible && dynamic_cast<juce::Slider*> (c->body.get()) != nullptr);
+            c->label.setVisible (visible && dynamic_cast<Dial*> (c->body.get()) != nullptr);
         }
 }
 
@@ -744,7 +758,7 @@ void Frame::timerCallback()
         {
             if (c->body == nullptr) continue;
             c->body->setVisible (c->item.page == p);
-            c->label.setVisible (c->item.page == p && dynamic_cast<juce::Slider*> (c->body.get()) != nullptr);
+            c->label.setVisible (c->item.page == p && dynamic_cast<Dial*> (c->body.get()) != nullptr);
         }
         for (int i = 0; i < pages.size(); ++i) pages[i]->setToggleState (i == p, juce::dontSendNotification);
         notes.setVisible (p == 0);
@@ -826,7 +840,7 @@ void Frame::resized()
 
     for (int page = 0; page < pages.size(); ++page)
     {
-        const auto isKnob = [] (const Control& c) { return dynamic_cast<juce::Slider*> (c.body.get()) != nullptr; };
+        const auto isKnob = [] (const Control& c) { return dynamic_cast<Dial*> (c.body.get()) != nullptr; };
         const auto onLeft = [] (const Control& c) { return c.item.spot == Item::left || dynamic_cast<juce::ComboBox*> (c.body.get()) != nullptr; };
         const auto inRow = [&] (const Control& c) { return isKnob (c) || c.item.spot == Item::row; };
         int count = 0, lefts = 0, rights = 0;
