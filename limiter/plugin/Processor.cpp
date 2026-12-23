@@ -1,5 +1,6 @@
 #include "Processor.h"
 #include "Editor.h"
+#include "Numbers.h"
 
 using namespace openwork::limiter;
 
@@ -15,8 +16,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         all.add (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, start, AudioParameterFloatAttributes()
             .withStringFromValueFunction ([places, unit] (float v, int)
             {
-                if (unit == "ms" && v >= 1000) return String (v / 1000, 2) + " s";
-                return String (std::abs (v) < 0.005f ? 0.0f : v, unit == "ms" && v >= 10 ? 0 : places) + " " + unit;
+                if (unit == "ms" && v >= 1000) return fixed (v / 1000, 2) + " s";
+                return fixed (v, unit == "ms" && v >= 10 ? 0 : places) + " " + unit;
             }).withValueFromStringFunction (read)));
     };
     const auto curved = [] (float low, float high, float middle) { NormalisableRange<float> r (low, high); r.setSkewForCentre (middle); return r; };

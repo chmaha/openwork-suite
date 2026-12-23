@@ -7,6 +7,8 @@ public:
     ~Stage() override { jassert (! context.isAttached()); }
     void cover (bool hidden);
     bool ownThread() const { return context.isAttached(); }
+    int frames() const { return drawn; }
+    double busy() const { return cost; }
     void refresh (double passed);
     void paint (juce::Graphics& g) override { draw (g, getLocalBounds().toFloat(), juce::jmax (1.0f, (float) juce::Component::getApproximateScaleFactorForComponent (this))); }
 
@@ -20,6 +22,7 @@ private:
     void openGLContextClosing() override {}
     void renderOpenGL() override;
     std::atomic<int> drawn { 0 };
+    std::atomic<double> cost { 0 };
     int waited = 0;
     bool failed = false;
     double last = 0;

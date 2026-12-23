@@ -52,4 +52,5 @@ void Stage::renderOpenGL()
         draw (g, { (float) across / scale, (float) tall / scale }, scale);
     }
     ++drawn;
+    cost = cost + 0.1 * (juce::Time::getMillisecondCounterHiRes() - now - cost);
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "Frame.h"
+#include "Tidy.h"
 #include <cstdio>
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
@@ -42,6 +43,7 @@ public:
 
     void common (Frame& frame)
     {
+        check ("numbers are short", tidy (p()));
         fresh();
         tone (4, 1000, -20);
         p().refreshLatency();
@@ -134,6 +136,31 @@ public:
         check ("display draws within a 60 Hz frame", cost < 10);
     }
 
+    void live (Frame& frame, Stage& stage, float scale)
+    {
+        frame.setTransform (juce::AffineTransform::scale (scale));
+        frame.setVisible (true);
+        frame.addToDesktop (juce::ComponentPeer::windowHasTitleBar);
+        struct Pump : juce::Timer { std::function<void()> go; void timerCallback() override { go(); } } pump;
+        const double began = juce::Time::getMillisecondCounterHiRes();
+        double done = 0, since = 0;
+        int from = -1;
+        juce::Random dice (3);
+        pump.go = [&]
+        {
+            const double now = (juce::Time::getMillisecondCounterHiRes() - began) / 1000;
+            for (; done < now; done += 512.0 / 48000) play (1, [&] (int i, int) { return (dice.nextFloat() - 0.5f) * std::exp (-(float) (i % 24000) / 3000.0f); });
+            if (from < 0 && done > 2) { from = stage.frames(); since = now; }
+            if (done < 5) return;
+            std::printf ("%.0f frames a second at scale %.1f, %.1f ms of work each, own thread %d\n", (stage.frames() - from) / (now - since), scale, stage.busy(), stage.ownThread());
+            pump.stopTimer();
+            juce::MessageManager::getInstance()->stopDispatchLoop();
+        };
+        pump.startTimer (4);
+        juce::MessageManager::getInstance()->runDispatchLoop();
+        frame.removeFromDesktop();
+    }
+
     void picture (Frame& frame, int argc, char** argv)
     {
         if (argc < 3) return;
@@ -168,10 +195,10 @@ private:
     bool good = true, hasSide;
 };
 
-inline juce::MouseEvent press (juce::Component& c, juce::Point<float> at)
+inline juce::MouseEvent press (juce::Component& c, juce::Point<float> at, juce::ModifierKeys keys = juce::ModifierKeys::leftButtonModifier)
 {
     const auto now = juce::Time::getCurrentTime();
-    return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &c, &c, now, at, now, 1, true);
+    return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, keys, 0, 0, 0, 0, 0, &c, &c, now, at, now, 1, true);
 }
 
 template <typename Stage> void pull (Stage& s, juce::Point<float> from, juce::Point<float> to) { s.mouseDown (press (s, from)); s.mouseDrag (press (s, to)); s.mouseUp (press (s, to)); }

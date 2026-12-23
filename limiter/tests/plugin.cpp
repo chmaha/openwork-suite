@@ -1,3 +1,4 @@
+#include "../../shared/tests/Tidy.h"
 #include "Editor.h"
 #include <cstdio>
 
@@ -10,6 +11,7 @@ int main (int argc, char** argv)
     const auto check = [&] (const char* name, bool ok) { good = good && ok; std::printf ("%-4s %s\n", ok ? "ok" : "FAIL", name); };
     std::unique_ptr<juce::AudioProcessor> made (createPluginFilter());
     auto& p = dynamic_cast<LimiterProcessor&> (*made);
+    check ("numbers are short", tidy (p));
     const auto set = [] (LimiterProcessor& to, const char* id, float v) { auto* q = to.tree.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
     p.prepareToPlay (48000, 512);
     check ("latency is reported", p.getLatencySamples() == 288);

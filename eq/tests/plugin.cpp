@@ -1,3 +1,4 @@
+#include "../../shared/tests/Tidy.h"
 #include "Editor.h"
 #include <cstdio>
 
@@ -11,6 +12,7 @@ int main (int argc, char** argv)
     using P = EqProcessor;
     std::unique_ptr<juce::AudioProcessor> made (createPluginFilter());
     auto& p = dynamic_cast<P&> (*made);
+    check ("numbers are short", tidy (p));
     const auto set = [] (P& to, int b, P::Field f, float v) { auto& q = to.parameter (b, f); q.setValueNotifyingHost (q.convertTo0to1 (v)); };
     p.prepareToPlay (48000, 512);
     juce::Random random (3);

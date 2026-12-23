@@ -1,5 +1,6 @@
 #include "Processor.h"
 #include "Editor.h"
+#include "Numbers.h"
 
 using namespace openwork::eq;
 
@@ -9,9 +10,9 @@ constexpr double orders[] { 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, brickwal
 
 juce::String show (float v, int places, const juce::String& unit)
 {
-    if (unit == "Hz") return v < 1000 ? juce::String (v, v < 100 ? 1 : 0) + " Hz" : juce::String (v / 1000, 2) + " kHz";
+    if (unit == "Hz") return v < 1000 ? fixed (v, v < 100 ? 1 : 0) + " Hz" : fixed (v / 1000, 2) + " kHz";
     if (unit == "dB" && std::abs (v) < 0.005f) v = 0;
-    return (unit == "dB" && v > 0 ? "+" : "") + juce::String (v, places) + (unit.isEmpty() ? "" : " " + unit);
+    return (unit == "dB" && v > 0 ? "+" : "") + fixed (v, places) + (unit.isEmpty() ? "" : " " + unit);
 }
 
 float read (const juce::String& text)

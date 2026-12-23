@@ -1,5 +1,6 @@
 #include "Processor.h"
 #include "Editor.h"
+#include "Numbers.h"
 
 using namespace openwork::compressor;
 
@@ -22,10 +23,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         all.add (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, start, AudioParameterFloatAttributes()
             .withStringFromValueFunction ([places, unit] (float v, int) -> String
             {
-                if (unit == ":1") return String (v, v < 10 ? 2 : 0) + ":1";
-                if (unit == "ms" && v >= 1000) return String (v / 1000, 2) + " s";
-                if (unit == "Hz") return v < 1000 ? String (v, v < 100 ? 1 : 0) + " Hz" : String (v / 1000, 2) + " kHz";
-                return String (std::abs (v) < 0.005f ? 0.0f : v, unit == "ms" && v >= 10 ? 0 : places) + (unit.isEmpty() ? "" : " " + unit);
+                if (unit == ":1") return fixed (v, v < 10 ? 2 : 0) + ":1";
+                if (unit == "ms" && v >= 1000) return fixed (v / 1000, 2) + " s";
+                if (unit == "Hz") return v < 1000 ? fixed (v, v < 100 ? 1 : 0) + " Hz" : fixed (v / 1000, 2) + " kHz";
+                return fixed (v, unit == "ms" && v >= 10 ? 0 : places) + (unit.isEmpty() ? "" : " " + unit);
             }).withValueFromStringFunction (read)));
     };
     const auto curved = [] (float low, float high, float middle) { NormalisableRange<float> r (low, high); r.setSkewForCentre (middle); return r; };

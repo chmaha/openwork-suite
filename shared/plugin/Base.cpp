@@ -1,4 +1,5 @@
 #include "Base.h"
+#include "Numbers.h"
 
 // Controls
 
@@ -7,11 +8,10 @@ Controls::Range Controls::even (float low, float high) { return Range (low, high
 
 juce::String Controls::write (float v, int places, const juce::String& unit)
 {
-    using juce::String;
-    if (unit == ":1") return String (v, v < 10 ? 2 : 0) + ":1";
-    if (unit == "ms" && v >= 1000) return String (v / 1000, 2) + " s";
-    if (unit == "Hz") return v < 1000 ? String (v, v < 10 ? 2 : v < 100 ? 1 : 0) + " Hz" : String (v / 1000, 2) + " kHz";
-    return String (std::abs (v) < 0.005f ? 0.0f : v, unit == "ms" && v >= 10 ? 0 : places) + (unit.isEmpty() ? "" : " " + unit);
+    if (unit == ":1") return fixed (v, v < 10 ? 2 : 0) + ":1";
+    if (unit == "ms" && v >= 1000) return fixed (v / 1000, 2) + " s";
+    if (unit == "Hz") return v < 1000 ? fixed (v, v < 10 ? 2 : v < 100 ? 1 : 0) + " Hz" : fixed (v / 1000, 2) + " kHz";
+    return fixed (v, unit == "ms" && v >= 10 ? 0 : places) + (unit.isEmpty() ? "" : " " + unit);
 }
 
 float Controls::read (const juce::String& t)
