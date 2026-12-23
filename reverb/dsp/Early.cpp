@@ -80,7 +80,7 @@ void Early::prepare (double r)
             std::vector<std::array<std::complex<double>, tones>> heard (bursts.size());
             for (size_t b = 0; b < bursts.size(); ++b)
                 for (int t = 0; t < tones; ++t)
-                    for (const auto& p : bursts[b]) heard[b][(size_t) t] += std::polar (p.gain, -2 * pi * 60 * std::pow (2, 6.0 * t / (tones - 1)) * p.seconds);
+                    for (const auto& p : bursts[b]) heard[b][(size_t) t] += p.gain * std::polar (1.0, -2 * pi * 60 * std::pow (2, 6.0 * t / (tones - 1)) * p.seconds);
             std::vector<float> best, signs (bursts.size());
             double least = 1e30;
             for (int k = 0; k < tries; ++k)
