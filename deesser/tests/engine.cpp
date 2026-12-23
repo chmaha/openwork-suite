@@ -146,6 +146,15 @@ int main()
     check ("output plus removed is the input", worst, 1e-12);
     Sound loud;
     for (int i = 0; i < 48000 * 5; ++i) for (auto& c : loud) c.push_back (noise (random) * 100);
+    s = {};
+    s.range = 3;
+    s.caught = true;
+    const auto speech = tone ({ { 0.4, 300, -10 }, { 0.3, 9000, -10 }, { 0.4, 300, -10 } });
+    y = run (speech, s);
+    check ("hear caught: an S plays at full level, dB off", std::abs (db (size (y[0], 24000, 32000) / size (speech[0], 24000, 32000))), 0.01);
+    check ("hear caught: vowels are silent", std::max (size (y[0], 4000, 18000), size (y[0], 44000, 52000)), 1e-9);
+    s = {};
+    s.voice = false;
     s.removed = false;
     s.band = true;
     const auto began = std::chrono::steady_clock::now();

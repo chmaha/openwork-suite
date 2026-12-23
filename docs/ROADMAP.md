@@ -82,7 +82,7 @@ Compared with a leading de-esser on test signals at the same settings, with one 
 
 Postponed:
 
-- Input level, and balance controls for input and output
+- Balance controls for input and output
 - Presets tuned by ear
 - Oversampling
 - Checks with independent plugin validators and in more hosts

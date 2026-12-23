@@ -9,6 +9,11 @@ int main (int argc, char** argv)
     b.check ("the lookahead is reported as delay", p.getLatencySamples() == 480);
     b.check ("a loud S is turned down", std::abs (b.tone (60, 9000, 0) + 8) < 0.2f);
     b.check ("a low tone passes", std::abs (b.tone (60, 200, 0)) < 0.05f);
+    p.put ("input", 6);
+    b.check ("turning up the input turns down more", b.tone (60, 9000, -24) < -19);
+    const float driven = b.tone (60, 9000, -24);
+    p.put ("input", 0);
+    b.check ("the input level acts like a louder source", std::abs (driven - b.tone (60, 9000, -18)) < 0.05f);
     std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
     auto& editor = dynamic_cast<DeEsserEditor&> (*window);
     auto& d = editor.display;
@@ -17,6 +22,10 @@ int main (int argc, char** argv)
     b.check ("dragging an edge moves it", std::abs (d.edge (0) - low - 20) < 1.5f && std::abs (d.edge (1) - high) < 1.5f);
     pull (d, { (low + high) / 2 + 10, y }, { (low + high) / 2 - 30, y });
     b.check ("dragging the band moves both edges", std::abs (d.edge (0) - low + 20) < 1.5f && std::abs (d.edge (1) - high + 40) < 1.5f);
+    p.put ("removed", 1);
+    editor.tick();
+    p.put ("caught", 1);
+    b.check ("caught wins over removed", std::abs (b.tone (60, 9000, -10) + 10) < 0.1f);
     b.common (editor);
     b.drawing (d);
     b.picture (editor, argc, argv);

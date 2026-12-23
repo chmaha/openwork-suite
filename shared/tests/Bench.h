@@ -141,6 +141,7 @@ public:
         juce::MemoryBlock song;
         here.getChildFile (argv[2]).loadFileAsData (song);
         const auto* from = static_cast<const float*> (song.getData());
+        p().prepareToPlay (48000, 512);
         p().restartMeters();
         if (argc > 3) frame.turnTo (juce::String (argv[3]).getIntValue());
         for (size_t at = 0; at + 1024 <= song.getSize() / sizeof (float); at += 1024)

@@ -123,15 +123,23 @@ DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
     : Frame (p, "Softens sharp S sounds and harsh highs", factory(), { "De-ess", "Sidechain" },
              { { "mode", "Mode", "Voice reacts only when the highs stand out, as they do in an S. Everything reacts to all highs", 0, 0 },
                { "cut", "Turns down", "The whole sound stays natural on a single voice. Only the highs is better for a full mix", 0, 0 },
-               { "threshold", "Threshold", "Highs louder than this are turned down. The louder they are, the more", 0, 0 }, { "range", "Range", "The most that is ever taken away", 2, 0 },
+               { "input", "Input", "Level coming in, before the threshold", 3, 0 }, { "threshold", "Threshold", "Highs louder than this are turned down. The louder they are, the more", 0, 0 }, { "range", "Range", "The most that is ever taken away", 2, 0 },
                { "low", "Low edge", "Where the band it listens to begins", 3, 0 }, { "high", "High edge", "Where that band ends. At 20 kHz it stays open", 3, 0 },
                { "look", "Lookahead", "Starts turning down this much before the S. This is also the delay, which the host makes up for", 5, 0 }, { "output", "Output", "Level going out", 3, 0 },
-               { "listen", "Hear band", "Hear only the highs it listens to", 3, 0 }, { "removed", "Removed", "Hear only what is taken away", 2, 0 },
+               { "listen", "Hear band", "Hear only the highs it listens to", 3, 0 }, { "caught", "Hear caught", "Hear every sound that sets it off, at full level. Range must be above zero", 0, 0 }, { "removed", "Removed", "Hear only what is taken away", 2, 0 },
                { "target", "Works on", "Which part of the stereo sound is turned down", 0, 1 }, { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, true },
                { "side", "Level", "Turns up what it listens to", 0, 1 }, { "link", "Stereo link", "At 100 % both sides always turn down together", 5, 1 } }),
       display (p)
 {
     add (display);
+    for (const char* id : { "listen", "caught", "removed" })
+        if (auto* b = dynamic_cast<juce::Button*> (&control (id)))
+            b->onClick = [this, id, b]
+            {
+                if (! b->getToggleState()) return;
+                for (const char* other : { "listen", "caught", "removed" })
+                    if (juce::StringRef (other) != juce::StringRef (id)) base.put (other, 0);
+            };
     begin (1120, 680);
 }
 

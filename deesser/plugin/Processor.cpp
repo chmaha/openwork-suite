@@ -5,6 +5,7 @@ using namespace openwork::deesser;
 static juce::AudioProcessorValueTreeState::ParameterLayout layout()
 {
     Controls c;
+    c.number ("input", "Input", { -36, 36 }, 0, 1, "dB");
     c.choice ("mode", "Mode", { "Voice", "Everything" });
     c.choice ("cut", "Turns Down", { "The whole sound", "Only the highs" });
     c.choice ("target", "Works On", { "Stereo", "Mid only", "Side only" });
@@ -17,6 +18,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.flag ("external", "Sidechain Input");
     c.number ("side", "Sidechain Level", { -36, 36 }, 0, 1, "dB");
     c.flag ("listen", "Hear Band");
+    c.flag ("caught", "Hear Caught");
     c.flag ("removed", "Hear Removed");
     c.common();
     return std::move (c.all);
@@ -39,19 +41,31 @@ Settings DeEsserProcessor::settings() const
     s.side = value ("side");
     s.listen = on ("listen");
     s.removed = on ("removed");
+    s.caught = on ("caught");
     return s;
+}
+
+void DeEsserProcessor::begin (double rate, int)
+{
+    engine.set (settings());
+    engine.prepare (rate);
+    ease = 1 - std::exp (-1 / (0.005 * rate));
+    gainIn = level ("input");
+    gainOut = level ("output");
 }
 
 void DeEsserProcessor::work (const Block& b)
 {
-    const auto* const* from = on ("external") ? b.side : b.audio;
-    const double gain = juce::Decibels::decibelsToGain ((double) value ("output"));
+    const bool external = on ("external");
+    const double wantedIn = level ("input"), wantedOut = level ("output");
     for (int n = 0; n < b.count; ++n)
     {
         double x[2] {}, k[2] {};
-        for (int c = 0; c < b.channels; ++c) { x[c] = b.audio[c][n]; k[c] = from[c][n]; }
+        gainIn += ease * (wantedIn - gainIn);
+        gainOut += ease * (wantedOut - gainOut);
+        for (int c = 0; c < b.channels; ++c) { x[c] = b.audio[c][n] * gainIn; k[c] = external ? b.side[c][n] : x[c]; }
         const auto seen = engine.next (x, k, b.channels);
-        for (int c = 0; c < b.channels; ++c) b.audio[c][n] = x[c] * gain;
+        for (int c = 0; c < b.channels; ++c) b.audio[c][n] = x[c] * gainOut;
         b.level[n] = seen.down;
         b.extra[n] = seen.level;
     }

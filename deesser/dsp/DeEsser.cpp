@@ -128,7 +128,8 @@ DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
     for (int i = 0; i < channels; ++i)
     {
         const double gain = std::exp (-down[i] * 0.11512925464970229);
-        out[i] = now.band ? channel[(size_t) i].shelf.next (out[i], gain, now.low * 0.2528 * std::exp (-down[i] * 0.0298)) : out[i] * gain;
+        if (now.caught) out[i] *= now.range > 0 ? std::min (1.0, 4 * down[i] / now.range) : 0;
+        else out[i] = now.band ? channel[(size_t) i].shelf.next (out[i], gain, now.low * 0.2528 * std::exp (-down[i] * 0.0298)) : out[i] * gain;
     }
     if (coded)
     {
@@ -136,7 +137,7 @@ DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
         out[0] = m + s;
         out[1] = m - s;
     }
-    for (int i = 0; i < channels; ++i) io[i] = now.listen ? filtered[i] : now.removed ? dry[i] - out[i] : out[i];
+    for (int i = 0; i < channels; ++i) io[i] = now.listen ? filtered[i] : now.removed && ! now.caught ? dry[i] - out[i] : out[i];
     return seen;
 }
 }

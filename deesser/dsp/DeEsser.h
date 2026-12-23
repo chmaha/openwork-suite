@@ -11,7 +11,7 @@ enum class Target { stereo, mid, side };
 struct Settings
 {
     double threshold = -36, range = 8, low = 5500, high = 14000, look = 10, link = 1, side = 0;
-    bool voice = true, band = false, removed = false, listen = false;
+    bool voice = true, band = false, removed = false, listen = false, caught = false;
     Target target = Target::stereo;
 };
 
