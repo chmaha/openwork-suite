@@ -5,7 +5,7 @@ class Skin : public juce::LookAndFeel_V4
 {
 public:
     enum Weight { light, medium, bold };
-    enum class Icon { none, undo, redo, back, next, listen, remove, power };
+    enum class Icon { none, undo, redo, back, next, listen, remove, power, size, star, starred, close };
 
     Skin();
     static juce::Font font (float height, Weight weight = medium);
@@ -33,4 +33,20 @@ class Tool : public juce::TextButton
 public:
     Tool (const juce::String& name, Skin::Icon i = Skin::Icon::none) : juce::TextButton (name), icon (i) { setTitle (name); }
     Skin::Icon icon;
+};
+
+class Dial : public juce::Slider
+{
+public:
+    Dial() : juce::Slider (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow)
+    {
+        setTextBoxStyle (juce::Slider::TextBoxBelow, false, 86, 22);
+        setMouseDragSensitivity (220);
+    }
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+private:
+    juce::Point<float> last, slow;
 };

@@ -120,6 +120,7 @@ int main (int argc, char** argv)
     editor.tick();
     b.drawing (g);
     b.common (editor);
+    b.extras ("mix", "threshold");
     if (argc > 5)
     {
         editor.library.load (juce::String (argv[4]).getIntValue());

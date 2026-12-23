@@ -1,5 +1,6 @@
 #pragma once
 #include "Base.h"
+#include "Browser.h"
 #include "Library.h"
 #include "Stage.h"
 #include "Title.h"
@@ -77,24 +78,62 @@ class Slim : public juce::Component
 public:
     void feed (Base&, double passed);
     void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override { if (reset) reset(); }
     float shown() const { return level[0]; }
+    static constexpr int head = 18, wide = 42;
 
 private:
     std::array<float, 2> level { -80, -80 };
+    float peak = -100;
+    std::function<void()> reset;
+};
+
+class Frame;
+
+class Learner : public juce::Component
+{
+public:
+    explicit Learner (Frame& f) : frame (f) { addAndMakeVisible (done); }
+    void paint (juce::Graphics&) override;
+    void resized() override { done.setBounds (banner().removeFromRight (76).withSizeKeepingCentre (64, 28)); }
+    bool hitTest (int x, int y) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    Tool done { "Done" };
+
+private:
+    juce::Rectangle<int> banner() const { return getLocalBounds().withTrimmedTop (62).withHeight (44).withSizeKeepingCentre (620, 44); }
+    Frame& frame;
 };
 
 class Frame : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    struct Item { const char* id; const char* name; const char* help; int tint, page; bool left = false; };
-    Frame (Base&, juce::String purpose, std::vector<Preset>, juce::StringArray pages, std::vector<Item>, bool showsChange = true, bool showsTime = true);
+    struct Item { const char* id; const char* name; const char* help; int tint, page; enum Spot { usual, left, row } spot = usual; };
+    Frame (Base&, juce::String purpose, juce::StringArray pages, std::vector<Item>, bool showsChange = true, bool showsTime = true);
     ~Frame() override;
     void paint (juce::Graphics&) override;
     void resized() override;
     void tick (double passed = 0.025) { timerCallback(); frame (passed); }
     void turnTo (int page);
     void bind (const juce::String& prefix);
-    Library library;
+    void learn (bool);
+    bool learning() const { return learner.isVisible(); }
+    std::vector<std::pair<juce::String, juce::Rectangle<int>>> spots() const;
+    void browse();
+    void enlarge();
+    void shrink();
+    Frame* large() const { return big.get(); }
+    void rescale (double);
+    double scaling() const { return own; }
+    void setScaleFactor (float) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void midiMenu();
+    void sizeMenu();
+    Base& base;
+    Browser browser;
+    Library& library;
+    Title title;
 
 protected:
     using Tree = juce::AudioProcessorValueTreeState;
@@ -103,20 +142,21 @@ protected:
     virtual void moved (double) {}
     virtual juce::String note() { return {}; }
     virtual bool arrange (juce::Rectangle<int>) { return false; }
+    virtual void header (juce::Rectangle<int>&) {}
+    virtual void take (Frame&) {}
     void set (const juce::String& id, juce::Rectangle<int>);
     void show (const juce::String& id, bool);
     void begin (int width, int height, int leastWidth = 1040, int leastHeight = 580);
-    void end() { stopTimer(); }
+    void end();
     void add (Stage& s) { stages.push_back (&s); addAndMakeVisible (s); }
     juce::Component& control (const juce::String& id);
     void enable (const juce::String& id, bool on) { control (id).setEnabled (on); }
-    Base& base;
     Skin skin;
-    Title title;
     Levels levels;
     juce::Rectangle<int> strip, dock;
     juce::Label notes;
     juce::OwnedArray<Tool> pages;
+    Tool span { "10 s" };
 
 private:
     struct Control
@@ -135,7 +175,22 @@ private:
     std::vector<std::unique_ptr<Control>> controls;
     std::vector<Stage*> stages;
     Tool undo { "Undo", Skin::Icon::undo }, redo { "Redo", Skin::Icon::redo }, bypass { "Bypass", Skin::Icon::power }, back { "Previous preset", Skin::Icon::back }, next { "Next preset", Skin::Icon::next };
-    Tool span { "10 s" }, sideA { "A" }, sideB { "B" }, preset { "Default" };
+    Tool sideA { "A" }, sideB { "B" }, copy { "Copy A to B", Skin::Icon::next }, preset { "Default" }, midi { "MIDI" }, size { "Window size", Skin::Icon::size }, away { "Full screen is on. Click here to come back" };
+    struct Screen : juce::Component { void paint (juce::Graphics& g) override { g.fillAll (Skin::night); } };
+    juce::String scaleKey() const;
+    double screenScale() const;
+    juce::Rectangle<int> screenArea() const;
+    void fill();
+    juce::Rectangle<int> room() const;
+    Learner learner { *this };
+    std::unique_ptr<Screen> screenWindow;
+    std::unique_ptr<Frame> big;
+    juce::Component::SafePointer<Frame> owner;
+    store::Settings everywhere { "Suite" };
+    juce::Point<int> usual, least;
+    float host = 1;
+    double own = 1;
+    bool begun = false;
     std::unique_ptr<Tree::ButtonAttachment> bypassLink;
     juce::TooltipWindow tips { nullptr, 600 };
     int shownPage = -1;

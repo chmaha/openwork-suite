@@ -2,19 +2,6 @@
 
 using namespace openwork::gate;
 
-static std::vector<Preset> factory()
-{
-    return { { "Default", {} },
-             { "Kick, tight", { { "threshold", -26 }, { "range", 40 }, { "attack", 0.2f }, { "hold", 60 }, { "release", 90 }, { "lowcut", 40 }, { "highcut", 400 } } },
-             { "Snare, less bleed", { { "threshold", -24 }, { "range", 24 }, { "attack", 0.1f }, { "hold", 50 }, { "release", 110 }, { "lowcut", 180 }, { "highcut", 6000 }, { "look", 1 } } },
-             { "Toms ring out", { { "style", 1 }, { "threshold", -28 }, { "range", 30 }, { "hold", 120 }, { "release", 400 }, { "lowcut", 60 }, { "highcut", 1000 } } },
-             { "Voice, quieter pauses", { { "style", 2 }, { "threshold", -42 }, { "ratio", 3 }, { "range", 12 }, { "hold", 80 }, { "release", 200 } } },
-             { "Spoken word, room noise", { { "style", 1 }, { "threshold", -44 }, { "ratio", 2 }, { "range", 10 }, { "knee", 6 }, { "hold", 100 }, { "release", 250 } } },
-             { "Guitar amp hiss", { { "style", 3 }, { "threshold", -50 }, { "ratio", 4 }, { "range", 50 }, { "attack", 1 }, { "release", 150 } } },
-             { "More punch on drums", { { "style", 4 }, { "threshold", -18 }, { "ratio", 1.4f }, { "range", 6 }, { "attack", 1 }, { "release", 40 } } },
-             { "Duck to the sidechain", { { "style", 5 }, { "external", 1 }, { "threshold", -30 }, { "ratio", 2 }, { "range", 10 }, { "attack", 5 }, { "hold", 40 }, { "release", 250 } } } };
-}
-
 // Display
 
 Display::Display (GateProcessor& p) : processor (p), history (p) { setTooltip ("Drag the round handle to set the threshold and the square one to set the ratio. The wheel changes the knee"); }
@@ -174,13 +161,13 @@ void Display::drawCurve (juce::Graphics& g, juce::Rectangle<float> area)
 // Editor
 
 GateEditor::GateEditor (GateProcessor& p)
-    : Frame (p, "Keeps the sound you want and closes on the rest", factory(), { "Gate", "Sidechain", "Levels" },
+    : Frame (p, "Keeps the sound you want and closes on the rest", { "Gate", "Sidechain", "Levels" },
              { { "style", "Style", "How the gate opens and closes", 0, 0 },
                { "threshold", "Threshold", "The gate opens when the sound gets louder than this", 0, 0 }, { "ratio", "Ratio", "How fast the sound falls away below the threshold", 2, 0 }, { "range", "Range", "The most the volume may change. Lower it to leave some of the background", 2, 0 },
                { "knee", "Knee", "How gently the change begins at the threshold", 0, 0 }, { "attack", "Attack", "Time to open", 4, 0 }, { "hold", "Hold", "Keeps the gate open longer before it closes", 4, 0 }, { "release", "Release", "Time to close", 4, 0 },
                { "look", "Lookahead", "Opens this much before the sound arrives. Above zero it adds 10 ms of delay, which the host makes up for", 5, 0 },
                { "removed", "Removed", "Hear only what is taken away", 2, 0 },
-               { "target", "Works on", "Which part of the stereo sound is gated, and listened to", 0, 1 }, { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, true },
+               { "target", "Works on", "Which part of the stereo sound is gated, and listened to", 0, 1 }, { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, Item::left },
                { "side", "Level", "Turns up what the gate listens to", 0, 1 }, { "lowcut", "Low cut", "The gate ignores what is below. The sound itself is not filtered", 3, 1 }, { "highcut", "High cut", "The gate ignores what is above. The sound itself is not filtered", 3, 1 },
                { "link", "Stereo link", "At 100 % both sides always open together", 5, 1 }, { "listen", "Hear sidechain", "Hear what the gate listens to", 3, 1 },
                { "input", "Input", "Level coming in, before the threshold", 3, 2 }, { "dry", "Dry", "Adds the sound from before the gate. All the way down it is off", 5, 2 }, { "output", "Output", "Level going out", 3, 2 } }),

@@ -59,8 +59,9 @@ void Levels::paint (juce::Graphics& g)
     const float in = base.loudIn.whole, out = base.loudOut.whole, down = -base.deepest;
     const auto change = [&] { if (in <= -70 || out <= -70) return juce::String ("--"); const float v = std::abs (out - in) < 0.05f ? 0.0f : out - in; return (v > 0 ? "+" : "") + juce::String (v, 1); };
     std::vector<std::tuple<const char*, juce::String, const char*>> rows { { "Loudness in", number (in), "LUFS" }, { "Loudness out", number (out), "LUFS" }, { "Difference", change(), "LU" } };
+    rows.push_back ({ "Highest peak", number (decibels (base.highest)), "dB" });
     if (showsChange) rows.push_back ({ "Largest change", (down > 0.05f ? "+" : "") + juce::String (std::abs (down) < 0.05f ? 0.0f : down, 1), "dB" });
-    const float each = juce::jmin (62.0f, (area.getHeight() - 60) / 4);
+    const float each = juce::jmin (62.0f, (area.getHeight() - 38) / 5);
     for (const auto& [name, text, unit] : rows)
     {
         auto row = area.removeFromTop (each);
@@ -68,7 +69,7 @@ void Levels::paint (juce::Graphics& g)
         g.setFont (Skin::font (12.5f));
         g.drawText (name, row.removeFromTop (16), juce::Justification::left);
         const auto line = row.removeFromTop (30);
-        g.setColour (Skin::ivory);
+        g.setColour (juce::String (name) == "Highest peak" && base.highest > 1 ? Skin::glass (2) : Skin::ivory);
         g.setFont (Skin::font (23, Skin::light));
         g.drawText (text, line, juce::Justification::left);
         g.setColour (Skin::faint);
@@ -247,12 +248,29 @@ void Value::textWasEdited()
 void Slim::feed (Base& b, double passed)
 {
     for (size_t c = 0; c < 2; ++c) level[c] = juce::jmax (juce::Decibels::gainToDecibels (b.peak (2 + (int) c), -80.0f), level[c] - (float) (40 * passed));
+    peak = decibels (b.highest);
+    if (! reset)
+    {
+        reset = [&b] { b.highest = 0; };
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
     repaint();
 }
 
 void Slim::paint (juce::Graphics& g)
 {
-    const auto a = getLocalBounds().toFloat();
+    auto a = getLocalBounds().toFloat();
+    const auto top = a.removeFromTop (head).withTrimmedBottom (2);
+    const bool clipped = peak > 0;
+    if (clipped)
+    {
+        g.setColour (Skin::glass (2));
+        g.fillRoundedRectangle (top, 4);
+    }
+    g.setColour (clipped ? Skin::night : Skin::muted);
+    g.setFont (Skin::font (12, clipped ? Skin::bold : Skin::medium));
+    g.drawText (peak <= -70 ? juce::String ("--") : juce::String (std::abs (peak) < 0.05f ? 0.0f : peak, 1), top, juce::Justification::centred, false);
+    a = a.withSizeKeepingCentre (17, a.getHeight());
     for (size_t c = 0; c < 2; ++c)
     {
         const auto bar = juce::Rectangle<float> (a.getX() + (float) c * 10, a.getY(), 7, a.getHeight());
@@ -268,8 +286,8 @@ void Slim::paint (juce::Graphics& g)
 
 // Editor
 
-Frame::Frame (Base& b, juce::String purpose, std::vector<Preset> presets, juce::StringArray names, std::vector<Item> items, bool showsChange, bool time)
-    : AudioProcessorEditor (b), library (b.tree, b.product, std::move (presets)), base (b), title ({ b.product, JucePlugin_VersionString, purpose }), levels (b, showsChange), showsTime (time)
+Frame::Frame (Base& b, juce::String purpose, juce::StringArray names, std::vector<Item> items, bool showsChange, bool time)
+    : AudioProcessorEditor (b), library (b.library), title ({ b.product, JucePlugin_VersionString, purpose }), base (b), browser (b.library), levels (b, showsChange), showsTime (time)
 {
     setLookAndFeel (&skin);
     for (const auto& i : items)
@@ -282,7 +300,7 @@ Frame::Frame (Base& b, juce::String purpose, std::vector<Preset> presets, juce::
     bypass.setTooltip ("Bypass");
     bypass.setColour (juce::TextButton::buttonOnColourId, Skin::glass (2));
     bypassLink = std::make_unique<Tree::ButtonAttachment> (b.tree, "bypass", bypass);
-    for (auto* t : { &undo, &redo, &back, &next, &sideA, &sideB, &preset, &bypass }) addAndMakeVisible (*t);
+    for (auto* t : { &undo, &redo, &back, &next, &sideA, &sideB, &copy, &midi, &size, &preset, &bypass }) addAndMakeVisible (*t);
     for (auto* t : { &undo, &redo, &back, &next }) t->setTooltip (t->getName());
     if (showsTime) addAndMakeVisible (span);
     for (auto* t : { &sideA, &sideB }) t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
@@ -297,7 +315,16 @@ Frame::Frame (Base& b, juce::String purpose, std::vector<Preset> presets, juce::
     redo.onClick = [&b] { b.undo.redo(); };
     back.onClick = [this] { library.step (-1); };
     next.onClick = [this] { library.step (1); };
-    preset.onClick = [this] { library.showMenu (preset, skin); };
+    preset.setTooltip ("Browse presets");
+    preset.onClick = [this] { browse(); };
+    copy.onClick = [&b] { b.copySide(); };
+    midi.setTooltip ("Control any knob from a MIDI controller");
+    midi.setColour (juce::TextButton::buttonOnColourId, Skin::glass (6));
+    midi.onClick = [this] { midiMenu(); };
+    size.setTooltip ("Window size, scaling and full screen");
+    size.onClick = [this] { sizeMenu(); };
+    away.onClick = [this] { shrink(); };
+    learner.done.onClick = [this] { learn (false); };
     span.setTooltip ("How much time the display shows");
     span.onClick = [this]
     {
@@ -315,6 +342,7 @@ Frame::Frame (Base& b, juce::String purpose, std::vector<Preset> presets, juce::
     addAndMakeVisible (notes);
     addAndMakeVisible (levels);
     title.attach (*this);
+    for (auto* c : std::initializer_list<juce::Component*> { &browser, &learner, &away }) addChildComponent (c);
 }
 
 Frame::~Frame()
@@ -332,11 +360,265 @@ Frame::~Frame()
 
 void Frame::begin (int width, int height, int leastWidth, int leastHeight)
 {
+    usual = { width, height };
+    least = { leastWidth, leastHeight };
     setResizable (true, true);
-    setResizeLimits (leastWidth, leastHeight, 2600, 1600);
-    setSize (width, height);
+    setResizeLimits (leastWidth, leastHeight, 3840, 2160);
+    own = juce::jlimit (0.5, 3.0, everywhere.number (scaleKey(), 1));
+    juce::AudioProcessorEditor::setScaleFactor ((float) own);
+    setSize (base.view ("wide", juce::roundToInt (library.settings.number ("wide", width))), base.view ("tall", juce::roundToInt (library.settings.number ("tall", height))));
+    begun = true;
     timerCallback();
     startTimerHz (20);
+}
+
+void Frame::end()
+{
+    stopTimer();
+    shrink();
+    if (owner != nullptr) return;
+    library.settings.set ("wide", juce::String (getWidth()));
+    library.settings.set ("tall", juce::String (getHeight()));
+}
+
+// Presets
+
+juce::Rectangle<int> Frame::room() const
+{
+    const int wide = juce::jmin (940, getWidth() - 40);
+    return { juce::jlimit (20, getWidth() - 20 - wide, preset.getBounds().getCentreX() - wide / 2), 60, wide, juce::jmin (520, getHeight() - 80) };
+}
+
+void Frame::browse()
+{
+    if (browser.isVisible()) return browser.close();
+    learn (false);
+    browser.open (room(), base.programs());
+    timerCallback();
+}
+
+bool Frame::keyPressed (const juce::KeyPress& k)
+{
+    if (k.getTextCharacter() == '[') library.step (-1);
+    else if (k.getTextCharacter() == ']') library.step (1);
+    else if (k == juce::KeyPress::escapeKey && owner != nullptr) juce::MessageManager::callAsync ([o = owner] { if (o != nullptr) o->shrink(); });
+    else return false;
+    return true;
+}
+
+// Size
+
+juce::String Frame::scaleKey() const
+{
+    const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+    return juce::String (owner != nullptr ? "fullscale" : "scale") + (d != nullptr && d->scale > 1.4 ? "_dense" : "");
+}
+
+juce::Rectangle<int> Frame::screenArea() const
+{
+    const auto& all = juce::Desktop::getInstance().getDisplays();
+    const auto* d = isShowing() ? all.getDisplayForRect (getScreenBounds()) : all.getPrimaryDisplay();
+    if (d == nullptr) return {};
+    return (owner != nullptr ? d->logicalBounds.getSmallestIntegerContainer() : d->userBounds.getSmallestIntegerContainer());
+}
+
+double Frame::screenScale() const { return isShowing() ? juce::Component::getApproximateScaleFactorForComponent (this) / juce::jmax (0.1, own) : 1.0; }
+
+void Frame::setScaleFactor (float s)
+{
+    host = s;
+    juce::AudioProcessorEditor::setScaleFactor ((float) (host * own));
+}
+
+void Frame::rescale (double s)
+{
+    own = s;
+    everywhere.set (scaleKey(), juce::String (s));
+    if (owner != nullptr) return fill();
+    setScaleFactor (host);
+}
+
+void Frame::sizeMenu()
+{
+    juce::PopupMenu m, scales;
+    m.setLookAndFeel (&skin);
+    scales.setLookAndFeel (&skin);
+    const auto area = screenArea();
+    const double base = screenScale();
+    const auto fits = [&] (double w, double h, double s) { return area.isEmpty() || (w * s * base <= area.getWidth() && h * s * base <= area.getHeight()); };
+    m.addItem ("Full screen", true, owner != nullptr, [this] { if (owner != nullptr) juce::MessageManager::callAsync ([o = owner] { if (o != nullptr) o->shrink(); }); else enlarge(); });
+    if (owner == nullptr)
+    {
+        m.addSeparator();
+        for (const auto& [name, k] : { std::pair { "Small", 0.0 }, std::pair { "Medium", 1.0 }, std::pair { "Large", 1.25 }, std::pair { "Extra large", 1.6 } })
+        {
+            const auto want = k > 0 ? juce::Point<int> (juce::roundToInt (usual.x * k), juce::roundToInt (usual.y * k)) : least;
+            m.addItem (name, fits (want.x, want.y, own), want == juce::Point<int> (getWidth(), getHeight()), [this, want] { setSize (want.x, want.y); });
+        }
+    }
+    m.addSeparator();
+    for (int s : { 75, 100, 125, 150, 175, 200 })
+    {
+        const bool big = owner != nullptr;
+        scales.addItem (juce::String (s) + " %", fits (big ? least.x : getWidth(), big ? least.y : getHeight(), s / 100.0), std::abs (own - s / 100.0) < 0.01, [this, s] { rescale (s / 100.0); });
+    }
+    m.addSubMenu ("Scaling", scales);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (size));
+}
+
+void Frame::fill()
+{
+    if (auto* parent = getParentComponent())
+    {
+        const double most = juce::jmin (parent->getWidth() / (double) least.x, parent->getHeight() / (double) least.y);
+        own = juce::jmin (own, juce::jmax (0.5, most));
+        juce::AudioProcessorEditor::setScaleFactor ((float) own);
+        setBounds (0, 0, juce::roundToInt (parent->getWidth() / own), juce::roundToInt (parent->getHeight() / own));
+    }
+}
+
+void Frame::enlarge()
+{
+    if (big != nullptr || owner != nullptr) return;
+    browser.setVisible (false);
+    learn (false);
+    const auto area = screenArea();
+    if (area.isEmpty()) return;
+    big.reset (dynamic_cast<Frame*> (base.createEditor()));
+    if (big == nullptr) return;
+    timerCallback();
+    screenWindow = std::make_unique<Screen>();
+    screenWindow->setBounds (area);
+    screenWindow->setOpaque (true);
+    screenWindow->addAndMakeVisible (*big);
+    big->owner = this;
+    big->own = juce::jlimit (0.5, 3.0, everywhere.number (big->scaleKey(), 1));
+    big->setResizable (false, false);
+    big->take (*this);
+    big->fill();
+    big->setWantsKeyboardFocus (true);
+    screenWindow->setAlwaysOnTop (true);
+    screenWindow->addToDesktop (0);
+    screenWindow->setVisible (true);
+    juce::Desktop::getInstance().setKioskModeComponent (screenWindow.get(), false);
+    big->fill();
+    screenWindow->toFront (true);
+    big->grabKeyboardFocus();
+    away.setVisible (true);
+    away.toFront (false);
+}
+
+void Frame::shrink()
+{
+    if (big == nullptr) return;
+    take (*big);
+    if (juce::Desktop::getInstance().getKioskModeComponent() == screenWindow.get()) juce::Desktop::getInstance().setKioskModeComponent (nullptr);
+    big.reset();
+    screenWindow.reset();
+    away.setVisible (false);
+}
+
+// MIDI
+
+void Frame::midiMenu()
+{
+    if (learning()) return learn (false);
+    juce::PopupMenu m;
+    m.setLookAndFeel (&skin);
+    m.addItem ("Link knobs to a controller...", [this] { learn (true); });
+    m.addItem ("Remove all links", [this] { base.unlinkAll(); });
+    m.addSeparator();
+    m.addItem ("Use these links in new instances", [this] { base.keepLinks(); });
+    m.addItem ("Go back to the kept links", [this] { base.revertLinks(); });
+    m.addSeparator();
+    m.addItem ("Program changes choose presets", true, base.programs(), [this] { base.usePrograms (! base.programs()); });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (midi));
+}
+
+void Frame::learn (bool on)
+{
+    if (on == learning()) return;
+    base.wait ({});
+    browser.setVisible (false);
+    learner.setVisible (on);
+    if (on)
+    {
+        learner.toFront (false);
+        learner.setWantsKeyboardFocus (true);
+        if (isShowing()) learner.grabKeyboardFocus();
+    }
+    timerCallback();
+}
+
+std::vector<std::pair<juce::String, juce::Rectangle<int>>> Frame::spots() const
+{
+    std::vector<std::pair<juce::String, juce::Rectangle<int>>> all;
+    for (const auto& c : controls)
+        if (c->body != nullptr && c->body->isVisible())
+        {
+            const auto body = c->body->getBounds();
+            all.push_back ({ c->item.id, dynamic_cast<const juce::Slider*> (c->body.get()) != nullptr ? body.getUnion (c->label.getBounds().withSizeKeepingCentre (juce::jmin (body.getWidth(), 100), 18)) : body });
+        }
+    all.push_back ({ "bypass", bypass.getBounds() });
+    return all;
+}
+
+bool Learner::hitTest (int x, int y)
+{
+    if (banner().contains (x, y)) return true;
+    for (const auto& [id, area] : frame.spots())
+        if (area.contains (x, y)) return true;
+    return false;
+}
+
+void Learner::mouseDown (const juce::MouseEvent& e)
+{
+    for (const auto& [id, area] : frame.spots())
+    {
+        if (! area.contains (e.getPosition())) continue;
+        if (e.mods.isPopupMenu()) frame.base.unlink (id);
+        else frame.base.wait (frame.base.waits (id) ? juce::String() : id);
+    }
+    repaint();
+}
+
+bool Learner::keyPressed (const juce::KeyPress& k)
+{
+    if (k != juce::KeyPress::escapeKey) return false;
+    frame.learn (false);
+    return true;
+}
+
+void Learner::paint (juce::Graphics& g)
+{
+    g.fillAll (Skin::night.withAlpha (0.55f));
+    bool waiting = false;
+    for (const auto& [id, area] : frame.spots())
+    {
+        const int number = frame.base.controller (id);
+        const bool lit = frame.base.waits (id);
+        waiting = waiting || lit;
+        const auto box = area.toFloat().expanded (1);
+        g.setColour (Skin::glass (lit ? 0 : 6).withAlpha (lit ? 0.3f : number >= 0 ? 0.2f : 0.07f));
+        g.fillRoundedRectangle (box, 7);
+        g.setColour (Skin::glass (lit ? 0 : 6).withAlpha (lit || number >= 0 ? 1.0f : 0.4f));
+        g.drawRoundedRectangle (box, 7, lit ? 2.0f : 1.2f);
+        if (number < 0) continue;
+        const auto tag = juce::Rectangle<float> (32, 18).withCentre (box.getCentre());
+        g.setColour (Skin::glass (6));
+        g.fillRoundedRectangle (tag, 5);
+        g.setColour (Skin::night);
+        g.setFont (Skin::font (12.5f, Skin::bold));
+        g.drawText (juce::String (number), tag, juce::Justification::centred);
+    }
+    const auto bar = banner().toFloat();
+    g.setColour (Skin::raised);
+    g.fillRoundedRectangle (bar, 9);
+    g.setColour (Skin::rim);
+    g.drawRoundedRectangle (bar.reduced (0.5f), 9, 1);
+    g.setColour (Skin::ivory);
+    g.setFont (Skin::font (14.5f));
+    g.drawText (waiting ? "Now move a knob or fader on your controller" : "Click a control to link it. Right-click removes its link", bar.reduced (16, 0), juce::Justification::centredLeft);
 }
 
 void Frame::link (Control& c)
@@ -377,10 +659,8 @@ void Frame::link (Control& c)
     {
         if (c.body == nullptr)
         {
-            auto s = std::make_unique<juce::Slider> (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow);
+            auto s = std::make_unique<Dial>();
             s->setLookAndFeel (&skin);
-            s->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 86, 22);
-            s->setMouseDragSensitivity (220);
             s->setTitle (c.item.name);
             s->setTooltip (c.item.help);
             s->setColour (juce::Slider::rotarySliderFillColourId, Skin::glass (c.item.tint));
@@ -402,6 +682,7 @@ void Frame::bind (const juce::String& p)
 {
     if (p == prefix) return;
     prefix = p;
+    if (const int n = p.trimCharactersAtStart ("abcdefghijklmnopqrstuvwxyz").getIntValue(); n > 0) base.chosen = n - 1;
     for (auto& c : controls)
         if (c->item.id[0] == '*') link (*c);
     shownPage = -1;
@@ -444,6 +725,7 @@ void Frame::turnTo (int page)
 
 void Frame::frame (double passed)
 {
+    if (big != nullptr) return;
     for (auto* s : stages) s->refresh (passed);
     if (levels.isVisible()) levels.refresh (passed);
     moved (passed);
@@ -451,8 +733,6 @@ void Frame::frame (double passed)
 
 void Frame::timerCallback()
 {
-    follow();
-    for (auto* s : stages) s->cover (title.about.isVisible());
     if (const int p = juce::jlimit (0, pages.size() - 1, base.view ("page", 0)); p != shownPage)
     {
         shownPage = p;
@@ -460,10 +740,16 @@ void Frame::timerCallback()
         {
             if (c->body == nullptr) continue;
             c->body->setVisible (c->item.page == p);
-            c->label.setVisible (c->item.page == p);
+            c->label.setVisible (c->item.page == p && dynamic_cast<juce::Slider*> (c->body.get()) != nullptr);
         }
         for (int i = 0; i < pages.size(); ++i) pages[i]->setToggleState (i == p, juce::dontSendNotification);
         notes.setVisible (p == 0);
+    }
+    follow();
+    for (auto* s : stages)
+    {
+        s->cover (title.about.isVisible() || browser.isVisible() || learning() || big != nullptr);
+        s->dim (base.on ("bypass"));
     }
     const int seconds = base.view ("seconds", 10);
     span.setButtonText (seconds < 60 ? juce::String (seconds) + " s" : juce::String (seconds / 60) + " min");
@@ -472,6 +758,11 @@ void Frame::timerCallback()
     notes.setText (note(), juce::dontSendNotification);
     sideA.setToggleState (base.side() == 0, juce::dontSendNotification);
     sideB.setToggleState (base.side() == 1, juce::dontSendNotification);
+    copy.icon = base.side() == 0 ? Skin::Icon::next : Skin::Icon::back;
+    copy.setTooltip (base.side() == 0 ? "Copy A to B" : "Copy B to A");
+    copy.setEnabled (! base.sidesMatch());
+    midi.setToggleState (learning(), juce::dontSendNotification);
+    if (learning()) learner.repaint();
     undo.setEnabled (base.undo.canUndo());
     redo.setEnabled (base.undo.canRedo());
 }
@@ -495,14 +786,27 @@ void Frame::resized()
     title.setBounds (bar.withWidth (title.idealWidth()));
     const auto right = [&] (juce::Component& c, int wide, int gap) { c.setBounds (bar.removeFromRight (wide)); bar.removeFromRight (gap); };
     right (bypass, 34, 12);
-    right (sideB, 30, 4);
+    header (bar);
+    right (size, 34, 4);
+    right (midi, 48, 12);
+    right (sideB, 30, 2);
+    right (copy, 24, 2);
     right (sideA, 30, 12);
     right (redo, 34, 4);
     right (undo, 34, 12);
-    auto centre = juce::Rectangle<int> (320, 32).withCentre ({ getWidth() / 2 + 20, 27 });
+    const int wide = juce::jmin (320, bar.getRight() - title.getRight() - 24);
+    auto centre = juce::Rectangle<int> (wide, 32).withCentre ({ juce::jmin (getWidth() / 2 + 20, bar.getRight() - wide / 2 - 8), 27 });
     back.setBounds (centre.removeFromLeft (32));
     next.setBounds (centre.removeFromRight (32));
     preset.setBounds (centre.reduced (4, 0));
+    learner.setBounds (getLocalBounds());
+    away.setBounds (getLocalBounds());
+    if (browser.isVisible()) browser.setBounds (room());
+    if (begun && owner == nullptr)
+    {
+        base.show ("wide", getWidth());
+        base.show ("tall", getHeight());
+    }
     if (arrange (area)) return;
     dock = area.removeFromBottom (152);
     strip = area.removeFromBottom (38).reduced (18, 5);
@@ -519,12 +823,13 @@ void Frame::resized()
     for (int page = 0; page < pages.size(); ++page)
     {
         const auto isKnob = [] (const Control& c) { return dynamic_cast<juce::Slider*> (c.body.get()) != nullptr; };
-        const auto onLeft = [] (const Control& c) { return c.item.left || dynamic_cast<juce::ComboBox*> (c.body.get()) != nullptr; };
+        const auto onLeft = [] (const Control& c) { return c.item.spot == Item::left || dynamic_cast<juce::ComboBox*> (c.body.get()) != nullptr; };
+        const auto inRow = [&] (const Control& c) { return isKnob (c) || c.item.spot == Item::row; };
         int count = 0, lefts = 0, rights = 0;
         for (auto& c : controls)
         {
             if (c->item.page != page || c->body == nullptr) continue;
-            if (isKnob (*c)) ++count;
+            if (inRow (*c)) ++count;
             else ++(onLeft (*c) ? lefts : rights);
         }
         auto d = dock.reduced (18, 14);
@@ -537,8 +842,9 @@ void Frame::resized()
         for (auto& c : controls)
         {
             if (c->item.page != page || c->body == nullptr) continue;
-            if (! isKnob (*c)) { stack (onLeft (*c) ? left : end, *c->body); continue; }
+            if (! inRow (*c)) { stack (onLeft (*c) ? left : end, *c->body); continue; }
             auto r = row.removeFromLeft (each).reduced (0, 4);
+            if (! isKnob (*c)) { c->body->setBounds (r.withSizeKeepingCentre (juce::jmin (r.getWidth() - 4, 92), 34)); continue; }
             c->label.setBounds (r.removeFromTop (18));
             c->body->setBounds (r);
         }

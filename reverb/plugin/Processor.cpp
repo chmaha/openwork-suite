@@ -1,4 +1,5 @@
 #include "Editor.h"
+#include "Presets.h"
 
 using namespace openwork;
 
@@ -50,11 +51,14 @@ juce::String ReverbProcessor::id (int graph, int band, Field f)
     return (graph == 0 ? "d" : "t") + juce::String (band + 1) + "_" + names[f];
 }
 
-ReverbProcessor::ReverbProcessor() : Base ("Reverb", layout(), {})
+ReverbProcessor::ReverbProcessor() : Base ("Reverb", layout(), reverbPresets(), false)
 {
     for (int g = 0; g < 2; ++g)
         for (int b = 0; b < bands; ++b)
+        {
+            library.hang (id (g, b, on).upToFirstOccurrenceOf ("_", true, false), id (g, b, on));
             for (int f = 0; f < fields; ++f) raw[(size_t) g][(size_t) b][(size_t) f] = tree.getRawParameterValue (id (g, b, (Field) f));
+        }
 }
 
 eq::Shape ReverbProcessor::shapeOf (int, int i)

@@ -24,7 +24,19 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     return std::move (c.all);
 }
 
-DeEsserProcessor::DeEsserProcessor() : Base ("De-Esser", layout(), { true, false }) {}
+static std::vector<Preset> factory()
+{
+    return { { "Default", {} },
+             { "Higher voice", { { "low", 6500 }, { "high", 16000 }, { "threshold", -38 }, { "range", 7 } } },
+             { "Deeper voice", { { "low", 4500 }, { "high", 11000 }, { "threshold", -36 }, { "range", 7 } } },
+             { "Spoken word", { { "low", 5000 }, { "high", 12000 }, { "threshold", -40 }, { "range", 6 } } },
+             { "Barely there", { { "threshold", -34 }, { "range", 4 } } },
+             { "Strong, highs only", { { "cut", 1 }, { "threshold", -44 }, { "range", 14 } } },
+             { "Cymbals, tamed", { { "mode", 1 }, { "cut", 1 }, { "low", 7000 }, { "high", 20000 }, { "threshold", -40 }, { "range", 6 } } },
+             { "Mix, highs in the middle", { { "mode", 1 }, { "cut", 1 }, { "target", 1 }, { "low", 6000 }, { "high", 16000 }, { "threshold", -38 }, { "range", 5 } } } };
+}
+
+DeEsserProcessor::DeEsserProcessor() : Base ("De-Esser", layout(), factory(), true) {}
 
 Settings DeEsserProcessor::settings() const
 {

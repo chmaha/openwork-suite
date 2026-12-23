@@ -30,7 +30,20 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     return std::move (c.all);
 }
 
-GateProcessor::GateProcessor() : Base ("Gate", layout(), { true, false }) {}
+static std::vector<Preset> factory()
+{
+    return { { "Default", {} },
+             { "Kick, tight", { { "threshold", -26 }, { "range", 40 }, { "attack", 0.2f }, { "hold", 60 }, { "release", 90 }, { "lowcut", 40 }, { "highcut", 400 } } },
+             { "Snare, less bleed", { { "threshold", -24 }, { "range", 24 }, { "attack", 0.1f }, { "hold", 50 }, { "release", 110 }, { "lowcut", 180 }, { "highcut", 6000 }, { "look", 1 } } },
+             { "Toms ring out", { { "style", 1 }, { "threshold", -28 }, { "range", 30 }, { "hold", 120 }, { "release", 400 }, { "lowcut", 60 }, { "highcut", 1000 } } },
+             { "Voice, quieter pauses", { { "style", 2 }, { "threshold", -42 }, { "ratio", 3 }, { "range", 12 }, { "hold", 80 }, { "release", 200 } } },
+             { "Spoken word, room noise", { { "style", 1 }, { "threshold", -44 }, { "ratio", 2 }, { "range", 10 }, { "knee", 6 }, { "hold", 100 }, { "release", 250 } } },
+             { "Guitar amp hiss", { { "style", 3 }, { "threshold", -50 }, { "ratio", 4 }, { "range", 50 }, { "attack", 1 }, { "release", 150 } } },
+             { "More punch on drums", { { "style", 4 }, { "threshold", -18 }, { "ratio", 1.4f }, { "range", 6 }, { "attack", 1 }, { "release", 40 } } },
+             { "Duck to the sidechain", { { "style", 5 }, { "external", 1 }, { "threshold", -30 }, { "ratio", 2 }, { "range", 10 }, { "attack", 5 }, { "hold", 40 }, { "release", 250 } } } };
+}
+
+GateProcessor::GateProcessor() : Base ("Gate", layout(), factory(), true) {}
 
 Settings GateProcessor::settings() const
 {

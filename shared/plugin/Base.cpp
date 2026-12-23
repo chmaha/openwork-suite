@@ -16,7 +16,7 @@ juce::String Controls::write (float v, int places, const juce::String& unit)
 
 void Controls::number (const juce::String& id, const juce::String& name, Range range, float start, int places, const juce::String& unit)
 {
-    all.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, name, range, start, juce::AudioParameterFloatAttributes().withStringFromValueFunction ([places, unit] (float v, int) { return write (v, places, unit); }).withValueFromStringFunction ([unit] (const juce::String& t) { return typed (t, unit); })));
+    all.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, name, range, start, juce::AudioParameterFloatAttributes().withStringFromValueFunction ([places, unit] (float v, int) { return write (v, places, unit); }).withValueFromStringFunction ([unit, range] (const juce::String& t) { return typed (t, unit, range); })));
 }
 
 void Controls::flag (const juce::String& id, const juce::String& name, bool start) { all.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { id, 1 }, name, start)); }
@@ -30,15 +30,125 @@ void Controls::common()
 
 // Processor
 
-juce::AudioProcessor::BusesProperties Base::buses (Uses u)
+juce::AudioProcessor::BusesProperties Base::buses (bool side)
 {
     auto b = BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo());
-    if (u.side) b = b.withInput ("Sidechain", juce::AudioChannelSet::stereo(), false);
+    if (side) b = b.withInput ("Sidechain", juce::AudioChannelSet::stereo(), false);
     return b.withOutput ("Output", juce::AudioChannelSet::stereo());
 }
 
-Base::Base (juce::String p, juce::AudioProcessorValueTreeState::ParameterLayout layout, Uses u)
-    : AudioProcessor (buses (u)), product (std::move (p)), tree (*this, &undo, juce::Identifier ("Openwork" + product.removeCharacters (" -")), std::move (layout)), uses (u) {}
+Base::Base (juce::String p, juce::AudioProcessorValueTreeState::ParameterLayout layout, std::vector<Preset> presets, bool side)
+    : AudioProcessor (buses (side)), product (std::move (p)), tree (*this, &undo, juce::Identifier ("Openwork" + product.removeCharacters (" -")), std::move (layout)), library (tree, product, std::move (presets)), quiet ((size_t) getParameters().size())
+{
+    for (auto* q : getParameters()) q->addListener (this);
+    choosesPrograms = library.settings.get ("programs") == "1";
+    readLinks (library.settings.get ("midi"));
+}
+
+Base::~Base()
+{
+    cancelPendingUpdate();
+    for (auto* q : getParameters()) q->removeListener (this);
+}
+
+// Changes that come from outside
+
+void Base::parameterValueChanged (int index, float)
+{
+    if (juce::MessageManager::existsAndIsCurrentThread()) return;
+    quiet[(size_t) index] = true;
+    triggerAsyncUpdate();
+}
+
+void Base::handleAsyncUpdate()
+{
+    setLatencySamples (wanted.load());
+    for (size_t i = 0; i < quiet.size(); ++i)
+        if (quiet[i].exchange (false))
+            if (const auto* p = dynamic_cast<juce::RangedAudioParameter*> (getParameters()[(int) i]))
+                if (auto child = tree.state.getChildWithProperty ("id", p->paramID); child.isValid()) child.setProperty ("value", p->convertFrom0to1 (p->getValue()), nullptr);
+    if (const int n = program.exchange (-1); n >= 0) library.pick (n);
+}
+
+// MIDI
+
+void Base::bandsAre (const juce::String& first, const juce::String& second)
+{
+    firstBand = first;
+    int at[2] { -1, -1 };
+    for (int i = 0; i < getParameters().size(); ++i)
+        if (const auto* p = dynamic_cast<juce::RangedAudioParameter*> (getParameters()[i]))
+            for (int k = 0; k < 2; ++k)
+                if (at[k] < 0 && p->paramID.startsWith (k == 0 ? first : second)) at[k] = i;
+    stride = at[1] - at[0];
+    readLinks (library.settings.get ("midi"));
+}
+
+int Base::code (const juce::String& id) const
+{
+    const bool follows = id.startsWithChar ('*');
+    const auto* p = tree.getParameter (follows ? firstBand + id.substring (1) : id);
+    return p == nullptr ? Links::none : p->getParameterIndex() + (follows ? Links::follows : 0);
+}
+
+void Base::listen (const juce::MidiBuffer& midi)
+{
+    for (const auto m : midi)
+    {
+        if (m.numBytes < 2) continue;
+        const int kind = m.data[0] & 0xf0, number = m.data[1] & 0x7f;
+        if (kind == 0xc0 && choosesPrograms)
+        {
+            program = bank * 128 + number;
+            triggerAsyncUpdate();
+        }
+        if (kind != 0xb0 || m.numBytes < 3 || number > 119) continue;
+        const int v = m.data[2] & 0x7f;
+        if (choosesPrograms && (number == 0 || number == 32)) { bank = number == 0 ? v * 128 + bank % 128 : bank / 128 * 128 + v; continue; }
+        links.learn (number);
+        const int code = links.codeOf (number);
+        if (code == Links::none) continue;
+        const int index = code & Links::follows ? (code & ~Links::follows) + stride * juce::jmax (0, chosen.load()) : code;
+        if (index >= getParameters().size()) continue;
+        getParameters()[index]->setValueNotifyingHost ((float) v / 127.0f);
+        quiet[(size_t) index] = true;
+        triggerAsyncUpdate();
+    }
+}
+
+juce::String Base::writeLinks() const
+{
+    juce::StringArray all;
+    for (int i = 0; i < 128; ++i)
+    {
+        const int code = links.codeOf (i);
+        if (code == Links::none) continue;
+        const auto* p = dynamic_cast<const juce::RangedAudioParameter*> (getParameters()[code & ~Links::follows]);
+        if (p != nullptr) all.add (juce::String (i) + ":" + (code & Links::follows ? "*" + p->paramID.substring (firstBand.length()) : p->paramID));
+    }
+    return all.joinIntoString (";");
+}
+
+void Base::readLinks (const juce::String& text)
+{
+    links.clear();
+    for (const auto& pair : juce::StringArray::fromTokens (text, ";", {}))
+        if (const int number = pair.getIntValue(), target = code (pair.fromFirstOccurrenceOf (":", false, false)); target != Links::none && juce::isPositiveAndBelow (number, 120)) links.tie (number, target);
+}
+
+void Base::keepLinks() { library.settings.set ("midi", writeLinks()); }
+
+void Base::revertLinks()
+{
+    library.settings.reload();
+    readLinks (library.settings.get ("midi"));
+}
+
+void Base::usePrograms (bool use)
+{
+    choosesPrograms = use;
+    library.settings.set ("programs", use ? "1" : "");
+}
 
 void Base::put (const juce::String& id, float v)
 {
@@ -55,6 +165,14 @@ void Base::match()
     p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (-36.0f, 36.0f, value ("output") - difference())));
     p->endChangeGesture();
     restartMeters();
+}
+
+float Base::finish (const Block& b)
+{
+    float top = 0;
+    for (int c = 0; c < b.channels; ++c)
+        for (int i = 0; i < b.count; ++i) top = juce::jmax (top, (float) std::abs (b.audio[c][i]));
+    return top;
 }
 
 bool Base::isBusesLayoutSupported (const BusesLayout& l) const
@@ -74,7 +192,7 @@ void Base::prepareToPlay (double rate, int block)
     extra.assign (room, 0);
     begin (rate, (int) room);
     const int late = update();
-    for (auto& v : line) v.assign ((size_t) juce::nextPowerOfTwo (juce::jmax (late, (int) (0.1 * rate)) + 16), 0);
+    for (auto& v : line) v.assign ((size_t) juce::nextPowerOfTwo (juce::jmax (late, longest(), (int) (0.1 * rate)) + 16), 0);
     loudIn.prepare (rate);
     loudOut.prepare (rate);
     trace.prepare (rate);
@@ -93,6 +211,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     const auto outside = getBusCount (true) > 1 ? getBusBuffer (all, true, 1) : juce::AudioBuffer<Sample>();
     const int channels = juce::jmin (2, audio.getNumChannels()), total = audio.getNumSamples(), most = (int) main[0].size(), mask = (int) line[0].size() - 1;
     if (channels == 0 || mask < 1) return;
+    listen (midi);
     const int late = juce::jmin (update(), mask);
     if (wanted.exchange (late) != late) triggerAsyncUpdate();
     wet.setTargetValue (on ("bypass") ? 0 : 1);
@@ -107,7 +226,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     if (! (clock.tempo > 1)) clock.tempo = 120;
     clock.step = clock.tempo / 60 / speed;
     std::array<float, 4> top {};
-    float deep = 0;
+    float deep = 0, high = 0;
     for (int at = 0; at < total; at += most)
     {
         const int n = juce::jmin (most, total - at);
@@ -120,26 +239,34 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 line[k][(size_t) (head & mask)] = x;
                 dry[k][(size_t) i] = line[k][(size_t) ((head - late) & mask)];
                 top[k] = juce::jmax (top[k], (float) std::abs (x));
-                key[k][(size_t) i] = outside.getNumChannels() > 0 ? (double) outside.getReadPointer (juce::jmin (c, outside.getNumChannels() - 1))[at + i] : 0;
             }
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < n; ++i) key[(size_t) c][(size_t) i] = outside.getNumChannels() > 0 ? (double) outside.getReadPointer (juce::jmin (c, outside.getNumChannels() - 1))[at + i] : 0;
         const double* clean[] { dry[0].data(), dry[1].data() };
         loudIn.process (clean, channels, n);
         double* p[] { main[0].data(), main[1].data() };
         const double* k[] { key[0].data(), key[1].data() };
         std::fill_n (level.begin(), n, 0.0);
         std::fill_n (extra.begin(), n, 0.0);
-        work ({ p, k, channels, n, level.data(), extra.data(), midi, at, clock });
+        const Block block { p, k, clean, channels, n, level.data(), extra.data(), midi, at, clock };
+        work (block);
         clock.beat += clock.step * n;
         for (int i = 0; i < n; ++i)
         {
             const auto q = (size_t) i;
             const double w = wet.getNextValue();
+            if (w >= 1) continue;
+            for (size_t m = 0; m < (size_t) channels; ++m) main[m][q] = w <= 0 ? dry[m][q] : dry[m][q] + w * (main[m][q] - dry[m][q]);
+        }
+        high = juce::jmax (high, finish (block));
+        for (int i = 0; i < n; ++i)
+        {
+            const auto q = (size_t) i;
             float in = 0, out = 0, sumIn = 0, sumOut = 0;
             for (int c = 0; c < channels; ++c)
             {
                 const auto m = (size_t) c;
-                const double d = dry[m][q], x = w >= 1 ? main[m][q] : w <= 0 ? d : d + w * (main[m][q] - d);
-                main[m][q] = x;
+                const double d = dry[m][q], x = main[m][q];
                 in = juce::jmax (in, (float) std::abs (d));
                 out = juce::jmax (out, (float) std::abs (x));
                 sumIn += (float) d / (float) channels;
@@ -148,7 +275,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 audio.getWritePointer (c)[at + i] = (Sample) x;
             }
             if (std::abs (level[q]) > std::abs (deep)) deep = (float) level[q];
-            trace.add (in, out, (float) level[q], (float) extra[q]);
+            trace.add (in * (float) lift, out, (float) level[q], (float) extra[q]);
             before.add (sumIn);
             after.add (sumOut);
         }
@@ -159,15 +286,22 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     for (size_t c = 0; c < 4; ++c)
         if (top[c] > peaks[c].load (std::memory_order_relaxed)) peaks[c].store (top[c], std::memory_order_relaxed);
     if (std::abs (deep) > std::abs (deepest.load (std::memory_order_relaxed))) deepest.store (deep, std::memory_order_relaxed);
+    if (high > highest.load (std::memory_order_relaxed)) highest.store (high, std::memory_order_relaxed);
     midi.clear();
 }
 
 void Base::getStateInformation (juce::MemoryBlock& out)
 {
-    if (auto xml = tree.copyState().createXml()) copyXmlToBinary (*xml, out);
+    auto kept = tree.copyState();
+    kept.setProperty ("view_midi", writeLinks(), nullptr);
+    if (auto xml = kept.createXml()) copyXmlToBinary (*xml, out);
 }
 
 void Base::setStateInformation (const void* data, int size)
 {
-    if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType())) state::Sides::restore (tree, juce::ValueTree::fromXml (*xml));
+    if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType()))
+    {
+        state::Sides::restore (tree, juce::ValueTree::fromXml (*xml));
+        readLinks (tree.state.getProperty ("view_midi").toString());
+    }
 }

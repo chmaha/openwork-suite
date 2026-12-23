@@ -2,171 +2,57 @@
 
 using namespace openwork::eq;
 using juce::Colour;
+using P = EqProcessor;
 
-// Meter
+static const char* const dials[] { "*freq", "*gain", "*q", "*range", "*threshold", "*attack", "*release", "*density" };
 
-void Meter::feed (float left, float right, double passed)
+EqEditor::EqEditor (EqProcessor& p)
+    : Frame (p, "A dynamic and spectral equaliser", { "Bands" },
+             { { "*freq", "Frequency", "", 0, 0 }, { "*gain", "Gain", "", 0, 0 }, { "*q", "Q", "", 0, 0 }, { "*range", "Range", "", 0, 0 }, { "*threshold", "Threshold", "", 0, 0 }, { "*attack", "Attack", "", 0, 0 }, { "*release", "Release", "", 0, 0 },
+               { "*density", "Density", "How narrow the spectral cuts are", 0, 0 },
+               { "*shape", "Shape", "", 0, 0 }, { "*slope", "Slope", "", 0, 0 }, { "*place", "Placement", "", 0, 0 },
+               { "*active", "Band on or off", "Band on or off", 0, 0 },
+               { "*spectral", "Spectral", "Moves only the frequencies that pass the threshold, not the whole band. Adds latency", 0, 0 },
+               { "*sloped", "Tilt", "Lowers the spectral threshold by 3 dB per octave, so highs react as readily as lows", 0, 0 },
+               { "scale", "Gain scale", "Strengthens or softens every band at once", 0, 0 }, { "output", "Output", "", 0, 0 },
+               { "character", "Character", "Subtle rounds off peaks above full scale. Warm adds second harmonics, most in the bass", 0, 0 },
+               { "auto", "Auto gain", "Balances the output level against the drawn curve", 3, 0 }, { "invert", "Invert phase", "Invert phase", 2, 0 },
+               { "mode", "Phase", "", 0, 0 }, { "resolution", "Linear phase resolution", "Higher settings are more exact in the bass and add more latency", 0, 0 } }, false, false),
+      graph (p), processor (p)
 {
-    const float now[] { left, right };
-    for (size_t c = 0; c < 2; ++c)
-    {
-        const float db = juce::Decibels::gainToDecibels (now[c], -80.0f);
-        level[c] = juce::jmax (db, level[c] - (float) (44 * passed));
-        hold[c] = juce::jmax (db, hold[c] - (float) (10 * passed));
-    }
-    repaint();
-}
-
-void Meter::paint (juce::Graphics& g)
-{
-    auto area = getLocalBounds().toFloat();
-    const float wide = (area.getWidth() - 3) / 2;
-    for (size_t c = 0; c < 2; ++c)
-    {
-        const auto bar = juce::Rectangle<float> (area.getX() + (float) c * (wide + 3), area.getY(), wide, area.getHeight());
-        const auto place = [&] (float db) { return juce::jmap (juce::jlimit (-60.0f, 3.0f, db), -60.0f, 3.0f, bar.getBottom(), bar.getY()); };
-        g.setColour (Skin::raised);
-        g.fillRoundedRectangle (bar, 2.5f);
-        juce::ColourGradient light (Skin::glass (2), 0, bar.getY(), Skin::glass (3), 0, bar.getBottom(), false);
-        light.addColour (0.12, Skin::glass (0));
-        light.addColour (0.35, Skin::glass (3));
-        g.setGradientFill (light);
-        g.fillRoundedRectangle (bar.withTop (place (level[c])), 2.5f);
-        if (hold[c] > -60)
-        {
-            g.setColour (hold[c] > 0 ? Skin::glass (2) : Skin::ivory.withAlpha (0.8f));
-            g.fillRect (bar.withTop (place (hold[c])).withHeight (1.5f));
-        }
-    }
-}
-
-// Editor
-
-EqEditor::EqEditor (EqProcessor& p) : AudioProcessorEditor (p), graph (p), processor (p), presets (p)
-{
-    setLookAndFeel (&skin);
-    const char* names[] { "Frequency", "Gain", "Q", "Range", "Threshold", "Attack", "Release", "Density" };
-    for (size_t i = 0; i < knobs.size(); ++i) setUp (knobs[i], names[i]);
-    setUp (output, "Output");
-    output.slider.setColour (juce::Slider::rotarySliderFillColourId, Skin::ivory);
-    output.link = std::make_unique<Tree::SliderAttachment> (p.tree, "output", output.slider);
-    output.slider.setDoubleClickReturnValue (true, 0);
-    setUp (scale, "Gain scale");
-    scale.slider.setColour (juce::Slider::rotarySliderFillColourId, Skin::ivory);
-    scale.slider.setTooltip ("Strengthens or softens every band at once");
-    scale.link = std::make_unique<Tree::SliderAttachment> (p.tree, "scale", scale.slider);
-    scale.slider.setDoubleClickReturnValue (true, 100);
-
-    const auto fill = [&] (juce::ComboBox& box, const juce::StringArray& items) { box.addItemList (items, 1); addAndMakeVisible (box); };
-    fill (shape, p.parameter (0, EqProcessor::shape).getAllValueStrings());
-    fill (slope, p.parameter (0, EqProcessor::slope).getAllValueStrings());
-    fill (place, p.parameter (0, EqProcessor::place).getAllValueStrings());
-    fill (phase, p.tree.getParameter ("mode")->getAllValueStrings());
-    fill (resolution, p.tree.getParameter ("resolution")->getAllValueStrings());
-    fill (character, p.tree.getParameter ("character")->getAllValueStrings());
-    characterLink = std::make_unique<Tree::ComboBoxAttachment> (p.tree, "character", character);
-    character.setTooltip ("Subtle rounds off peaks above full scale. Warm adds second harmonics, most in the bass");
-    phaseLink = std::make_unique<Tree::ComboBoxAttachment> (p.tree, "mode", phase);
-    resolutionLink = std::make_unique<Tree::ComboBoxAttachment> (p.tree, "resolution", resolution);
-    resolution.setTooltip ("Higher settings are more exact in the bass and add more latency");
-
-    for (auto* b : { &undo, &redo, &bypass, &invert, &back, &next, &sideA, &sideB, &preset, &autoGain, &spectral, &sloped, &external, &listen, &remove, &power, &analyser, &span }) addAndMakeVisible (*b);
-    for (auto* b : { &undo, &redo, &bypass, &listen, &remove, &power }) b->setTooltip (b->getName());
-    for (auto* b : { &bypass, &invert, &autoGain, &spectral, &sloped, &listen, &power }) b->setClickingTogglesState (true);
-    for (auto* b : { &sideA, &sideB }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
-    autoGain.setColour (juce::TextButton::buttonOnColourId, Skin::glass (3));
-    bypass.setColour (juce::TextButton::buttonOnColourId, Skin::glass (2));
-    autoGain.setTooltip ("Balances the output level against the drawn curve");
-    spectral.setTooltip ("Moves only the frequencies that pass the threshold, not the whole band. Adds latency");
-    sloped.setTooltip ("Lowers the spectral threshold by 3 dB per octave, so highs react as readily as lows");
-    knobs[7].slider.setTooltip ("How narrow the spectral cuts are");
+    add (graph);
+    levels.setVisible (false);
+    notes.setVisible (false);
+    bind ("b1_");
+    for (const char* id : { "scale", "output" }) static_cast<juce::Slider&> (control (id)).setColour (juce::Slider::rotarySliderFillColourId, Skin::ivory);
+    static_cast<Tool&> (control ("*active")).icon = Skin::Icon::power;
+    static_cast<Tool&> (control ("invert")).setButtonText (juce::String::fromUTF8 ("\xc3\x98"));
+    for (auto* b : { &external, &listen, &remove }) addChildComponent (*b);
+    for (auto* b : { &analyser, &height }) addAndMakeVisible (*b);
+    for (auto* b : { &listen, &remove }) b->setTooltip (b->getName());
+    listen.setClickingTogglesState (true);
     external.setTooltip ("What the band listens to");
+    height.setTooltip ("Height of the graph");
     external.onClick = [this] { sideMenu(); };
-    invert.setTooltip ("Invert phase");
-    invert.setColour (juce::TextButton::buttonOnColourId, Skin::glass (2));
-    invertLink = std::make_unique<Tree::ButtonAttachment> (p.tree, "invert", invert);
-    undo.onClick = [&p] { p.undo.undo(); };
-    redo.onClick = [&p] { p.undo.redo(); };
-    back.onClick = [this] { presets.step (-1); };
-    next.onClick = [this] { presets.step (1); };
-    preset.onClick = [this] { presetMenu(); };
-    sideA.onClick = [&p] { p.chooseSide (0); };
-    sideB.onClick = [&p] { p.chooseSide (1); };
     remove.onClick = [this] { graph.removeGroup(); };
     analyser.onClick = [this] { analyserMenu(); };
-    span.onClick = [this] { spanMenu(); };
-    span.setTooltip ("Height of the graph");
+    height.onClick = [this] { heightMenu(); };
     listen.onClick = [this] { processor.listen = listen.getToggleState() ? graph.chosen() : -1; };
-    bypassLink = std::make_unique<Tree::ButtonAttachment> (p.tree, "bypass", bypass);
-    autoLink = std::make_unique<Tree::ButtonAttachment> (p.tree, "auto", autoGain);
-
     hint.setText ("Click the line and drag to shape the sound, or double-click anywhere", juce::dontSendNotification);
     hint.setFont (Skin::font (17, Skin::light));
     hint.setColour (juce::Label::textColourId, Skin::muted);
     hint.setJustificationType (juce::Justification::centred);
-    for (auto* c : std::initializer_list<juce::Component*> { &hint, &meter, &graph }) addAndMakeVisible (*c);
-    title.attach (*this);
+    addAndMakeVisible (hint);
+    addAndMakeVisible (slim);
     graph.changed = [this] { follow(); };
-    shape.onChange = [this] { if (graph.chosen() >= 0) follow(); };
-    follow();
-    setResizable (true, true);
-    setResizeLimits (980, 560, 2800, 1800);
-    setSize (1180, 740);
-    timerCallback();
-    startTimerHz (20);
+    begin (1180, 740, 1040, 580);
 }
 
 EqEditor::~EqEditor()
 {
-    stopTimer();
+    end();
     processor.listen = -1;
     processor.hear = -1;
-    for (auto& k : knobs) k.slider.setLookAndFeel (nullptr);
-    output.slider.setLookAndFeel (nullptr);
-    scale.slider.setLookAndFeel (nullptr);
-    setLookAndFeel (nullptr);
-}
-
-void EqEditor::setUp (Knob& k, const juce::String& name)
-{
-    k.slider.setLookAndFeel (&skin);
-    k.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-    k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 86, 22);
-    k.slider.setMouseDragSensitivity (220);
-    k.slider.setTitle (name);
-    k.label.setText (name, juce::dontSendNotification);
-    k.label.setJustificationType (juce::Justification::centred);
-    k.label.setFont (Skin::font (13));
-    k.label.setColour (juce::Label::textColourId, Skin::muted);
-    addAndMakeVisible (k.slider);
-    addAndMakeVisible (k.label);
-}
-
-void EqEditor::presetMenu()
-{
-    juce::PopupMenu m;
-    m.setLookAndFeel (&skin);
-    const auto names = presets.factory();
-    for (int i = 0; i < names.size(); ++i) m.addItem (names[i], true, names[i] == presets.name(), [this, i] { presets.load (i); });
-    const auto files = presets.saved();
-    if (! files.isEmpty()) m.addSeparator();
-    for (const auto& f : files) m.addItem (f.getFileNameWithoutExtension(), true, f.getFileNameWithoutExtension() == presets.name(), [this, f] { presets.load (f); });
-    m.addSeparator();
-    m.addItem ("Save as...", [this]
-    {
-        Presets::folder().createDirectory();
-        chooser = std::make_unique<juce::FileChooser> ("Save preset", Presets::folder().getChildFile ("My preset.openworkeq"), "*.openworkeq");
-        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& c)
-        {
-            if (const auto file = c.getResult(); file != juce::File()) presets.save (file.withFileExtension ("openworkeq"));
-        });
-    });
-    m.addItem ("Open...", [this]
-    {
-        chooser = std::make_unique<juce::FileChooser> ("Open preset", Presets::folder(), "*.openworkeq");
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c) { if (c.getResult().existsAsFile()) presets.load (c.getResult()); });
-    });
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (preset));
 }
 
 void EqEditor::analyserMenu()
@@ -174,14 +60,14 @@ void EqEditor::analyserMenu()
     juce::PopupMenu m;
     m.setLookAndFeel (&skin);
     auto& p = processor;
-    m.addItem ("Show before EQ", true, p.view ("before", 1) != 0, [&p] { p.setView ("before", p.view ("before", 1) == 0); });
-    m.addItem ("Show after EQ", true, p.view ("after", 1) != 0, [&p] { p.setView ("after", p.view ("after", 1) == 0); });
+    m.addItem ("Show before EQ", true, p.view ("before", 1) != 0, [&p] { p.show ("before", p.view ("before", 1) == 0); });
+    m.addItem ("Show after EQ", true, p.view ("after", 1) != 0, [&p] { p.show ("after", p.view ("after", 1) == 0); });
     m.addItem ("Freeze", true, graph.frozen, [this] { graph.frozen = ! graph.frozen; });
     m.addSeparator();
     const auto choices = [&] (const char* title, const char* key, int normal, std::initializer_list<std::pair<const char*, int>> items)
     {
         juce::PopupMenu sub;
-        for (const auto& [text, v] : items) sub.addItem (text, true, p.view (key, normal) == v, [&p, key, v = v] { p.setView (key, v); });
+        for (const auto& [text, v] : items) sub.addItem (text, true, p.view (key, normal) == v, [&p, key, v = v] { p.show (key, v); });
         m.addSubMenu (title, sub);
     };
     choices ("Speed", "speed", 1, { { "Slow", 0 }, { "Medium", 1 }, { "Fast", 2 } });
@@ -190,15 +76,13 @@ void EqEditor::analyserMenu()
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (analyser));
 }
 
-void EqEditor::spanMenu()
+void EqEditor::heightMenu()
 {
     juce::PopupMenu m;
     m.setLookAndFeel (&skin);
-    for (int v : { 0, 3, 6, 12, 30 }) m.addItem (v == 0 ? juce::String ("Automatic") : juce::String (v) + " dB", true, processor.view ("span", 0) == v, [this, v] { processor.setView ("span", v); });
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (span));
+    for (int v : { 0, 3, 6, 12, 30 }) m.addItem (v == 0 ? juce::String ("Automatic") : juce::String (v) + " dB", true, processor.view ("span", 0) == v, [this, v] { processor.show ("span", v); });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (height));
 }
-
-using P = EqProcessor;
 
 void EqEditor::sideMenu()
 {
@@ -218,169 +102,100 @@ void EqEditor::sideMenu()
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (external));
 }
 
-void EqEditor::timerCallback()
-{
-    if (const int b = graph.chosen(); b >= 0) external.setToggleState (processor.value (b, P::external) > 0.5f || processor.value (b, P::ranged) > 0.5f || processor.hear == b, juce::dontSendNotification);
-    graph.follow();
-    graph.cover (title.about.isVisible());
-    const auto name = presets.name() + (presets.edited() ? "  (edited)" : "");
-    if (preset.getButtonText() != name) preset.setButtonText (name);
-    const int tall = processor.view ("span", 0);
-    span.setButtonText (tall == 0 ? juce::String ("Auto") : juce::String (tall) + " dB");
-    analyser.setButtonText (graph.frozen ? "Frozen" : "Analyser");
-    sideA.setToggleState (processor.side() == 0, juce::dontSendNotification);
-    sideB.setToggleState (processor.side() == 1, juce::dontSendNotification);
-    undo.setEnabled (processor.undo.canUndo());
-    redo.setEnabled (processor.undo.canRedo());
-    resolution.setEnabled (processor.linearPhase());
-}
-
-void EqEditor::frame (double passed)
-{
-    graph.refresh (passed);
-    meter.feed (processor.peak (2), processor.peak (3), passed);
-}
+void EqEditor::moved (double passed) { slim.feed (base, passed); }
 
 void EqEditor::follow()
 {
     const int b = graph.chosen();
     const bool any = b >= 0;
+    graph.follow();
+    if (any) bind ("b" + juce::String (b + 1) + "_");
     const auto kind = any ? processor.band (b).shape : Shape::bell;
-    constexpr P::Field which[] { P::frequency, P::gain, P::q, P::range, P::threshold, P::attack, P::release, P::density };
-    const auto tint = Skin::glass (b);
-    for (size_t i = 0; i < knobs.size(); ++i)
+    if (b != shown || kind != shownKind)
     {
-        auto& k = knobs[i];
-        const auto wanted = any ? P::id (b, which[i]) : juce::String();
-        if (k.slider.getComponentID() != wanted)
+        const auto tint = Skin::glass (b);
+        for (const char* id : dials) static_cast<juce::Slider&> (control (id)).setColour (juce::Slider::rotarySliderFillColourId, tint);
+        for (const char* id : { "*active", "*spectral", "*sloped" }) control (id).setColour (juce::TextButton::buttonOnColourId, tint);
+        for (auto* t : { &external, &listen, &remove }) t->setColour (juce::TextButton::buttonOnColourId, tint);
+        if (b != shown)
         {
-            k.link.reset();
-            if (any)
-            {
-                k.link = std::make_unique<Tree::SliderAttachment> (processor.tree, wanted, k.slider);
-                k.slider.setDoubleClickReturnValue (true, processor.parameter (b, which[i]).convertFrom0to1 (processor.parameter (b, which[i]).getDefaultValue()));
-            }
-            k.slider.setComponentID (wanted);
+            if (! any) listen.setToggleState (false, juce::dontSendNotification);
+            processor.listen = listen.getToggleState() ? b : -1;
+            processor.hear = -1;
         }
-        k.slider.setColour (juce::Slider::rotarySliderFillColourId, tint);
-        k.slider.setVisible (any);
-        k.label.setVisible (any);
-        k.slider.setEnabled (i == 0 || i == 2 || hasGain (kind));
+        shown = b;
+        shownKind = kind;
+        repaint (dock);
     }
-    juce::ComboBox* boxes[] { &shape, &slope, &place };
-    constexpr P::Field kinds[] { P::shape, P::slope, P::place };
-    for (size_t i = 0; i < 3; ++i)
-    {
-        const auto wanted = any ? P::id (b, kinds[i]) : juce::String();
-        if (boxes[i]->getComponentID() != wanted)
-        {
-            choices[i].reset();
-            boxes[i]->setComponentID (wanted);
-            if (any) choices[i] = std::make_unique<Tree::ComboBoxAttachment> (processor.tree, wanted, *boxes[i]);
-        }
-        boxes[i]->setVisible (any);
-    }
-    const auto bandNow = any ? P::id (b, P::spectral) : juce::String();
-    if (spectral.getComponentID() != bandNow)
-    {
-        spectralLink.reset();
-        slopedLink.reset();
-        powerLink.reset();
-        if (any)
-        {
-            spectralLink = std::make_unique<Tree::ButtonAttachment> (processor.tree, bandNow, spectral);
-            slopedLink = std::make_unique<Tree::ButtonAttachment> (processor.tree, P::id (b, P::sloped), sloped);
-            powerLink = std::make_unique<Tree::ButtonAttachment> (processor.tree, P::id (b, P::active), power);
-        }
-        spectral.setComponentID (bandNow);
-        if (! any) listen.setToggleState (false, juce::dontSendNotification);
-        processor.listen = listen.getToggleState() ? b : -1;
-        processor.hear = -1;
-    }
-    for (auto* t : { &spectral, &sloped, &external, &listen, &remove, &power })
-    {
-        t->setVisible (any);
-        t->setColour (juce::TextButton::buttonOnColourId, tint);
-    }
-    spectral.setEnabled (hasGain (kind));
-    sloped.setEnabled (hasGain (kind) && spectral.getToggleState());
-    knobs[7].slider.setEnabled (sloped.isEnabled());
-    external.setEnabled (hasGain (kind));
-    slope.setEnabled (hasSlope (kind));
+    for (const char* id : dials) show (id, any);
+    for (const char* id : { "*shape", "*slope", "*place", "*active", "*spectral", "*sloped" }) show (id, any);
+    for (auto* t : { &external, &listen, &remove }) t->setVisible (any);
+    hint.setVisible (! any);
+    analyser.setButtonText (graph.frozen ? "Frozen" : "Analyser");
+    const int tall = processor.view ("span", 0);
+    height.setButtonText (tall == 0 ? juce::String ("Auto") : juce::String (tall) + " dB");
+    enable ("resolution", processor.linearPhase());
+    if (! any) return;
+
+    const bool moves = hasGain (kind), narrow = moves && processor.value (b, P::spectral) > 0.5f;
+    for (const char* id : { "*gain", "*range", "*threshold", "*attack", "*release", "*spectral" }) enable (id, moves);
+    for (const char* id : { "*sloped", "*density" }) enable (id, narrow);
+    external.setEnabled (moves);
+    external.setToggleState (processor.value (b, P::external) > 0.5f || processor.value (b, P::ranged) > 0.5f || processor.hear == b, juce::dontSendNotification);
+    enable ("*slope", hasSlope (kind));
+    auto& slope = static_cast<juce::ComboBox&> (control ("*slope"));
     const bool cut = kind == Shape::lowCut || kind == Shape::highCut, whole = isBand (kind) || kind == Shape::allPass;
     slope.setItemEnabled (1, ! isBand (kind) || kind == Shape::bandPass);
     for (int id : { 2, 4, 6 }) slope.setItemEnabled (id, ! whole);
     slope.setItemEnabled (13, cut);
-    if (any)
-        if (const int id = slope.getSelectedId(); id > 0 && ! slope.isItemEnabled (id)) slope.setText (slope.getItemText (id == 13 ? 11 : id == 1 ? 2 : id), juce::dontSendNotification);
-    hint.setVisible (! any);
-    repaint (dock);
+    if (const int id = slope.getSelectedId(); id > 0 && ! slope.isItemEnabled (id)) slope.setText (slope.getItemText (id == 13 ? 11 : id == 1 ? 2 : id), juce::dontSendNotification);
 }
 
 void EqEditor::paint (juce::Graphics& g)
 {
-    g.setGradientFill (juce::ColourGradient (Colour (0xff1b1d2f), 0, 0, Skin::panel, 0, 54, false));
-    g.fillRect (0, 0, getWidth(), 54);
-    g.setGradientFill (juce::ColourGradient (Colour (0xff191b2c), 0, (float) dock.getY(), Colour (0xff10121d), 0, (float) dock.getBottom(), false));
-    g.fillRect (dock);
-    g.setColour (Skin::night);
-    g.fillRect (0, graph.getBottom(), getWidth(), dock.getY() - graph.getBottom());
-    g.setColour (Skin::rim.withAlpha (0.8f));
-    g.fillRect (0, 53, getWidth(), 1);
-    g.fillRect (dock.withHeight (1));
-
+    Frame::paint (g);
+    const int b = graph.chosen();
     g.setColour (Skin::rim);
     for (int x : dividers)
-        if (x > 0 && (graph.chosen() >= 0 || x == dividers[1])) g.fillRect (x, dock.getY() + 22, 1, dock.getHeight() - 44);
-    if (const int b = graph.chosen(); b >= 0)
-    {
-        const auto c = badge.toFloat().getCentre();
-        const auto tint = Skin::glass (b);
-        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.35f), c.x, c.y, tint.withAlpha (0.0f), c.x + 30, c.y, true));
-        g.fillEllipse (juce::Rectangle<float> (60, 60).withCentre (c));
-        g.setGradientFill (juce::ColourGradient (tint.brighter (0.45f), c.x, c.y - 17, tint.darker (0.12f), c.x, c.y + 17, false));
-        g.fillPath (Skin::lozenge (c, 17));
-        g.setColour (Skin::night);
-        g.setFont (Skin::font (15, Skin::bold));
-        g.drawText (juce::String (b + 1), badge, juce::Justification::centred);
-    }
+        if (x > 0 && (b >= 0 || x == dividers[1])) g.fillRect (x, dock.getY() + 22, 1, dock.getHeight() - 44);
+    if (b < 0) return;
+    const auto c = badge.toFloat().getCentre();
+    const auto tint = Skin::glass (b);
+    g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.35f), c.x, c.y, tint.withAlpha (0.0f), c.x + 30, c.y, true));
+    g.fillEllipse (juce::Rectangle<float> (60, 60).withCentre (c));
+    g.setGradientFill (juce::ColourGradient (tint.brighter (0.45f), c.x, c.y - 17, tint.darker (0.12f), c.x, c.y + 17, false));
+    g.fillPath (Skin::lozenge (c, 17));
+    g.setColour (Skin::night);
+    g.setFont (Skin::font (15, Skin::bold));
+    g.drawText (juce::String (b + 1), badge, juce::Justification::centred);
 }
 
-void EqEditor::resized()
+void EqEditor::header (juce::Rectangle<int>& bar)
 {
-    auto area = getLocalBounds();
-    auto top = area.removeFromTop (54).reduced (14, 11);
-    title.setBounds (top.withWidth (title.idealWidth()));
-    const auto right = [&] (juce::Component& c, int wide, int gap) { c.setBounds (top.removeFromRight (wide)); top.removeFromRight (gap); };
-    right (bypass, 34, 4);
-    right (invert, 30, 10);
-    right (resolution, 96, 6);
-    right (phase, 124, 12);
-    right (sideB, 30, 4);
-    right (sideA, 30, 12);
-    right (redo, 34, 4);
-    right (undo, 34, 12);
-    auto centre = juce::Rectangle<int> (280, 32).withCentre ({ juce::jmin (getWidth() / 2 - 60, top.getRight() - 150), 27 });
-    back.setBounds (centre.removeFromLeft (32));
-    next.setBounds (centre.removeFromRight (32));
-    preset.setBounds (centre.reduced (4, 0));
+    const auto right = [&] (const char* id, int wide, int gap) { set (id, bar.removeFromRight (wide)); bar.removeFromRight (gap); };
+    right ("invert", 30, 10);
+    right ("resolution", 96, 6);
+    right ("mode", 124, 12);
+}
 
+bool EqEditor::arrange (juce::Rectangle<int> area)
+{
     dock = area.removeFromBottom (164);
-    auto strip = area.removeFromBottom (38).reduced (18, 5);
+    strip = area.removeFromBottom (38).reduced (18, 5);
     graph.setBounds (area);
-    analyser.setBounds (strip.removeFromLeft (84));
-    span.setBounds (strip.removeFromRight (60));
+    auto row = strip;
+    analyser.setBounds (row.removeFromLeft (84));
+    height.setBounds (row.removeFromRight (60));
     auto d = dock.reduced (18, 16);
-    auto end = d.removeFromRight (206);
-    meter.setBounds (end.removeFromRight (15).reduced (0, 4));
-    end.removeFromRight (10);
-    auto row = end.removeFromBottom (28);
-    character.setBounds (row.removeFromLeft (row.getWidth() / 2).withTrimmedRight (3));
-    autoGain.setBounds (row.withTrimmedLeft (3));
-    const auto put = [] (Knob& k, juce::Rectangle<int> r) { k.label.setBounds (r.removeFromTop (18)); k.slider.setBounds (r); };
+    auto end = d.removeFromRight (218);
+    slim.setBounds (end.removeFromRight (Slim::wide).expanded (0, 6).translated (8, 0));
+    end.removeFromRight (2);
+    auto low = end.removeFromBottom (28);
+    set ("character", low.removeFromLeft (low.getWidth() / 2).withTrimmedRight (3));
+    set ("auto", low.withTrimmedLeft (3));
     end.removeFromBottom (2);
-    put (scale, end.removeFromLeft (end.getWidth() / 2));
-    put (output, end);
+    set ("scale", end.removeFromLeft (end.getWidth() / 2));
+    set ("output", end);
     dividers[1] = d.getRight() - 8;
     d.removeFromRight (22);
     hint.setBounds (d);
@@ -388,28 +203,27 @@ void EqEditor::resized()
     auto left = d.removeFromLeft (190);
     auto head = left.removeFromTop (38);
     badge = head.removeFromLeft (42);
-    remove.setBounds (head.removeFromRight (34).withSizeKeepingCentre (34, 30));
-    head.removeFromRight (6);
-    listen.setBounds (head.removeFromRight (34).withSizeKeepingCentre (34, 30));
-    head.removeFromRight (6);
-    power.setBounds (head.removeFromRight (34).withSizeKeepingCentre (34, 30));
+    const auto small = [&] { auto r = head.removeFromRight (34).withSizeKeepingCentre (34, 30); head.removeFromRight (6); return r; };
+    remove.setBounds (small());
+    listen.setBounds (small());
+    set ("*active", small());
     left.removeFromTop (8);
-    shape.setBounds (left.removeFromTop (32));
+    set ("*shape", left.removeFromTop (32));
     left.removeFromTop (8);
-    slope.setBounds (left.removeFromLeft (100).withHeight (32));
+    set ("*slope", left.removeFromLeft (100).withHeight (32));
     left.removeFromLeft (6);
-    place.setBounds (left.withHeight (32));
+    set ("*place", left.withHeight (32));
     d.removeFromLeft (14);
-    auto flags = d.removeFromRight (90);
-    flags = flags.withSizeKeepingCentre (90, 104);
-    spectral.setBounds (flags.removeFromTop (30));
+    auto flags = d.removeFromRight (90).withSizeKeepingCentre (90, 104);
+    set ("*spectral", flags.removeFromTop (30));
     external.setBounds (flags.removeFromBottom (30));
-    sloped.setBounds (flags.withSizeKeepingCentre (90, 30));
+    set ("*sloped", flags.withSizeKeepingCentre (90, 30));
     d.removeFromRight (10);
     const int each = (d.getWidth() - 20) / 8;
-    for (size_t i = 0; i < knobs.size(); ++i)
+    for (int i = 0; i < 8; ++i)
     {
         if (i == 3) { dividers[0] = d.getX() + 10; d.removeFromLeft (20); }
-        put (knobs[i], d.removeFromLeft (each).reduced (0, 6));
+        set (dials[i], d.removeFromLeft (each).reduced (0, 6));
     }
+    return true;
 }

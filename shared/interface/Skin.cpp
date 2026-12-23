@@ -22,6 +22,10 @@ Skin::Skin()
     setColour (juce::CaretComponent::caretColourId, ivory);
     setColour (juce::PopupMenu::backgroundColourId, panel);
     setColour (juce::PopupMenu::textColourId, ivory);
+    setColour (juce::ScrollBar::thumbColourId, rim.brighter (0.25f));
+    setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+    setColour (juce::TextEditor::outlineColourId, rim);
+    setColour (juce::TextEditor::focusedOutlineColourId, glass (4));
 }
 
 juce::Font Skin::font (float height, Weight weight)
@@ -92,6 +96,23 @@ juce::Path Skin::icon (Icon kind, juce::Rectangle<float> a)
         p.addCentredArc (0.5f, 0.54f, 0.38f, 0.38f, 0, pi * 0.2f, pi * 1.8f, true);
         p.startNewSubPath (0.5f, 0.06f);
         p.lineTo (0.5f, 0.48f);
+    }
+    else if (kind == Icon::size)
+    {
+        for (const auto& [x, y] : { std::pair { 0.08f, 0.08f }, std::pair { 0.92f, 0.08f }, std::pair { 0.92f, 0.92f }, std::pair { 0.08f, 0.92f } })
+        {
+            p.startNewSubPath (x, y + (y < 0.5f ? 0.26f : -0.26f));
+            p.lineTo (x, y);
+            p.lineTo (x + (x < 0.5f ? 0.26f : -0.26f), y);
+        }
+    }
+    else if (kind == Icon::star || kind == Icon::starred) p.addStar ({ 0.5f, 0.52f }, 5, 0.23f, 0.52f);
+    else if (kind == Icon::close)
+    {
+        p.startNewSubPath (0.18f, 0.18f);
+        p.lineTo (0.82f, 0.82f);
+        p.startNewSubPath (0.82f, 0.18f);
+        p.lineTo (0.18f, 0.82f);
     }
     p.applyTransform (juce::AffineTransform::scale (a.getWidth(), a.getHeight()).translated (a.getX(), a.getY()));
     return p;
@@ -230,4 +251,36 @@ void Skin::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& are
     g.setColour (active ? ivory : faint);
     g.setFont (font (14.5f));
     g.drawText (text, area.withTrimmedLeft (28).withTrimmedRight (10), juce::Justification::centredLeft);
+}
+
+// Knobs
+
+void Dial::mouseDown (const juce::MouseEvent& e)
+{
+    last = slow = e.position;
+    if (isEnabled() && e.mods.isCommandDown() && isDoubleClickReturnEnabled())
+    {
+        const ScopedDragNotification drag (*this);
+        setValue (getDoubleClickReturnValue(), juce::sendNotificationSync);
+        return;
+    }
+    juce::Slider::mouseDown (e);
+}
+
+void Dial::mouseDrag (const juce::MouseEvent& e)
+{
+    slow += (e.position - last) * (e.mods.isShiftDown() ? 0.1f : 1.0f);
+    last = e.position;
+    juce::Slider::mouseDrag (e.withNewPosition (slow));
+}
+
+void Dial::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    auto less = w;
+    if (e.mods.isShiftDown())
+    {
+        less.deltaX *= 0.1f;
+        less.deltaY *= 0.1f;
+    }
+    juce::Slider::mouseWheelMove (e, less);
 }

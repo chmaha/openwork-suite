@@ -40,6 +40,7 @@ int main (int argc, char** argv)
     }
     p.show ("overlay", 0);
     b.common (editor);
+    b.extras ("threshold");
     b.drawing (d);
     if (argc > 4) { p.show ("overlay", 1); argc = 4; }
     b.picture (editor, argc, argv);

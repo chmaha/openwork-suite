@@ -1,4 +1,13 @@
+#include "Skin.h"
 #include "Stage.h"
+
+void Stage::show (juce::Graphics& g, juce::Rectangle<float> area, float scale)
+{
+    draw (g, area, scale);
+    if (! dimmed) return;
+    g.setColour (Skin::night.withAlpha (0.62f));
+    g.fillRect (area);
+}
 
 void Stage::cover (bool hidden)
 {
@@ -49,7 +58,7 @@ void Stage::renderOpenGL()
     {
         juce::Graphics g (*target);
         g.addTransform (juce::AffineTransform::scale (scale));
-        draw (g, { (float) across / scale, (float) tall / scale }, scale);
+        show (g, { (float) across / scale, (float) tall / scale }, scale);
     }
     ++drawn;
     cost = cost + 0.1 * (juce::Time::getMillisecondCounterHiRes() - now - cost);

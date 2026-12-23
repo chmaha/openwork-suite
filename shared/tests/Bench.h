@@ -1,4 +1,5 @@
 #pragma once
+#include "Aside.h"
 #include "Frame.h"
 #include "Tidy.h"
 #include <cmath>
@@ -6,6 +7,7 @@
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <thread>
 #include <vector>
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
@@ -150,6 +152,190 @@ public:
         fresh();
     }
 
+    void extras (const char* knob, const char* bandKnob = nullptr)
+    {
+        fresh();
+        p().undo.clearUndoHistory();
+        std::unique_ptr<juce::AudioProcessorEditor> window (p().createEditor());
+        auto& frame = dynamic_cast<Frame&> (*window);
+        auto& library = p().library;
+        auto* q = p().tree.getParameter (knob);
+        const auto near = [] (float a, float b) { return std::abs (a - b) < 0.001f; };
+        const auto controller = [&] (int number, int v) { midi.addEvent (juce::MidiMessage::controllerEvent (1, number, v), 3); tone (1, 1000, -30); p().refreshLatency(); };
+
+        q->setValueNotifyingHost (0.3f);
+        { std::unique_ptr<juce::AudioProcessor> other (createPluginFilter()); check ("A and B start out the same", dynamic_cast<Base&> (*other).sidesMatch()); }
+        p().chooseSide (1);
+        q->setValueNotifyingHost (0.8f);
+        const bool apart = ! p().sidesMatch();
+        p().copySide();
+        const bool joined = p().sidesMatch();
+        p().chooseSide (0);
+        check ("one side copies to the other", apart && joined && near (q->getValue(), 0.8f));
+
+        const auto text = library.copied();
+        q->setValueNotifyingHost (0.1f);
+        const bool pasted = library.canPaste (text) && library.paste (text) && near (q->getValue(), 0.8f);
+        check ("settings copy and paste", pasted && ! library.canPaste ("hello") && ! library.paste ("<Other/>"));
+        p().tree.copyState();
+        p().undo.undo();
+        check ("pasting can be undone", near (q->getValue(), 0.1f));
+
+        {
+            q->setValueNotifyingHost (0.6f);
+            library.saveStart();
+            std::unique_ptr<juce::AudioProcessor> other (createPluginFilter());
+            auto& o = dynamic_cast<Base&> (*other);
+            check ("a new instance opens with the saved default", near (o.tree.getParameter (knob)->getValue(), 0.6f) && ! o.undo.canUndo());
+            library.clearStart();
+            std::unique_ptr<juce::AudioProcessor> third (createPluginFilter());
+            auto& t = dynamic_cast<Base&> (*third);
+            check ("without one it opens with the first preset", near (t.tree.getParameter (knob)->getValue(), q->getDefaultValue()) && ! t.library.edited());
+        }
+
+        const auto file = library.folder().getChildFile ("Mine/Warm room." + library.ending());
+        library.save (file);
+        auto& browser = frame.browser;
+        browser.open ({ 0, 0, 900, 460 }, true);
+        const int all = browser.shown();
+        browser.search ("warm mine");
+        const bool one = browser.shown() == 1 && browser.entry (0).own();
+        browser.choose (0);
+        library.describe (browser.entry (0), { "Someone", "dusty, wide", "For slow songs" });
+        browser.refresh();
+        browser.search ("dusty");
+        const bool tagged = browser.shown() == 1 && browser.entry (0).info.author == "Someone" && browser.entry (0).info.notes == "For slow songs";
+        browser.star (0);
+        browser.search ("");
+        browser.group (1);
+        const bool liked = browser.shown() == 1 && browser.entry (0).name == "Warm room";
+        if (! one || ! tagged) std::printf ("     %d in all, one %d, tagged %d\n", all, one, tagged);
+        check ("presets are found by folder, name and tag", all == (int) library.factory().size() + 1 && one && tagged);
+        check ("favourites have their own list", liked);
+        q->setValueNotifyingHost (0.9f);
+        const bool changed = library.edited();
+        browser.over.onClick();
+        const bool asks = library.edited();
+        browser.over.onClick();
+        q->setValueNotifyingHost (0.2f);
+        library.load (file);
+        browser.refresh();
+        if (! changed || ! asks) std::printf ("     changed %d asks %d value %.2f tags %s\n", changed, asks, q->getValue(), browser.entry (0).info.tags.toRawUTF8());
+        check ("saving over asks first and keeps the notes", changed && asks && near (q->getValue(), 0.9f) && browser.entry (0).info.tags == "dusty, wide");
+        browser.group (0);
+        browser.choose (0);
+        browser.press (juce::KeyPress (juce::KeyPress::downKey));
+        const bool stepped = library.current() == 1 && library.name() == library.factory()[1];
+        browser.press (juce::KeyPress (juce::KeyPress::escapeKey));
+        check ("the arrows step through presets and Escape closes", stepped && ! browser.isVisible());
+
+        p().usePrograms (true);
+        midi.addEvent (juce::MidiMessage::programChange (1, 1), 0);
+        tone (1, 1000, -30);
+        library.load (0);
+        midi.addEvent (juce::MidiMessage::programChange (1, 1), 0);
+        tone (1, 1000, -30);
+        p().refreshLatency();
+        const bool chosen = library.name() == library.factory()[1];
+        p().usePrograms (false);
+        library.load (0);
+        midi.addEvent (juce::MidiMessage::programChange (1, 1), 0);
+        tone (1, 1000, -30);
+        p().refreshLatency();
+        check ("program changes choose presets, only when asked to", chosen && library.name() == library.factory()[0]);
+
+        fresh();
+        p().tree.copyState();
+        p().undo.clearUndoHistory();
+        frame.learn (true);
+        p().wait (knob);
+        controller (21, 0);
+        frame.learn (false);
+        controller (21, 127);
+        const bool top = near (q->getValue(), 1);
+        controller (21, 0);
+        p().tree.copyState();
+        check ("a controller moves the knob it was linked to", top && near (q->getValue(), 0) && p().controller (knob) == 21);
+        check ("controller moves stay out of undo", ! p().undo.canUndo());
+        std::thread ([&] { q->setValueNotifyingHost (0.45f); }).join();
+        p().refreshLatency();
+        p().tree.copyState();
+        check ("automation stays out of undo", ! p().undo.canUndo() && near (q->getValue(), 0.45f));
+        {
+            juce::MemoryBlock state;
+            p().getStateInformation (state);
+            std::unique_ptr<juce::AudioProcessor> other (createPluginFilter());
+            auto& o = dynamic_cast<Base&> (*other);
+            const bool blank = o.controller (knob) < 0;
+            o.setStateInformation (state.getData(), (int) state.getSize());
+            p().keepLinks();
+            std::unique_ptr<juce::AudioProcessor> third (createPluginFilter());
+            check ("links are kept in the session, and in new instances when asked", blank && o.controller (knob) == 21 && dynamic_cast<Base&> (*third).controller (knob) == 21);
+        }
+        library.load (1);
+        const bool stays = p().controller (knob) == 21;
+        p().unlink (knob);
+        check ("presets leave the links alone, and a link can be removed", stays && p().controller (knob) < 0);
+        if (bandKnob != nullptr)
+        {
+            const juce::String id (bandKnob);
+            p().wait ("*" + id);
+            controller (22, 64);
+            auto* first = p().tree.getParameter ("b1_" + id);
+            auto* second = p().tree.getParameter ("b2_" + id);
+            const bool one = std::abs (first->getValue() - 64.0f / 127) < 0.02f;
+            p().chosen = 1;
+            controller (22, 127);
+            check ("a link to a band knob follows the band you choose", one && near (second->getValue(), 1) && std::abs (first->getValue() - 64.0f / 127) < 0.02f && p().controller ("*" + id) == 22);
+            p().chosen = 0;
+        }
+        p().unlinkAll();
+
+        fresh();
+        p().restartMeters();
+        tone (30, 1000, -6);
+        const float peak = juce::Decibels::gainToDecibels (p().highest.load());
+        check ("the highest peak is kept until it is reset", std::isfinite (peak) && peak > -60);
+        p().restartMeters();
+        check ("and then starts again", p().highest < 0.0001f);
+
+        const int wide = frame.getWidth(), tall = frame.getHeight();
+        frame.setSize (wide + 100, tall + 40);
+        window.reset();
+        {
+            std::unique_ptr<juce::AudioProcessorEditor> again (p().createEditor());
+            std::unique_ptr<juce::AudioProcessor> other (createPluginFilter());
+            std::unique_ptr<juce::AudioProcessorEditor> fresher (other->createEditorIfNeeded());
+            check ("the window size is remembered, also for new instances", again->getWidth() == wide + 100 && fresher->getHeight() == tall + 40);
+            fresher->setSize (wide, tall);
+            auto& f = dynamic_cast<Frame&> (*again);
+            f.rescale (1.5);
+            const bool grew = std::abs (f.getTransform().mat00 - 1.5f) < 0.001f;
+            f.setScaleFactor (2);
+            const bool both = std::abs (f.getTransform().mat00 - 3.0f) < 0.001f;
+            f.setScaleFactor (1);
+            f.rescale (1);
+            check ("scaling adds to the scale of the host", grew && both);
+            f.setSize (wide, tall);
+        }
+
+        juce::ModifierKeys plain (juce::ModifierKeys::leftButtonModifier), shift (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier), command (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier);
+        Dial dial;
+        dial.setBounds (0, 0, 80, 100);
+        dial.setRange (0, 1);
+        dial.setDoubleClickReturnValue (true, 0.25);
+        const auto drag = [&] (juce::ModifierKeys keys) { dial.setValue (0.5); dial.mouseDown (at (dial, { 40, 60 }, plain)); dial.mouseDrag (at (dial, { 40, 38 }, keys)); dial.mouseUp (at (dial, { 40, 38 }, keys)); return dial.getValue() - 0.5; };
+        const double quick = drag (plain), slow = drag (shift);
+        dial.mouseDown (at (dial, { 40, 60 }, command));
+        check ("Shift makes knobs ten times finer and Ctrl-click resets", quick > 0.05 && std::abs (quick / slow - 10) < 0.5 && std::abs (dial.getValue() - 0.25) < 1e-6);
+    }
+
+    static juce::MouseEvent at (juce::Component& c, juce::Point<float> spot, juce::ModifierKeys keys)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), spot, keys, 0, 0, 0, 0, 0, &c, &c, now, spot, now, 1, true);
+    }
+
     void drawing (juce::Component& stage)
     {
         juce::Image canvas (juce::Image::ARGB, stage.getWidth(), stage.getHeight(), true);
@@ -210,6 +396,7 @@ public:
     }
 
     int result() const { return good ? 0 : 1; }
+    Aside aside;
     std::unique_ptr<juce::AudioProcessor> made;
     juce::AudioBuffer<float> buffer { 2, 512 };
     juce::MidiBuffer midi;

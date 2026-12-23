@@ -152,6 +152,5 @@ Planned, in that order, after Filter. They reuse its filters, and the large synt
 
 ## The whole suite
 
-- Shared look and controls in one place, used by every plugin
 - Installers and automatic builds for Linux, Windows and macOS
 - Manual and web page

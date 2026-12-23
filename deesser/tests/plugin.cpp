@@ -29,6 +29,7 @@ int main (int argc, char** argv)
     p.put ("caught", 1);
     b.check ("caught wins over removed", std::abs (b.tone (60, 9000, -10) + 10) < 0.1f);
     b.common (editor);
+    b.extras ("threshold");
     b.drawing (d);
     b.picture (editor, argc, argv);
     return b.result();

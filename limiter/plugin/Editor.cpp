@@ -2,22 +2,7 @@
 
 using juce::Colour;
 
-namespace
-{
-std::vector<Preset> factory()
-{
-    return { { "Default", {} },
-             { "Streaming master", { { "gain", 4 }, { "ceiling", -1 }, { "style", 0 }, { "look", 1 } } },
-             { "Loud master", { { "gain", 8 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.3f }, { "attack", 400 }, { "release", 250 } } },
-             { "Safety net", { { "ceiling", -1 }, { "style", 5 }, { "look", 3 } } },
-             { "Drum bus", { { "gain", 5 }, { "ceiling", -0.5f }, { "style", 2 }, { "attack", 600 }, { "release", 120 } } },
-             { "Mix glue", { { "gain", 3 }, { "ceiling", -1 }, { "style", 4 }, { "look", 3 }, { "attack", 100 }, { "release", 300 } } },
-             { "Soft and clean", { { "gain", 3 }, { "ceiling", -1 }, { "style", 3 }, { "look", 4 } } },
-             { "16-bit delivery", { { "gain", 3 }, { "ceiling", -1 }, { "bits", 4 }, { "shaped", 1 } } } };
-}
-
-float decibels (float x) { return juce::Decibels::gainToDecibels (x, -100.0f); }
-}
+static float decibels (float x) { return juce::Decibels::gainToDecibels (x, -100.0f); }
 
 // Display
 
@@ -25,7 +10,7 @@ Display::Display (LimiterProcessor& p) : processor (p) { setTooltip ("Drag the w
 
 void Display::follow()
 {
-    seconds = processor.seconds();
+    seconds = processor.view ("seconds", 10);
     aim = processor.loudnessTarget();
 }
 
@@ -197,15 +182,15 @@ void Display::mouseUp (const juce::MouseEvent&)
     held = false;
 }
 
-// Levels
+// Meters
 
-Levels::Levels (LimiterProcessor& p) : processor (p) { setTitle ("Levels"); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+Meters::Meters (LimiterProcessor& p) : processor (p) { setTitle ("Levels"); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
 
-void Levels::refresh (double passed)
+void Meters::refresh (double passed)
 {
     for (size_t c = 0; c < 2; ++c)
     {
-        const float db = juce::jmax (-80.0f, decibels (processor.peak ((int) c)));
+        const float db = juce::jmax (-80.0f, decibels (processor.peak (2 + (int) c)));
         level[c] = juce::jmax (db, level[c] - (float) (44 * passed));
         hold[c] = juce::jmax (db, hold[c] - (float) (8 * passed));
     }
@@ -214,12 +199,12 @@ void Levels::refresh (double passed)
     repaint();
 }
 
-void Levels::mouseDown (const juce::MouseEvent&)
+void Meters::mouseDown (const juce::MouseEvent&)
 {
     processor.restartMeters();
 }
 
-void Levels::paint (juce::Graphics& g)
+void Meters::paint (juce::Graphics& g)
 {
     auto area = getLocalBounds().toFloat().reduced (16, 14);
     g.setGradientFill (juce::ColourGradient (Colour (0xff191b2c), 0, 0, Colour (0xff10121d), 0, (float) getHeight(), false));
@@ -243,7 +228,7 @@ void Levels::paint (juce::Graphics& g)
     }
     area.removeFromLeft (16);
     const auto number = [] (float v) { return v <= -70 ? juce::String ("--") : juce::String (std::abs (v) < 0.05f ? 0.0f : v, 1); };
-    const std::array<std::tuple<const char*, juce::String, const char*>, 5> rows { { { "Integrated", number (processor.loudness.whole), "LUFS" }, { "Short term", number (processor.loudness.recent), "LUFS" }, { "Momentary", number (processor.loudness.momentary), "LUFS" },
+    const std::array<std::tuple<const char*, juce::String, const char*>, 5> rows { { { "Integrated", number (processor.loudOut.whole), "LUFS" }, { "Short term", number (processor.loudOut.recent), "LUFS" }, { "Momentary", number (processor.loudOut.momentary), "LUFS" },
         { "True peak", number (peak), "dBTP" }, { "Most reduction", juce::String (down < 0.05f ? 0.0f : -down, 1), "dB" } } };
     const float each = juce::jmin (66.0f, (area.getHeight() - 76) / 5);
     for (size_t i = 0; i < rows.size(); ++i)
@@ -327,161 +312,64 @@ void Target::resized()
 
 // Editor
 
-LimiterEditor::LimiterEditor (LimiterProcessor& p) : AudioProcessorEditor (p), library (p.tree, "Limiter", factory()), display (p), processor (p), levels (p), target (p)
+LimiterEditor::LimiterEditor (LimiterProcessor& p)
+    : Frame (p, "A true peak limiter for mixing and mastering", { "Limit" },
+             { { "style", "Style", "How the volume moves", 4, 0 },
+               { "gain", "Gain", "Drives the sound into the ceiling", 0, 0 },
+               { "look", "Lookahead", "How early the volume starts to dip before a peak. Longer is cleaner, shorter is louder", 4, 0 },
+               { "attack", "Attack", "How long the sound must stay loud before the slow recovery takes over", 4, 0 },
+               { "release", "Release", "How fast the slow recovery returns to full volume", 4, 0 },
+               { "fast", "Link peaks", "How far a peak on one side also turns down the other", 5, 0 },
+               { "slow", "Link recovery", "How closely the two sides recover together", 5, 0 },
+               { "ceiling", "Ceiling", "The level the output never passes", 3, 0 },
+               { "true", "True peak", "Also keeps peaks between samples under the ceiling", 3, 0 }, { "unity", "Unity gain", "Takes the gain back off, so loudness does not sway your judgement. Turn off before export", 0, 0 },
+               { "removed", "Removed", "Hear only what the limiter takes away", 2, 0 }, { "offset", "DC filter", "Removes a constant offset below 4 Hz", 4, 0 },
+               { "bits", "Dither", "Adds a trace of noise when exporting to a lower bit depth. Use it last", 4, 0 }, { "shaped", "Shaped", "Moves dither noise to where the ear is least sensitive. Works at 44.1 and 48 kHz", 5, 0 } }),
+      display (p), processor (p), meters (p), target (p)
 {
-    setLookAndFeel (&skin);
-    constexpr std::array<std::tuple<const char*, const char*, const char*, int>, 7> all { { { "gain", "Gain", "Drives the sound into the ceiling", 0 }, { "look", "Lookahead", "How early the volume starts to dip before a peak. Longer is cleaner, shorter is louder", 4 },
-        { "attack", "Attack", "How long the sound must stay loud before the slow recovery takes over", 4 }, { "release", "Release", "How fast the slow recovery returns to full volume", 4 },
-        { "fast", "Link peaks", "How far a peak on one side also turns down the other", 5 }, { "slow", "Link recovery", "How closely the two sides recover together", 5 }, { "ceiling", "Ceiling", "The level the output never passes", 3 } } };
-    for (size_t i = 0; i < all.size(); ++i)
-    {
-        auto& k = knobs[i];
-        const auto [id, name, help, tint] = all[i];
-        k.slider.setLookAndFeel (&skin);
-        k.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        k.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 86, 22);
-        k.slider.setMouseDragSensitivity (220);
-        k.slider.setTitle (name);
-        k.slider.setTooltip (help);
-        k.slider.setColour (juce::Slider::rotarySliderFillColourId, Skin::glass (tint));
-        k.label.setText (name, juce::dontSendNotification);
-        k.label.setJustificationType (juce::Justification::centred);
-        k.label.setFont (Skin::font (13));
-        k.label.setColour (juce::Label::textColourId, Skin::muted);
-        k.link = std::make_unique<Tree::SliderAttachment> (p.tree, id, k.slider);
-        auto* q = p.tree.getParameter (id);
-        k.slider.setDoubleClickReturnValue (true, q->convertFrom0to1 (q->getDefaultValue()));
-        addAndMakeVisible (k.slider);
-        addAndMakeVisible (k.label);
-    }
-    for (auto [box, id] : { std::pair { &style, "style" }, std::pair { &bits, "bits" } })
-    {
-        box->addItemList (p.tree.getParameter (id)->getAllValueStrings(), 1);
-        addAndMakeVisible (*box);
-    }
-    bits.changeItemText (1, "No dither");
-    styleLink = std::make_unique<Tree::ComboBoxAttachment> (p.tree, "style", style);
-    bitsLink = std::make_unique<Tree::ComboBoxAttachment> (p.tree, "bits", bits);
-    bits.setTooltip ("Adds a trace of noise when exporting to a lower bit depth. Use it last");
-    for (auto [button, id, help, tint] : { std::tuple { &truePeak, "true", "Also keeps peaks between samples under the ceiling", 3 }, std::tuple { &unity, "unity", "Takes the gain back off, so loudness does not sway your judgement. Turn off before export", 0 },
-                                           std::tuple { &removed, "removed", "Hear only what the limiter takes away", 2 }, std::tuple { &offset, "offset", "Removes a constant offset below 4 Hz", 4 }, std::tuple { &shaped, "shaped", "Moves dither noise to where the ear is least sensitive. Works at 44.1 and 48 kHz", 5 },
-                                           std::tuple { &bypass, "bypass", "Bypass", 2 } })
-    {
-        button->setClickingTogglesState (true);
-        button->setTooltip (help);
-        button->setColour (juce::TextButton::buttonOnColourId, Skin::glass (tint));
-        links.push_back (std::make_unique<Tree::ButtonAttachment> (p.tree, id, *button));
-        addAndMakeVisible (*button);
-    }
-    for (auto* b : { &undo, &redo, &back, &next, &sideA, &sideB, &preset }) addAndMakeVisible (*b);
-    for (auto* b : { &undo, &redo }) b->setTooltip (b->getName());
-    for (auto* b : { &sideA, &sideB }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
-    undo.onClick = [&p] { p.undo.undo(); };
-    redo.onClick = [&p] { p.undo.redo(); };
-    back.onClick = [this] { library.step (-1); };
-    next.onClick = [this] { library.step (1); };
-    preset.onClick = [this] { library.showMenu (preset, skin); };
-    span.setTooltip ("How much time the display shows");
-    span.onClick = [this]
-    {
-        juce::PopupMenu m;
-        m.setLookAndFeel (&skin);
-        for (int s : { 5, 10, 20, 60, 300 }) m.addItem (s < 60 ? juce::String (s) + " seconds" : s == 60 ? juce::String ("1 minute") : juce::String ("5 minutes"), true, processor.seconds() == s, [this, s] { processor.showSeconds (s); });
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (span));
-    };
-    sideA.onClick = [&p] { p.chooseSide (0); };
-    sideB.onClick = [&p] { p.chooseSide (1); };
-    purpose.setFont (Skin::font (13));
-    purpose.setColour (juce::Label::textColourId, Skin::muted);
-    purpose.setJustificationType (juce::Justification::topLeft);
-    purpose.setMinimumHorizontalScale (1);
-    for (auto* c : std::initializer_list<juce::Component*> { &purpose, &display, &levels, &span, &target }) addAndMakeVisible (*c);
-    title.attach (*this);
-    setResizable (true, true);
-    setResizeLimits (1000, 560, 2600, 1600);
-    setSize (1120, 660);
-    timerCallback();
-    startTimerHz (20);
+    add (display);
+    levels.setVisible (false);
+    addAndMakeVisible (meters);
+    addAndMakeVisible (target);
+    span.toFront (false);
+    begin (1120, 660, 1000, 560);
 }
 
-LimiterEditor::~LimiterEditor()
-{
-    stopTimer();
-    for (auto& k : knobs) k.slider.setLookAndFeel (nullptr);
-    setLookAndFeel (nullptr);
-}
+void LimiterEditor::moved (double passed) { meters.refresh (passed); }
 
-void LimiterEditor::frame (double passed)
-{
-    display.refresh (passed);
-    levels.refresh (passed);
-}
-
-void LimiterEditor::timerCallback()
+void LimiterEditor::follow()
 {
     target.refresh();
     display.follow();
-    display.cover (title.about.isVisible());
-    span.setButtonText (processor.seconds() < 60 ? juce::String (processor.seconds()) + " s" : juce::String (processor.seconds() / 60) + " min");
-    const auto name = library.name() + (library.edited() ? "  (edited)" : "");
-    if (preset.getButtonText() != name) preset.setButtonText (name);
-    purpose.setText (openwork::limiter::styles[(size_t) juce::jlimit (0, 5, (int) processor.value ("style"))].purpose, juce::dontSendNotification);
-    sideA.setToggleState (processor.side() == 0, juce::dontSendNotification);
-    sideB.setToggleState (processor.side() == 1, juce::dontSendNotification);
-    undo.setEnabled (processor.undo.canUndo());
-    redo.setEnabled (processor.undo.canRedo());
-    shaped.setEnabled (processor.value ("bits") > 0.5f && processor.canShape());
+    enable ("shaped", base.pick ("bits") > 0 && processor.canShape());
 }
 
-void LimiterEditor::paint (juce::Graphics& g)
-{
-    g.setGradientFill (juce::ColourGradient (Colour (0xff1b1d2f), 0, 0, Skin::panel, 0, 54, false));
-    g.fillRect (0, 0, getWidth(), 54);
-    g.setGradientFill (juce::ColourGradient (Colour (0xff191b2c), 0, (float) dock.getY(), Colour (0xff10121d), 0, (float) dock.getBottom(), false));
-    g.fillRect (dock);
-    g.setColour (Skin::rim.withAlpha (0.8f));
-    g.fillRect (0, 53, getWidth(), 1);
-    g.fillRect (dock.withHeight (1));
-}
+juce::String LimiterEditor::note() { return openwork::limiter::styles[(size_t) juce::jlimit (0, 5, base.pick ("style"))].purpose; }
 
-void LimiterEditor::resized()
+bool LimiterEditor::arrange (juce::Rectangle<int> area)
 {
-    auto area = getLocalBounds();
-    auto top = area.removeFromTop (54).reduced (14, 11);
-    title.setBounds (top.withWidth (title.idealWidth()));
-    const auto right = [&] (juce::Component& c, int wide, int gap) { c.setBounds (top.removeFromRight (wide)); top.removeFromRight (gap); };
-    right (bypass, 34, 12);
-    right (sideB, 30, 4);
-    right (sideA, 30, 12);
-    right (redo, 34, 4);
-    right (undo, 34, 12);
-    auto centre = juce::Rectangle<int> (300, 32).withCentre ({ getWidth() / 2, 27 });
-    back.setBounds (centre.removeFromLeft (32));
-    next.setBounds (centre.removeFromRight (32));
-    preset.setBounds (centre.reduced (4, 0));
     dock = area.removeFromBottom (156);
-    levels.setBounds (area.removeFromRight (240));
+    strip = {};
+    meters.setBounds (area.removeFromRight (240));
     display.setBounds (area);
-    target.setBounds (levels.getX() + 62, levels.getBottom() - 78, 162, 28);
-    span.setBounds (levels.getRight() - 70, levels.getBottom() - 42, 54, 28);
-
+    target.setBounds (meters.getX() + 62, meters.getBottom() - 78, 162, 28);
+    span.setBounds (meters.getRight() - 70, meters.getBottom() - 42, 54, 28);
     auto d = dock.reduced (18, 16);
     auto left = d.removeFromLeft (170);
-    style.setBounds (left.removeFromTop (34));
+    set ("style", left.removeFromTop (34));
     left.removeFromTop (8);
-    purpose.setBounds (left.expanded (4, 0));
+    notes.setBounds (left.expanded (4, 0));
     d.removeFromLeft (12);
     auto end = d.removeFromRight (206);
-    const auto pair = [&] (juce::Component& a, juce::Component& b) { auto row = end.removeFromTop (34); end.removeFromTop (10); a.setBounds (row.removeFromLeft (100)); b.setBounds (row.removeFromRight (100)); };
-    pair (truePeak, unity);
-    pair (removed, offset);
-    pair (bits, shaped);
-    d.removeFromRight (12);
-    const int each = d.getWidth() / (int) knobs.size();
-    for (auto& k : knobs)
+    for (const auto& [a, b] : { std::pair { "true", "unity" }, std::pair { "removed", "offset" }, std::pair { "bits", "shaped" } })
     {
-        auto r = d.removeFromLeft (each).reduced (0, 4);
-        k.label.setBounds (r.removeFromTop (18));
-        k.slider.setBounds (r);
+        auto row = end.removeFromTop (34);
+        end.removeFromTop (10);
+        set (a, row.removeFromLeft (100));
+        set (b, row.removeFromRight (100));
     }
+    d.removeFromRight (12);
+    const int each = d.getWidth() / 7;
+    for (const char* id : { "gain", "look", "attack", "release", "fast", "slow", "ceiling" }) set (id, d.removeFromLeft (each).reduced (0, 4));
+    return true;
 }

@@ -1,4 +1,4 @@
-#include "../../shared/tests/Tidy.h"
+#include "Bench.h"
 #include "Editor.h"
 #include <cmath>
 #include <cstddef>
@@ -6,25 +6,10 @@
 #include <memory>
 #include <vector>
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
-
-struct Clock : juce::AudioPlayHead
-{
-    double beat = 0;
-    bool running = true;
-    juce::Optional<PositionInfo> getPosition() const override
-    {
-        PositionInfo p;
-        p.setBpm (120.0);
-        p.setPpqPosition (beat);
-        p.setIsPlaying (running);
-        return p;
-    }
-};
-
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    const Aside aside;
     bool good = true;
     const auto check = [&] (const char* name, bool ok) { good = good && ok; std::printf ("%-4s %s\n", ok ? "ok" : "FAIL", name); };
     std::unique_ptr<juce::AudioProcessor> made (createPluginFilter());
@@ -71,7 +56,7 @@ int main (int argc, char** argv)
     check ("bypass passes the input unchanged, only delayed", off == 0);
     fresh();
 
-    Clock host;
+    Host host;
     p.setPlayHead (&host);
     set (p, "source", CompressorProcessor::beat);
     set (p, "attack", 0.5f);
@@ -126,13 +111,13 @@ int main (int argc, char** argv)
     const auto grip = d.slope(), aim = grip.translated (0, 40);
     pull (grip, aim);
     check ("dragging the other handle moves the ratio", std::abs (d.slope().y - aim.y) < 4 && p.value ("ratio") > 3);
-    p.showOverlay (true);
+    p.show ("overlay", 1);
     editor.tick();
     fresh();
     const auto laid = d.knee();
     pull (laid, laid.translated (-60, 0));
     check ("the handles also work with the curve laid over", std::abs (d.knee().x - (laid.x - 60)) < 1.5f);
-    p.showOverlay (false);
+    p.show ("overlay", 0);
     editor.tick();
     fresh();
     set (p, "threshold", -30);
@@ -210,7 +195,7 @@ int main (int argc, char** argv)
         if (argc > 2) juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]).loadFileAsData (song);
         const auto* from = static_cast<const float*> (song.getData());
         p.restartMeters();
-        p.showOverlay (argc > 4);
+        p.show ("overlay", argc > 4);
         if (argc > 3) editor.turnTo (juce::String (argv[3]).getIntValue());
         for (size_t at = 0; at + 1024 <= song.getSize() / sizeof (float); at += 1024)
         {
@@ -225,5 +210,8 @@ int main (int argc, char** argv)
         juce::FileOutputStream out (file);
         juce::PNGImageFormat().writeImageToStream (image, out);
     }
-    return good ? 0 : 1;
+    if (argc > 1) return good ? 0 : 1;
+    Bench b (true);
+    b.extras ("ratio");
+    return good ? b.result() : 1;
 }

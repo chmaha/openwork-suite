@@ -1,4 +1,4 @@
-#include "../../shared/tests/Tidy.h"
+#include "Bench.h"
 #include "Editor.h"
 #include <cmath>
 #include <cstddef>
@@ -6,11 +6,10 @@
 #include <memory>
 #include <vector>
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
-
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    const Aside aside;
     bool good = true;
     const auto check = [&] (const char* name, bool ok) { good = good && ok; std::printf ("%-4s %s\n", ok ? "ok" : "FAIL", name); };
     std::unique_ptr<juce::AudioProcessor> made (createPluginFilter());
@@ -41,7 +40,7 @@ int main (int argc, char** argv)
     set (p, "gain", 9);
     play (400);
     check ("output stays under the ceiling", most <= 0.8914f && most > 0.7f);
-    check ("loudness and reduction are shown", p.loudness.whole > -30 && p.deepest > 3 && p.trace.written() > 500);
+    check ("loudness and reduction are shown", p.loudOut.whole > -30 && p.deepest > 3 && p.trace.written() > 500);
 
     set (p, "bits", 4);
     play (20);
@@ -97,9 +96,9 @@ int main (int argc, char** argv)
     listenTo (100, 0.05f);
     p.restartMeters();
     listenTo (600, 0.05f);
-    check ("the target allows for unity gain", std::abs (p.loudnessNow() + 14) < 0.15f && p.loudness.whole < -18);
+    check ("the target allows for unity gain", std::abs (p.loudnessNow() + 14) < 0.15f && p.loudOut.whole < -18);
     set (p, "unity", 0);
-    check ("loudness history is kept", std::abs (p.trace.at (p.trace.written() - 1).loud - p.loudness.recent) < 0.5f);
+    check ("loudness history is kept", std::abs (p.trace.at (p.trace.written() - 1).loud - p.loudOut.recent) < 0.5f);
     set (p, "gain", 9);
     listenTo (40, 0.05f);
     listenTo (1, 0.9f);
@@ -195,5 +194,8 @@ int main (int argc, char** argv)
         juce::FileOutputStream out (file);
         juce::PNGImageFormat().writeImageToStream (image, out);
     }
-    return good ? 0 : 1;
+    if (argc > 1) return good ? 0 : 1;
+    Bench b (false);
+    b.extras ("gain");
+    return good ? b.result() : 1;
 }

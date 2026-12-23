@@ -46,10 +46,59 @@ juce::String P::id (int band, Field f)
     return prefix (band) + names[f];
 }
 
-P::MultibandProcessor() : Base ("Multiband", layout(), { true, false }), phase (tree.getRawParameterValue ("phase")), mix (tree.getRawParameterValue ("mix")), output (tree.getRawParameterValue ("output"))
+// Presets
+
+namespace
 {
+struct Start { int band; float low, high; std::vector<std::pair<P::Field, float>> more; };
+
+Preset preset (const char* name, std::vector<Start> starts, std::vector<std::pair<juce::String, float>> rest = {})
+{
+    Preset p { name, std::move (rest) };
+    for (const auto& s : starts)
+    {
+        const auto put = [&] (P::Field f, float v) { p.values.push_back ({ P::id (s.band, f), v }); };
+        put (P::used, 1);
+        put (P::low, s.low);
+        put (P::high, s.high);
+        if (std::none_of (s.more.begin(), s.more.end(), [] (const auto& m) { return m.first == P::ranged; }))
+        {
+            put (P::sideLow, s.low);
+            put (P::sideHigh, s.high);
+        }
+        for (const auto& [f, v] : s.more) put (f, v);
+    }
+    return p;
+}
+
+std::vector<Preset> factory()
+{
+    using F = P;
+    return {
+        { "Default", {} },
+        preset ("Gentle glue, three bands", { { 0, 20, 150, { { F::threshold, -24 }, { F::ratio, 2 }, { F::range, -4 }, { F::attack, 40 }, { F::release, 200 } } }, { 1, 150, 4000, { { F::threshold, -26 }, { F::ratio, 1.6f }, { F::range, -3 }, { F::attack, 25 }, { F::release, 160 } } }, { 2, 4000, 20000, { { F::threshold, -34 }, { F::ratio, 1.6f }, { F::range, -3 }, { F::attack, 10 }, { F::release, 100 } } } }),
+        preset ("Master, four bands, linear", { { 0, 20, 100, { { F::threshold, -22 }, { F::ratio, 2 }, { F::range, -3 }, { F::attack, 60 }, { F::release, 300 } } }, { 1, 100, 600, { { F::threshold, -26 }, { F::ratio, 1.5f }, { F::range, -2.5f }, { F::attack, 40 }, { F::release, 220 } } }, { 2, 600, 5000, { { F::threshold, -28 }, { F::ratio, 1.5f }, { F::range, -2.5f }, { F::attack, 25 }, { F::release, 160 } } }, { 3, 5000, 20000, { { F::threshold, -36 }, { F::ratio, 1.5f }, { F::range, -2.5f }, { F::attack, 12 }, { F::release, 110 } } } }, { { "phase", 2 } }),
+        preset ("Steady bass", { { 0, 20, 220, { { F::threshold, -26 }, { F::ratio, 4 }, { F::range, -9 }, { F::attack, 20 }, { F::release, 180 } } } }),
+        preset ("Tame a boomy room", { { 0, 80, 280, { { F::threshold, -28 }, { F::ratio, 4 }, { F::range, -8 }, { F::attack, 12 }, { F::release, 220 } } } }),
+        preset ("Voice, less mud and harshness", { { 0, 160, 420, { { F::threshold, -28 }, { F::ratio, 3 }, { F::range, -5 }, { F::attack, 15 }, { F::release, 160 } } }, { 1, 2200, 5200, { { F::threshold, -34 }, { F::ratio, 3 }, { F::range, -5 }, { F::attack, 4 }, { F::release, 90 } } } }),
+        preset ("Voice, close microphone", { { 0, 20, 260, { { F::threshold, -28 }, { F::ratio, 5 }, { F::range, -10 }, { F::attack, 15 }, { F::release, 200 } } } }),
+        preset ("Soften harsh cymbals", { { 0, 3500, 9000, { { F::threshold, -36 }, { F::ratio, 4 }, { F::range, -7 }, { F::attack, 2 }, { F::release, 80 } } } }),
+        preset ("Strings, less bite", { { 0, 1800, 4500, { { F::threshold, -34 }, { F::ratio, 2.5f }, { F::range, -5 }, { F::attack, 20 }, { F::release, 180 } } } }),
+        preset ("More snap on drums", { { 0, 1500, 9000, { { F::mode, 1 }, { F::threshold, -30 }, { F::ratio, 1.45f }, { F::range, 5 }, { F::attack, 0.5f }, { F::release, 60 } } } }),
+        preset ("More kick, only on hits", { { 0, 35, 120, { { F::mode, 1 }, { F::threshold, -20 }, { F::ratio, 1.5f }, { F::range, 5 }, { F::attack, 2 }, { F::release, 90 } } } }),
+        preset ("Lift quiet air", { { 0, 7000, 20000, { { F::threshold, -44 }, { F::ratio, 2 }, { F::range, 5 }, { F::attack, 10 }, { F::release, 250 } } } }),
+        preset ("Quieter hum between notes", { { 0, 20, 180, { { F::mode, 1 }, { F::threshold, -42 }, { F::ratio, 2 }, { F::range, -14 }, { F::attack, 5 }, { F::release, 250 } } } }),
+        preset ("Make room for a voice (sidechain)", { { 0, 900, 4500, { { F::external, 1 }, { F::threshold, -36 }, { F::ratio, 3 }, { F::range, -5 }, { F::attack, 15 }, { F::release, 250 } } } }),
+        preset ("Bass makes way for the kick (sidechain)", { { 0, 20, 160, { { F::external, 1 }, { F::threshold, -30 }, { F::ratio, 6 }, { F::range, -9 }, { F::attack, 2 }, { F::release, 110 } } } }) };
+}
+}
+
+P::MultibandProcessor() : Base ("Multiband", layout(), factory(), true), phase (tree.getRawParameterValue ("phase")), mix (tree.getRawParameterValue ("mix")), output (tree.getRawParameterValue ("output"))
+{
+    bandsAre (prefix (0), prefix (1));
     for (int b = 0; b < bands; ++b)
     {
+        library.hang (prefix (b), id (b, used));
         for (int f = 0; f < fields; ++f) raw[(size_t) b][(size_t) f] = tree.getRawParameterValue (id (b, (Field) f));
         loud[(size_t) b] = -140;
         moved[(size_t) b] = 0;

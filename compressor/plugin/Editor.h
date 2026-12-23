@@ -1,15 +1,13 @@
 #pragma once
-#include "Library.h"
+#include "Frame.h"
 #include "Processor.h"
-#include "Stage.h"
-#include "Title.h"
 
 class Display : public Stage, public juce::SettableTooltipClient
 {
 public:
     explicit Display (CompressorProcessor&);
     ~Display() override { leave(); }
-    void follow() { seconds = processor.seconds(); overlaid = processor.overlaid(); }
+    void follow() { seconds = processor.view ("seconds", 10); overlaid = processor.overlaid(); }
     juce::Point<float> knee() const;
     juce::Point<float> slope() const;
     void mouseMove (const juce::MouseEvent&) override;
@@ -43,57 +41,17 @@ private:
     std::atomic<bool> overlaid { false };
 };
 
-class Levels : public juce::Component
-{
-public:
-    explicit Levels (CompressorProcessor&);
-    void refresh (double passed);
-    void paint (juce::Graphics&) override;
-    void resized() override { match.setBounds (getWidth() - 86, getHeight() - 44, 70, 28); }
-    void mouseDown (const juce::MouseEvent&) override { processor.restartMeters(); }
-    Tool match { "Match" };
-
-private:
-    CompressorProcessor& processor;
-    std::array<float, 4> level { -80, -80, -80, -80 }, hold = level;
-};
-
-class CompressorEditor : public juce::AudioProcessorEditor, private juce::Timer
+class CompressorEditor : public Frame
 {
 public:
     explicit CompressorEditor (CompressorProcessor&);
-    ~CompressorEditor() override;
-    void paint (juce::Graphics&) override;
-    void resized() override;
-    void tick (double passed = 0.025) { timerCallback(); frame (passed); }
-    void turnTo (int page);
-    Library library;
+    ~CompressorEditor() override { end(); }
     Display display;
 
 private:
-    using Tree = juce::AudioProcessorValueTreeState;
-    struct Knob { juce::Slider slider; juce::Label label; std::unique_ptr<Tree::SliderAttachment> link; int page = 0; const char* id = ""; };
-    struct Box { juce::ComboBox box; std::unique_ptr<Tree::ComboBoxAttachment> link; int page = 0; };
-    struct Flag { Tool button { "" }; std::unique_ptr<Tree::ButtonAttachment> link; int page = 0; };
-    void timerCallback() override;
-    void frame (double passed);
-    juce::Slider& knob (const char* id);
-
+    void place (juce::Rectangle<int>) override;
+    void follow() override;
+    juce::String note() override;
     CompressorProcessor& processor;
-    Skin skin;
-    Title title { { "Compressor", JucePlugin_VersionString, "A compressor for tracks, buses and mastering" } };
-    Levels levels;
-    std::vector<std::unique_ptr<Knob>> knobs;
-    std::array<Box, 6> boxes;
-    std::array<Flag, 6> flags;
-    std::array<Tool, 3> pages { Tool ("Compress"), Tool ("Sidechain"), Tool ("Colour and mix") };
-    Tool undo { "Undo", Skin::Icon::undo }, redo { "Redo", Skin::Icon::redo }, bypass { "Bypass", Skin::Icon::power }, back { "Previous preset", Skin::Icon::back }, next { "Next preset", Skin::Icon::next };
-    Tool span { "10 s" }, overlay { "Overlay" }, sideA { "A" }, sideB { "B" }, preset { "Default" };
-    std::unique_ptr<Tree::ButtonAttachment> bypassLink;
-    juce::TooltipWindow tips { nullptr, 600 };
-    juce::Label purpose;
-    juce::Rectangle<int> dock;
-    int shownPage = -1;
-    double before = 0;
-    juce::VBlankAttachment screen { this, [this] (double now) { frame (before > 0 ? juce::jlimit (0.0, 0.25, now - before) : 0); before = now; } };
+    Tool overlay { "Overlay" };
 };

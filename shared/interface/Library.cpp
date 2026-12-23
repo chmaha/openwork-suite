@@ -1,32 +1,70 @@
 #include "Library.h"
 #include "State.h"
 
-Library::Library (juce::AudioProcessorValueTreeState& t, juce::String p, std::vector<Preset> l) : tree (t), product (std::move (p)), list (std::move (l))
+bool Library::Entry::fits (const juce::StringArray& words) const
 {
-    if (tree.state.hasProperty ("presetMark")) return;
-    if (! list.empty()) tree.state.setProperty ("preset", list[0].name, nullptr);
-    bool untouched = true;
-    for (auto* q : tree.processor.getParameters()) untouched = untouched && std::abs (q->getValue() - q->getDefaultValue()) < 1e-6f;
-    tree.state.setProperty ("presetMark", untouched ? mark() : juce::String ("edited"), nullptr);
+    const auto text = name + " " + group + " " + info.tags + " " + info.author;
+    for (const auto& w : words)
+        if (! text.containsIgnoreCase (w)) return false;
+    return true;
+}
+
+Library::Library (juce::AudioProcessorValueTreeState& t, juce::String p, std::vector<Preset> l) : settings (p), tree (t), product (std::move (p)), list (std::move (l))
+{
+    stars.addLines (settings.get ("favourites"));
+    stars.removeEmptyStrings();
+    if (! list.empty()) stamp (list[0].name, "factory/" + list[0].name, nullptr);
+    if (const auto xml = read (start()))
+    {
+        state::apply (tree, juce::ValueTree::fromXml (*xml));
+        if (tree.undoManager != nullptr) tree.undoManager->clearUndoHistory();
+    }
+    scan();
+}
+
+void Library::hang (const juce::String& prefix, const juce::String& flag)
+{
+    const bool fresh = ! edited();
+    const auto& all = tree.processor.getParameters();
+    switches.resize ((size_t) all.size(), nullptr);
+    for (int i = 0; i < all.size(); ++i)
+        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (all[i]); p != nullptr && p->paramID.startsWith (prefix)) switches[(size_t) i] = tree.getRawParameterValue (flag);
+    if (fresh) tree.state.setProperty ("presetMark", mark(), nullptr);
 }
 
 juce::String Library::mark() const
 {
     juce::uint64 hash = 1469598103934665603ull;
-    for (auto* q : tree.processor.getParameters())
-        if (q != tree.processor.getBypassParameter()) hash = (hash ^ (juce::uint64) juce::roundToInt (q->getValue() * 20000 + 0.25f)) * 1099511628211ull;
+    const auto& all = tree.processor.getParameters();
+    for (int i = 0; i < all.size(); ++i)
+    {
+        const auto* q = all[i];
+        if (q == tree.processor.getBypassParameter()) continue;
+        const bool rests = (size_t) i < switches.size() && switches[(size_t) i] != nullptr && switches[(size_t) i]->load() < 0.5f;
+        hash = (hash ^ (juce::uint64) juce::roundToInt ((rests ? q->getDefaultValue() : q->getValue()) * 20000 + 0.25f)) * 1099511628211ull;
+    }
     return juce::String::toHexString ((juce::int64) hash);
 }
 
-void Library::stamp (const juce::String& name, juce::UndoManager* undo)
+void Library::stamp (const juce::String& name, const juce::String& key, juce::UndoManager* undo)
 {
     tree.state.setProperty ("preset", name, undo);
+    tree.state.setProperty ("presetKey", key, undo);
     tree.state.setProperty ("presetMark", mark(), undo);
 }
 
+// Finding
+
 juce::File Library::folder() const
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Openwork Suite/" + product + " Presets");
+    const auto chosen = settings.get ("folder");
+    return juce::File::isAbsolutePath (chosen) ? juce::File (chosen) : store::root().getChildFile (product + " Presets");
+}
+
+void Library::moveTo (const juce::File& f)
+{
+    settings.set ("folder", f.getFullPathName());
+    scan();
 }
 
 juce::StringArray Library::factory() const
@@ -36,12 +74,51 @@ juce::StringArray Library::factory() const
     return names;
 }
 
-juce::Array<juce::File> Library::saved() const
+juce::String Library::keyOf (const juce::File& f) const { return "own/" + (f.isAChildOf (folder()) ? f.getRelativePathFrom (folder()).replaceCharacter ('\\', '/') : f.getFullPathName()); }
+
+void Library::scan()
 {
-    auto files = folder().findChildFiles (juce::File::findFiles, false, "*." + ending());
-    files.sort();
-    return files;
+    found.clear();
+    for (int i = 0; i < (int) list.size(); ++i)
+    {
+        const auto& p = list[(size_t) i];
+        found.push_back ({ p.name, p.group.isEmpty() ? "Factory" : p.group, "factory/" + p.name, i, {}, {} });
+    }
+    auto files = folder().findChildFiles (juce::File::findFiles, true, "*." + ending());
+    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
+    {
+        const auto one = a.getParentDirectory().getFullPathName(), two = b.getParentDirectory().getFullPathName();
+        return one == two ? a.getFileName().compareNatural (b.getFileName()) < 0 : one.compareNatural (two) < 0;
+    });
+    for (const auto& f : files)
+    {
+        const auto up = f.getParentDirectory();
+        Entry e { f.getFileNameWithoutExtension(), "Yours|" + (up == folder() ? juce::String ("My presets") : up.getRelativePathFrom (folder()).replaceCharacter ('\\', '/')), keyOf (f), -1, f, {} };
+        if (const auto xml = read (f)) e.info = { xml->getStringAttribute ("info_author"), xml->getStringAttribute ("info_tags"), xml->getStringAttribute ("info_notes") };
+        found.push_back (std::move (e));
+    }
 }
+
+int Library::current() const
+{
+    const auto key = tree.state.getProperty ("presetKey").toString();
+    for (size_t i = 0; i < found.size(); ++i)
+        if (found[i].key == key) return (int) i;
+    return -1;
+}
+
+void Library::star (const Entry& e)
+{
+    settings.reload();
+    stars.clear();
+    stars.addLines (settings.get ("favourites"));
+    stars.removeEmptyStrings();
+    if (stars.contains (e.key)) stars.removeString (e.key);
+    else stars.add (e.key);
+    settings.set ("favourites", stars.joinIntoString ("\n"));
+}
+
+// Loading
 
 void Library::load (int index)
 {
@@ -57,93 +134,132 @@ void Library::load (int index)
             if (p->paramID == id) wanted = p->convertTo0to1 (v);
         if (p->getValue() != wanted) p->setValueNotifyingHost (wanted);
     }
-    stamp (preset.name, tree.undoManager);
+    stamp (preset.name, "factory/" + preset.name, tree.undoManager);
     tree.copyState();
+}
+
+std::unique_ptr<juce::XmlElement> Library::read (const juce::File& file) const
+{
+    auto xml = file.existsAsFile() ? juce::parseXML (file) : nullptr;
+    return xml != nullptr && xml->hasTagName (tree.state.getType()) ? std::move (xml) : nullptr;
 }
 
 bool Library::load (const juce::File& file)
 {
-    const auto xml = juce::parseXML (file);
-    if (xml == nullptr || ! xml->hasTagName (tree.state.getType())) return false;
+    const auto xml = read (file);
+    if (xml == nullptr) return false;
     state::apply (tree, juce::ValueTree::fromXml (*xml), locked);
-    stamp (file.getFileNameWithoutExtension(), tree.undoManager);
+    stamp (file.getFileNameWithoutExtension(), keyOf (file), tree.undoManager);
     return true;
 }
 
-bool Library::save (const juce::File& file)
+void Library::pick (int entry)
 {
-    stamp (file.getFileNameWithoutExtension(), nullptr);
-    auto kept = tree.copyState();
-    state::dropViews (kept);
-    const auto xml = kept.createXml();
-    return file.getParentDirectory().createDirectory().wasOk() && xml != nullptr && xml->writeTo (file);
+    if (! juce::isPositiveAndBelow (entry, (int) found.size())) return;
+    const auto e = found[(size_t) entry];
+    if (e.own()) load (e.file);
+    else load (e.index);
 }
 
 void Library::step (int direction)
 {
-    const auto files = saved();
-    const int own = (int) list.size(), count = own + files.size();
-    int at = factory().indexOf (name());
-    for (int i = 0; i < files.size(); ++i)
-        if (files[i].getFileNameWithoutExtension() == name()) at = own + i;
-    at = (juce::jmax (0, at) + direction + count) % count;
-    if (at < own) load (at);
-    else load (files[at - own]);
+    scan();
+    const int count = (int) found.size();
+    if (count > 0) pick ((juce::jmax (0, current()) + direction + count) % count);
 }
 
-void Library::fill (juce::PopupMenu& m, juce::LookAndFeel& look, int only)
+// Saving
+
+std::unique_ptr<juce::XmlElement> Library::written()
 {
-    const auto names = factory();
-    if (! list.empty() && list[0].group.isNotEmpty())
-    {
-        juce::StringArray groups;
-        for (const auto& p : list) groups.addIfNotAlreadyThere (p.group);
-        juce::String heading;
-        if (only >= 0)
-        {
-            for (int i = 0; i < names.size(); ++i) if (list[(size_t) i].group == groups[only]) m.addItem (names[i], true, names[i] == name(), nullptr);
-            return;
-        }
-        for (const auto& group : groups)
-        {
-            if (const auto part = group.upToFirstOccurrenceOf ("|", false, false); part != heading) m.addSectionHeader (heading = part);
-            juce::PopupMenu inner;
-            inner.setLookAndFeel (&look);
-            bool here = false;
-            for (int i = 0; i < names.size(); ++i)
-                if (list[(size_t) i].group == group)
-                {
-                    inner.addItem (names[i], true, names[i] == name(), [this, i] { load (i); });
-                    here = here || names[i] == name();
-                }
-            m.addSubMenu (group.fromFirstOccurrenceOf ("|", false, false), inner, true, nullptr, here);
-        }
-    }
-    else for (int i = 0; i < names.size(); ++i) m.addItem (names[i], true, names[i] == name(), [this, i] { load (i); });
+    auto kept = tree.copyState();
+    state::dropViews (kept);
+    return kept.createXml();
 }
 
-void Library::showMenu (juce::Component& under, juce::LookAndFeel& look)
+bool Library::save (const juce::File& file)
 {
-    juce::PopupMenu m;
-    m.setLookAndFeel (&look);
-    fill (m, look);
-    const auto files = saved();
-    if (! files.isEmpty()) m.addSeparator();
-    for (const auto& f : files) m.addItem (f.getFileNameWithoutExtension(), true, f.getFileNameWithoutExtension() == name(), [this, f] { load (f); });
-    m.addSeparator();
-    m.addItem ("Save as...", [this]
+    const auto old = read (file);
+    stamp (file.getFileNameWithoutExtension(), keyOf (file), nullptr);
+    const auto xml = written();
+    if (xml == nullptr || ! file.getParentDirectory().createDirectory().wasOk()) return false;
+    if (old != nullptr)
+        for (const char* a : { "info_author", "info_tags", "info_notes" })
+            if (old->hasAttribute (a)) xml->setAttribute (a, old->getStringAttribute (a));
+    const bool done = xml->writeTo (file);
+    scan();
+    return done;
+}
+
+bool Library::saveOver()
+{
+    const int i = current();
+    return i >= 0 && found[(size_t) i].own() && save (juce::File (found[(size_t) i].file));
+}
+
+void Library::describe (const Entry& e, const Info& info)
+{
+    const auto file = e.file;
+    const auto xml = read (file);
+    if (! e.own() || xml == nullptr) return;
+    for (const auto& [a, text] : { std::pair { "info_author", info.author }, std::pair { "info_tags", info.tags }, std::pair { "info_notes", info.notes } })
+        if (text.isEmpty()) xml->removeAttribute (a);
+        else xml->setAttribute (a, text);
+    xml->writeTo (file);
+    scan();
+}
+
+void Library::askToSave (std::function<void()> then)
+{
+    folder().createDirectory();
+    chooser = std::make_unique<juce::FileChooser> ("Save preset", folder().getChildFile ("My preset." + ending()), "*." + ending());
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [this, then] (const juce::FileChooser& c)
     {
-        folder().createDirectory();
-        chooser = std::make_unique<juce::FileChooser> ("Save preset", folder().getChildFile ("My preset." + ending()), "*." + ending());
-        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [this] (const juce::FileChooser& c)
-        {
-            if (const auto file = c.getResult(); file != juce::File()) save (file.withFileExtension (ending()));
-        });
+        if (const auto file = c.getResult(); file != juce::File()) save (file.withFileExtension (ending()));
+        if (then) then();
     });
-    m.addItem ("Open...", [this]
+}
+
+void Library::askToOpen (std::function<void()> then)
+{
+    chooser = std::make_unique<juce::FileChooser> ("Open preset", folder(), "*." + ending());
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, then] (const juce::FileChooser& c)
     {
-        chooser = std::make_unique<juce::FileChooser> ("Open preset", folder(), "*." + ending());
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c) { if (c.getResult().existsAsFile()) load (c.getResult()); });
+        if (c.getResult().existsAsFile()) load (c.getResult());
+        if (then) then();
     });
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (under));
+}
+
+void Library::askToMove (std::function<void()> then)
+{
+    chooser = std::make_unique<juce::FileChooser> ("Preset folder", folder());
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this, then] (const juce::FileChooser& c)
+    {
+        if (c.getResult().isDirectory()) moveTo (c.getResult());
+        if (then) then();
+    });
+}
+
+bool Library::saveStart()
+{
+    const auto xml = written();
+    return xml != nullptr && start().getParentDirectory().createDirectory().wasOk() && xml->writeTo (start());
+}
+
+// Copying
+
+juce::String Library::copied()
+{
+    const auto xml = written();
+    return xml != nullptr ? xml->toString() : juce::String();
+}
+
+bool Library::canPaste (const juce::String& text) const { return text.contains ("<" + tree.state.getType().toString()); }
+
+bool Library::paste (const juce::String& text)
+{
+    const auto xml = canPaste (text) ? juce::parseXML (text) : nullptr;
+    if (xml == nullptr || ! xml->hasTagName (tree.state.getType())) return false;
+    state::apply (tree, juce::ValueTree::fromXml (*xml), locked);
+    return true;
 }

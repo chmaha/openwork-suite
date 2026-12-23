@@ -1,52 +1,43 @@
-#include "Processor.h"
 #include "Editor.h"
-#include "Numbers.h"
 
 using namespace openwork::limiter;
 
-namespace
+static juce::AudioProcessorValueTreeState::ParameterLayout layout()
 {
-juce::AudioProcessorValueTreeState::ParameterLayout layout()
-{
-    using namespace juce;
-    AudioProcessorValueTreeState::ParameterLayout all;
-    const auto number = [&] (const char* id, const char* name, NormalisableRange<float> range, float start, int places, const String& unit)
-    {
-        all.add (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, start, AudioParameterFloatAttributes()
-            .withStringFromValueFunction ([places, unit] (float v, int)
-            {
-                if (unit == "ms" && v >= 1000) return fixed (v / 1000, 2) + " s";
-                return fixed (v, unit == "ms" && v >= 10 ? 0 : places) + " " + unit;
-            }).withValueFromStringFunction ([unit] (const String& t) { return typed (t, unit); })));
-    };
-    const auto curved = [] (float low, float high, float middle) { NormalisableRange<float> r (low, high); r.setSkewForCentre (middle); return r; };
-    StringArray names;
+    Controls c;
+    juce::StringArray names;
     for (const auto& s : styles) names.add (s.name);
-    number ("gain", "Gain", { 0, 30 }, 0, 1, "dB");
-    all.add (std::make_unique<AudioParameterChoice> (ParameterID { "style", 1 }, "Style", names, 0));
-    number ("look", "Lookahead", curved (0, 5, 1), 0.25f, 2, "ms");
-    number ("attack", "Attack", curved (0, 10000, 300), 275, 1, "ms");
-    number ("release", "Release", curved (1, 10000, 400), 400, 1, "ms");
-    number ("fast", "Link Peaks", { 0, 100 }, 75, 0, "%");
-    number ("slow", "Link Recovery", { 0, 100 }, 100, 0, "%");
-    number ("ceiling", "Ceiling", { -30, 0 }, -1, 2, "dB");
-    all.add (std::make_unique<AudioParameterBool> (ParameterID { "true", 1 }, "True Peak", true));
-    all.add (std::make_unique<AudioParameterChoice> (ParameterID { "bits", 1 }, "Dither", StringArray { "Off", "24 bit", "20 bit", "18 bit", "16 bit" }, 0));
-    all.add (std::make_unique<AudioParameterBool> (ParameterID { "shaped", 1 }, "Noise Shaping", false));
-    all.add (std::make_unique<AudioParameterBool> (ParameterID { "offset", 1 }, "DC Filter", false));
-    all.add (std::make_unique<AudioParameterBool> (ParameterID { "unity", 1 }, "Unity Gain", false));
-    all.add (std::make_unique<AudioParameterBool> (ParameterID { "removed", 1 }, "Hear Removed", false));
-    all.add (std::make_unique<AudioParameterBool> (ParameterID { "bypass", 1 }, "Bypass", false));
-    return all;
-}
+    c.number ("gain", "Gain", { 0, 30 }, 0, 1, "dB");
+    c.choice ("style", "Style", names);
+    c.number ("look", "Lookahead", Controls::curved (0, 5, 1), 0.25f, 2, "ms");
+    c.number ("attack", "Attack", Controls::curved (0, 10000, 300), 275, 1, "ms");
+    c.number ("release", "Release", Controls::curved (1, 10000, 400), 400, 1, "ms");
+    c.number ("fast", "Link Peaks", { 0, 100 }, 75, 0, "%");
+    c.number ("slow", "Link Recovery", { 0, 100 }, 100, 0, "%");
+    c.number ("ceiling", "Ceiling", { -30, 0 }, -1, 2, "dB");
+    c.flag ("true", "True Peak", true);
+    c.choice ("bits", "Dither", { "No dither", "24 bit", "20 bit", "18 bit", "16 bit" });
+    c.flag ("shaped", "Noise Shaping");
+    c.flag ("offset", "DC Filter");
+    c.flag ("unity", "Unity Gain");
+    c.flag ("removed", "Hear Removed");
+    c.flag ("bypass", "Bypass");
+    return std::move (c.all);
 }
 
-LimiterProcessor::LimiterProcessor()
-    : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo()).withOutput ("Output", juce::AudioChannelSet::stereo())),
-      tree (*this, &undo, "OpenworkLimiter", layout())
+static std::vector<Preset> factory()
 {
-    dither[1].seed (0x2545f4914f6cdd1dull);
+    return { { "Default", {} },
+             { "Streaming master", { { "gain", 4 }, { "ceiling", -1 }, { "style", 0 }, { "look", 1 } } },
+             { "Loud master", { { "gain", 8 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.3f }, { "attack", 400 }, { "release", 250 } } },
+             { "Safety net", { { "ceiling", -1 }, { "style", 5 }, { "look", 3 } } },
+             { "Drum bus", { { "gain", 5 }, { "ceiling", -0.5f }, { "style", 2 }, { "attack", 600 }, { "release", 120 } } },
+             { "Mix glue", { { "gain", 3 }, { "ceiling", -1 }, { "style", 4 }, { "look", 3 }, { "attack", 100 }, { "release", 300 } } },
+             { "Soft and clean", { { "gain", 3 }, { "ceiling", -1 }, { "style", 3 }, { "look", 4 } } },
+             { "16-bit delivery", { { "gain", 3 }, { "ceiling", -1 }, { "bits", 4 }, { "shaped", 1 } } } };
 }
+
+LimiterProcessor::LimiterProcessor() : Base ("Limiter", layout(), factory(), false) { dither[1].seed (0x2545f4914f6cdd1dull); }
 
 Settings LimiterProcessor::settings() const
 {
@@ -58,10 +49,10 @@ Settings LimiterProcessor::settings() const
     s.release = value ("release");
     s.linkFast = value ("fast") / 100;
     s.linkSlow = value ("slow") / 100;
-    s.truePeak = value ("true") > 0.5f;
-    s.unity = value ("unity") > 0.5f;
-    s.removed = value ("removed") > 0.5f;
-    s.style = styles[(size_t) juce::jlimit (0, (int) styles.size() - 1, (int) value ("style"))].style;
+    s.truePeak = on ("true");
+    s.unity = on ("unity");
+    s.removed = on ("removed");
+    s.style = styles[(size_t) juce::jlimit (0, (int) styles.size() - 1, pick ("style"))].style;
     return s;
 }
 
@@ -76,114 +67,57 @@ void LimiterProcessor::match()
     restartMeters();
 }
 
-bool LimiterProcessor::isBusesLayoutSupported (const BusesLayout& l) const
+void LimiterProcessor::begin (double rate, int)
 {
-    const auto out = l.getMainOutputChannelSet();
-    return out == l.getMainInputChannelSet() && (out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono());
-}
-
-void LimiterProcessor::prepareToPlay (double rate, int block)
-{
-    speed = rate;
     limiter.prepare (rate);
     limiter.set (settings());
     limiter.reset();
-    loudness.prepare (rate);
-    trace.prepare (rate);
-    for (size_t c = 0; c < 2; ++c)
-    {
-        work[c].assign ((size_t) juce::jmax (1, block), 0);
-        dry[c].assign ((size_t) juce::jmax (1, block), 0);
-        line[c].assign ((size_t) limiter.latency() + 1, 0);
-        watch[c].reset();
-        dither[c].reset();
-    }
+    for (auto& w : watch) w.reset();
+    for (auto& d : dither) d.reset();
     lastIn = lastOut = {};
-    head = 0;
-    wet.reset (rate, 0.01);
-    wet.setCurrentAndTargetValue (value ("bypass") > 0.5f ? 0 : 1);
     blocker.reset (rate, 0.02);
-    blocker.setCurrentAndTargetValue (value ("offset") > 0.5f ? 1 : 0);
-    setLatencySamples (limiter.latency());
+    blocker.setCurrentAndTargetValue (on ("offset") ? 1 : 0);
 }
 
-template <typename Sample>
-void LimiterProcessor::render (juce::AudioBuffer<Sample>& all)
+int LimiterProcessor::update()
 {
-    const juce::ScopedNoDenormals quiet;
-    const int channels = juce::jmin (2, all.getNumChannels()), total = all.getNumSamples(), most = (int) work[0].size();
-    if (channels == 0 || line[0].empty()) return;
     const auto now = settings();
     limiter.set (now);
-    wet.setTargetValue (value ("bypass") > 0.5f ? 0 : 1);
-    blocker.setTargetValue (value ("offset") > 0.5f ? 1 : 0);
+    lift = juce::Decibels::decibelsToGain (now.gain);
+    blocker.setTargetValue (on ("offset") ? 1 : 0);
+    return limiter.latency();
+}
+
+void LimiterProcessor::work (const Block& b)
+{
     constexpr int depths[] { 0, 24, 20, 18, 16 };
-    const int bits = depths[juce::jlimit (0, 4, (int) value ("bits"))];
-    const bool shaped = value ("shaped") > 0.5f && canShape();
-    const double drive = juce::Decibels::decibelsToGain (now.gain), pole = 1 - 2 * juce::MathConstants<double>::pi * 4 / speed;
-    std::array<float, 2> top {};
-    float between = 0, deep = 0;
-    for (int at = 0; at < total; at += most)
+    const int bits = depths[juce::jlimit (0, 4, pick ("bits"))];
+    const bool shaped = on ("shaped") && canShape();
+    const double pole = 1 - 2 * juce::MathConstants<double>::pi * 4 / speed;
+    for (int i = 0; i < b.count; ++i)
     {
-        const int n = juce::jmin (most, total - at), room = (int) line[0].size();
-        for (int i = 0; i < n; ++i)
+        const double block = blocker.getNextValue();
+        for (int c = 0; c < b.channels; ++c)
         {
-            const double block = blocker.getNextValue();
-            for (int c = 0; c < channels; ++c)
-            {
-                const auto k = (size_t) c;
-                const double x = all.getReadPointer (c)[at + i];
-                line[k][(size_t) head] = x;
-                dry[k][(size_t) i] = line[k][(size_t) ((head + 1) % room)];
-                lastOut[k] = x - lastIn[k] + pole * lastOut[k];
-                lastIn[k] = x;
-                work[k][(size_t) i] = x + block * (lastOut[k] - x);
-            }
-            head = (head + 1) % room;
+            const auto k = (size_t) c;
+            const double x = b.audio[c][i];
+            lastOut[k] = x - lastIn[k] + pole * lastOut[k];
+            lastIn[k] = x;
+            b.audio[c][i] = x + block * (lastOut[k] - x);
         }
-        double* p[] { work[0].data(), work[1].data() };
-        limiter.process (p, channels, n, [&] (int i, double down)
-        {
-            float in = 0;
-            for (int c = 0; c < channels; ++c) in = juce::jmax (in, (float) std::abs (dry[(size_t) c][(size_t) i] * drive));
-            float out = 0;
-            for (int c = 0; c < channels; ++c) out = juce::jmax (out, (float) std::abs (work[(size_t) c][(size_t) i]));
-            trace.add (in, out, (float) down, loudness.recent.load (std::memory_order_relaxed));
-            deep = juce::jmax (deep, (float) down);
-        });
-        for (int i = 0; i < n; ++i)
-        {
-            const double w = wet.getNextValue();
-            for (int c = 0; c < channels; ++c)
-            {
-                const auto k = (size_t) c;
-                double x = w >= 1 ? work[k][(size_t) i] : dry[k][(size_t) i] + w * (work[k][(size_t) i] - dry[k][(size_t) i]);
-                if (w >= 1) x = dither[k].next (x, bits, shaped);
-                work[k][(size_t) i] = x;
-                top[k] = juce::jmax (top[k], (float) std::abs (x));
-                between = juce::jmax (between, (float) watch[k].next (x));
-            }
-        }
-        const double* heard[] { work[0].data(), work[1].data() };
-        loudness.process (heard, channels, n);
-        for (int c = 0; c < channels; ++c)
-            for (int i = 0; i < n; ++i) all.getWritePointer (c)[at + i] = (Sample) work[(size_t) c][(size_t) i];
     }
-    if (channels == 1) top[1] = top[0];
-    const auto raise = [] (std::atomic<float>& a, float v) { if (v > a.load (std::memory_order_relaxed)) a.store (v, std::memory_order_relaxed); };
-    for (size_t c = 0; c < 2; ++c) raise (peaks[c], top[c]);
-    raise (highest, between);
-    raise (deepest, deep);
+    limiter.process (b.audio, b.channels, b.count, [&] (int i, double down) { b.level[i] = down; });
+    for (int c = 0; c < b.channels; ++c)
+        for (int i = 0; i < b.count; ++i) b.audio[c][i] = dither[(size_t) c].next (b.audio[c][i], bits, shaped);
+    std::fill_n (b.extra, b.count, (double) loudOut.recent.load (std::memory_order_relaxed));
 }
 
-void LimiterProcessor::getStateInformation (juce::MemoryBlock& out)
+float LimiterProcessor::finish (const Block& b)
 {
-    if (auto xml = tree.copyState().createXml()) copyXmlToBinary (*xml, out);
-}
-
-void LimiterProcessor::setStateInformation (const void* data, int size)
-{
-    if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType())) state::Sides::restore (tree, juce::ValueTree::fromXml (*xml));
+    float top = 0;
+    for (int c = 0; c < b.channels; ++c)
+        for (int i = 0; i < b.count; ++i) top = juce::jmax (top, (float) watch[(size_t) c].next (b.audio[c][i]));
+    return top;
 }
 
 juce::AudioProcessorEditor* LimiterProcessor::createEditor() { return new LimiterEditor (*this); }

@@ -1,14 +1,13 @@
-#include "../../shared/tests/Tidy.h"
+#include "Bench.h"
 #include "Editor.h"
 #include <cmath>
 #include <cstdio>
 #include <memory>
 
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
-
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    const Aside aside;
     bool good = true;
     const auto check = [&] (const char* name, bool ok) { good = good && ok; std::printf ("%-4s %s\n", ok ? "ok" : "FAIL", name); };
     using P = EqProcessor;
@@ -136,6 +135,9 @@ int main (int argc, char** argv)
         t.setValueNotifyingHost (t.getValueForText ("-31.5"));
         const bool typed = ! p.band (6).automatic && std::abs (p.band (6).threshold + 31.5) < 0.1;
         t.setValueNotifyingHost (t.getValueForText ("auto"));
+        const auto typed2 = [&] (P::Field f, const char* words) { auto& q = p.parameter (6, f); return q.convertFrom0to1 (q.getValueForText (words)); };
+        check ("notes, factors and percentages can be typed", std::abs (typed2 (P::frequency, "A4") - 440) < 0.5f && std::abs (typed2 (P::frequency, "C#3+13") - 139.63f) < 0.2f && std::abs (typed2 (P::frequency, "Bb2") - 116.54f) < 0.2f && std::abs (typed2 (P::frequency, "1,5k") - 1500) < 2
+            && std::abs (typed2 (P::gain, "2x") - 6.02f) < 0.02f && std::abs (typed2 (P::gain, "50%")) < 0.02f && std::abs (typed2 (P::frequency, "50%") - 447.2f) < 1);
         check ("threshold knob has an automatic position", rests && typed && p.band (6).automatic);
     }
     p.tree.getParameter ("scale")->setValueNotifyingHost (0.25f);
@@ -153,10 +155,10 @@ int main (int argc, char** argv)
     {
         P q;
         q.prepareToPlay (48000, 512);
-        Presets list (q);
+        auto& list = q.library;
         const auto parameter = [&] (const char* id, float v) { q.tree.getParameter (id)->setValueNotifyingHost (v); };
         check ("a new plugin shows an unedited preset", ! list.edited());
-        q.setView ("span", 6);
+        q.show ("span", 6);
         list.load (4);
         check ("a preset loads its bands", q.value (0, P::on) > 0.5f && q.value (2, P::on) > 0.5f && q.value (3, P::on) < 0.5f && list.name() == "Clear the mud" && ! list.edited());
         set (q, 1, P::gain, -5);
@@ -173,9 +175,10 @@ int main (int argc, char** argv)
         file.deleteFile();
         list.load (0);
         parameter ("mode", 0.5f);
-        q.refreshLatency();
         juce::AudioBuffer<float> one (2, 512);
         const auto silence = [&] (int blocks) { for (int i = 0; i < blocks; ++i) { one.clear(); q.processBlock (one, midi); } };
+        silence (3);
+        q.refreshLatency();
         const auto arrives = [&]
         {
             silence (80);
@@ -194,25 +197,30 @@ int main (int argc, char** argv)
         const bool natural = q.getLatencySamples() == 320 && arrives() == 320;
         set (q, 0, P::on, 1);
         set (q, 0, P::spectral, 1);
+        silence (3);
         q.refreshLatency();
         check ("natural phase delay matches the reported latency, with spectral bands too", natural && q.getLatencySamples() > 320 && arrives() == q.getLatencySamples());
         set (q, 0, P::spectral, 0);
         set (q, 0, P::on, 0);
         parameter ("mode", 1);
+        silence (3);
         q.refreshLatency();
         check ("linear phase delay matches the reported latency", q.getLatencySamples() > 0 && arrives() == q.getLatencySamples());
         parameter ("bypass", 1);
         check ("bypass keeps the same delay", arrives() == q.getLatencySamples());
         parameter ("mode", 0);
+        silence (3);
         q.refreshLatency();
         check ("zero latency mode has none", q.getLatencySamples() == 0 && arrives() == 0);
         set (q, 0, P::on, 1);
         set (q, 0, P::spectral, 1);
+        silence (3);
         q.refreshLatency();
         check ("spectral bands delay by the reported latency, also in bypass", q.getLatencySamples() > 0 && arrives() == q.getLatencySamples());
         parameter ("bypass", 0);
         check ("spectral band at rest passes the pulse at the reported time", arrives() == q.getLatencySamples());
         set (q, 0, P::spectral, 0);
+        silence (3);
         q.refreshLatency();
         check ("the delay goes when no band is spectral", q.getLatencySamples() == 0 && arrives() == 0);
     }
@@ -229,7 +237,7 @@ int main (int argc, char** argv)
         }
         about.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
         check ("the title opens the About window and Escape closes it", shut && shown && ! about.isVisible());
-        editor.setSize (980, 560);
+        editor.setSize (1040, 580);
         bool clear = true;
         for (auto* c : editor.getChildren()) clear = clear && (c == &editor.title || ! c->isVisible() || ! c->getBounds().intersects (editor.title.getBounds()));
         check ("the title has room in the smallest window", clear);
@@ -249,5 +257,8 @@ int main (int argc, char** argv)
         juce::FileOutputStream out (file);
         juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds()), out);
     }
-    return good ? 0 : 1;
+    if (argc > 1) return good ? 0 : 1;
+    Bench b (true);
+    b.extras ("scale", "gain");
+    return good ? b.result() : 1;
 }

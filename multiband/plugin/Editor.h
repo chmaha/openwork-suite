@@ -116,6 +116,7 @@ private:
     bool arrange (juce::Rectangle<int>) override;
     void follow() override;
     void moved (double passed) override;
+    void take (Frame& f) override { graph.choose (static_cast<MultibandEditor&> (f).graph.chosen()); }
     void paint (juce::Graphics&) override;
     MultibandProcessor& processor;
     Tool split { "Split band" }, remove { "Remove band" }, compress { "Compress" }, expand { "Expand" }, slope { "24 dB/oct" };

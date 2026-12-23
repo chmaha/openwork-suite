@@ -66,35 +66,6 @@ int main (int argc, char** argv)
         }
         return 0;
     }
-    if (argc > 2 && juce::String (argv[1]) == "menu")
-    {
-        juce::PopupMenu m;
-        editor.library.fill (m, editor.getLookAndFeel(), juce::String (argv[2]).getIntValue());
-        juce::Component stage;
-        stage.setLookAndFeel (&editor.getLookAndFeel());
-        int tall = 0, wide = 0;
-        for (juce::PopupMenu::MenuItemIterator i (m); i.next();) { int w = 0, h = 0; editor.getLookAndFeel().getIdealPopupMenuItemSizeWithOptions (i.getItem().text, i.getItem().isSeparator, 24, w, h, {}); tall += h; wide = juce::jmax (wide, w); }
-        juce::Image image (juce::Image::ARGB, wide + 20, tall + 16, true);
-        juce::Graphics g (image);
-        editor.getLookAndFeel().drawPopupMenuBackgroundWithOptions (g, image.getWidth(), image.getHeight(), {});
-        int y = 8;
-        for (juce::PopupMenu::MenuItemIterator i (m); i.next();)
-        {
-            const auto& item = i.getItem();
-            int w = 0, h = 0;
-            editor.getLookAndFeel().getIdealPopupMenuItemSizeWithOptions (item.text, item.isSeparator, 24, w, h, {});
-            const juce::Rectangle<int> row (8, y, wide + 4, h);
-            if (item.isSectionHeader) editor.getLookAndFeel().drawPopupMenuSectionHeaderWithOptions (g, row, item.text, {});
-            else editor.getLookAndFeel().drawPopupMenuItemWithOptions (g, row, false, item, {});
-            y += h;
-        }
-        juce::FileOutputStream out (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[3])));
-        out.setPosition (0);
-        out.truncate();
-        juce::PNGImageFormat().writeImageToStream (image, out);
-        stage.setLookAndFeel (nullptr);
-        return 0;
-    }
     auto unique = presets;
     unique.removeDuplicates (true);
     b.check ("every preset has its own name", unique.size() == presets.size());
@@ -252,6 +223,7 @@ int main (int argc, char** argv)
     b.play (40, [&] (int i, int) { return i % 7 == 0 ? 0.2 : -0.03; });
     b.check ("Plate is heard", b.play (20, [] (int, int) { return 0.0; }) > -60);
     b.common (editor);
+    b.extras ("decay");
     b.drawing (c);
     if (argc > 4)
     {

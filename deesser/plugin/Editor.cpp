@@ -2,18 +2,6 @@
 
 using namespace openwork::deesser;
 
-static std::vector<Preset> factory()
-{
-    return { { "Default", {} },
-             { "Higher voice", { { "low", 6500 }, { "high", 16000 }, { "threshold", -38 }, { "range", 7 } } },
-             { "Deeper voice", { { "low", 4500 }, { "high", 11000 }, { "threshold", -36 }, { "range", 7 } } },
-             { "Spoken word", { { "low", 5000 }, { "high", 12000 }, { "threshold", -40 }, { "range", 6 } } },
-             { "Barely there", { { "threshold", -34 }, { "range", 4 } } },
-             { "Strong, highs only", { { "cut", 1 }, { "threshold", -44 }, { "range", 14 } } },
-             { "Cymbals, tamed", { { "mode", 1 }, { "cut", 1 }, { "low", 7000 }, { "high", 20000 }, { "threshold", -40 }, { "range", 6 } } },
-             { "Mix, highs in the middle", { { "mode", 1 }, { "cut", 1 }, { "target", 1 }, { "low", 6000 }, { "high", 16000 }, { "threshold", -38 }, { "range", 5 } } } };
-}
-
 // Display
 
 Display::Display (DeEsserProcessor& p) : processor (p), history (p) { setTooltip ("Drag the two edges to choose which highs to listen for. Drag between them to move both"); }
@@ -120,14 +108,14 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
 // Editor
 
 DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
-    : Frame (p, "Softens sharp S sounds and harsh highs", factory(), { "De-ess", "Sidechain" },
+    : Frame (p, "Softens sharp S sounds and harsh highs", { "De-ess", "Sidechain" },
              { { "mode", "Mode", "Voice reacts only when the highs stand out, as they do in an S. Everything reacts to all highs", 0, 0 },
                { "cut", "Turns down", "The whole sound stays natural on a single voice. Only the highs is better for a full mix", 0, 0 },
                { "input", "Input", "Level coming in, before the threshold", 3, 0 }, { "threshold", "Threshold", "Highs louder than this are turned down. The louder they are, the more", 0, 0 }, { "range", "Range", "The most that is ever taken away", 2, 0 },
                { "low", "Low edge", "Where the band it listens to begins", 3, 0 }, { "high", "High edge", "Where that band ends. At 20 kHz it stays open", 3, 0 },
                { "look", "Lookahead", "Starts turning down this much before the S. This is also the delay, which the host makes up for", 5, 0 }, { "output", "Output", "Level going out", 3, 0 },
                { "listen", "Hear band", "Hear only the highs it listens to", 3, 0 }, { "caught", "Hear caught", "Hear every sound that sets it off, at full level. Range must be above zero", 0, 0 }, { "removed", "Removed", "Hear only what is taken away", 2, 0 },
-               { "target", "Works on", "Which part of the stereo sound is turned down", 0, 1 }, { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, true },
+               { "target", "Works on", "Which part of the stereo sound is turned down", 0, 1 }, { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, Item::left },
                { "side", "Level", "Turns up what it listens to", 0, 1 }, { "link", "Stereo link", "At 100 % both sides always turn down together", 5, 1 } }),
       display (p)
 {

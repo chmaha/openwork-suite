@@ -1,4 +1,3 @@
-#include "Processor.h"
 #include "Editor.h"
 #include "Numbers.h"
 
@@ -8,16 +7,11 @@ namespace
 {
 constexpr double orders[] { 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 12, 16, brickwall };
 
-juce::String show (float v, int places, const juce::String& unit)
+juce::String written (float v, int places, const juce::String& unit)
 {
     if (unit == "Hz") return v < 1000 ? fixed (v, v < 100 ? 1 : 0) + " Hz" : fixed (v / 1000, 2) + " kHz";
     if (unit == "dB" && std::abs (v) < 0.005f) v = 0;
     return (unit == "dB" && v > 0 ? "+" : "") + fixed (v, places) + (unit.isEmpty() ? "" : " " + unit);
-}
-
-float read (const juce::String& text)
-{
-    return text.trimStart().getFloatValue() * (text.containsIgnoreCase ("k") ? 1000.0f : 1.0f);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout layout()
@@ -30,7 +24,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         if (centre > 0)
             range = { low, high, [] (float a, float b, float x) { return a * std::pow (b / a, x); }, [] (float a, float b, float v) { return std::log (v / a) / std::log (b / a); } };
         group.addChild (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, start, AudioParameterFloatAttributes()
-            .withStringFromValueFunction ([places, unit] (float v, int) { return show (v, places, unit); }).withValueFromStringFunction (read)));
+            .withStringFromValueFunction ([places, unit] (float v, int) { return written (v, places, unit); }).withValueFromStringFunction ([unit, range] (const String& t) { return typed (t, unit, range); })));
     };
     for (int b = 0; b < maxBands; ++b)
     {
@@ -44,11 +38,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         number (*group, EqProcessor::id (b, EqProcessor::frequency), name + "Frequency", 10, 20000, 1000, 1, 1, "Hz");
         number (*group, EqProcessor::id (b, EqProcessor::gain), name + "Gain", -30, 30, 0, 0, 2, "dB");
         group->addChild (std::make_unique<AudioParameterFloat> (id (EqProcessor::q), name + "Q", NormalisableRange<float> (0.025f, 40, [] (float a, float z, float x) { return a * std::pow (z / a, x); }, [] (float a, float z, float v) { return std::log (v / a) / std::log (z / a); }), 0.70710678f, AudioParameterFloatAttributes()
-            .withStringFromValueFunction ([] (float v, int) { return show (v * MathConstants<float>::sqrt2, 2, ""); }).withValueFromStringFunction ([] (const String& t) { return read (t) / MathConstants<float>::sqrt2; })));
+            .withStringFromValueFunction ([] (float v, int) { return written (v * MathConstants<float>::sqrt2, 2, ""); }).withValueFromStringFunction ([] (const String& t) { return typed (t, "", { 0.025f, 40 }) / MathConstants<float>::sqrt2; })));
         number (*group, EqProcessor::id (b, EqProcessor::range), name + "Dynamic Range", -30, 30, 0, 0, 2, "dB");
         group->addChild (std::make_unique<AudioParameterFloat> (id (EqProcessor::threshold), name + "Threshold", NormalisableRange<float> (-90, 1), 1.0f, AudioParameterFloatAttributes()
-            .withStringFromValueFunction ([] (float v, int) { return v > 0 ? String ("Auto") : show (v, 1, "dB"); })
-            .withValueFromStringFunction ([] (const String& t) { return t.trim().startsWithIgnoreCase ("a") ? 1.0f : jmin (0.0f, read (t)); })));
+            .withStringFromValueFunction ([] (float v, int) { return v > 0 ? String ("Auto") : written (v, 1, "dB"); })
+            .withValueFromStringFunction ([] (const String& t) { return t.trim().startsWithIgnoreCase ("a") ? 1.0f : jmin (0.0f, typed (t, "dB", { -90, 1 })); })));
         number (*group, EqProcessor::id (b, EqProcessor::attack), name + "Attack", 0, 100, 50, 0, 0, "%");
         number (*group, EqProcessor::id (b, EqProcessor::release), name + "Release", 0, 100, 50, 0, 0, "%");
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::external), name + "Sidechain", false));
@@ -62,16 +56,46 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         all.add (std::move (group));
     }
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, "Output", NormalisableRange<float> (-30, 30), 0.0f, AudioParameterFloatAttributes()
-        .withStringFromValueFunction ([] (float v, int) { return show (v, 1, "dB"); }).withValueFromStringFunction (read)));
+        .withStringFromValueFunction ([] (float v, int) { return written (v, 1, "dB"); }).withValueFromStringFunction ([] (const String& t) { return typed (t, "dB", { -30, 30 }); })));
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Phase", StringArray { "Zero latency", "Natural phase", "Linear phase" }, 0));
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "resolution", 1 }, "Linear Phase Resolution", StringArray { "Low", "Medium", "High", "Very high", "Highest" }, 1));
     all.add (std::make_unique<AudioParameterBool> (ParameterID { "auto", 1 }, "Auto Gain", false));
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "scale", 1 }, "Gain Scale", NormalisableRange<float> (0, 200), 100.0f, AudioParameterFloatAttributes()
-        .withStringFromValueFunction ([] (float v, int) { return String (juce::roundToInt (v)) + " %"; }).withValueFromStringFunction (read)));
+        .withStringFromValueFunction ([] (float v, int) { return String (juce::roundToInt (v)) + " %"; }).withValueFromStringFunction ([] (const String& t) { return typed (t, "%", { 0, 200 }); })));
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "character", 1 }, "Character", StringArray { "Clean", "Subtle", "Warm" }, 0));
     all.add (std::make_unique<AudioParameterBool> (ParameterID { "invert", 1 }, "Invert Phase", false));
     all.add (std::make_unique<AudioParameterBool> (ParameterID { "bypass", 1 }, "Bypass", false));
     return all;
+}
+std::vector<Preset> factory()
+{
+    struct Point { float shape, slope, frequency, gain, q, range = 0, threshold = 1; bool spectral = false; };
+    const std::vector<std::pair<const char*, std::vector<Point>>> all {
+        { "Default", {} },
+        { "Rumble off", { { 3, 6, 30, 0, 0.71f } } },
+        { "Open the top", { { 2, 0, 9000, 3, 0.71f } } },
+        { "Warm and round", { { 1, 2, 160, 2.5f, 0.6f }, { 2, 0, 8000, -2, 0.71f } } },
+        { "Clear the mud", { { 3, 2, 28, 0, 0.71f }, { 0, 2, 280, -3, 0.9f }, { 0, 2, 3200, 1.5f, 0.7f } } },
+        { "Voice, gentle shape", { { 3, 4, 80, 0, 0.71f }, { 0, 2, 250, -2, 1 }, { 0, 2, 4000, 2, 0.8f }, { 0, 2, 7000, 0, 1.6f, -5, -38 } } },
+        { "Tame boomy lows", { { 0, 2, 120, 0, 1.1f, -6, -26 } } },
+        { "Soften harshness", { { 0, 2, 3500, 0, 0.6f, -8, -56, true } } },
+        { "Resonance control", { { 0, 2, 1200, 0, 0.25f, -9, -60, true } } },
+        { "Tilt brighter", { { 7, 0, 900, 1.5f, 0.71f } } },
+        { "Tilt darker", { { 7, 0, 900, -1.5f, 0.71f } } }
+    };
+    using P = EqProcessor;
+    std::vector<Preset> list;
+    for (const auto& [name, points] : all)
+    {
+        auto& preset = list.emplace_back (Preset { name, {} });
+        for (int b = 0; b < (int) points.size(); ++b)
+        {
+            const auto& v = points[(size_t) b];
+            for (const auto& [field, x] : { std::pair { P::on, 1.0f }, std::pair { P::shape, v.shape }, std::pair { P::slope, v.slope }, std::pair { P::frequency, v.frequency }, std::pair { P::gain, v.gain }, std::pair { P::q, v.q },
+                                            std::pair { P::range, v.range }, std::pair { P::threshold, v.threshold }, std::pair { P::spectral, v.spectral ? 1.0f : 0.0f } }) preset.values.push_back ({ P::id (b, field), x });
+        }
+    }
+    return list;
 }
 }
 
@@ -81,47 +105,27 @@ juce::String EqProcessor::id (int band, Field field)
     return "b" + juce::String (band + 1) + "_" + names[field];
 }
 
-EqProcessor::EqProcessor()
-    : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo()).withInput ("Sidechain", juce::AudioChannelSet::stereo(), false).withOutput ("Output", juce::AudioChannelSet::stereo())),
-      tree (*this, &undo, "OpenworkEQ", layout())
+EqProcessor::EqProcessor() : Base ("EQ", layout(), factory(), true)
 {
+    bandsAre ("b1_", "b2_");
     for (int b = 0; b < maxBands; ++b)
+    {
+        library.hang ("b" + juce::String (b + 1) + "_", id (b, on));
         for (int f = 0; f < fields; ++f)
         {
             handles[(size_t) b][(size_t) f] = tree.getParameter (id (b, (Field) f));
             values[(size_t) b][(size_t) f] = tree.getRawParameterValue (id (b, (Field) f));
         }
-    listenTo (true);
-}
-
-EqProcessor::~EqProcessor()
-{
-    cancelPendingUpdate();
-    listenTo (false);
-}
-
-void EqProcessor::listenTo (bool start)
-{
-    juce::StringArray ids { "mode", "resolution" };
-    for (int b = 0; b < maxBands; ++b)
-        for (auto f : { on, active, spectral, shape }) ids.add (id (b, f));
-    for (const auto& name : ids)
-        if (start) tree.addParameterListener (name, this);
-        else tree.removeParameterListener (name, this);
+    }
 }
 
 int EqProcessor::wantedMode() const
 {
-    if (linearPhase()) return linearMode + (int) *tree.getRawParameterValue ("resolution");
-    const int base = *tree.getRawParameterValue ("mode") > 0.5f ? naturalMode : 0;
+    if (linearPhase()) return linearMode + (int) value ("resolution");
+    const int base = value ("mode") > 0.5f ? naturalMode : 0;
     for (int i = 0; i < maxBands; ++i)
         if (value (i, spectral) > 0.5f && Spectral::wants (band (i))) return base + spectralMode;
     return base;
-}
-
-void EqProcessor::handleAsyncUpdate()
-{
-    setLatencySamples (latencyOf (wantedMode()));
 }
 
 double EqProcessor::spectralGain (double hz) const
@@ -157,14 +161,9 @@ Band EqProcessor::band (int i) const
     return b;
 }
 
-bool EqProcessor::isBusesLayoutSupported (const BusesLayout& l) const
-{
-    const auto out = l.getMainOutputChannelSet();
-    const auto side = l.getChannelSet (true, 1);
-    return out == l.getMainInputChannelSet() && (side.isDisabled() || side == juce::AudioChannelSet::stereo() || side == juce::AudioChannelSet::mono()) && (out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono());
-}
+double EqProcessor::gainOut() const { return juce::Decibels::decibelsToGain ((double) value ("output")) * (Base::on ("auto") ? compensation : 1) * (Base::on ("invert") ? -1 : 1); }
 
-void EqProcessor::prepareToPlay (double rate, int block)
+void EqProcessor::begin (double rate, int)
 {
     engine.prepare (rate);
     spectra.prepare (rate);
@@ -172,34 +171,19 @@ void EqProcessor::prepareToPlay (double rate, int block)
     natural.prepare (rate);
     character.prepare (rate);
     hearState = {};
-    mode = wantedMode();
+    listenState = {};
+    mode = wanted = wantedMode();
     if (mode >= linearMode) linear.choose (mode - linearMode);
     modeFade = 1;
     spectralRan = false;
-    for (auto* set : { &wetSignal, &drySignal, &sideSignal })
-        for (auto& v : *set) v.assign ((size_t) std::max (1, block), 0);
-    for (auto& v : history) v.assign ((size_t) linear.latency (openwork::eq::Linear::resolutions - 1) + 1, 0);
-    historyHead = 0;
-    for (auto& s : listenState) s = {};
     for (int i = 0; i < maxBands; ++i) bands[(size_t) i] = band (i);
     compensation = autoGain (bands, rate);
     level.reset (rate, 0.03);
-    wet.reset (rate, 0.01);
-    level.setCurrentAndTargetValue (juce::Decibels::decibelsToGain ((double) *tree.getRawParameterValue ("output")) * (*tree.getRawParameterValue ("auto") > 0.5f ? compensation : 1) * (*tree.getRawParameterValue ("invert") > 0.5f ? -1 : 1));
-    wet.setCurrentAndTargetValue (*tree.getRawParameterValue ("bypass") > 0.5f ? 0 : 1);
-    setLatencySamples (latencyOf (mode));
+    level.setCurrentAndTargetValue (gainOut());
 }
 
-template <typename Sample>
-void EqProcessor::render (juce::AudioBuffer<Sample>& all)
+int EqProcessor::update()
 {
-    const juce::ScopedNoDenormals quiet;
-    auto main = getBusBuffer (all, true, 0);
-    auto key = getBusCount (true) > 1 ? getBusBuffer (all, true, 1) : juce::AudioBuffer<Sample>();
-    const int channels = main.getNumChannels(), total = all.getNumSamples(), most = (int) wetSignal[0].size();
-    if (channels == 0 || history[0].empty()) return;
-    const double rate = getSampleRate();
-
     bool changed = false;
     for (int i = 0; i < maxBands; ++i)
     {
@@ -208,122 +192,83 @@ void EqProcessor::render (juce::AudioBuffer<Sample>& all)
         bands[(size_t) i] = b;
         changed = true;
     }
-    if (changed) compensation = autoGain (bands, rate);
+    if (changed) compensation = autoGain (bands, speed);
     for (int i = 0; i < maxBands; ++i) engine.setBand (i, bands[(size_t) i]);
     spectra.setBands (bands);
     linear.setBands (bands);
     natural.setBands (bands);
-    level.setTargetValue (juce::Decibels::decibelsToGain ((double) *tree.getRawParameterValue ("output")) * (*tree.getRawParameterValue ("auto") > 0.5f ? compensation : 1) * (*tree.getRawParameterValue ("invert") > 0.5f ? -1 : 1));
-    wet.setTargetValue (*tree.getRawParameterValue ("bypass") > 0.5f ? 0 : 1);
+    level.setTargetValue (gainOut());
+    wanted = wantedMode();
+    if (wanted != mode && modeFade <= 0)
+    {
+        mode = wanted;
+        engine.reset();
+        spectra.reset();
+        natural.reset();
+        if (mode >= linearMode) linear.choose (mode - linearMode);
+    }
+    return latencyOf (mode);
+}
 
-    const int solo = listen.load (std::memory_order_relaxed);
+void EqProcessor::work (const Block& b)
+{
+    auto *l = b.audio[0], *r = b.audio[1];
+    const auto *sl = b.side[0], *sr = b.side[1];
+    const int n = b.count;
+    if (b.channels == 1) std::copy_n (l, n, r);
+    const bool useSpectra = spectra.active();
+    if (useSpectra && ! spectralRan && mode >= linearMode) spectra.reset();
+    spectralRan = useSpectra;
+    if (mode < linearMode)
+    {
+        engine.process (l, r, n, sl, sr);
+        if (mode & spectralMode) spectra.process (l, r, n, sl, sr, true);
+        if (mode & naturalMode) natural.process (l, r, n, [this] (int i) { return engine.liveGain (i); });
+    }
+    else
+    {
+        engine.sense (l, r, n, sl, sr);
+        if (useSpectra) spectra.process (l, r, n, sl, sr, false);
+        linear.process (l, r, n, [this] (int i) { return engine.liveGain (i); }, useSpectra ? &spectra : nullptr);
+    }
+    character.process (l, r, n, pick ("character"));
+    for (int i = 0; i < n; ++i)
+    {
+        const double g = level.getNextValue();
+        l[i] *= g;
+        r[i] *= g;
+    }
+}
+
+float EqProcessor::finish (const Block& b)
+{
+    const int solo = listen.load (std::memory_order_relaxed), overheard = hear.load (std::memory_order_relaxed);
     openwork::SvfCoefficients ear;
+    std::array<openwork::SvfCoefficients, 2> keyhole;
     if (solo >= 0)
     {
-        const auto& b = bands[(size_t) solo];
-        const auto shape = b.shape == Shape::lowShelf || b.shape == Shape::lowCut ? Shape::highCut : b.shape == Shape::highShelf || b.shape == Shape::highCut ? Shape::lowCut : Shape::bandPass;
-        ear = openwork::SvfCoefficients::from (design (shape, 2, b.frequency, 0, shape == Shape::bandPass ? std::max (0.5, b.q) : 0.7071, rate).digital[0]);
+        const auto& s = bands[(size_t) solo];
+        const auto shape = s.shape == Shape::lowShelf || s.shape == Shape::lowCut ? Shape::highCut : s.shape == Shape::highShelf || s.shape == Shape::highCut ? Shape::lowCut : Shape::bandPass;
+        ear = openwork::SvfCoefficients::from (design (shape, 2, s.frequency, 0, shape == Shape::bandPass ? std::max (0.5, s.q) : 0.7071, speed).digital[0]);
     }
-
-    const int overheard = hear.load (std::memory_order_relaxed);
-    std::array<openwork::SvfCoefficients, 2> keyhole;
-    if (overheard >= 0) keyhole = senseFilters (bands[(size_t) overheard], rate);
-
-    const int wanted = wantedMode();
-    std::array<float, 4> top {};
-    for (int at = 0; at < total; at += most)
+    if (overheard >= 0) keyhole = senseFilters (bands[(size_t) overheard], speed);
+    const double fade = (wanted == mode ? 1 : -1) / (0.008 * speed);
+    for (int i = 0; i < b.count; ++i)
     {
-        const int n = std::min (most, total - at);
-        auto *l = wetSignal[0].data(), *r = wetSignal[1].data();
-        for (size_t c = 0; c < 2; ++c)
+        modeFade = std::clamp (modeFade + fade, 0.0, 1.0);
+        for (int c = 0; c < b.channels; ++c)
         {
-            const auto* in = main.getReadPointer (std::min ((int) c, channels - 1)) + at;
-            for (int i = 0; i < n; ++i)
-            {
-                wetSignal[c][(size_t) i] = in[i];
-                top[c] = std::max (top[c], (float) std::abs (in[i]));
-            }
-            if (key.getNumChannels() > 0) std::copy_n (key.getReadPointer (std::min ((int) c, key.getNumChannels() - 1)) + at, n, sideSignal[c].begin());
-            else std::fill (sideSignal[c].begin(), sideSignal[c].end(), 0);
+            const auto k = (size_t) c;
+            auto& x = b.audio[c][i];
+            x *= modeFade;
+            if (solo >= 0) x = listenState[k].tick (b.dry[c][i], ear);
+            if (overheard < 0) continue;
+            const auto& s = bands[(size_t) overheard];
+            x = hearState[k][0].tick (s.external ? b.side[c][i] : b.dry[c][i], keyhole[0]);
+            if (s.ranged) x = hearState[k][1].tick (x, keyhole[1]);
         }
-        if (wanted != mode && modeFade <= 0)
-        {
-            mode = wanted;
-            engine.reset();
-            spectra.reset();
-            natural.reset();
-            if (mode >= linearMode) linear.choose (mode - linearMode);
-        }
-        const int late = latencyOf (mode), room = (int) history[0].size();
-        for (int i = 0; i < n; ++i)
-        {
-            for (size_t c = 0; c < 2; ++c)
-            {
-                history[c][(size_t) historyHead] = wetSignal[c][(size_t) i];
-                drySignal[c][(size_t) i] = history[c][(size_t) ((historyHead - late + room) % room)];
-            }
-            historyHead = (historyHead + 1) % room;
-        }
-        before.push (drySignal[0].data(), drySignal[1].data(), n);
-
-        const auto *sl = sideSignal[0].data(), *sr = sideSignal[1].data();
-        const bool useSpectra = spectra.active();
-        if (useSpectra && ! spectralRan && mode >= linearMode) spectra.reset();
-        spectralRan = useSpectra;
-        if (mode < linearMode)
-        {
-            engine.process (l, r, n, sl, sr);
-            if (mode & spectralMode) spectra.process (l, r, n, sl, sr, true);
-            if (mode & naturalMode) natural.process (l, r, n, [this] (int b) { return engine.liveGain (b); });
-        }
-        else
-        {
-            engine.sense (l, r, n, sl, sr);
-            if (useSpectra) spectra.process (l, r, n, sl, sr, false);
-            linear.process (l, r, n, [this] (int b) { return engine.liveGain (b); }, useSpectra ? &spectra : nullptr);
-        }
-
-        character.process (l, r, n, (int) *tree.getRawParameterValue ("character"));
-
-        const double fade = (wanted == mode ? 1 : -1) / (0.008 * rate);
-        for (int i = 0; i < n; ++i)
-        {
-            const double g = level.getNextValue(), w = wet.getNextValue();
-            modeFade = std::clamp (modeFade + fade, 0.0, 1.0);
-            for (size_t c = 0; c < 2; ++c)
-            {
-                auto& x = wetSignal[c][(size_t) i];
-                const double dry = drySignal[c][(size_t) i];
-                x = (dry + w * (g * x - dry)) * modeFade;
-                if (solo >= 0) x = listenState[c].tick (dry, ear);
-                if (overheard >= 0)
-                {
-                    const auto& b = bands[(size_t) overheard];
-                    x = hearState[c][0].tick (b.external ? sideSignal[c][(size_t) i] : dry, keyhole[0]);
-                    if (b.ranged) x = hearState[c][1].tick (x, keyhole[1]);
-                }
-                top[c + 2] = std::max (top[c + 2], (float) std::abs (x));
-            }
-        }
-        for (int c = 0; c < channels; ++c)
-        {
-            auto* out = main.getWritePointer (c) + at;
-            for (int i = 0; i < n; ++i) out[i] = (Sample) wetSignal[(size_t) std::min (c, 1)][(size_t) i];
-        }
-        after.push (l, r, n);
     }
-    for (size_t i = 0; i < 4; ++i)
-        if (top[i] > peaks[i].load (std::memory_order_relaxed)) peaks[i].store (top[i], std::memory_order_relaxed);
-}
-
-void EqProcessor::getStateInformation (juce::MemoryBlock& out)
-{
-    if (auto xml = tree.copyState().createXml()) copyXmlToBinary (*xml, out);
-}
-
-void EqProcessor::setStateInformation (const void* data, int size)
-{
-    if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType())) state::Sides::restore (tree, juce::ValueTree::fromXml (*xml));
+    return Base::finish (b);
 }
 
 juce::AudioProcessorEditor* EqProcessor::createEditor() { return new EqEditor (*this); }

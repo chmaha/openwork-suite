@@ -1,4 +1,6 @@
 #pragma once
+#include "Library.h"
+#include "Links.h"
 #include "Loudness.h"
 #include "State.h"
 #include "Trace.h"
@@ -16,6 +18,7 @@ public:
     }
     int written() const { return head.load (std::memory_order_acquire); }
     float at (int i) const { return data[(size_t) (i & (size - 1))].load (std::memory_order_relaxed); }
+    void latest (float* out, int n) const { for (int i = 0, end = written(); i < n; ++i) out[i] = at (end - n + i); }
 
 private:
     std::vector<std::atomic<float>> data = std::vector<std::atomic<float>> ((size_t) size);
@@ -35,13 +38,12 @@ struct Controls
     juce::AudioProcessorValueTreeState::ParameterLayout all;
 };
 
-class Base : public juce::AudioProcessor, private juce::AsyncUpdater
+class Base : public juce::AudioProcessor, private juce::AsyncUpdater, private juce::AudioProcessorParameter::Listener
 {
 public:
-    struct Uses { bool side = false, notes = false; };
     struct Clock { bool running = false; double beat = 0, step = 0, tempo = 120; };
-    Base (juce::String product, juce::AudioProcessorValueTreeState::ParameterLayout, Uses);
-    ~Base() override { cancelPendingUpdate(); }
+    Base (juce::String product, juce::AudioProcessorValueTreeState::ParameterLayout, std::vector<Preset>, bool side);
+    ~Base() override;
 
     float value (const juce::String& id) const { return *tree.getRawParameterValue (id); }
     bool on (const juce::String& id) const { return value (id) > 0.5f; }
@@ -50,13 +52,25 @@ public:
     int view (const char* name, int start) const { return tree.state.getProperty (juce::String ("view_") + name, start); }
     void show (const char* name, int v) { tree.state.setProperty (juce::String ("view_") + name, v, nullptr); }
     virtual bool soloed() const { return false; }
-    bool canMatch() const { return loudIn.whole > -70 && loudOut.whole > -70 && ! on ("bypass") && ! soloed(); }
+    virtual bool canMatch() const { return loudIn.whole > -70 && loudOut.whole > -70 && ! on ("bypass") && ! soloed(); }
     float difference() const { return loudOut.whole - loudIn.whole; }
-    void match();
-    void restartMeters() { loudIn.restart(); loudOut.restart(); deepest = 0; }
+    virtual void match();
+    void restartMeters() { loudIn.restart(); loudOut.restart(); deepest = 0; highest = 0; }
     float peak (int which) { return peaks[(size_t) which].exchange (0, std::memory_order_relaxed); }
     int side() const { return state::Sides::now (tree); }
     void chooseSide (int s) { sides.choose (tree, s); }
+    void copySide() { sides.copy (tree); }
+    bool sidesMatch() const { return sides.same (tree); }
+    int code (const juce::String& id) const;
+    void wait (const juce::String& id) { links.wait (id.isEmpty() ? Links::none : code (id)); }
+    bool waits (const juce::String& id) const { return links.waitsFor() != Links::none && links.waitsFor() == code (id); }
+    int controller (const juce::String& id) const { return links.controllerOf (code (id)); }
+    void unlink (const juce::String& id) { links.tie (Links::none, code (id)); }
+    void unlinkAll() { links.clear(); }
+    void keepLinks();
+    void revertLinks();
+    bool programs() const { return choosesPrograms; }
+    void usePrograms (bool);
     void refreshLatency() { handleUpdateNowIfNeeded(); }
 
     void prepareToPlay (double, int) override;
@@ -65,9 +79,10 @@ public:
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { render (b, m); }
     void processBlock (juce::AudioBuffer<double>& b, juce::MidiBuffer& m) override { render (b, m); }
     bool supportsDoublePrecisionProcessing() const override { return true; }
+    juce::AudioProcessorEditor* createEditor() override = 0;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "Openwork " + product; }
-    bool acceptsMidi() const override { return uses.notes; }
+    bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0; }
     int getNumPrograms() override { return 1; }
@@ -82,27 +97,42 @@ public:
     const juce::String product;
     juce::UndoManager undo;
     juce::AudioProcessorValueTreeState tree;
+    Library library;
     openwork::Loudness loudIn, loudOut;
     Trace trace;
     Tap before, after;
-    std::atomic<float> deepest { 0 }, now { 0 };
+    std::atomic<float> deepest { 0 }, now { 0 }, highest { 0 };
+    std::atomic<int> chosen { 0 };
 
 protected:
-    struct Block { double* const* audio; const double* const* side; int channels, count; double* level; double* extra; const juce::MidiBuffer& midi; int offset; Clock clock; };
+    struct Block { double* const* audio; const double* const* side; const double* const* dry; int channels, count; double* level; double* extra; const juce::MidiBuffer& midi; int offset; Clock clock; };
     virtual void begin (double rate, int block) = 0;
     virtual int update() = 0;
     virtual void work (const Block&) = 0;
-    double speed = 48000;
+    virtual float finish (const Block&);
+    virtual int longest() const { return 0; }
+    void bandsAre (const juce::String& first, const juce::String& second);
+    double speed = 48000, lift = 1;
 
 private:
     template <typename Sample> void render (juce::AudioBuffer<Sample>&, juce::MidiBuffer&);
-    void handleAsyncUpdate() override { setLatencySamples (wanted.load()); }
-    static BusesProperties buses (Uses);
-    Uses uses;
+    void handleAsyncUpdate() override;
+    void parameterValueChanged (int index, float) override;
+    void parameterGestureChanged (int, bool) override {}
+    void listen (const juce::MidiBuffer&);
+    void readLinks (const juce::String&);
+    juce::String writeLinks() const;
+    static BusesProperties buses (bool side);
     std::array<std::vector<double>, 2> main, dry, key, line;
     std::vector<double> level, extra;
     std::array<std::atomic<float>, 4> peaks {};
     state::Sides sides;
+    Links links;
+    juce::String firstBand;
+    std::vector<std::atomic<bool>> quiet;
+    std::atomic<bool> choosesPrograms { false };
+    std::atomic<int> program { -1 };
+    int stride = 0, bank = 0;
     std::atomic<int> wanted { 0 };
     int head = 0;
     juce::SmoothedValue<double> wet;

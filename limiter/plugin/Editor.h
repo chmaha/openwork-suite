@@ -1,8 +1,6 @@
 #pragma once
-#include "Library.h"
+#include "Frame.h"
 #include "Processor.h"
-#include "Title.h"
-#include "Stage.h"
 
 class Display : public Stage, public juce::SettableTooltipClient
 {
@@ -35,10 +33,10 @@ private:
     int total() const { return juce::jmin (seconds * Trace::perSecond, Trace::size - 2048); }
 };
 
-class Levels : public juce::Component
+class Meters : public juce::Component
 {
 public:
-    explicit Levels (LimiterProcessor&);
+    explicit Meters (LimiterProcessor&);
     void refresh (double passed);
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -64,38 +62,20 @@ private:
     std::unique_ptr<juce::AlertWindow> box;
 };
 
-class LimiterEditor : public juce::AudioProcessorEditor, private juce::Timer
+class LimiterEditor : public Frame
 {
 public:
     explicit LimiterEditor (LimiterProcessor&);
-    ~LimiterEditor() override;
-    void paint (juce::Graphics&) override;
-    void resized() override;
-    void tick (double passed = 0.025) { timerCallback(); frame (passed); }
-    Library library;
+    ~LimiterEditor() override { end(); }
     Display display;
 
 private:
-    using Tree = juce::AudioProcessorValueTreeState;
-    struct Knob { juce::Slider slider; juce::Label label; std::unique_ptr<Tree::SliderAttachment> link; };
-    void timerCallback() override;
-    void frame (double passed);
-
+    void place (juce::Rectangle<int>) override {}
+    bool arrange (juce::Rectangle<int>) override;
+    void moved (double passed) override;
+    void follow() override;
+    juce::String note() override;
     LimiterProcessor& processor;
-    Skin skin;
-    Title title { { "Limiter", JucePlugin_VersionString, "A true peak limiter for mixing and mastering" } };
-    Levels levels;
+    Meters meters;
     Target target;
-    std::array<Knob, 7> knobs;
-    juce::ComboBox style, bits;
-    std::unique_ptr<Tree::ComboBoxAttachment> styleLink, bitsLink;
-    Tool undo { "Undo", Skin::Icon::undo }, redo { "Redo", Skin::Icon::redo }, bypass { "Bypass", Skin::Icon::power }, back { "Previous preset", Skin::Icon::back }, next { "Next preset", Skin::Icon::next };
-    Tool span { "10 s" }, sideA { "A" }, sideB { "B" }, preset { "Default" };
-    Tool truePeak { "True peak" }, unity { "Unity gain" }, removed { "Removed" }, offset { "DC filter" }, shaped { "Shaped" };
-    std::vector<std::unique_ptr<Tree::ButtonAttachment>> links;
-    juce::TooltipWindow tips { nullptr, 600 };
-    juce::Label purpose;
-    juce::Rectangle<int> dock;
-    double before = 0;
-    juce::VBlankAttachment screen { this, [this] (double now) { frame (before > 0 ? juce::jlimit (0.0, 0.25, now - before) : 0); before = now; } };
 };
