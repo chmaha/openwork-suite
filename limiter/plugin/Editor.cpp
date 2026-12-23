@@ -23,13 +23,18 @@ float decibels (float x) { return juce::Decibels::gainToDecibels (x, -100.0f); }
 
 Display::Display (LimiterProcessor& p) : processor (p) { setTooltip ("Drag the line to move the ceiling"); }
 
-void Display::refresh()
+void Display::refresh (double passed)
 {
-    const int total = juce::jmin (processor.seconds() * Trace::perSecond, Trace::size - 64), end = processor.trace.written();
-    const int each = juce::jmax (1, 2 * total / juce::jmax (1, getWidth())), first = juce::jmax (0, end - total) / each;
+    const int end = processor.trace.written(), total = juce::jmin (processor.seconds() * Trace::perSecond, Trace::size - 128);
+    constexpr double behind = 12;
+    clock += passed * Trace::perSecond;
+    const double off = end - behind - clock;
+    clock = std::abs (off) > Trace::perSecond / 2 ? end - behind : clock + off * (1 - std::exp (-passed / 0.6));
+    clock = juce::jlimit (0.0, (double) end, clock);
+    const int each = juce::jmax (1, 2 * total / juce::jmax (1, getWidth())), first = juce::jmax (0, (int) clock - total) / each;
     const float scale = (float) getWidth() / (float) total;
     wide = scale * (float) each;
-    start = (float) getWidth() - scale * (float) (end - first * each);
+    start = (float) getWidth() - (float) (scale * (clock - first * each));
     shown.assign ((size_t) ((end + each - 1) / each - first), {});
     float deep = 0;
     for (int i = juce::jmax (first * each, end - Trace::size + 32); i < end; ++i)
@@ -39,7 +44,8 @@ void Display::refresh()
         s = { juce::jmax (s.in, m.in), juce::jmax (s.out, m.out), juce::jmax (s.down, m.down) };
         if (i > end - Trace::perSecond / 2) deep = juce::jmax (deep, m.down);
     }
-    if (deep >= strongest || --hold < 0) { strongest = deep; hold = 40; }
+    hold -= passed;
+    if (deep >= strongest || hold < 0) { strongest = deep; hold = 1; }
     repaint();
 }
 
@@ -65,13 +71,17 @@ void Display::paint (juce::Graphics& g)
         down.startNewSubPath (start, 0);
         for (size_t i = 0; i < shown.size(); ++i)
         {
-            const float x = i + 1 == shown.size() ? area.getRight() : start + (float) i * wide;
+            const float x = start + (float) i * wide;
             in.lineTo (x, place (decibels (shown[i].in)));
             out.lineTo (x, place (decibels (shown[i].out)));
             down.lineTo (x, juce::jmin (base, shown[i].down * area.getHeight() / 39));
         }
-        for (auto* p : { &in, &out }) { p->lineTo (area.getRight(), base); p->closeSubPath(); }
-        down.lineTo (area.getRight(), 0);
+        const float last = juce::jmax (area.getRight(), start + (float) shown.size() * wide);
+        in.lineTo (last, place (decibels (shown.back().in)));
+        out.lineTo (last, place (decibels (shown.back().out)));
+        down.lineTo (last, juce::jmin (base, shown.back().down * area.getHeight() / 39));
+        for (auto* p : { &in, &out }) { p->lineTo (last, base); p->closeSubPath(); }
+        down.lineTo (last, 0);
         down.closeSubPath();
         g.setColour (Skin::glass (4).withAlpha (0.20f));
         g.fillPath (in);
@@ -121,13 +131,13 @@ void Display::mouseUp (const juce::MouseEvent&)
 
 Levels::Levels (LimiterProcessor& p) : processor (p) { setTitle ("Levels"); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
 
-void Levels::refresh()
+void Levels::refresh (double passed)
 {
     for (size_t c = 0; c < 2; ++c)
     {
         const float db = juce::jmax (-80.0f, decibels (processor.peak ((int) c)));
-        level[c] = juce::jmax (db, level[c] - 1.1f);
-        hold[c] = juce::jmax (db, hold[c] - 0.2f);
+        level[c] = juce::jmax (db, level[c] - (float) (44 * passed));
+        hold[c] = juce::jmax (db, hold[c] - (float) (8 * passed));
     }
     peak = decibels (processor.highest);
     down = processor.deepest;
@@ -263,7 +273,7 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p) : AudioProcessorEditor (p), l
     setResizeLimits (1000, 560, 2600, 1600);
     setSize (1120, 660);
     timerCallback();
-    startTimerHz (40);
+    startTimerHz (20);
 }
 
 LimiterEditor::~LimiterEditor()
@@ -273,11 +283,15 @@ LimiterEditor::~LimiterEditor()
     setLookAndFeel (nullptr);
 }
 
+void LimiterEditor::frame (double passed)
+{
+    display.refresh (passed);
+    levels.refresh (passed);
+}
+
 void LimiterEditor::timerCallback()
 {
-    display.refresh();
     span.setButtonText (juce::String (processor.seconds()) + " s");
-    levels.refresh();
     const auto name = library.name() + (library.edited() ? "  (edited)" : "");
     if (preset.getButtonText() != name) preset.setButtonText (name);
     purpose.setText (openwork::limiter::styles[(size_t) juce::jlimit (0, 5, (int) processor.value ("style"))].purpose, juce::dontSendNotification);

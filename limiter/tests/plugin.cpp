@@ -98,6 +98,24 @@ int main (int argc, char** argv)
     q.processBlock (one, midi);
     check ("silence stays silent, in blocks longer than promised", one.getMagnitude (0, 200) == 0);
 
+    double owed = 0, slowest = 1e9, fastest = 0, last = 0;
+    for (int k = 0; k < 600; ++k)
+    {
+        for (owed += 800; owed >= 2048; owed -= 2048) play (4);
+        editor.tick (1.0 / 60);
+        const double moved = d.position() - last;
+        last = d.position();
+        if (k > 300) { slowest = juce::jmin (slowest, moved); fastest = juce::jmax (fastest, moved); }
+    }
+    std::printf ("     scrolls %.2f to %.2f steps a frame, 3.33 is even\n", slowest, fastest);
+    check ("display scrolls evenly with large audio blocks", slowest > 2.9 && fastest < 3.8);
+    juce::Image canvas (juce::Image::ARGB, d.getWidth(), d.getHeight(), true);
+    const double began = juce::Time::getMillisecondCounterHiRes();
+    for (int k = 0; k < 60; ++k) { juce::Graphics g (canvas); d.paint (g); }
+    const double cost = (juce::Time::getMillisecondCounterHiRes() - began) / 60;
+    std::printf ("     display takes %.2f ms to draw\n", cost);
+    check ("display draws within a 60 Hz frame", cost < 8);
+
     if (argc > 1)
     {
         editor.library.load (2);

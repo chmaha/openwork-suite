@@ -7,7 +7,8 @@ class Display : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     explicit Display (LimiterProcessor&);
-    void refresh();
+    void refresh (double passed);
+    double position() const { return clock; }
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -21,7 +22,7 @@ private:
     LimiterProcessor& processor;
     std::vector<Moment> shown;
     float strongest = 0, start = 0, wide = 2;
-    int hold = 0, grab = 0;
+    double clock = 0, hold = 0;
     bool held = false;
 };
 
@@ -29,7 +30,7 @@ class Levels : public juce::Component
 {
 public:
     explicit Levels (LimiterProcessor&);
-    void refresh();
+    void refresh (double passed);
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
 
@@ -46,7 +47,7 @@ public:
     ~LimiterEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    void tick() { timerCallback(); }
+    void tick (double passed = 0.025) { timerCallback(); frame (passed); }
     Library library;
     Display display;
 
@@ -54,6 +55,7 @@ private:
     using Tree = juce::AudioProcessorValueTreeState;
     struct Knob { juce::Slider slider; juce::Label label; std::unique_ptr<Tree::SliderAttachment> link; };
     void timerCallback() override;
+    void frame (double passed);
 
     LimiterProcessor& processor;
     Skin skin;
@@ -69,4 +71,6 @@ private:
     juce::TooltipWindow tips { this, 600 };
     juce::Label purpose;
     juce::Rectangle<int> dock;
+    double before = 0;
+    juce::VBlankAttachment screen { this, [this] (double now) { frame (before > 0 ? juce::jlimit (0.0, 0.25, now - before) : 0); before = now; } };
 };
