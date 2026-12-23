@@ -63,7 +63,7 @@ function(openwork_plugin folder target product code feature)
 endfunction()
 
 enable_testing()
-openwork_plugin(eq OpenworkEQ "Openwork EQ" OwEq "equalizer" VST3 EQ DSP eq/dsp/Bands.cpp eq/dsp/Engine.cpp eq/dsp/Spectral.cpp eq/dsp/Linear.cpp eq/dsp/Natural.cpp)
+openwork_plugin(eq OpenworkEQ "Openwork EQ" OwEq "equalizer" VST3 EQ DSP eq/dsp/Bands.cpp eq/dsp/Fit.cpp eq/dsp/Engine.cpp eq/dsp/Spectral.cpp eq/dsp/Linear.cpp eq/dsp/Natural.cpp)
 openwork_plugin(limiter OpenworkLimiter "Openwork Limiter" OwLm "limiter;mastering" VST3 Dynamics Mastering DSP limiter/dsp/Limiter.cpp)
 openwork_plugin(compressor OpenworkCompressor "Openwork Compressor" OwCm "compressor" VST3 Dynamics DSP compressor/dsp/Compressor.cpp)
 openwork_plugin(deesser OpenworkDeEsser "Openwork De-Esser" OwDs "de-esser" VST3 Dynamics DSP deesser/dsp/DeEsser.cpp)
@@ -73,13 +73,13 @@ openwork_plugin(reverb OpenworkReverb "Openwork Reverb" OwRv "reverb" VST3 Rever
 target_link_libraries(openwork_reverb_dsp PUBLIC openwork_eq_dsp)
 
 target_sources(OpenworkMultiband PRIVATE multiband/plugin/Graph.cpp)
-target_sources(OpenworkEQ PRIVATE eq/plugin/Graph.cpp)
+target_sources(OpenworkEQ PRIVATE eq/plugin/Graph.cpp eq/plugin/Edit.cpp)
 target_link_libraries(OpenworkEQ PRIVATE juce::juce_dsp)
 target_link_libraries(eq_plugin PRIVATE juce::juce_dsp)
 
 # Tests
 
-foreach(name curves spectrum)
+foreach(name curves fit spectrum)
   add_executable(eq_${name} eq/tests/${name}.cpp)
   target_link_libraries(eq_${name} PRIVATE openwork_eq_dsp)
   add_test(NAME eq_${name} COMMAND eq_${name})

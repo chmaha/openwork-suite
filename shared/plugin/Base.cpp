@@ -208,7 +208,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
 {
     const juce::ScopedNoDenormals quiet;
     auto audio = getBusBuffer (all, true, 0);
-    const auto outside = getBusCount (true) > 1 ? getBusBuffer (all, true, 1) : juce::AudioBuffer<Sample>();
+    const auto beside = getBusCount (true) > 1 ? getBusBuffer (all, true, 1) : juce::AudioBuffer<Sample>();
     const int channels = juce::jmin (2, audio.getNumChannels()), total = audio.getNumSamples(), most = (int) main[0].size(), mask = (int) line[0].size() - 1;
     if (channels == 0 || mask < 1) return;
     listen (midi);
@@ -241,7 +241,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 top[k] = juce::jmax (top[k], (float) std::abs (x));
             }
         for (int c = 0; c < 2; ++c)
-            for (int i = 0; i < n; ++i) key[(size_t) c][(size_t) i] = outside.getNumChannels() > 0 ? (double) outside.getReadPointer (juce::jmin (c, outside.getNumChannels() - 1))[at + i] : 0;
+            for (int i = 0; i < n; ++i) key[(size_t) c][(size_t) i] = beside.getNumChannels() > 0 ? (double) beside.getReadPointer (juce::jmin (c, beside.getNumChannels() - 1))[at + i] : 0;
         const double* clean[] { dry[0].data(), dry[1].data() };
         loudIn.process (clean, channels, n);
         double* p[] { main[0].data(), main[1].data() };
@@ -262,7 +262,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
         for (int i = 0; i < n; ++i)
         {
             const auto q = (size_t) i;
-            float in = 0, out = 0, sumIn = 0, sumOut = 0;
+            float in = 0, out = 0, sumIn = 0, sumOut = 0, wideIn = 0, wideOut = 0;
             for (int c = 0; c < channels; ++c)
             {
                 const auto m = (size_t) c;
@@ -271,6 +271,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 out = juce::jmax (out, (float) std::abs (x));
                 sumIn += (float) d / (float) channels;
                 sumOut += (float) x / (float) channels;
+                if (channels == 2) { wideIn += (float) (c == 0 ? d : -d) / 2; wideOut += (float) (c == 0 ? x : -x) / 2; }
                 top[2 + m] = juce::jmax (top[2 + m], (float) std::abs (x));
                 audio.getWritePointer (c)[at + i] = (Sample) x;
             }
@@ -278,6 +279,9 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
             trace.add (in * (float) lift, out, (float) level[q], (float) extra[q]);
             before.add (sumIn);
             after.add (sumOut);
+            beforeWide.add (wideIn);
+            afterWide.add (wideOut);
+            outside.add ((float) (key[0][q] + key[1][q]) / 2);
         }
         loudOut.process (p, channels, n);
         now.store ((float) level[(size_t) (n - 1)], std::memory_order_relaxed);

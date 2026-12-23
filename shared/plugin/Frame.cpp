@@ -222,15 +222,19 @@ void Value::mouseDown (const juce::MouseEvent& e)
     base.undo.beginNewTransaction();
     base.tree.getParameter (id)->beginChangeGesture();
     dragging = true;
+    grip.press (e);
 }
 
 void Value::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragging) base.tree.getParameter (id)->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, from - (float) e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 1500.0f : 300.0f)));
+    if (! dragging) return;
+    grip.drag (e);
+    base.tree.getParameter (id)->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, from - (float) e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 1500.0f : 300.0f)));
 }
 
-void Value::mouseUp (const juce::MouseEvent&)
+void Value::mouseUp (const juce::MouseEvent& e)
 {
+    grip.release (*this, e);
     if (dragging) base.tree.getParameter (id)->endChangeGesture();
     dragging = false;
 }

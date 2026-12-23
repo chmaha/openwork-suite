@@ -70,6 +70,7 @@ private:
     Base& base;
     juce::String id;
     float from = 0;
+    Grip grip;
     bool dragging = false;
 };
 

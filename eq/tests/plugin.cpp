@@ -4,10 +4,50 @@
 #include <cstdio>
 #include <memory>
 
+struct Window : juce::Timer
+{
+    Window (bool inside, juce::File f) : file (std::move (f))
+    {
+        editor.reset (processor.createEditor());
+        if (inside)
+        {
+            host.setBounds (150, 60, 1200, 800);
+            host.addToDesktop (0);
+            host.setVisible (true);
+            editor->addToDesktop (0, host.getWindowHandle());
+        }
+        else editor->addToDesktop (0);
+        editor->setTopLeftPosition (0, 0);
+        editor->setVisible (true);
+        startTimer (20);
+        juce::Timer::callAfterDelay (25000, [] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
+    }
+    void timerCallback() override
+    {
+        for (auto* c : editor->getChildren())
+            if (auto* d = dynamic_cast<Dial*> (c); d != nullptr && d->isVisible() && d->isEnabled())
+            {
+                const auto at = d->getBounds().getCentre();
+                file.replaceWithText (juce::String (at.x) + " " + juce::String (at.y - 14) + " " + juce::String (d->valueToProportionOfLength (d->getValue()), 5));
+                return;
+            }
+    }
+    EqProcessor processor;
+    juce::Component host;
+    std::unique_ptr<juce::AudioProcessorEditor> editor;
+    juce::File file;
+};
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     const Aside aside;
+    if (argc > 3 && juce::String (argv[1]) == "window")
+    {
+        Window window (juce::String (argv[2]) == "inside", juce::File (argv[3]));
+        juce::MessageManager::getInstance()->runDispatchLoop();
+        return 0;
+    }
     bool good = true;
     const auto check = [&] (const char* name, bool ok) { good = good && ok; std::printf ("%-4s %s\n", ok ? "ok" : "FAIL", name); };
     using P = EqProcessor;
@@ -118,7 +158,7 @@ int main (int argc, char** argv)
     graph.mouseDown (event (grip, grip, 1));
     graph.mouseDrag (event (grip.translated (0, -40), grip, 1));
     graph.mouseUp (event (grip.translated (0, -40), grip, 1));
-    check ("a group moves together", p.value (1, P::gain) > g1 + 0.5f && std::abs ((p.value (1, P::gain) - g1) - (p.value (2, P::gain) - g2)) < 0.02f);
+    check ("a group's gains keep their proportion", std::abs (p.value (2, P::gain) - g2) > 0.5f && std::abs (p.value (1, P::gain) / g1 - p.value (2, P::gain) / g2) < 0.01f);
     set (p, 1, P::gain, g1);
     set (p, 2, P::gain, g2);
     graph.copy();
@@ -244,6 +284,339 @@ int main (int argc, char** argv)
         editor.setSize (1180, 740);
     }
 
+    // Editing
+
+    {
+        for (auto* q : p.getParameters()) q->setValueNotifyingHost (q->getDefaultValue());
+        band (0, { { P::frequency, 200 }, { P::gain, 4 } });
+        band (1, { { P::frequency, 1000 }, { P::gain, -6 } });
+        band (2, { { P::frequency, 5000 }, { P::gain, 2 }, { P::range, -8 } });
+        band (3, { { P::shape, 3 }, { P::frequency, 40 }, { P::slope, 2 } });
+        graph.choose (-1);
+        editor.tick();
+        p.tree.copyState();
+        p.undo.clearUndoHistory();
+        using Keys = juce::ModifierKeys;
+        const int left = Keys::leftButtonModifier, ctrl = Keys::commandModifier, alt = Keys::altModifier, sh = Keys::shiftModifier;
+        const auto act = [&] (int keys, juce::Point<float> from, juce::Point<float> to, bool lift2 = true)
+        {
+            const auto now = juce::Time::getCurrentTime();
+            const auto one = [&] (juce::Point<float> at, bool moved) { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, Keys (left | keys), 0, 0, 0, 0, 0, &graph, &graph, now, from, now, 1, moved); };
+            graph.mouseMove (one (from, false));
+            graph.mouseDown (one (from, false));
+            if (from != to) graph.mouseDrag (one (to, true));
+            if (lift2) graph.mouseUp (one (to, from != to));
+        };
+        const auto tap = [&] (int keys, juce::Point<float> at) { act (keys, at, at); };
+        const auto wheel = [&] (int keys, juce::Point<float> at, float by)
+        {
+            juce::MouseWheelDetails w {};
+            w.deltaY = by;
+            const auto now = juce::Time::getCurrentTime();
+            graph.mouseWheelMove (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, Keys (keys), 0, 0, 0, 0, 0, &graph, &graph, now, at, now, 0, false), w);
+        };
+        const auto is = [&] (int b, P::Field f, double v, double off = 0.02) { return std::abs (p.value (b, f) - v) <= off * std::max (1.0, std::abs (v)); };
+        const auto part = [&] (int b, Graph::Part which) { for (const auto& [name, area] : graph.layout (b, graph.handle (b)).parts) if (name == which) return area.getCentre(); return juce::Point<float> (-99, -99); };
+        const auto key = [&] (int code, int keys = 0, juce::juce_wchar c = 0) { graph.keyPressed (juce::KeyPress (code, Keys (keys), c)); };
+        const auto write = [&] (const char* text) { for (const char* c = text; *c; ++c) key (*c, 0, (juce::juce_wchar) *c); };
+
+        tap (0, graph.handle (0));
+        tap (ctrl, graph.handle (1));
+        auto& gain = p.parameter (graph.chosen(), P::gain);
+        gain.beginChangeGesture();
+        gain.setValueNotifyingHost (gain.convertTo0to1 (-3));
+        gain.endChangeGesture();
+        check ("a knob changes the whole group in proportion", graph.chosen() == 1 && is (0, P::gain, 2) && is (1, P::gain, -3) && is (2, P::gain, 2));
+        auto& place = p.parameter (1, P::place);
+        place.beginChangeGesture();
+        place.setValueNotifyingHost (place.convertTo0to1 (3));
+        place.endChangeGesture();
+        check ("a menu sets the whole group", is (0, P::place, 3) && is (2, P::place, 0));
+        std::thread ([&] { gain.setValueNotifyingHost (gain.convertTo0to1 (-5)); }).join();
+        gain.setValueNotifyingHost (gain.convertTo0to1 (-6));
+        check ("automation moves only its own band", is (0, P::gain, 2) && is (1, P::gain, -6));
+        graph.apply (P::place, 0);
+        set (p, 0, P::gain, 4);
+
+        tap (0, graph.handle (0));
+        tap (sh, graph.handle (2));
+        check ("Shift-click selects a run", graph.inGroup (0) && graph.inGroup (1) && graph.inGroup (2) && ! graph.inGroup (3));
+        tap (0, { 10, 10 });
+        check ("clicking the background lets go", graph.chosen() < 0);
+        const auto half = [&] (int b) { const auto h = graph.handle (b); return juce::Point<float> (h.x + 22, (h.y + (float) graph.getHeight() / 2) / 2); };
+        tap (0, half (1));
+        check ("clicking a coloured area selects its band", graph.chosen() == 1);
+
+        tap (alt, graph.handle (1));
+        const bool off = p.value (1, P::active) < 0.5f;
+        tap (alt, graph.handle (1));
+        tap (alt | ctrl, graph.handle (1));
+        const bool shaped = is (1, P::shape, 1);
+        set (p, 1, P::shape, 0);
+        tap (alt | sh, graph.handle (1));
+        check ("Alt-click turns off, with Ctrl next shape, with Shift next slope", off && p.value (1, P::active) > 0.5f && shaped && is (1, P::slope, 4));
+        set (p, 1, P::slope, 2);
+
+        auto at = graph.handle (1);
+        act (alt, at, at.translated (60, 9));
+        const bool flat = is (1, P::gain, -6) && p.value (1, P::frequency) > 1100;
+        set (p, 1, P::frequency, 1000);
+        at = graph.handle (1);
+        act (alt, at, at.translated (9, 60));
+        check ("Alt keeps a drag to one direction", flat && is (1, P::frequency, 1000) && p.value (1, P::gain) < -7);
+        set (p, 1, P::gain, -6);
+        at = graph.handle (1);
+        act (ctrl, at, at.translated (0, -50));
+        check ("Ctrl-drag sets Q", is (1, P::q, std::sqrt (2.0)) && is (1, P::gain, -6) && graph.inGroup (1));
+        set (p, 1, P::q, 0.7071f);
+
+        at = graph.marker (2);
+        act (0, at, at.translated (0, -30));
+        check ("the range marker drags", p.value (2, P::range) > -7.5f && is (2, P::gain, 2) && graph.chosen() == 2);
+        set (p, 2, P::range, -8);
+
+        at = graph.handle (1);
+        tap (0, at);
+        wheel (0, at, 0.2f);
+        const bool narrower = p.value (1, P::q) > 0.8f;
+        wheel (ctrl, at, 0.5f);
+        const bool louder = is (1, P::gain, -3);
+        wheel (alt, at, -1);
+        const bool deeper = is (1, P::range, -6);
+        wheel (alt | ctrl, at, 0.5f);
+        check ("the wheel sets Q, with Ctrl gain, with Alt range, with both it trades them", narrower && louder && deeper && is (1, P::gain, 0) && is (1, P::range, -9));
+        wheel (0, graph.handle (3), 0.2f);
+        const bool steeper = is (3, P::slope, 3);
+        key ('z', ctrl);
+        check ("the wheel sets the slope of cuts, and can be undone", steeper && is (3, P::slope, 2));
+
+        set (p, 1, P::range, 0);
+        set (p, 1, P::gain, -6);
+        set (p, 1, P::q, 0.7071f);
+        at = graph.handle (1);
+        const auto now = juce::Time::getCurrentTime();
+        graph.mouseDoubleClick (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, Keys (left), 0, 0, 0, 0, 0, &graph, &graph, now, at, now, 2, false));
+        write ("A4");
+        key (juce::KeyPress::tabKey);
+        write ("-2.5");
+        key (juce::KeyPress::tabKey);
+        write ("2");
+        key (juce::KeyPress::returnKey);
+        check ("double-click a band and type its values", is (1, P::frequency, 440) && is (1, P::gain, -2.5) && is (1, P::q, 2 / std::sqrt (2.0)) && graph.typing() < 0);
+        graph.mouseDoubleClick (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), graph.handle (1), Keys (left), 0, 0, 0, 0, 0, &graph, &graph, now, at, now, 2, false));
+        write ("99");
+        key (juce::KeyPress::escapeKey);
+        check ("Escape leaves the value as it was", is (1, P::frequency, 440) && graph.chosen() == 1);
+
+        const auto press = [&] (int b, Graph::Part which, juce::Point<float> by, bool release = true)
+        {
+            graph.mouseMove (event (graph.handle (b), graph.handle (b), 0));
+            const auto spot2 = part (b, which);
+            act (0, spot2, spot2 + by, release);
+            return spot2;
+        };
+        press (1, Graph::Part::power, {});
+        const bool dark = p.value (1, P::active) < 0.5f;
+        press (1, Graph::Part::power, {});
+        press (1, Graph::Part::level, { 0, -20 });
+        check ("the panel beside a band turns it off and drags its values", dark && p.value (1, P::active) > 0.5f && p.value (1, P::gain) > -1);
+        const float was = p.value (1, P::frequency);
+        const auto from = press (1, Graph::Part::solo, { 60, 0 }, false);
+        const bool heard = p.listen == 1;
+        graph.mouseUp (event (from.translated (60, 0), from, 1));
+        check ("holding the headphones and dragging searches by ear", heard && p.listen < 0 && p.value (1, P::frequency) > was * 1.2f);
+        press (1, Graph::Part::solo, {});
+        const bool latched = p.listen == 1;
+        press (1, Graph::Part::solo, {});
+        check ("a short click keeps the headphones on", latched && p.listen < 0);
+        press (1, Graph::Part::kill, {});
+        check ("the panel removes a band", p.value (1, P::on) < 0.5f);
+
+        graph.choose (0);
+        set (p, 0, P::gain, 4);
+        graph.split (openwork::eq::Place::left, openwork::eq::Place::right);
+        check ("a band splits into left and right", is (0, P::place, 1) && is (1, P::place, 2) && is (1, P::gain, 4) && is (1, P::frequency, 200) && ! graph.canSplit());
+        graph.makeMoving (true);
+        check ("a band becomes spectral, with its gain as range", is (0, P::gain, 0) && is (0, P::range, 4) && is (0, P::spectral, 1) && is (0, P::sloped, 1) && p.band (0).range > 3.9);
+        set (p, 0, P::moving, 0);
+        const bool paused = p.band (0).range == 0 && is (0, P::range, 4);
+        graph.makeStill();
+        check ("dynamics can be paused without losing the range, or cleared", paused && is (0, P::range, 0) && is (0, P::spectral, 0) && is (0, P::moving, 1));
+
+        set (p, 1, P::on, 0);
+        set (p, 0, P::frequency, 100);
+        graph.choose (0);
+        key (juce::KeyPress::rightKey);
+        const bool second = graph.chosen() == 2;
+        key (juce::KeyPress::rightKey);
+        const bool third = graph.chosen() == 3;
+        key (juce::KeyPress::leftKey);
+        check ("the arrow keys step through bands by frequency", second && third && graph.chosen() == 2);
+
+        const juce::Point<float> empty ((float) graph.getWidth() * 0.62f, 40);
+        tap (ctrl, empty);
+        check ("Ctrl-click adds a band to the selection", p.value (1, P::on) > 0.5f && graph.inGroup (1) && graph.inGroup (2));
+        graph.choose (1);
+        graph.removeGroup();
+        graph.mouseDoubleClick (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), empty, Keys (left | alt | sh), 0, 0, 0, 0, 0, &graph, &graph, now, empty, now, 2, false));
+        check ("Alt and Shift with a double-click make a spectral band", is (1, P::gain, 0) && p.value (1, P::range) > 3 && is (1, P::spectral, 1));
+        // Graph
+
+        for (auto* q : p.getParameters()) q->setValueNotifyingHost (q->getDefaultValue());
+        editor.tick();
+        const float wide = (float) graph.getWidth(), mid = (float) graph.getHeight() / 2, low = (float) graph.getHeight() - 10;
+        act (0, { wide * 0.5f, low }, { wide * 0.5f, low - 120 });
+        const bool closer = graph.lowEdge() > 40 && graph.highEdge() < 8000;
+        band (0, { { P::frequency, 700 }, { P::gain, 5 } });
+        const auto seen = graph.handle (0);
+        act (0, { wide * 0.5f, low }, { wide * 0.4f, low });
+        const bool panned = graph.handle (0).x < seen.x - wide * 0.09f;
+        graph.mouseDoubleClick (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { wide * 0.5f, low }, Keys (left), 0, 0, 0, 0, 0, &graph, &graph, now, { wide * 0.5f, low }, now, 2, false));
+        check ("the frequency scale zooms, moves and resets", closer && panned && std::abs (graph.lowEdge() - 10) < 0.01 && std::abs (graph.highEdge() - 22000) < 1);
+        check ("notes have names", graph.noteName (440) == "A4" && graph.noteName (261.63) == "C4" && graph.noteName (450) == "A4 +39");
+        p.show ("keys", 1);
+        at = graph.handle (0);
+        act (0, at, at.translated (41, 0));
+        const double steps = 12 * std::log2 (p.value (0, P::frequency) / 440);
+        act (0, { wide * 0.45f, low }, { wide * 0.45f, low });
+        const double steps2 = 12 * std::log2 (p.value (0, P::frequency) / 440);
+        p.show ("keys", 0);
+        check ("with the keys shown, bands snap to notes", std::abs (steps - std::round (steps)) < 0.01 && steps > 7 && std::abs (steps2 - std::round (steps2)) < 0.01 && steps2 < 0);
+
+        p.show ("span", 0);
+        set (p, 0, P::gain, 10);
+        editor.tick();
+        at = graph.handle (0);
+        act (0, at, at.translated (0, -75), false);
+        for (int i = 0; i < 60; ++i) editor.tick();
+        const bool grown = graph.handle (0).y > at.y - 40 && p.value (0, P::gain) > 13;
+        graph.mouseUp (event (at, at, 1));
+        check ("the range grows while you drag", grown);
+
+        for (auto* q : p.getParameters()) q->setValueNotifyingHost (q->getDefaultValue());
+        for (int i = 0; i < 80; ++i) editor.tick();
+        graph.sketching = true;
+        {
+            const auto stroke = [&] (juce::Point<float> a, int phase) { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), a, Keys (left), 0, 0, 0, 0, 0, &graph, &graph, now, a, now, 1, phase == 1); };
+            const auto y = [&] (float x) { const float a = (x - wide * 0.35f) / 90, c = (x - wide * 0.7f) / 70; return mid - 90 * std::exp (-a * a) + 60 * std::exp (-c * c); };
+            graph.mouseDown (stroke ({ 2, y (2) }, 0));
+            for (float x = 2; x < wide - 2; x += 9) graph.mouseDrag (stroke ({ x, y (x) }, 1));
+            for (float x = wide - 2; x > wide * 0.8f; x -= 9) graph.mouseDrag (stroke ({ x, 30 }, 1));
+            graph.mouseUp (stroke ({ wide * 0.8f, 30 }, 1));
+            int count = 0;
+            for (int i = 0; i < 24; ++i) count += p.value (i, P::on) > 0.5f;
+            float off = 0;
+            for (float x = 20; x < wide * 0.78f; x += 20) off = std::max (off, std::abs (graph.onLine (x).y - y (x)));
+            std::printf ("     sketch: %d bands, %.1f pixels off at most\n", count, off);
+            check ("a sketched curve becomes a few bands", count >= 2 && count <= 6 && off < 14 && ! graph.sketching);
+            key ('z', ctrl);
+            count = 0;
+            for (int i = 0; i < 24; ++i) count += p.value (i, P::on) > 0.5f;
+            check ("one undo removes the sketch", count == 0);
+        }
+        {
+            using Points = std::vector<juce::Point<float>>;
+            const auto clean = [&] { for (auto* q : p.getParameters()) q->setValueNotifyingHost (q->getDefaultValue()); graph.mouseDoubleClick (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { wide * 0.5f, low }, Keys (left), 0, 0, 0, 0, 0, &graph, &graph, now, { wide * 0.5f, low }, now, 2, false)); for (int i = 0; i < 80; ++i) editor.tick(); };
+            const auto draw = [&] (const Points& points)
+            {
+                const auto pen = [&] (juce::Point<float> a) { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), a, Keys (left), 0, 0, 0, 0, 0, &graph, &graph, now, points[0], now, 1, true); };
+                graph.sketching = true;
+                graph.mouseDown (pen (points[0]));
+                for (const auto& a : points) graph.mouseDrag (pen (a));
+                graph.mouseUp (pen (points.back()));
+                editor.tick();
+            };
+            const auto along = [&] (auto&& y, bool leftward = false) { Points all; for (float x = 6; x < wide - 6; x += 5 + 6 * random.nextFloat()) all.push_back ({ x, y (x) + (random.nextFloat() - 0.5f) * 3 }); if (leftward) std::reverse (all.begin(), all.end()); return all; };
+            const auto gap = [&] (auto&& y, float a = 20, float b = 0) { float off = 0; for (float x = a; x < (b > 0 ? b : wide - 20); x += 8) off = std::max (off, std::abs (graph.onLine (x).y - y (x))); return off; };
+            const auto humps = [&] (float x) { float v = mid; for (int k = 0; k < 5; ++k) { const float a = (x / wide - (0.1f + 0.2f * (float) k)) / 0.06f; v += (k % 2 ? 70.0f : -70.0f) * std::exp (-a * a); } return v; };
+            const auto told = [&] (const char* name, float off, float most) { std::printf ("     %s: %.1f pixels off at most\n", name, off); check (name, off < most); };
+
+            clean();
+            draw (along (humps));
+            told ("a sketch with five humps is followed", gap (humps), 16);
+            clean();
+            draw (along (humps, true));
+            told ("a sketch from right to left is followed", gap (humps), 16);
+            clean();
+            auto start = along (humps);
+            for (float x : { 1.0f, 5.0f, 9.0f }) start.insert (start.begin(), { 6 + x, humps (6 + x) });
+            start.insert (start.begin(), { 16, humps (16) });
+            draw (start);
+            told ("a first twitch the wrong way does not spoil a sketch", gap (humps), 16);
+            clean();
+            auto again = along ([&] (float x) { return x < wide * 0.5f ? humps (x) : mid - 100; });
+            for (float x = wide - 6; x > wide * 0.45f; x -= 12) again.push_back ({ x, mid });
+            for (float x = wide * 0.45f; x < wide - 6; x += 7) again.push_back ({ x, humps (x) });
+            draw (again);
+            told ("going back erases, and the new part counts", gap (humps), 16);
+            clean();
+            band (0, { { P::frequency, 200 }, { P::gain, 8 }, { P::q, 2 } });
+            band (1, { { P::shape, 2 }, { P::frequency, 5000 }, { P::gain, -5 } });
+            draw (along (humps));
+            told ("a sketch over existing bands is followed", gap (humps), 16);
+            clean();
+            act (0, { wide * 0.5f, low }, { wide * 0.5f, low - 60 });
+            draw (along (humps));
+            told ("a sketch in a zoomed view is followed", gap (humps, wide * 0.05f, wide * 0.95f), 16);
+            clean();
+            const auto spike = [&] (float x) { const float a = (x - wide * 0.4f) / 24; return mid - 110 * std::exp (-a * a); };
+            draw (along (spike));
+            told ("a narrow peak keeps its height", gap (spike), 16);
+            clean();
+        }
+        {
+            std::vector<float> shaky (260, -1.0f);
+            for (int i = 20; i < 240; ++i) shaky[(size_t) i] = 200 - 80 * std::exp (-std::pow ((float) (i - 120) / 25, 2.0f)) + (random.nextFloat() - 0.5f) * 14;
+            const auto calm = Graph::smoothed (shaky);
+            float rough = 0, bent = 0;
+            for (int i = 40; i < 220; ++i)
+            {
+                rough = std::max (rough, std::abs (calm[(size_t) i - 1] - 2 * calm[(size_t) i] + calm[(size_t) i + 1]));
+                bent = std::max (bent, std::abs (calm[(size_t) i] - (200 - 80 * std::exp (-std::pow ((float) (i - 120) / 25, 2.0f)))));
+            }
+            std::printf ("     shaky line: bends %.2f pixels a step, %.1f off the intended line\n", rough, bent);
+            check ("a shaky hand gives a smooth line", rough < 1.2f && bent < 7 && calm[19] < 0 && calm[240] < 0);
+        }
+
+        p.listen = -1;
+        int beat = 0;
+        for (int k = 0; k < 260; ++k)
+        {
+            for (int i = 0; i < 512; ++i, ++beat)
+            {
+                const float v = (random.nextFloat() - 0.5f) * 0.02f + 0.2f * (float) std::sin (2 * juce::MathConstants<double>::pi * 1500 * beat / 48000);
+                buffer.setSample (0, i, v);
+                buffer.setSample (1, i, -v);
+            }
+            p.processBlock (buffer, midi);
+            editor.tick();
+        }
+        int which = -1;
+        for (int i = 0; i < graph.peaksFound(); ++i)
+            if (std::abs (graph.toHertz (graph.peakSpot (i).x) - 1500) < 60) which = i;
+        check ("a peak is found, even in sound that is only in the sides", which >= 0);
+        if (which >= 0)
+        {
+            const auto spot3 = graph.peakSpot (which);
+            act (0, spot3, spot3.translated (5, 60));
+            check ("a peak can be grabbed and pulled down", p.value (0, P::on) > 0.5f && std::abs (p.value (0, P::frequency) - 1500) < 60 && p.value (0, P::gain) < -2 && p.value (0, P::q) > 1);
+        }
+        for (auto* q : p.getParameters()) q->setValueNotifyingHost (q->getDefaultValue());
+        band (0, { { P::frequency, 300 }, { P::gain, 6 }, { P::place, 1 } });
+        const auto both = graph.onLine (graph.handle (0).x);
+        const float right = mid;
+        editor.tick();
+        act (0, { graph.handle (0).x, right }, { graph.handle (0).x, right + 40 });
+        check ("left and right have their own lines, and new bands join the line you click", both.y < mid - 30 && is (1, P::place, 2) && p.value (1, P::gain) < -1);
+        for (auto* q : p.getParameters()) q->setValueNotifyingHost (q->getDefaultValue());
+        band (1, { { P::shape, 1 }, { P::frequency, 110 }, { P::gain, 3.5f } });
+        band (2, { { P::frequency, 420 }, { P::gain, -4 }, { P::q, 1.4f } });
+        band (3, { { P::frequency, 2800 }, { P::gain, 2.5f }, { P::q, 1.1f }, { P::range, -6 }, { P::threshold, -50 } });
+        band (4, { { P::shape, 2 }, { P::frequency, 9000 }, { P::gain, 4 }, { P::place, argc > 3 ? 3.0f : 0.0f } });
+        if (argc > 3) p.show ("keys", 1);
+        graph.choose (-1);
+    }
+
     if (argc > 1)
     {
         graph.choose (3);
@@ -251,11 +624,43 @@ int main (int argc, char** argv)
         const auto start = juce::Time::getMillisecondCounterHiRes();
         for (int i = 0; i < 20; ++i) editor.createComponentSnapshot (editor.getLocalBounds());
         std::printf ("     full window draws in %.1f ms\n", (juce::Time::getMillisecondCounterHiRes() - start) / 20);
-        if (argc > 2) { graph.choose (-1); const float at = (float) graph.getWidth() * 0.44f; graph.mouseMove (event (graph.onLine (at), graph.onLine (at), 0)); }
+        if (argc > 2) { graph.mouseMove (event (graph.handle (2), graph.handle (2), 0)); editor.tick(); }
         const juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]));
         file.deleteFile();
         juce::FileOutputStream out (file);
         juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds()), out);
+    }
+    if (argc > 4)
+    {
+        for (auto* q : p.getParameters()) q->setValueNotifyingHost (q->getDefaultValue());
+        graph.choose (-1);
+        for (int i = 0; i < 80; ++i) editor.tick();
+        const juce::File folder (argv[4]);
+        const auto save = [&] (const juce::String& name)
+        {
+            const auto file = folder.getChildFile (name + ".png");
+            file.deleteFile();
+            juce::FileOutputStream out (file);
+            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds()), out);
+        };
+        const float wide = (float) graph.getWidth(), mid = (float) graph.getHeight() / 2;
+        const auto y = [&] (float x) { const float a = (x - wide * 0.3f) / 100, c = (x - wide * 0.62f) / 80; return mid - 110 * std::exp (-a * a) + 90 * std::exp (-c * c) - 50 / (1 + std::exp ((wide * 0.82f - x) / 25)) + (random.nextFloat() - 0.5f) * 9; };
+        graph.sketching = true;
+        const auto now = juce::Time::getCurrentTime();
+        const auto pen = [&] (float x) { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { x, y (x) }, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 0, 0, 0, 0, 0, &graph, &graph, now, { x, y (x) }, now, 1, true); };
+        graph.mouseDown (pen (40));
+        for (float x = 40; x < wide - 40; x += 7)
+        {
+            graph.mouseDrag (pen (x));
+            if ((int) (x / 7) % 2 == 0) editor.tick();
+            if (x < wide * 0.7f && x + 7 >= wide * 0.7f) save ("sketch-1");
+        }
+        graph.mouseUp (pen (wide - 40));
+        float off = 0;
+        for (float x = 60; x < wide - 60; x += 20) off = std::max (off, std::abs (graph.onLine (x).y - y (x)));
+        std::printf ("     bands against the drawn line after a dynamic band was removed: %.1f pixels off at most\n", off);
+        check ("a removed dynamic band leaves nothing behind in the picture", off < 16);
+        for (int i = 1; i <= 60; ++i) { editor.tick(); if (i == 5 || i == 10 || i == 60) save ("sketch-" + juce::String (i == 5 ? 2 : i == 10 ? 3 : 4)); }
     }
     if (argc > 1) return good ? 0 : 1;
     Bench b (true);

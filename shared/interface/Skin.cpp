@@ -72,6 +72,12 @@ juce::Path Skin::icon (Icon kind, juce::Rectangle<float> a)
         p.lineTo (0.62f, 0.85f);
         if (kind == Icon::next) p.applyTransform (juce::AffineTransform::scale (-1, 1).translated (1, 0));
     }
+    else if (kind == Icon::down)
+    {
+        p.startNewSubPath (0.1f, 0.32f);
+        p.lineTo (0.5f, 0.72f);
+        p.lineTo (0.9f, 0.32f);
+    }
     else if (kind == Icon::listen)
     {
         p.addCentredArc (0.5f, 0.55f, 0.4f, 0.42f, 0, -pi / 2, pi / 2, true);
@@ -253,11 +259,38 @@ void Skin::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& are
     g.drawText (text, area.withTrimmedLeft (28).withTrimmedRight (10), juce::Justification::centredLeft);
 }
 
+// Hiding the pointer during a drag
+
+void Grip::press (const juce::MouseEvent& e)
+{
+    home = e.source.getScreenPosition();
+    held = false;
+}
+
+void Grip::drag (const juce::MouseEvent& e)
+{
+    if (held || ! e.source.canDoUnboundedMovement()) return;
+    e.source.enableUnboundedMouseMovement (true, false);
+    held = e.source.isUnboundedMouseMovementEnabled();
+}
+
+void Grip::release (juce::Component& c, const juce::MouseEvent& e)
+{
+    if (! std::exchange (held, false)) return;
+    const auto shape = c.getMouseCursor();
+    c.setMouseCursor (juce::MouseCursor::NoCursor);
+    e.source.enableUnboundedMouseMovement (false, true);
+    auto source = e.source;
+    source.setScreenPosition (home);
+    c.setMouseCursor (shape);
+}
+
 // Knobs
 
 void Dial::mouseDown (const juce::MouseEvent& e)
 {
     last = slow = e.position;
+    grip.press (e);
     if (isEnabled() && e.mods.isCommandDown() && isDoubleClickReturnEnabled())
     {
         const ScopedDragNotification drag (*this);
@@ -272,6 +305,13 @@ void Dial::mouseDrag (const juce::MouseEvent& e)
     slow += (e.position - last) * (e.mods.isShiftDown() ? 0.1f : 1.0f);
     last = e.position;
     juce::Slider::mouseDrag (e.withNewPosition (slow));
+    if (isEnabled()) grip.drag (e);
+}
+
+void Dial::mouseUp (const juce::MouseEvent& e)
+{
+    grip.release (*this, e);
+    juce::Slider::mouseUp (e);
 }
 
 void Dial::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)

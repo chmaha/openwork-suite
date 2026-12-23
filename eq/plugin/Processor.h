@@ -8,7 +8,7 @@
 class EqProcessor : public Base
 {
 public:
-    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, ranged, low, high, fields };
+    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, ranged, low, high, moving, fields };
 
     EqProcessor();
     static juce::String id (int band, Field field);
@@ -16,7 +16,7 @@ public:
     juce::RangedAudioParameter& parameter (int band, Field field) const { return *handles[(size_t) band][(size_t) field]; }
     float value (int band, Field field) const { return values[(size_t) band][(size_t) field]->load (std::memory_order_relaxed); }
     openwork::eq::Band band (int index) const;
-    double liveGain (int band) const { return engine.liveGain (band); }
+    double liveGain (int band) const { return std::abs (this->band (band).range) > 1e-6 ? engine.liveGain (band) : 0; }
     double spectralGain (double hz) const;
     double gainScale() const { return value ("scale") / 100; }
     bool linearPhase() const { return value ("mode") > 1.5f; }

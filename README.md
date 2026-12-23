@@ -43,19 +43,41 @@ Plugin settings may change before version 1.0.
 
 | Action | Result |
 |---|---|
-| Click the line and drag | Add a bell and shape it in one move |
-| Double-click the graph | Add a band. The shape depends on where you click |
-| Drag a band | Frequency and gain. A selected group moves together. Hold Shift for fine moves, Alt to keep the frequency |
-| Mouse wheel | Q |
-| Double-click a band | Reset its gain |
-| Right-click a band | Shape, reset or remove |
-| Shift-click, or drag a box | Select several bands |
+| Click the line and drag | Add a bell and shape it in one move. Hold Alt to make it dynamic, Alt and Shift for spectral |
+| Double-click the graph | Add a band. The shape depends on where you click. Alt makes it dynamic, Alt and Shift spectral |
+| Drag a band | Frequency and gain. Hold Shift for fine moves, Alt to keep to one direction |
+| Ctrl-drag a band | Q |
+| Drag the small mark of a dynamic band | Range |
+| Mouse wheel | Q, or the slope of a cut. With Ctrl gain, with Alt range, with both it trades one for the other |
+| Double-click a band | Type its values. Tab goes to the next one |
+| Alt-click a band | Turn it on or off. With Ctrl the next shape, with Shift the next slope |
+| Click a coloured area | Select that band |
+| Ctrl-click, Shift-click, or drag a box | Add to the selection, select a run, or select what is in the box |
+| Ctrl-click the background | Add a band and keep the others selected |
+| Drag a peak in the spectrum | Point at the spectrum to see its peaks, then pull one up or down to make a bell that fits it |
+| Drag the frequency scale | Sideways to move along it, up or down to zoom. The mouse wheel zooms too, and a double-click shows everything |
+| Right-click the frequency scale | Piano keys and tuning, from 392 to 466 Hz |
+| Right-click a band | Shape, slope, placement, dynamics, splitting and more |
+| Left and right arrow keys | Previous and next band |
 | Ctrl+C, Ctrl+V, Ctrl+A | Copy, paste and select all |
 | Ctrl+Z, Ctrl+Shift+Z | Undo and redo |
 | Delete | Remove the selected bands |
 
+When several bands are selected, every knob, button and menu changes all of them, and gains keep their proportion.
+
+Point at a band to see its controls beside it. Drag its values, or double-click one to type. Hold the headphones and drag sideways to search by ear; a short click keeps them on. Right-click the background to hide these controls.
+
+**Sketch** lets you draw the curve you want in one stroke. Go back while drawing to erase. When you let go, it becomes a few ordinary bands, and one undo removes them all.
+
+**Keys** shows a piano along the bottom. Bands then snap to notes while you drag, unless you hold Shift. Click a key to move the selected band there.
+
+When bands work on left, right, mid or side only, the graph shows a separate line for each, and a new band joins the line you click.
+
+**Analyser** has a menu for speed, range, resolution, the sidechain's spectrum, and a freeze that keeps the highest level.
+
 Turn **Range** away from zero to make a band move by up to that amount when the signal passes the threshold.
 
+- **Dynamics** turns that movement off and on without losing the range.
 - **Spectral** moves only the frequencies that pass the threshold, not the whole band. **Density** sets how narrow the cuts are, and **Tilt** makes highs react as readily as lows. Using it adds 91 ms of latency at 48 kHz.
 - **Sidechain** sets what a dynamic band listens to: the main signal or the sidechain input, around the band or in a range you drag on the graph. You can also hear what the band hears.
 - **Headphones** let you hear only the part of the sound the band works on.

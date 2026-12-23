@@ -53,6 +53,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         group->addChild (std::make_unique<AudioParameterChoice> (id (EqProcessor::ranged), name + "Sidechain Filter", StringArray { "Follow band", "Free" }, 0));
         number (*group, EqProcessor::id (b, EqProcessor::low), name + "Sidechain Low", 10, 20000, 10, 1, 1, "Hz");
         number (*group, EqProcessor::id (b, EqProcessor::high), name + "Sidechain High", 10, 20000, 20000, 1, 1, "Hz");
+        group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::moving), name + "Dynamics", true));
         all.add (std::move (group));
     }
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, "Output", NormalisableRange<float> (-30, 30), 0.0f, AudioParameterFloatAttributes()
@@ -101,7 +102,7 @@ std::vector<Preset> factory()
 
 juce::String EqProcessor::id (int band, Field field)
 {
-    static const char* names[] { "on", "shape", "place", "slope", "freq", "gain", "q", "range", "threshold", "attack", "release", "ext", "spectral", "density", "sloped", "active", "ranged", "low", "high" };
+    static const char* names[] { "on", "shape", "place", "slope", "freq", "gain", "q", "range", "threshold", "attack", "release", "ext", "spectral", "density", "sloped", "active", "ranged", "low", "high", "moving" };
     return "b" + juce::String (band + 1) + "_" + names[field];
 }
 
@@ -146,7 +147,7 @@ Band EqProcessor::band (int i) const
     b.frequency = value (i, frequency);
     b.gain = value (i, gain) * gainScale();
     b.q = value (i, q);
-    b.range = value (i, range) * gainScale();
+    b.range = value (i, moving) > 0.5f ? value (i, range) * gainScale() : 0;
     b.threshold = value (i, threshold);
     b.automatic = b.threshold > 0;
     b.attack = value (i, attack);

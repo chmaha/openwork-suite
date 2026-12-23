@@ -5,7 +5,7 @@ class Skin : public juce::LookAndFeel_V4
 {
 public:
     enum Weight { light, medium, bold };
-    enum class Icon { none, undo, redo, back, next, listen, remove, power, size, star, starred, close };
+    enum class Icon { none, undo, redo, back, next, listen, remove, power, size, star, starred, close, down };
 
     Skin();
     static juce::Font font (float height, Weight weight = medium);
@@ -35,6 +35,18 @@ public:
     Skin::Icon icon;
 };
 
+class Grip
+{
+public:
+    void press (const juce::MouseEvent&);
+    void drag (const juce::MouseEvent&);
+    void release (juce::Component&, const juce::MouseEvent&);
+
+private:
+    juce::Point<float> home;
+    bool held = false;
+};
+
 class Dial : public juce::Slider
 {
 public:
@@ -45,8 +57,10 @@ public:
     }
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
     juce::Point<float> last, slow;
+    Grip grip;
 };

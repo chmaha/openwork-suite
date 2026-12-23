@@ -48,6 +48,14 @@ inline double usableOrder (Shape s, double order)
     return s == Shape::allPass ? std::ceil (order) : order;
 }
 
+inline bool slopeFits (Shape s, int choice)
+{
+    if (choice < 0 || choice > 12 || ! hasSlope (s)) return false;
+    if (choice == 12) return s == Shape::lowCut || s == Shape::highCut;
+    if (choice == 0) return ! isBand (s) || s == Shape::bandPass;
+    return (choice != 1 && choice != 3 && choice != 5) || ! (isBand (s) || s == Shape::allPass);
+}
+
 struct Times { double attack, hold, release; };
 
 inline Times timesOf (const Band& b)

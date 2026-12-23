@@ -21,7 +21,7 @@ private:
     void heightMenu();
     void sideMenu();
     EqProcessor& processor;
-    Tool analyser { "Analyser" }, height { "Auto" }, external { "Sidechain" }, listen { "Listen", Skin::Icon::listen }, remove { "Remove band", Skin::Icon::remove };
+    Tool analyser { "Analyser" }, height { "Auto" }, sketch { "Sketch" }, keys { "Keys" }, external { "Sidechain" }, listen { "Listen", Skin::Icon::listen }, remove { "Remove band", Skin::Icon::remove }, earlier { "Previous band", Skin::Icon::back }, later { "Next band", Skin::Icon::next };
     juce::Label hint;
     Slim slim;
     juce::Rectangle<int> badge;

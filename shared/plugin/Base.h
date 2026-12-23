@@ -100,7 +100,7 @@ public:
     Library library;
     openwork::Loudness loudIn, loudOut;
     Trace trace;
-    Tap before, after;
+    Tap before, after, beforeWide, afterWide, outside;
     std::atomic<float> deepest { 0 }, now { 0 }, highest { 0 };
     std::atomic<int> chosen { 0 };
 
