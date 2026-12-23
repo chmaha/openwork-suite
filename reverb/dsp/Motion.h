@@ -2,7 +2,10 @@
 #include "Absorb.h"
 #include "Random.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <numbers>
 
 namespace openwork::reverb

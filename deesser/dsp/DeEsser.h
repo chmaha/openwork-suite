@@ -3,6 +3,8 @@
 #include "Shelf.h"
 #include "Smooth.h"
 #include "Tone.h"
+#include <array>
+#include <vector>
 
 namespace openwork::deesser
 {

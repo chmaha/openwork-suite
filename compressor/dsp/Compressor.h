@@ -3,6 +3,8 @@
 #include "Tone.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstddef>
 #include <tuple>
 #include <vector>
 

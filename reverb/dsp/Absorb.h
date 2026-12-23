@@ -1,5 +1,6 @@
 #pragma once
 #include "Decay.h"
+#include <array>
 #include <cstddef>
 
 namespace openwork::reverb

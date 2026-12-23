@@ -1,7 +1,10 @@
 #pragma once
 #include "Bands.h"
 #include "Fft.h"
+#include <array>
 #include <atomic>
+#include <cstddef>
+#include <vector>
 
 namespace openwork::eq
 {

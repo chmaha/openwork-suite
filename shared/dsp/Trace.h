@@ -3,6 +3,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <vector>
 
 struct Moment { float in = 0, out = 0, down = 0, loud = -100; };

@@ -1,5 +1,8 @@
 #pragma once
 #include "Tank.h"
+#include <array>
+#include <cstddef>
+#include <vector>
 
 namespace openwork::reverb
 {

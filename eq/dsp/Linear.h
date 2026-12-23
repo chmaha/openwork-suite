@@ -2,6 +2,10 @@
 #include "Bands.h"
 #include "Fft.h"
 #include "Spectral.h"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <vector>
 
 namespace openwork::eq
 {

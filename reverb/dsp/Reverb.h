@@ -4,6 +4,9 @@
 #include "Engine.h"
 #include "Sheet.h"
 #include "Tank.h"
+#include <array>
+#include <cstddef>
+#include <vector>
 
 namespace openwork::reverb
 {
