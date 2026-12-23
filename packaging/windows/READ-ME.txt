@@ -1,0 +1,10 @@
+Openwork Suite @VERSION@ for Windows
+
+Six plugins: EQ, Limiter, Compressor, De-Esser, Gate and Reverb, as VST3 and CLAP.
+
+To install
+Copy the contents of VST3 to C:\Program Files\Common Files\VST3 and of CLAP to
+C:\Program Files\Common Files\CLAP, then rescan plugins in your DAW.
+
+Free software under the GNU GPL version 3, see LICENSE.txt.
+Source code: https://github.com/chmaha/openwork-suite

@@ -1,0 +1,9 @@
+Openwork Suite @VERSION@ for Linux
+
+Six plugins: EQ, Limiter, Compressor, De-Esser, Gate and Reverb, as VST3 and CLAP.
+
+To install
+Copy the contents of VST3 to ~/.vst3 and of CLAP to ~/.clap, then rescan plugins in your DAW.
+
+Free software under the GNU GPL version 3, see LICENSE.txt.
+Source code: https://github.com/chmaha/openwork-suite
