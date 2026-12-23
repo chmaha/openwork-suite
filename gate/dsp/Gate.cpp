@@ -45,7 +45,7 @@ void Gate::reset()
         std::fill (c.keys.begin(), c.keys.end(), 0.0);
         c.highest.reset();
         c.filter = {};
-        c.top = c.power = c.body = c.slope = c.crisp = c.plain = c.last = c.long1 = c.long2 = 0;
+        c.top = c.power = c.body = c.mild = c.slope = c.crisp = c.plain = c.last = c.long1 = c.long2 = 0;
         c.trail = -140;
         c.waiting = 0;
         c.open = false;
@@ -79,16 +79,16 @@ void Gate::set (const Settings& s)
     stay = (int) std::round ((y.wait + (y.careful ? now.hold / 1000 : 0)) * rate);
     fall = pole (y.fall, rate);
     rise = std::exp (-1 / (0.000031 * rate));
-    mean = pole (0.026, rate);
+    mean = pole (y.mean, rate);
     ring = pole (0.005, rate);
-    swell = pole (0.0005 + 3.2 * now.attack / 1000, rate);
-    lag = pole (0.23, rate);
+    swell = pole (y.swell + y.swellMore * std::pow (now.attack / 1000, y.swellBend), rate);
+    lag = pole (y.lag / (1 + y.lagLess * now.attack), rate);
     const double depth = std::min (now.range, 40 * (now.ratio - 1)), quicker = 1 - y.deeper * std::clamp ((depth - 70) / 30, 0.0, 1.0);
     up = pole (y.attack * now.attack / 1000, rate);
     down = pole (quicker * (y.base + y.release * now.release / 1000), rate);
     quick = pole (quicker * y.brief * (y.base + y.release * now.release / 1000), rate);
     grow = pole (0.08, rate);
-    charge = pole (0.13, rate);
+    charge = pole (y.charge + y.chargeMore * std::sqrt (now.attack / 1000), rate);
     drag = pole (y.drag, rate);
 }
 
@@ -136,9 +136,7 @@ double Gate::level (Channel& c, double key)
         const double top = c.highest.next (c.top, window), square = top * top;
         c.raw = decibels (top);
         c.power = square + (c.power - square) * mean;
-        const double mild = std::sqrt (c.power);
-        c.body = mild > c.body ? mild + (c.body - mild) * swell : mild;
-        return decibels (c.body);
+        return decibels (std::sqrt (c.power));
     }
     return decibels (c.highest.next (c.top, window));
 }
@@ -149,15 +147,24 @@ double Gate::change (Channel& c, double level)
     double goal = 0;
     if (y.kind == Kind::gate)
     {
-        if (level >= now.threshold) { c.open = true; c.waiting = stay; }
-        else if (c.open && level < now.threshold - y.gap && --c.waiting < 0) c.open = false;
+        bool ringing = false;
         if (y.average)
         {
-            const double floor = std::max (c.raw, now.threshold - 30);
+            const double floor = std::min (c.trail, std::max (c.raw, now.threshold - 30));
             c.trail = std::max (level, floor + (c.trail - floor) * lag);
-            c.open = c.open || c.trail >= now.threshold;
+            const double full = std::exp (c.trail * toLinear);
+            if (full < c.mild) c.body *= full / c.mild;
+            c.body = std::min (full, full + (c.body - full) * swell);
+            c.mild = full;
+            const double behind = decibels (c.body / full);
+            level += behind;
+            ringing = c.trail + behind >= now.threshold;
         }
+        if (level >= now.threshold) { c.open = true; c.waiting = stay; }
+        else if (c.open && level < now.threshold - y.gap && --c.waiting < 0) c.open = false;
+        c.open = c.open || ringing;
         goal = curve (now, level, c.open);
+        if (y.average && level > now.threshold) goal = std::min (y.past, (now.ratio - 1) * (level - now.threshold));
         c.long1 = c.open ? 1 + (c.long1 - 1) * grow : 0;
         c.long2 = c.open ? c.long1 + (c.long2 - c.long1) * grow : c.long2;
     }

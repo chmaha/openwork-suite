@@ -16,6 +16,7 @@ struct Style
     double lead = 0, gap = 0, start = 100, steeper = 85, held = 0.5, brief = 1, deeper = 0;
     double peak = 0.0019, fall = 0.002, wait = 0;
     double attack = 0.4343, base = 0.0155, release = 0.436, drag = 0.0425;
+    double swell = 0.0005, swellMore = 3.2, swellBend = 1, lag = 0.23, lagLess = 0.001, mean = 0.026, past = 0.01, charge = 0.1, chargeMore = 0.57;
 };
 
 struct NamedStyle { const char* name; const char* purpose; Style style; };
@@ -24,8 +25,8 @@ inline constexpr std::array<NamedStyle, 6> styles { {
     { "Classic", "Opens at once and closes firmly. A good place to start.", { .lead = 7.9, .gap = 7, .fall = 0.001 } },
     { "Clean", "Fades out slowly and evenly, so tails stay natural.", { .linear = true, .lead = 4.1, .gap = 10, .start = 1.1, .steeper = 1e9, .held = 1, .brief = 0.4, .deeper = 0.3, .fall = 0.0029, .wait = 0.008, .attack = 0.62, .base = 0.142, .release = 0.13, .drag = 0.02 } },
     { "Vocal", "Hears breaths and consonants early, and opens without clicks.", { .linear = true, .bright = true, .careful = true, .lead = 0.4, .gap = 7, .held = 0, .wait = 0.028, .base = 0.015, .release = 0.26, .drag = 0.043 } },
-    { "Guitar", "Stays open longer after loud notes, so they can ring out.", { .average = true, .peak = 0.0011, .attack = 0.152, .base = 0.0057, .release = 0.452, .drag = 0 } },
-    { "Upward", "Makes what is above the threshold louder, for more punch.", { .kind = Kind::raise, .linear = true, .store = true, .held = 1, .brief = 0.17, .fall = 0.002, .attack = 0.8, .base = 0.18, .release = 1.8, .drag = 0 } },
+    { "Guitar", "Stays open longer after loud notes, so they can ring out.", { .average = true, .peak = 0.0011, .attack = 0.277, .base = 0.0043, .release = 0.454, .drag = 0, .swell = 0.0002, .swellMore = 5.42, .swellBend = 1.185, .lag = 0.256, .lagLess = 0.0595, .mean = 0.026, .past = 0.0072 } },
+    { "Upward", "Makes what is above the threshold louder, for more punch.", { .kind = Kind::raise, .linear = true, .store = true, .held = 1, .brief = 0.214, .peak = 0.00008, .attack = 0.724, .base = 0.207, .release = 1.677, .drag = 0, .charge = 0.0866, .chargeMore = 0.585 } },
     { "Ducking", "Turns down what is above the threshold. Made for a sidechain.", { .kind = Kind::duck, .fall = 0.007, .base = 0, .release = 0.26, .drag = 0.0287 } } } };
 
 struct Settings
@@ -57,7 +58,7 @@ private:
         std::array<SvfState, 10> filter;
         Highest highest;
         std::vector<double> line, keys;
-        double top = 0, power = 0, body = 0, trail = -140, raw = -140, slope = 0, crisp = 0, plain = 0, last = 0, long1 = 0, long2 = 0, first = 1, second = 1, kept = 1;
+        double top = 0, power = 0, body = 0, mild = 0, trail = -140, raw = -140, slope = 0, crisp = 0, plain = 0, last = 0, long1 = 0, long2 = 0, first = 1, second = 1, kept = 1;
         int waiting = 0;
         bool open = false;
     };
