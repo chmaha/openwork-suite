@@ -13,8 +13,9 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork EQ | Early version: 24 bands, ten shapes, slopes from 6 dB/oct to brickwall, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, presets, A / B, analyser |
 | Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target, dither with noise shaping, unity gain, hear what is removed, presets, A / B |
 | Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with filters, ducking to the beat or MIDI notes, mid or side, three colours, oversampling, parallel mix, loudness match, presets, A / B |
-| De-Esser | Planned next |
-| Gate, Multiband | Planned |
+| Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out, or all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, hear the band or what is removed, presets, A / B |
+| Gate | Planned next |
+| Multiband | Planned |
 | Saturator, Delay, Filter | Planned |
 | Reverb | Planned, last |
 

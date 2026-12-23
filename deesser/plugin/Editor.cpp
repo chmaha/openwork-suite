@@ -1,0 +1,142 @@
+#include "Editor.h"
+
+using namespace openwork::deesser;
+
+static std::vector<Preset> factory()
+{
+    return { { "Default", {} },
+             { "Higher voice", { { "low", 6500 }, { "high", 16000 }, { "threshold", -38 }, { "range", 7 } } },
+             { "Deeper voice", { { "low", 4500 }, { "high", 11000 }, { "threshold", -36 }, { "range", 7 } } },
+             { "Spoken word", { { "low", 5000 }, { "high", 12000 }, { "threshold", -40 }, { "range", 6 } } },
+             { "Barely there", { { "threshold", -34 }, { "range", 4 } } },
+             { "Strong, highs only", { { "cut", 1 }, { "threshold", -44 }, { "range", 14 } } },
+             { "Cymbals, tamed", { { "mode", 1 }, { "cut", 1 }, { "low", 7000 }, { "high", 20000 }, { "threshold", -40 }, { "range", 6 } } },
+             { "Mix, highs in the middle", { { "mode", 1 }, { "cut", 1 }, { "target", 1 }, { "low", 6000 }, { "high", 16000 }, { "threshold", -38 }, { "range", 5 } } } };
+}
+
+// Display
+
+Display::Display (DeEsserProcessor& p) : processor (p), history (p) { setTooltip ("Drag the two edges to choose which highs to listen for. Drag between them to move both"); }
+
+int Display::grabAt (juce::Point<float> p) const
+{
+    if (p.y < lower().getY()) return -1;
+    const float a = std::abs (p.x - edge (0)), b = std::abs (p.x - edge (1));
+    if (juce::jmin (a, b) < 12) return a < b ? 0 : 1;
+    return p.x > edge (0) && p.x < edge (1) ? 2 : -1;
+}
+
+void Display::mouseMove (const juce::MouseEvent& e)
+{
+    over = grabAt (e.position);
+    setMouseCursor (over < 0 ? juce::MouseCursor::NormalCursor : over == 2 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::LeftRightResizeCursor);
+}
+
+void Display::mouseDown (const juce::MouseEvent& e)
+{
+    held = grabAt (e.position);
+    if (held < 0) return;
+    from = e.position.x;
+    low = edge (0);
+    high = edge (1);
+    processor.undo.beginNewTransaction();
+    for (auto* id : { "low", "high" }) processor.tree.getParameter (id)->beginChangeGesture();
+}
+
+void Display::mouseDrag (const juce::MouseEvent& e)
+{
+    if (held < 0) return;
+    const auto a = lower();
+    const float left = Analyser::toX (a, 2000), right = Analyser::toX (a, 20000), gap = 14, shift = e.position.x - from;
+    const auto write = [&] (const char* id, float x) { processor.put (id, juce::jlimit (2000.0f, 20000.0f, (float) Analyser::toHz (a, x))); };
+    if (held == 0) write ("low", juce::jlimit (left, high - gap, low + shift));
+    if (held == 1) write ("high", juce::jlimit (low + gap, right, high + shift));
+    if (held == 2)
+    {
+        const float d = juce::jlimit (left - low, right - high, shift);
+        write ("low", low + d);
+        write ("high", high + d);
+    }
+}
+
+void Display::mouseUp (const juce::MouseEvent&)
+{
+    if (held >= 0) for (auto* id : { "low", "high" }) processor.tree.getParameter (id)->endChangeGesture();
+    held = -1;
+}
+
+void Display::advance (double passed)
+{
+    history.advance (passed, upper().getWidth());
+    in.advance (processor.before, passed);
+    out.advance (processor.after, passed);
+}
+
+void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
+{
+    g.setGradientFill (juce::ColourGradient (Skin::dusk, area.getCentreX(), 0, Skin::night, area.getCentreX(), area.getBottom(), false));
+    g.fillRect (area);
+    history.draw (g, upper(), false, Skin::glass (4), Skin::glass (3));
+
+    const auto a = lower();
+    const double rate = juce::jmax (8000.0, processor.getSampleRate());
+    g.setColour (Skin::night.withAlpha (0.6f));
+    g.fillRect (a);
+    Analyser::grid (g, a);
+    g.setColour (Skin::glass (4).withAlpha (0.3f));
+    g.fillPath (in.path (a, rate, true));
+    g.setColour (Skin::glass (3).brighter (0.2f).withAlpha (0.9f));
+    g.strokePath (out.path (a, rate, false), juce::PathStrokeType (1.3f));
+
+    shape.prepare (rate);
+    shape.set (processor.settings());
+    juce::Path band;
+    band.startNewSubPath (a.getX(), a.getBottom());
+    for (float x = a.getX(); x <= a.getRight(); x += 3) band.lineTo (x, juce::jmap (juce::jlimit (-48.0f, 0.0f, (float) shape.heard (juce::jmin (rate * 0.49, Analyser::toHz (a, x)))), -48.0f, 0.0f, a.getBottom(), a.getY() + 14));
+    band.lineTo (a.getRight(), a.getBottom());
+    band.closeSubPath();
+    const float push = juce::jlimit (0.0f, 1.0f, processor.now / juce::jmax (1.0f, processor.value ("range")));
+    g.setGradientFill (juce::ColourGradient (Skin::glass (0).withAlpha (0.16f + 0.3f * push), 0, a.getY(), Skin::glass (0).withAlpha (0.03f), 0, a.getBottom(), false));
+    g.fillPath (band);
+    g.setColour (Skin::glass (0).withAlpha (0.9f));
+    g.strokePath (band, juce::PathStrokeType (1.4f));
+    for (int i = 0; i < 2; ++i)
+    {
+        const float x = edge (i);
+        g.setColour (Skin::glass (0).withAlpha (0.5f));
+        g.fillRect (x - 0.5f, a.getY() + 8, 1.0f, a.getHeight() - 8);
+        const auto grip = Skin::lozenge ({ x, a.getY() + a.getHeight() * 0.45f }, 9);
+        g.setColour (Skin::night);
+        g.fillPath (grip);
+        g.setColour (over == i ? Skin::ivory : Skin::glass (0));
+        g.strokePath (grip, juce::PathStrokeType (2.2f));
+    }
+    g.setColour (Skin::rim);
+    g.fillRect (a.getX(), a.getY(), a.getWidth(), 1.0f);
+}
+
+// Editor
+
+DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
+    : Frame (p, "Softens sharp S sounds and harsh highs", factory(), { "De-ess", "Sidechain" },
+             { { "mode", "Mode", "Voice reacts only when the highs stand out, as they do in an S. Everything reacts to all highs", 0, 0 },
+               { "cut", "Turns down", "The whole sound stays natural on a single voice. Only the highs is better for a full mix", 0, 0 },
+               { "threshold", "Threshold", "Highs louder than this are turned down. The louder they are, the more", 0, 0 }, { "range", "Range", "The most that is ever taken away", 2, 0 },
+               { "low", "Low edge", "Where the band it listens to begins", 3, 0 }, { "high", "High edge", "Where that band ends. At 20 kHz it stays open", 3, 0 },
+               { "look", "Lookahead", "Starts turning down this much before the S. This is also the delay, which the host makes up for", 5, 0 }, { "output", "Output", "Level going out", 3, 0 },
+               { "listen", "Hear band", "Hear only the highs it listens to", 3, 0 }, { "removed", "Removed", "Hear only what is taken away", 2, 0 },
+               { "target", "Works on", "Which part of the stereo sound is turned down", 0, 1 }, { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, true },
+               { "side", "Level", "Turns up what it listens to", 0, 1 }, { "link", "Stereo link", "At 100 % both sides always turn down together", 5, 1 } }),
+      display (p)
+{
+    add (display);
+    begin (1120, 680);
+}
+
+void DeEsserEditor::follow()
+{
+    display.follow();
+    enable ("link", base.pick ("target") == 0);
+}
+
+juce::String DeEsserEditor::note() { return {}; }

@@ -63,51 +63,6 @@ double Peaks::next (double x)
     return most;
 }
 
-// Highest value in a sliding window
-
-void Highest::prepare (int most)
-{
-    size_t size = 1;
-    while (size < (size_t) most + 2) size *= 2;
-    value.assign (size, 0);
-    when.assign (size, 0);
-    mask = size - 1;
-    reset();
-}
-
-void Highest::reset() { first = last = now = 0; }
-
-double Highest::next (double x, int window)
-{
-    while (last > first && value[(size_t) (last - 1) & mask] <= x) --last;
-    value[(size_t) last & mask] = x;
-    when[(size_t) last++ & mask] = now;
-    while (when[(size_t) first & mask] <= now - window) ++first;
-    ++now;
-    return value[(size_t) first & mask];
-}
-
-// Moving average
-
-void Box::reset (int l, double value)
-{
-    length = l;
-    head = 0;
-    const double kept = std::floor (value * (double) (1LL << 40));
-    std::fill (line.begin(), line.end(), kept / (double) (1LL << 40));
-    sum = (long long) kept * length;
-}
-
-double Box::next (double x)
-{
-    constexpr double one = (double) (1LL << 40);
-    const double kept = std::floor (x * one);
-    sum += (long long) kept - (long long) (line[(size_t) head] * one);
-    line[(size_t) head] = kept / one;
-    head = head + 1 == length ? 0 : head + 1;
-    return (double) sum / one / length;
-}
-
 // Limiter
 
 void Limiter::prepare (double r)

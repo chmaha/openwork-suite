@@ -69,7 +69,27 @@ Postponed:
 - Factory presets and styles tuned by ear
 - Checks with independent plugin validators and in more hosts
 
-## Openwork De-Esser, Gate, Multiband, Saturator, Delay and Filter
+## Openwork De-Esser
+
+Early version. The delay is the lookahead, 10 ms unless you change it.
+
+Compared with a leading de-esser on test signals at the same settings:
+
+- The cut grows with level at the same rate, but ours starts about 5 dB later, so it takes away about 3.5 dB less until the range is reached
+- Without lookahead, the time to react and to let go is within about 1 ms
+- In voice mode ours fades in as the highs stand out, where the reference switches at once. Ours still reacts, partly, with lows as loud as the highs
+- With only the highs turned down, ours does less around 4 to 5 kHz and above 14 kHz
+
+It has not been compared on real voices yet.
+
+Postponed:
+
+- Reacting as early as the reference at the same threshold
+- Comparison on real voices, and presets tuned by ear
+- Oversampling
+- Checks with independent plugin validators and in more hosts
+
+## Openwork Gate, Multiband, Saturator, Delay and Filter
 
 Planned. Nothing postponed yet.
 

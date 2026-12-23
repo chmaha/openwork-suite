@@ -86,9 +86,46 @@ target_compile_definitions(OpenworkCompressor PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE
 target_link_libraries(OpenworkCompressor PRIVATE OpenworkFonts juce::juce_audio_processors juce::juce_opengl PUBLIC openwork_compressor_dsp juce::juce_recommended_config_flags)
 clap_juce_extensions_plugin(TARGET OpenworkCompressor CLAP_ID com.github.chmaha.openwork.compressor CLAP_FEATURES audio-effect compressor stereo)
 
-# Tests
+# Plugins on the shared frame
+
+function(openwork_plugin folder target product code feature)
+  cmake_parse_arguments(ARG "MIDI" "VST3" "DSP" ${ARGN})
+  add_library(openwork_${folder}_dsp STATIC ${ARG_DSP})
+  target_include_directories(openwork_${folder}_dsp PUBLIC shared/dsp ${folder}/dsp)
+  set_target_properties(openwork_${folder}_dsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_compile_options(openwork_${folder}_dsp PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-O3 -Wall -Wextra>)
+  juce_add_plugin(${target}
+    PRODUCT_NAME "${product}"
+    COMPANY_NAME "chmaha"
+    BUNDLE_ID com.github.chmaha.openwork.${folder}
+    PLUGIN_MANUFACTURER_CODE Chmh
+    PLUGIN_CODE ${code}
+    FORMATS VST3
+    VST3_CATEGORIES Fx ${ARG_VST3}
+    NEEDS_MIDI_INPUT ${ARG_MIDI}
+    COPY_PLUGIN_AFTER_BUILD ${OPENWORK_COPY_AFTER_BUILD})
+  target_sources(${target} PRIVATE ${folder}/plugin/Processor.cpp ${folder}/plugin/Editor.cpp shared/plugin/Base.cpp shared/plugin/Frame.cpp shared/interface/Library.cpp shared/interface/Skin.cpp shared/interface/Title.cpp shared/interface/Stage.cpp)
+  target_include_directories(${target} PUBLIC shared/interface shared/plugin ${folder}/plugin)
+  target_compile_definitions(${target} PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+  target_link_libraries(${target} PRIVATE OpenworkFonts juce::juce_audio_processors juce::juce_opengl PUBLIC openwork_${folder}_dsp juce::juce_recommended_config_flags)
+  clap_juce_extensions_plugin(TARGET ${target} CLAP_ID com.github.chmaha.openwork.${folder} CLAP_FEATURES audio-effect ${feature} stereo)
+  add_executable(${folder}_engine ${folder}/tests/engine.cpp)
+  target_link_libraries(${folder}_engine PRIVATE openwork_${folder}_dsp)
+  add_test(NAME ${folder}_engine COMMAND ${folder}_engine)
+  set_tests_properties(${folder}_engine PROPERTIES RUN_SERIAL ON)
+  juce_add_console_app(${folder}_plugin PRODUCT_NAME "${folder}_plugin")
+  target_sources(${folder}_plugin PRIVATE ${folder}/tests/plugin.cpp)
+  target_link_libraries(${folder}_plugin PRIVATE ${target} juce::juce_audio_processors juce::juce_opengl)
+  target_include_directories(${folder}_plugin PRIVATE $<TARGET_PROPERTY:${target},INCLUDE_DIRECTORIES> shared/tests)
+  target_compile_definitions(${folder}_plugin PRIVATE $<FILTER:$<TARGET_PROPERTY:${target},COMPILE_DEFINITIONS>,EXCLUDE,^JUCE_STANDALONE_APPLICATION>)
+  add_test(NAME ${folder}_plugin COMMAND ${folder}_plugin)
+endfunction()
 
 enable_testing()
+openwork_plugin(deesser OpenworkDeEsser "Openwork De-Esser" OwDs "de-esser" VST3 Dynamics DSP deesser/dsp/DeEsser.cpp)
+
+# Tests
+
 foreach(name curves engine spectrum)
   add_executable(eq_${name} eq/tests/${name}.cpp)
   target_link_libraries(eq_${name} PRIVATE openwork_eq_dsp)

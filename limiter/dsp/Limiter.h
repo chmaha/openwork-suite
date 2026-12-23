@@ -1,4 +1,5 @@
 #pragma once
+#include "Smooth.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -43,33 +44,6 @@ private:
     std::array<float, 2 * taps> past {};
     std::array<double, 2> last {};
     int head = 0;
-};
-
-class Highest
-{
-public:
-    void prepare (int most);
-    void reset();
-    double next (double x, int window);
-
-private:
-    std::vector<double> value;
-    std::vector<long long> when;
-    size_t mask = 0;
-    long long first = 0, last = 0, now = 0;
-};
-
-class Box
-{
-public:
-    void prepare (int most) { line.assign ((size_t) most + 1, 1); reset (1, 1); }
-    void reset (int length, double value);
-    double next (double x);
-
-private:
-    std::vector<double> line;
-    int length = 1, head = 0;
-    long long sum = 0;
 };
 
 class Limiter
