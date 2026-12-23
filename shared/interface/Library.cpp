@@ -110,12 +110,42 @@ void Library::step (int direction)
     else load (files[at - own]);
 }
 
+void Library::fill (juce::PopupMenu& m, juce::LookAndFeel& look, int only)
+{
+    const auto names = factory();
+    if (! list.empty() && list[0].group.isNotEmpty())
+    {
+        juce::StringArray groups;
+        for (const auto& p : list) groups.addIfNotAlreadyThere (p.group);
+        juce::String heading;
+        if (only >= 0)
+        {
+            for (int i = 0; i < names.size(); ++i) if (list[(size_t) i].group == groups[only]) m.addItem (names[i], true, names[i] == name(), nullptr);
+            return;
+        }
+        for (const auto& group : groups)
+        {
+            if (const auto part = group.upToFirstOccurrenceOf ("|", false, false); part != heading) m.addSectionHeader (heading = part);
+            juce::PopupMenu inner;
+            inner.setLookAndFeel (&look);
+            bool here = false;
+            for (int i = 0; i < names.size(); ++i)
+                if (list[(size_t) i].group == group)
+                {
+                    inner.addItem (names[i], true, names[i] == name(), [this, i] { load (i); });
+                    here = here || names[i] == name();
+                }
+            m.addSubMenu (group.fromFirstOccurrenceOf ("|", false, false), inner, true, nullptr, here);
+        }
+    }
+    else for (int i = 0; i < names.size(); ++i) m.addItem (names[i], true, names[i] == name(), [this, i] { load (i); });
+}
+
 void Library::showMenu (juce::Component& under, juce::LookAndFeel& look)
 {
     juce::PopupMenu m;
     m.setLookAndFeel (&look);
-    const auto names = factory();
-    for (int i = 0; i < names.size(); ++i) m.addItem (names[i], true, names[i] == name(), [this, i] { load (i); });
+    fill (m, look);
     const auto files = saved();
     if (! files.isEmpty()) m.addSeparator();
     for (const auto& f : files) m.addItem (f.getFileNameWithoutExtension(), true, f.getFileNameWithoutExtension() == name(), [this, f] { load (f); });

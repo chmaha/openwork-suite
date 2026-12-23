@@ -115,7 +115,7 @@ Postponed:
 First version, with the Clean, Vintage and Plate styles. Still to do:
 
 - Surround
-- More factory presets, set by ear and measurement
+- Go through the 300 presets by ear. They were designed and matched in loudness by measurement
 - Very deep narrow cuts in the decay curve do not go quite as deep as drawn
 - Less processor use for Clean: about 8 % of one core at 48 kHz now, against 2 % for Vintage and Plate
 - Tone points for left, right, mid or side only

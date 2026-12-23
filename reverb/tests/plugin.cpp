@@ -23,6 +23,108 @@ int main (int argc, char** argv)
     auto& editor = dynamic_cast<ReverbEditor&> (*window);
     auto& c = editor.curves;
     if (argc > 1 && juce::String (argv[1]) == "live") { b.live (editor, c, juce::String (argv[2]).getFloatValue()); return 0; }
+    const auto presets = editor.library.factory();
+    if (argc > 3 && juce::String (argv[1]) == "presets")
+    {
+        const auto here = juce::File::getCurrentWorkingDirectory();
+        juce::MemoryBlock song;
+        here.getChildFile (argv[2]).loadFileAsData (song);
+        const auto* from = static_cast<const float*> (song.getData());
+        const int length = (int) (song.getSize() / 8);
+        for (int k = 4; k < argc; ++k)
+        {
+            const int index = juce::String (argv[k]).getIntValue();
+            editor.library.load (index);
+            if (juce::String (argv[3]).contains ("wet_")) { p.put ("mix", 100); p.put ("ducking", 0); }
+            p.prepareToPlay (48000, 512);
+            b.clock = 0;
+            juce::FileOutputStream out (here.getChildFile (juce::String (argv[3]) + juce::String (index)));
+            out.setPosition (0);
+            out.truncate();
+            while (b.clock < length)
+            {
+                b.play (1, [&] (int i, int side) { return i < length ? from[2 * i + side] : 0.0f; });
+                for (int i = 0; i < 512; ++i) for (int side = 0; side < 2; ++side) out.writeFloat (b.buffer.getSample (side, i));
+            }
+            std::printf ("%s\n", presets[index].toRawUTF8());
+        }
+        return 0;
+    }
+    if (argc > 2 && juce::String (argv[1]) == "menu")
+    {
+        juce::PopupMenu m;
+        editor.library.fill (m, editor.getLookAndFeel(), juce::String (argv[2]).getIntValue());
+        juce::Component stage;
+        stage.setLookAndFeel (&editor.getLookAndFeel());
+        int tall = 0, wide = 0;
+        for (juce::PopupMenu::MenuItemIterator i (m); i.next();) { int w = 0, h = 0; editor.getLookAndFeel().getIdealPopupMenuItemSizeWithOptions (i.getItem().text, i.getItem().isSeparator, 24, w, h, {}); tall += h; wide = juce::jmax (wide, w); }
+        juce::Image image (juce::Image::ARGB, wide + 20, tall + 16, true);
+        juce::Graphics g (image);
+        editor.getLookAndFeel().drawPopupMenuBackgroundWithOptions (g, image.getWidth(), image.getHeight(), {});
+        int y = 8;
+        for (juce::PopupMenu::MenuItemIterator i (m); i.next();)
+        {
+            const auto& item = i.getItem();
+            int w = 0, h = 0;
+            editor.getLookAndFeel().getIdealPopupMenuItemSizeWithOptions (item.text, item.isSeparator, 24, w, h, {});
+            const juce::Rectangle<int> row (8, y, wide + 4, h);
+            if (item.isSectionHeader) editor.getLookAndFeel().drawPopupMenuSectionHeaderWithOptions (g, row, item.text, {});
+            else editor.getLookAndFeel().drawPopupMenuItemWithOptions (g, row, false, item, {});
+            y += h;
+        }
+        juce::FileOutputStream out (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[3])));
+        out.setPosition (0);
+        out.truncate();
+        juce::PNGImageFormat().writeImageToStream (image, out);
+        stage.setLookAndFeel (nullptr);
+        return 0;
+    }
+    auto unique = presets;
+    unique.removeDuplicates (true);
+    b.check ("every preset has its own name", unique.size() == presets.size());
+    {
+        std::vector<float> loudness;
+        for (int i = 0; i < presets.size(); ++i)
+        {
+            editor.library.load (i);
+            p.put ("mix", 100);
+            p.put ("ducking", 0);
+            p.put ("gate", 0);
+            p.prepareToPlay (48000, 512);
+            juce::Random noise (9);
+            b.clock = 0;
+            double sum = 0, last = 0;
+            std::array<double, 2> bass {}, dull {};
+            for (int k = 0; k < 188; ++k)
+            {
+                b.play (1, [&] (int i, int) { last += 0.03 * (noise.nextFloat() - 0.5 - last); return i > 60000 ? 0 : 5 * last * std::exp (-(i % 16000) / 4000.0); });
+                for (int s = 0; s < 512; ++s)
+                    for (int side = 0; side < 2; ++side)
+                    {
+                        const double x = b.buffer.getSample (side, s);
+                        auto &low = bass[(size_t) side], &soft = dull[(size_t) side];
+                        low += 0.008 * (x - low);
+                        soft += 0.2 * (x - low - soft);
+                        sum += juce::square (1.6 * (x - low) - 0.6 * soft);
+                    }
+            }
+            const float loud = (float) (10 * std::log10 (sum + 1e-12));
+            loudness.push_back (loud);
+        }
+        auto sorted = loudness;
+        std::sort (sorted.begin(), sorted.end());
+        const float middle = sorted[sorted.size() / 2];
+        double spread = 0;
+        for (size_t i = 0; i < loudness.size(); ++i)
+        {
+            spread += juce::square (loudness[i] - middle) / (double) loudness.size();
+            if (std::abs (loudness[i] - middle) > 6) std::printf ("     %s: %+.1f dB\n", presets[(int) i].toRawUTF8(), loudness[i] - middle);
+        }
+        std::printf ("     presets differ by %.1f dB on average\n", std::sqrt (spread));
+        b.check ("presets are about equally loud", std::sqrt (spread) < 3.2 && sorted.front() > middle - 9 && sorted.back() < middle + 9);
+        editor.library.load (0);
+        b.fresh();
+    }
     for (int graph = 0; graph < 2; ++graph)
     {
         p.show ("graph", graph);

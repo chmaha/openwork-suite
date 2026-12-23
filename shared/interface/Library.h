@@ -1,7 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 
-struct Preset { juce::String name; std::vector<std::pair<const char*, float>> values; };
+struct Preset { juce::String name; std::vector<std::pair<juce::String, float>> values; juce::String group = {}; };
 
 class Library
 {
@@ -19,6 +19,7 @@ public:
     bool edited() const { return tree.state.getProperty ("presetMark").toString() != mark(); }
     void restore (juce::ValueTree);
     juce::String locked;
+    void fill (juce::PopupMenu&, juce::LookAndFeel&, int only = -1);
     void showMenu (juce::Component& under, juce::LookAndFeel&);
 
 private:

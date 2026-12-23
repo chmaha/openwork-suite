@@ -1,12 +1,11 @@
 #include "Editor.h"
 #include "Numbers.h"
+#include "Presets.h"
 
 using namespace openwork;
 using juce::Colour;
 
 static constexpr double quickest = 0.15, slowest = 32, lifetime = 1.1;
-
-static std::vector<Preset> factory() { return { { "Large Hall", {} } }; }
 
 // Graph
 
@@ -711,7 +710,7 @@ void Slim::paint (juce::Graphics& g)
 // Editor
 
 ReverbEditor::ReverbEditor (ReverbProcessor& p)
-    : Frame (p, "A dense, smooth reverb whose decay you can draw", factory(), { "Reverb", "Levels" },
+    : Frame (p, "A dense, smooth reverb whose decay you can draw", reverbPresets(), { "Reverb", "Levels" },
              { { "decay", "Decay", "How long the reverb lasts. The curve in the graph shows it for every frequency", 0, 0 },
                { "distance", "Distance", "Close: more of the first reflections. Far: the sound builds up slowly and sits further back", 2, 0 }, { "predelay", "Predelay", "Time before the reverb starts", 2, 0 }, { "sync", "Sync to tempo", "Set the predelay as a note length at the tempo of the song", 2, 0 }, { "beat", "Predelay note", "Predelay as a note length", 2, 0 },
                { "brightness", "Brightness", "Brighter and longer at the top, or darker", 1, 0 }, { "body", "Body", "Up: quiet parts of the reverb are lifted and warmed. Down: they fall away", 5, 0 }, { "movement", "Movement", "Slow changes inside the reverb that keep the tail alive. At zero it stands still", 4, 0 }, { "width", "Width", "0 % is mono. At 100 % each side only answers its own side", 6, 0 },

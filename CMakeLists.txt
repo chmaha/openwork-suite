@@ -17,6 +17,10 @@ set(OPENWORK_LIBS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs" CACHE PATH "Folder hold
 if(NOT EXISTS "${OPENWORK_LIBS_DIR}/JUCE/CMakeLists.txt")
   message(FATAL_ERROR "JUCE is missing. Run: git submodule update --init --recursive")
 endif()
+set(OPENWORK_MANIFEST TRUE)
+if(CMAKE_CROSSCOMPILING)
+  set(OPENWORK_MANIFEST FALSE)
+endif()
 add_subdirectory("${OPENWORK_LIBS_DIR}/JUCE" "${CMAKE_BINARY_DIR}/JUCE" EXCLUDE_FROM_ALL)
 add_subdirectory("${OPENWORK_LIBS_DIR}/clap-juce-extensions" "${CMAKE_BINARY_DIR}/clap-juce-extensions" EXCLUDE_FROM_ALL)
 juce_add_binary_data(OpenworkFonts SOURCES shared/fonts/Figtree-Light.ttf shared/fonts/Figtree-Medium.ttf shared/fonts/Figtree-SemiBold.ttf)
@@ -36,6 +40,7 @@ juce_add_plugin(OpenworkEQ
   PLUGIN_CODE OwEq
   FORMATS VST3
   VST3_CATEGORIES Fx EQ
+  VST3_AUTO_MANIFEST ${OPENWORK_MANIFEST}
   COPY_PLUGIN_AFTER_BUILD ${OPENWORK_COPY_AFTER_BUILD})
 target_sources(OpenworkEQ PRIVATE eq/plugin/Processor.cpp eq/plugin/Presets.cpp shared/interface/Skin.cpp shared/interface/Title.cpp shared/interface/Stage.cpp eq/plugin/Graph.cpp eq/plugin/Editor.cpp)
 target_include_directories(OpenworkEQ PUBLIC shared/interface eq/plugin)
@@ -57,6 +62,7 @@ juce_add_plugin(OpenworkLimiter
   PLUGIN_CODE OwLm
   FORMATS VST3
   VST3_CATEGORIES Fx Dynamics Mastering
+  VST3_AUTO_MANIFEST ${OPENWORK_MANIFEST}
   COPY_PLUGIN_AFTER_BUILD ${OPENWORK_COPY_AFTER_BUILD})
 target_sources(OpenworkLimiter PRIVATE limiter/plugin/Processor.cpp limiter/plugin/Editor.cpp shared/interface/Library.cpp shared/interface/Skin.cpp shared/interface/Title.cpp shared/interface/Stage.cpp)
 target_include_directories(OpenworkLimiter PUBLIC shared/interface limiter/plugin)
@@ -79,6 +85,7 @@ juce_add_plugin(OpenworkCompressor
   FORMATS VST3
   VST3_CATEGORIES Fx Dynamics
   NEEDS_MIDI_INPUT TRUE
+  VST3_AUTO_MANIFEST ${OPENWORK_MANIFEST}
   COPY_PLUGIN_AFTER_BUILD ${OPENWORK_COPY_AFTER_BUILD})
 target_sources(OpenworkCompressor PRIVATE compressor/plugin/Processor.cpp compressor/plugin/Editor.cpp shared/interface/Library.cpp shared/interface/Skin.cpp shared/interface/Title.cpp shared/interface/Stage.cpp)
 target_include_directories(OpenworkCompressor PUBLIC shared/interface compressor/plugin)
@@ -103,6 +110,7 @@ function(openwork_plugin folder target product code feature)
     FORMATS VST3
     VST3_CATEGORIES Fx ${ARG_VST3}
     NEEDS_MIDI_INPUT ${ARG_MIDI}
+    VST3_AUTO_MANIFEST ${OPENWORK_MANIFEST}
     COPY_PLUGIN_AFTER_BUILD ${OPENWORK_COPY_AFTER_BUILD})
   target_sources(${target} PRIVATE ${folder}/plugin/Processor.cpp ${folder}/plugin/Editor.cpp shared/plugin/Base.cpp shared/plugin/Frame.cpp shared/interface/Library.cpp shared/interface/Skin.cpp shared/interface/Title.cpp shared/interface/Stage.cpp)
   target_include_directories(${target} PUBLIC shared/interface shared/plugin ${folder}/plugin)
