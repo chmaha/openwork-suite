@@ -14,8 +14,8 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target, dither with noise shaping, unity gain, hear what is removed, presets, A / B |
 | Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with filters, ducking to the beat or MIDI notes, mid or side, three colours, oversampling, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
-| Gate | Planned next |
-| Multiband | Planned |
+| Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side, sidechain input with low cut and high cut, dry level, hear the sidechain or what is removed, presets, A / B |
+| Multiband | Planned next |
 | Saturator, Delay, Filter | Planned |
 | Two small filters, for quick jobs | Planned |
 | A simple synth and a large one | Planned |
@@ -93,6 +93,18 @@ Lower the **Threshold** until the sharp S sounds are turned down, then set **Ran
 - **Hear band** plays only what it listens to. **Hear caught** plays every sound that sets it off, at full level. If you hear words in it, raise the threshold. **Removed** plays only what is taken away.
 - **Lookahead** starts turning down before the S arrives. It is also the delay, which the host makes up for.
 - The **Sidechain** page lets it listen to another track, work on only the middle or the sides, and sets how closely left and right move together.
+
+## Using the gate
+
+![Openwork Gate](docs/img/openwork-gate.png)
+
+Raise the **Threshold** until the gaps go quiet but nothing you want is cut off. If it sounds too abrupt, lower the **Range** so some of the background stays.
+
+- On the graph, drag the round handle to set the threshold and the square one to set the ratio. The dashed line shows how far the sound may drop before an open gate closes. **Overlay** lays the graph over the moving display.
+- **Classic** opens at once and closes firmly. **Clean** fades out evenly, so tails stay natural. **Vocal** hears breaths and consonants early. **Guitar** stays open longer after loud notes.
+- **Upward** makes what is above the threshold louder. There the ratio stops at 3:1 and the boost at 24 dB. **Ducking** turns down what is above the threshold, and is made for the sidechain input.
+- **Hold** keeps the gate open longer. **Lookahead** opens it before the sound arrives, and adds 10 ms of delay when it is above zero.
+- The **Sidechain** page chooses what the gate listens to. Its low cut and high cut do not change the sound itself.
 
 ## Build
 

@@ -1,0 +1,214 @@
+#include "Gate.h"
+#include <chrono>
+#include <cstdio>
+#include <random>
+
+using namespace openwork::gate;
+using Sound = std::array<std::vector<double>, 2>;
+
+static double db (double x) { return 20 * std::log10 (std::abs (x) + 1e-15); }
+
+int main()
+{
+    bool good = true;
+    const auto check = [&] (const char* name, double value, double limit) { const bool ok = value <= limit; good = good && ok; std::printf ("%-4s %-62s %.4g (limit %.4g)\n", ok ? "ok" : "FAIL", name, value, limit); };
+    std::vector<double> down;
+    int late = 0;
+    const auto run = [&] (Sound x, const Settings& s, double rate = 48000, const Sound* side = nullptr)
+    {
+        Gate g;
+        g.set (s);
+        g.prepare (rate);
+        late = g.latency();
+        down.clear();
+        for (size_t i = 0; i < x[0].size(); ++i)
+        {
+            double io[2] { x[0][i], x[1][i] };
+            const double key[2] { side ? (*side)[0][i] : io[0], side ? (*side)[1][i] : io[1] };
+            down.push_back (g.next (io, key, 2).down);
+            x[0][i] = io[0];
+            x[1][i] = io[1];
+        }
+        return x;
+    };
+    const auto tone = [] (std::vector<std::tuple<double, double, double>> parts, double rate = 48000)
+    {
+        Sound s;
+        for (auto [seconds, hz, level] : parts)
+            for (int i = 0, n = (int) (seconds * rate); i < n; ++i)
+            {
+                const double v = std::pow (10, level / 20) * std::sin (2 * std::numbers::pi * hz * i / rate);
+                s[0].push_back (v);
+                s[1].push_back (v);
+            }
+        return s;
+    };
+    const auto size = [] (const std::vector<double>& x, size_t from, size_t to) { double t = 0; for (size_t i = from; i < to; ++i) t += x[i] * x[i]; return std::sqrt (t / (double) (to - from)); };
+    const auto at = [&] (double ms, double rate = 48000) { return down[(size_t) (ms * rate / 1000)]; };
+
+    // Levels
+
+    Settings s;
+    s.ratio = 2.75;
+    s.hold = 0;
+    s.release = 10;
+    double worst = 0;
+    for (int style = 0; style < 4; ++style)
+        for (double level : { -60.0, -50.0, -40.0 })
+        {
+            s.style = style;
+            run (tone ({ { 1.0, 1000, level } }), s);
+            worst = std::max (worst, std::abs (down.back() + curve (s, level, false)));
+        }
+    check ("closed styles settle on their curve, dB off", worst, 0.8);
+    s.style = 0;
+    s.range = 12;
+    run (tone ({ { 1.0, 1000, -70 } }), s);
+    check ("range limits the change", std::abs (down.back() - 12), 0.01);
+    s.range = 100;
+    s.ratio = 100;
+    s.release = 60;
+    run (tone ({ { 0.3, 1000, -10 }, { 0.4, 1000, -35 }, { 0.6, 1000, -40 } }), s);
+    check ("between the two levels an open gate stays open", std::abs (at (690)), 1e-9);
+    check ("below both it closes fully", std::abs (down.back() - 100), 0.5);
+    run (tone ({ { 0.5, 1000, -35 } }), s);
+    check ("between the two levels a closed gate stays closed", -down.back(), -50);
+
+    // Time
+
+    s = {};
+    s.ratio = 2.75;
+    s.attack = 100;
+    run (tone ({ { 0.3, 1000, -60 }, { 0.6, 1000, -10 } }), s);
+    const double from = at (299), lead = 7.9, wanted = lead - (lead + from) * std::exp (-50 / 43.43);
+    check ("attack follows the published one-pole curve, dB off", std::abs (-at (350) - wanted), 0.6);
+    s = {};
+    s.hold = 0;
+    run (tone ({ { 0.3, 4000, -10 }, { 0.7, 4000, -60 } }), s);
+    const auto closing = [&] { int i = 300 * 48; while (i < (int) down.size() && down[(size_t) i] < 3) ++i; return i / 48.0 - 300; };
+    const double plain = closing();
+    s.hold = 100;
+    run (tone ({ { 0.3, 4000, -10 }, { 0.7, 4000, -60 } }), s);
+    check ("a hold of 100 ms closes 50 ms later in Classic", std::abs (closing() - plain - 50), 1);
+    s = {};
+    s.style = 1;
+    s.hold = 0;
+    run (tone ({ { 0.3, 1000, -60 }, { 0.01, 1000, -10 }, { 0.5, 1000, -60 } }), s);
+    const double brief = at (510);
+    run (tone ({ { 0.3, 1000, -60 }, { 0.8, 1000, -10 }, { 0.5, 1000, -60 } }), s);
+    check ("Clean fades out slower after long sounds", at (1300) - brief, -5);
+
+    // Lookahead, stereo, sidechain
+
+    s = {};
+    s.look = 5;
+    auto x = tone ({ { 0.3, 1000, -80 }, { 0.3, 1000, -10 } }), y = run (x, s);
+    check ("the delay is 10 ms", std::abs (late - 480), 0);
+    double off = 0;
+    for (int i = 300 * 48; i < 400 * 48; ++i) off = std::max (off, std::abs (y[0][(size_t) (i + late)] - x[0][(size_t) i]));
+    check ("with lookahead the first sample passes untouched", off, 1e-9);
+    s = {};
+    x = tone ({ { 0.5, 1000, -10 } });
+    for (auto& v : x[1]) v *= 0.001;
+    y = run (x, s);
+    check ("linked: the quiet side opens too", std::abs (db (size (y[1], 12000, 24000) / size (x[1], 12000, 24000))), 0.01);
+    s.link = 0;
+    y = run (x, s);
+    check ("not linked: it stays closed", db (size (y[1], 12000, 24000) / size (x[1], 12000, 24000)), -80);
+    s = {};
+    const auto silent = tone ({ { 0.5, 1000, -300 } });
+    x = tone ({ { 0.5, 1000, -10 } });
+    y = run (x, s, 48000, &silent);
+    check ("a silent sidechain keeps it closed", db (size (y[0], 0, 24000)), -90);
+    s.target = Target::side;
+    y = run (x, s);
+    off = 0;
+    for (size_t i = 0; i < x[0].size(); ++i) off = std::max (off, std::abs (y[0][i] - x[0][i]));
+    check ("side only leaves a mono sound alone", off, 1e-12);
+    s = {};
+    s.lowCut = 1000;
+    run (tone ({ { 0.5, 200, -6 } }), s);
+    check ("the low cut hides a bass note from the gate", -down.back(), -50);
+    s = {};
+    x = tone ({ { 0.3, 700, -20 }, { 0.3, 700, -50 } });
+    y = run (x, s);
+    s.removed = true;
+    const auto rest = run (x, s);
+    off = 0;
+    for (size_t i = 0; i < x[0].size(); ++i) off = std::max (off, std::abs (x[0][i] - y[0][i] - rest[0][i]));
+    check ("output plus removed is the input", off, 1e-12);
+
+    // Other styles
+
+    s = {};
+    s.style = 5;
+    s.ratio = 2;
+    run (tone ({ { 0.5, 1000, -10 } }), s);
+    check ("Ducking turns down what is above, dB off", std::abs (down.back() - 20), 0.2);
+    s.style = 4;
+    run (tone ({ { 0.5, 1000, -20 } }), s);
+    check ("Upward turns up what is above, dB off", std::abs (down.back() + 10), 0.3);
+    worst = 0;
+    for (double rate : { 44100.0, 96000.0, 192000.0 })
+        for (int style = 0; style < 6; ++style)
+        {
+            s = {};
+            s.style = style;
+            s.ratio = 2;
+            const std::vector<std::tuple<double, double, double>> parts { { 0.2, 1000, -60 }, { 0.2, 1000, -10 }, { 0.3, 1000, -60 } };
+            run (tone (parts), s);
+            const auto first = down;
+            run (tone (parts, rate), s, rate);
+            for (double ms : { 210.0, 300.0, 390.0, 480.0, 600.0 }) worst = std::max (worst, std::abs (at (ms, rate) - first[(size_t) (ms * 48)]));
+        }
+    check ("the same at every sample rate, dB off", worst, 1);
+
+    // Safety and speed
+
+    std::mt19937 dice (3);
+    std::uniform_real_distribution<double> any (0, 1);
+    Gate g;
+    g.prepare (48000);
+    double top = 0;
+    for (int i = 0; i < 480000; ++i)
+    {
+        if (i % 700 == 0)
+        {
+            s = {};
+            s.style = (int) (any (dice) * 6);
+            s.threshold = -60 * any (dice);
+            s.ratio = s.style == 4 ? 1 + 2 * any (dice) : 1 + 99 * any (dice);
+            s.range = s.style == 4 ? 24 * any (dice) : 100 * any (dice);
+            s.knee = 30 * any (dice);
+            s.attack = 100 * any (dice);
+            s.hold = 500 * any (dice);
+            s.release = 1000 * any (dice);
+            s.look = any (dice) < 0.5 ? 0 : 10 * any (dice);
+            s.lowCut = 10 + 5000 * any (dice);
+            s.highCut = 200 + 21000 * any (dice);
+            s.link = any (dice);
+            s.target = (Target) (int) (any (dice) * 3);
+            g.set (s);
+        }
+        double io[2] { any (dice) - 0.5, any (dice) - 0.5 };
+        const double key[2] { io[0], io[1] };
+        g.next (io, key, 2);
+        top = std::max ({ top, std::isfinite (io[0]) ? std::abs (io[0]) : 1e9, std::isfinite (io[1]) ? std::abs (io[1]) : 1e9 });
+    }
+    check ("random changes never blow up, loudest sample", top, 40);
+    worst = 0;
+    for (int style = 0; style < 6; ++style)
+    {
+        s = {};
+        s.style = style;
+        s.lowCut = 100;
+        s.highCut = 5000;
+        s.ratio = 2;
+        x = tone ({ { 4.0, 1000, -20 } });
+        const auto began = std::chrono::steady_clock::now();
+        run (x, s);
+        worst = std::max (worst, 100 * std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count() / 4);
+    }
+    check ("part of one core used in real time, percent", worst, 3);
+    return good ? 0 : 1;
+}

@@ -1,0 +1,75 @@
+#pragma once
+#include "Matched.h"
+#include "Smooth.h"
+#include <array>
+#include <vector>
+
+namespace openwork::gate
+{
+enum class Kind { gate, raise, duck };
+enum class Target { stereo, mid, side };
+
+struct Style
+{
+    Kind kind = Kind::gate;
+    bool linear = false, bright = false, average = false, careful = false, store = false;
+    double lead = 0, gap = 0, start = 100, steeper = 85, held = 0.5, brief = 1;
+    double peak = 0.0019, fall = 0.002, wait = 0;
+    double attack = 0.4343, base = 0.0155, release = 0.436, drag = 0.0425;
+};
+
+struct NamedStyle { const char* name; const char* purpose; Style style; };
+
+inline constexpr std::array<NamedStyle, 6> styles { {
+    { "Classic", "Opens at once and closes firmly. A good place to start.", { .lead = 7.9, .gap = 7, .fall = 0.001 } },
+    { "Clean", "Fades out slowly and evenly, so tails stay natural.", { .linear = true, .lead = 4.1, .gap = 10, .start = 1.1, .steeper = 1e9, .held = 1, .brief = 0.4, .fall = 0.0029, .wait = 0.008, .attack = 0.62, .base = 0.142, .release = 0.13, .drag = 0.02 } },
+    { "Vocal", "Hears breaths and consonants early, and opens without clicks.", { .linear = true, .bright = true, .careful = true, .lead = 0.4, .gap = 7, .held = 0, .wait = 0.028, .base = 0.015, .release = 0.26, .drag = 0.043 } },
+    { "Guitar", "Stays open longer after loud notes, so they can ring out.", { .average = true, .peak = 0.0011, .base = 0.0057, .release = 0.452, .drag = 0 } },
+    { "Upward", "Makes what is above the threshold louder, for more punch.", { .kind = Kind::raise, .linear = true, .store = true, .held = 1, .brief = 0.17, .fall = 0.002, .attack = 0.8, .base = 0.18, .release = 1.8, .drag = 0 } },
+    { "Ducking", "Turns down what is above the threshold. Made for a sidechain.", { .kind = Kind::duck, .fall = 0.007, .base = 0, .release = 0.26, .drag = 0.0287 } } } };
+
+struct Settings
+{
+    double threshold = -30, ratio = 8, range = 100, knee = 0;
+    double attack = 0.1, hold = 20, release = 150, look = 0, link = 1;
+    double lowCut = 10, highCut = 22000, side = 0, dry = -60;
+    bool listen = false, removed = false;
+    Target target = Target::stereo;
+    int style = 0;
+};
+
+double curve (const Settings&, double level, bool open);
+
+class Gate
+{
+public:
+    static constexpr double room = 10, longestHold = 500;
+    void prepare (double rate);
+    void set (const Settings&);
+    void reset();
+    int latency() const { return late; }
+    struct Seen { double down = 0, level = -100; bool open = false; };
+    Seen next (double* io, const double* key, int channels);
+
+private:
+    struct Channel
+    {
+        std::array<SvfState, 10> filter;
+        Highest highest;
+        std::vector<double> line, keys;
+        double top = 0, power = 0, slope = 0, crisp = 0, plain = 0, last = 0, long1 = 0, long2 = 0, first = 1, second = 1, kept = 1;
+        int waiting = 0;
+        bool open = false;
+    };
+    void shape();
+    double level (Channel&, double key);
+    double change (Channel&, double level);
+    std::array<Channel, 2> channel;
+    std::array<SvfCoefficients, 10> filters;
+    Settings now;
+    double rate = 48000, shapedLow = 0, shapedHigh = 0;
+    double fall = 0, rise = 0, mean = 0, up = 0, down = 0, drag = 0, ring = 0, quick = 0, grow = 0, charge = 0, dry = 0;
+    bool lows = false, highs = false;
+    int late = 0, early = 0, head = 0, window = 1, stay = 0, shown = -1;
+};
+}

@@ -87,7 +87,30 @@ Postponed:
 - Oversampling
 - Checks with independent plugin validators and in more hosts
 
-## Openwork Gate, Multiband, Saturator, Delay and Filter
+## Openwork Gate
+
+Early version. No delay until lookahead is used.
+
+Compared with a leading gate at the same settings, on three recorded voices, made-up drums and plucked notes, with a range of 16 dB. The numbers are the typical (rms) difference in gain:
+
+- Classic, Clean and Ducking: 0.1 to 0.6 dB
+- Vocal: 0.1 to 1.0 dB
+- Guitar: 0.4 to 1.3 dB, and 1.9 dB on the drums, where ours closes a little between hits and the reference does not
+- Upward: 0.6 to 1.4 dB. Ours turns up slightly more. The reference has a separate threshold and ratio for it, ours uses the same knobs
+- On steady tones most settings agree to within 0.2 dB. With a ratio of 100:1, Clean and Vocal fade more slowly than the reference once the sound is already far down
+
+Some of these sounds were also used for tuning Upward.
+
+Postponed:
+
+- Opening the gate with MIDI notes
+- Each side listening to left, right or both separately
+- Oversampling
+- Balance controls for the input, dry and output levels
+- Presets tuned by ear
+- Checks with independent plugin validators and in more hosts
+
+## Openwork Multiband, Saturator, Delay and Filter
 
 Planned. Nothing postponed yet.
 

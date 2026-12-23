@@ -1,0 +1,249 @@
+#include "Gate.h"
+
+namespace openwork::gate
+{
+namespace
+{
+constexpr double toLog = 8.685889638065037, toLinear = 1 / toLog;
+double decibels (double x) { return x > 1e-7 ? toLog * std::log (x) : -140; }
+double pole (double seconds, double rate) { return seconds * rate < 0.2 ? 0 : std::exp (-1 / (seconds * rate)); }
+double rounded (double over, double width) { return over <= 0 ? 0 : over < width ? over * over / (2 * width) : over - width / 2; }
+}
+
+// Curve: the change in dB for a steady level
+
+double curve (const Settings& s, double level, bool open)
+{
+    const auto& y = styles[(size_t) s.style].style;
+    const double slope = s.ratio - 1, over = level - s.threshold;
+    if (y.kind == Kind::raise) return std::min (s.range, slope * rounded (over + s.knee / 2, s.knee));
+    if (y.kind == Kind::duck) return -std::min (s.range, slope * rounded (over, s.knee));
+    if (open) return y.lead;
+    return std::max (-s.range, y.lead - slope * (1 + s.knee / y.steeper) * rounded (-over, s.knee));
+}
+
+void Gate::prepare (double r)
+{
+    rate = r;
+    const auto most = (size_t) std::ceil (room * rate / 1000) + 2;
+    for (auto& c : channel)
+    {
+        c.line.assign (most, 0);
+        c.keys.assign (most, 0);
+        c.highest.prepare ((int) std::ceil ((longestHold / 1000 + 0.01) * rate));
+    }
+    shapedLow = 0;
+    set (now);
+    reset();
+}
+
+void Gate::reset()
+{
+    for (auto& c : channel)
+    {
+        std::fill (c.line.begin(), c.line.end(), 0.0);
+        std::fill (c.keys.begin(), c.keys.end(), 0.0);
+        c.highest.reset();
+        c.filter = {};
+        c.top = c.power = c.slope = c.crisp = c.plain = c.last = c.long1 = c.long2 = 0;
+        c.waiting = 0;
+        c.open = false;
+        const bool gated = styles[(size_t) now.style].style.kind == Kind::gate;
+        c.first = c.second = gated ? curve (now, -140, false) : 0;
+        if (styles[(size_t) now.style].style.linear) c.first = c.second = std::exp (c.first * toLinear);
+        c.kept = c.second;
+    }
+    head = 0;
+    dry = now.dry <= -60 ? 0 : std::exp (now.dry * toLinear);
+}
+
+void Gate::set (const Settings& s)
+{
+    now = s;
+    now.style = std::clamp (now.style, 0, (int) styles.size() - 1);
+    if (channel[0].line.empty()) return;
+    if (now.lowCut != shapedLow || now.highCut != shapedHigh) shape();
+    const auto& y = styles[(size_t) now.style].style;
+    if (shown >= 0 && shown != now.style)
+    {
+        const bool was = styles[(size_t) shown].style.linear;
+        if (was != y.linear)
+            for (auto& c : channel)
+                for (auto* v : { &c.first, &c.second, &c.kept }) *v = was ? std::max (-140.0, decibels (*v)) : std::exp (*v * toLinear);
+    }
+    shown = now.style;
+    late = now.look > 0 ? (int) std::round (room * rate / 1000) : 0;
+    early = std::min (late, (int) std::round (now.look * rate / 1000));
+    window = std::max (1, (int) std::round ((y.peak + y.held * now.hold / 1000) * rate));
+    stay = (int) std::round ((y.wait + (y.careful ? now.hold / 1000 : 0)) * rate);
+    fall = pole (y.fall, rate);
+    rise = std::exp (-1 / (0.000031 * rate));
+    mean = pole (0.026, rate);
+    ring = pole (0.005, rate);
+    up = pole (y.attack * now.attack / 1000, rate);
+    down = pole (y.base + y.release * now.release / 1000, rate);
+    quick = pole (y.brief * (y.base + y.release * now.release / 1000), rate);
+    grow = pole (0.08, rate);
+    charge = pole (0.13, rate);
+    drag = pole (y.drag, rate);
+}
+
+// Listening: eighth-order edges, and a strong lift of the highs for voices
+
+void Gate::shape()
+{
+    shapedLow = now.lowCut;
+    shapedHigh = now.highCut;
+    lows = now.lowCut > 10.01;
+    highs = now.highCut < 21990;
+    constexpr double q[] { 0.50979558, 0.60134489, 0.89997622, 2.56291545 };
+    const auto cook = [this] (Analogue a, double hz) { return SvfCoefficients::from (match (a, 2 * std::numbers::pi * std::min (hz, 0.49 * rate) / rate)); };
+    for (size_t i = 0; i < 4; ++i)
+    {
+        if (lows) filters[i] = cook ({ 1, 0, 0, 1, 1 / q[i], 1 }, now.lowCut);
+        if (highs) filters[4 + i] = cook ({ 0, 0, 1, 1, 1 / q[i], 1 }, now.highCut);
+    }
+    const double g = std::pow (10, 26.1 / 60), c = std::sqrt (g);
+    filters[8] = cook ({ g * c, g, c, 1 / c, 1, c }, 4000);
+    filters[9] = cook ({ 0, g, c, 0, 1, c }, 4000);
+}
+
+double Gate::level (Channel& c, double key)
+{
+    const auto& y = styles[(size_t) now.style].style;
+    double v = key;
+    if (y.careful)
+    {
+        const double moved = std::abs (v - c.last) * rate / (2000 * std::numbers::pi);
+        c.slope = std::max (moved, c.slope * ring);
+        c.last = v;
+    }
+    if (y.bright)
+    {
+        const double lifted = c.filter[9].tick (c.filter[8].tick (v, filters[8]), filters[9]);
+        c.crisp = std::max (std::abs (lifted), c.crisp * ring);
+        c.plain = std::max (std::abs (v), c.plain * ring);
+        v = lifted;
+    }
+    const double size = std::abs (v);
+    c.top = size > c.top ? size + (c.top - size) * (y.bright ? 0 : rise) : c.top * fall;
+    if (y.average)
+    {
+        const double top = c.highest.next (c.top, window), square = top * top;
+        c.power = square + (c.power - square) * mean;
+        return decibels (std::sqrt (c.power));
+    }
+    return decibels (c.highest.next (c.top, window));
+}
+
+double Gate::change (Channel& c, double level)
+{
+    const auto& y = styles[(size_t) now.style].style;
+    double goal = 0;
+    if (y.kind == Kind::gate)
+    {
+        if (level >= now.threshold) { c.open = true; c.waiting = stay; }
+        else if (c.open && level < now.threshold - y.gap && --c.waiting < 0) c.open = false;
+        goal = curve (now, level, c.open);
+        c.long1 = c.open ? 1 + (c.long1 - 1) * grow : 0;
+        c.long2 = c.open ? c.long1 + (c.long2 - c.long1) * grow : c.long2;
+    }
+    else
+    {
+        goal = curve (now, level, false);
+        c.open = goal != 0;
+    }
+    if (y.linear) goal = std::exp (goal * toLinear);
+    if (y.careful && c.open && level < now.threshold) goal = c.second;
+    const bool forward = y.kind == Kind::duck ? goal < c.second : goal > c.second;
+    if (forward)
+    {
+        double p = up;
+        if (y.careful) p = pole (y.attack * now.attack / 1000 + 0.047 * std::pow (c.slope, 0.4) + 0.6 * std::max (0.0, c.crisp - c.plain), rate);
+        c.second = goal + (c.second - goal) * p;
+        c.first = c.second;
+        c.kept = c.second + (c.kept - c.second) * charge;
+    }
+    else if (y.store)
+    {
+        c.kept = c.second > c.kept && goal > c.kept ? c.second + (c.kept - c.second) * charge : goal + (c.kept - goal) * down;
+        const double floor = std::max (goal, c.kept);
+        c.second = floor + (c.second - floor) * quick;
+    }
+    else
+    {
+        const double from = y.linear ? std::exp (y.start * toLinear) : y.start;
+        c.first = goal + (std::min (c.first, from) - goal) * drag;
+        c.second = c.first + (std::min (c.second, from) - c.first) * (y.brief < 1 ? quick + (down - quick) * c.long2 : down);
+    }
+    if (std::abs (c.second - goal) < 1e-9 && ! y.store) c.second = goal;
+    const double db = y.linear ? decibels (c.second) : c.second;
+    return y.kind == Kind::raise ? db : std::min (0.0, db);
+}
+
+Gate::Seen Gate::next (double* io, const double* key, int channels)
+{
+    Seen seen;
+    double heard[2] {}, was[2] {}, out[2] {}, sound[2] {};
+    const double drive = std::exp (now.side * toLinear);
+    const bool coded = channels == 2 && now.target != Target::stereo;
+    const size_t size = channel[0].line.size();
+    const auto back = [&] (int by) { return ((size_t) head + size - (size_t) by) % size; };
+    for (int i = 0; i < channels; ++i)
+    {
+        auto& c = channel[(size_t) i];
+        c.line[(size_t) head] = io[i];
+        c.keys[(size_t) head] = key[i] * drive;
+        was[i] = c.line[back (late)];
+        heard[i] = c.keys[back (late - early)];
+    }
+    head = (head + 1) % (int) size;
+    if (coded)
+    {
+        const double m = (heard[0] + heard[1]) / 2, s = (heard[0] - heard[1]) / 2;
+        heard[0] = heard[1] = now.target == Target::mid ? m : s;
+    }
+    for (int i = 0; i < channels; ++i)
+    {
+        auto& c = channel[(size_t) i];
+        for (size_t k = 0; k < 4 && lows; ++k) heard[i] = c.filter[k].tick (heard[i], filters[k]);
+        for (size_t k = 4; k < 8 && highs; ++k) heard[i] = c.filter[k].tick (heard[i], filters[k]);
+        sound[i] = heard[i];
+    }
+    double db[2] {}, gain[2] {};
+    for (int i = 0; i < channels; ++i) db[i] = level (channel[(size_t) i], heard[i]);
+    if (channels == 2 && ! coded && now.link > 0)
+    {
+        const double less = now.link >= 1 ? 0 : decibels (now.link), a = db[0], b = db[1];
+        db[0] = std::max (a, b + less);
+        db[1] = std::max (b, a + less);
+    }
+    for (int i = 0; i < channels; ++i)
+    {
+        gain[i] = change (channel[(size_t) i], db[i]);
+        if (std::abs (gain[i]) >= std::abs (seen.down)) seen.down = gain[i];
+        seen.level = std::max (seen.level, db[i]);
+        seen.open = seen.open || channel[(size_t) i].open;
+        out[i] = was[i];
+    }
+    if (coded)
+    {
+        out[0] = (was[0] + was[1]) / 2;
+        out[1] = (was[0] - was[1]) / 2;
+        gain[now.target == Target::mid ? 1 : 0] = 0;
+    }
+    for (int i = 0; i < channels; ++i) out[i] *= gain[i] == 0 ? 1 : std::exp (gain[i] * toLinear);
+    if (coded)
+    {
+        const double m = out[0], s = out[1];
+        out[0] = m + s;
+        out[1] = m - s;
+    }
+    const double wanted = now.dry <= -60 ? 0 : std::exp (now.dry * toLinear);
+    dry += (wanted - dry) * 0.002;
+    if (dry < 1e-7 && wanted == 0) dry = 0;
+    for (int i = 0; i < channels; ++i) io[i] = now.listen ? sound[i] : now.removed ? was[i] - out[i] : out[i] + dry * was[i];
+    seen.down = -seen.down;
+    return seen;
+}
+}

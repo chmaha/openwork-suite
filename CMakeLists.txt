@@ -123,6 +123,7 @@ endfunction()
 
 enable_testing()
 openwork_plugin(deesser OpenworkDeEsser "Openwork De-Esser" OwDs "de-esser" VST3 Dynamics DSP deesser/dsp/DeEsser.cpp)
+openwork_plugin(gate OpenworkGate "Openwork Gate" OwGt "gate" VST3 Dynamics DSP gate/dsp/Gate.cpp)
 
 # Tests
 
