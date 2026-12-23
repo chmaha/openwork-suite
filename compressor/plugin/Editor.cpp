@@ -27,14 +27,7 @@ float decibels (float x) { return juce::Decibels::gainToDecibels (x, -100.0f); }
 
 // Display
 
-Display::Display (CompressorProcessor& p) : processor (p) { follow(); }
-
-void Display::follow()
-{
-    seconds = processor.seconds();
-    overlaid = processor.overlaid();
-    setTooltip (overlaid ? "" : "Drag the round handle to set the threshold and the square one to set the ratio. The wheel changes the knee");
-}
+Display::Display (CompressorProcessor& p) : processor (p) { setTooltip ("Drag the round handle to set the threshold and the square one to set the ratio. The wheel changes the knee"); }
 
 double Display::offset() const { return processor.value ("follow") > 0.5f ? processor.threshold.load() - processor.value ("threshold") : 0; }
 
@@ -55,7 +48,7 @@ juce::Point<float> Display::slope() const { return { split() - 9, juce::jlimit (
 
 int Display::grabAt (juce::Point<float> p) const
 {
-    if (overlaid || p.x > split()) return 0;
+    if (p.x > split()) return 0;
     if (p.getDistanceFrom (slope()) < 14) return 2;
     return p.getDistanceFrom (knee()) < 16 ? 1 : 0;
 }
@@ -104,7 +97,7 @@ void Display::mouseDoubleClick (const juce::MouseEvent& e)
 
 void Display::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    if (! overlaid && e.position.x < split()) set ("knee", juce::jlimit (0.0f, 72.0f, processor.value ("knee") + w.deltaY * (e.mods.isShiftDown() ? 4.0f : 16.0f)));
+    if (e.position.x < split()) set ("knee", juce::jlimit (0.0f, 72.0f, processor.value ("knee") + w.deltaY * (e.mods.isShiftDown() ? 4.0f : 16.0f)));
 }
 
 void Display::advance (double passed)
@@ -194,17 +187,14 @@ void Display::drawCurve (juce::Graphics& g, juce::Rectangle<float> area)
     const auto s = processor.settings();
     const float h = area.getHeight();
     const bool clear = overlaid;
-    if (! clear)
-    {
-        g.setGradientFill (juce::ColourGradient (Skin::dusk.brighter (0.05f), area.getCentreX(), area.getCentreY(), Skin::night, 0, h, true));
-        g.fillRect (area);
-    }
+    if (clear) g.setColour (juce::Colour (0xff34353c).withAlpha (0.62f));
+    else g.setGradientFill (juce::ColourGradient (Skin::dusk.brighter (0.05f), area.getCentreX(), area.getCentreY(), Skin::night, 0, h, true));
+    g.fillRect (area);
     g.setFont (Skin::font (12));
     for (int db = -12; db > (int) bottom; db -= 12)
     {
-        g.setColour (Skin::faint);
+        g.setColour (clear ? Skin::muted : Skin::faint);
         g.drawText (juce::String (db), juce::Rectangle<float> (8, toY (db) + 2, 34, 14), juce::Justification::left);
-        if (clear) continue;
         g.drawText (juce::String (db), juce::Rectangle<float> (toX (db) + 4, h - 18, 34, 14), juce::Justification::left);
         g.setColour (Skin::rim.withAlpha (0.45f));
         g.fillRect (0.0f, toY (db), area.getWidth(), 1.0f);
@@ -243,7 +233,6 @@ void Display::drawCurve (juce::Graphics& g, juce::Rectangle<float> area)
         g.setColour (Skin::glass (3).brighter (0.6f));
         g.fillEllipse (juce::Rectangle<float> (9, 9).withCentre (at));
     }
-    if (clear) return;
     const auto k = knee(), r = slope();
     g.setColour (Skin::night);
     g.fillEllipse (juce::Rectangle<float> (18, 18).withCentre (k));
@@ -410,7 +399,7 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p) : AudioProcessorEdit
     back.onClick = [this] { library.step (-1); };
     next.onClick = [this] { library.step (1); };
     preset.onClick = [this] { library.showMenu (preset, skin); };
-    overlay.setTooltip ("Show the curve and the ball on top of the moving display, which then fills the whole width");
+    overlay.setTooltip ("Show the curve on top of the moving display, which then fills the whole width");
     overlay.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     overlay.onClick = [this] { processor.showOverlay (! processor.overlaid()); timerCallback(); };
     span.setTooltip ("How much time the display shows");

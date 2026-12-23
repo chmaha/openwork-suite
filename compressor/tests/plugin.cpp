@@ -114,7 +114,7 @@ int main (int argc, char** argv)
     fresh();
     const auto laid = d.knee();
     pull (laid, laid.translated (-60, 0));
-    check ("laid over, the curve has no hidden handles", std::abs (d.knee().x - laid.x) < 0.01f);
+    check ("the handles also work with the curve laid over", std::abs (d.knee().x - (laid.x - 60)) < 1.5f);
     p.showOverlay (false);
     editor.tick();
     fresh();

@@ -9,7 +9,7 @@ class Display : public Stage, public juce::SettableTooltipClient
 public:
     explicit Display (CompressorProcessor&);
     ~Display() override { leave(); }
-    void follow();
+    void follow() { seconds = processor.seconds(); overlaid = processor.overlaid(); }
     juce::Point<float> knee() const;
     juce::Point<float> slope() const;
     void mouseMove (const juce::MouseEvent&) override;
