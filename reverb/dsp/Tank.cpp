@@ -1,5 +1,4 @@
 #include "Tank.h"
-#include "Absorb.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -38,21 +37,6 @@ void fetch (const float* p)
 #else
     (void) p;
 #endif
-}
-
-std::array<double, lines> stratified (Random& random)
-{
-    std::array<double, lines> u;
-    for (int i = 0; i < lines; ++i) u[(size_t) i] = (i + random.uniform()) / lines;
-    for (int i = lines - 1; i > 0; --i) std::swap (u[(size_t) i], u[(size_t) (random.next() % (uint64_t) (i + 1))]);
-    return u;
-}
-
-bool prime (int n)
-{
-    for (int d = 2; d * d <= n; ++d)
-        if (n % d == 0) return false;
-    return n > 1;
 }
 }
 
@@ -96,82 +80,24 @@ void Tank::Bank::read (Rows& rows, int count) const
 
 double Tank::Bank::mean() const { return std::accumulate (delay.begin(), delay.end(), 0.0) / lines; }
 
-// Movement
-
-void Tank::Rotor::step (double depth, double turns)
-{
-    for (size_t i = 0; i < pairs; ++i)
-    {
-        double angle = 0;
-        for (size_t q = 0; q < 2; ++q)
-        {
-            phase[q][i] += speed[q][i] * turns;
-            phase[q][i] -= std::floor (phase[q][i]);
-            angle += (q == 0 ? 0.65 : 0.35) * std::sin (2 * std::numbers::pi * phase[q][i]);
-        }
-        angle *= depth * std::numbers::pi;
-        dc[i] = ((float) std::cos (angle) - c[i]) / chunk;
-        ds[i] = ((float) std::sin (angle) - s[i]) / chunk;
-    }
-}
-
-void Tank::Rotor::turn (Rows& rows, int count)
-{
-    for (size_t i = 0; i < pairs; ++i)
-    {
-        float *a = rows[i].data(), *b = rows[i + pairs].data();
-        for (int n = 0; n < count; ++n)
-        {
-            const float p = c[i] + dc[i] * (float) (n + 1), q = s[i] + ds[i] * (float) (n + 1), x = a[n], y = b[n];
-            a[n] = p * x - q * y;
-            b[n] = q * x + p * y;
-        }
-        c[i] += dc[i] * (float) count;
-        s[i] += ds[i] * (float) count;
-    }
-}
-
 // Absorption
-
-void Tank::filter (Filter& f, const float* g, const float* k, Rows& rows, int count)
-{
-    alignas (32) Frames x, y;
-    for (int n = 0; n < count; ++n)
-        for (size_t i = 0; i < lines; ++i)
-        {
-            x[(size_t) n][i] = rows[i][(size_t) n];
-            y[(size_t) n][i] = rows[i][(size_t) n] * f.now[weights - 1][i];
-        }
-    for (size_t q = 0; q < sections; ++q) absorbLines ({ g[q], k[q], f.s1[q].data(), f.s2[q].data(), f.now[q].data(), f.now[sections + q].data() }, x[0].data(), y[0].data(), count);
-    for (int n = 0; n < count; ++n)
-        for (size_t i = 0; i < lines; ++i) rows[i][(size_t) n] = y[(size_t) n][i];
-}
 
 int Tank::longest (double rate) { return (int) (0.172 * rate); }
 
 void Tank::absorb (const Decay& decay, double middle, bool now)
 {
-    g = decay.g;
-    k = decay.k;
     const double extra = scatter[0].mean() + scatter[1].mean();
     for (size_t f = 0; f < filters.size(); ++f)
     {
         const bool last = f == filtered;
         const auto& bank = last ? loop : onset[plain + f];
-        for (size_t i = 0; i < lines; ++i)
-        {
-            const auto w = decay.at (bank.delay[i] + (last ? extra : 0));
-            for (size_t a = 0; a < weights; ++a) filters[f].goal[a][i] = (float) w[a];
-        }
-        for (size_t a = 0; a < weights; ++a)
-            for (size_t i = 0; i < lines; ++i) filters[f].move[a][i] = (filters[f].goal[a][i] - filters[f].now[a][i]) / ramp;
-        if (now) filters[f].now = filters[f].goal;
+        for (size_t i = 0; i < lines; ++i) filters[f].aim (decay, i, bank.delay[i] + (last ? extra : 0));
+        filters[f].begin (now);
     }
     for (size_t p = 0; p < plain; ++p)
         for (size_t i = 0; i < lines; ++i) plainGain[p][i] = (float) std::pow (10, -3 * onset[p].delay[i] / (middle * rate));
     passed = 0;
     for (size_t i = 0; i < lines; ++i) passed += std::pow (10, -6 * (loop.delay[i] + extra) / (middle * rate)) / lines;
-    ramping = now ? 0 : ramp;
 }
 
 void Tank::balance (const Balance& b, bool now)
@@ -191,14 +117,14 @@ void Tank::prepare (double r, uint64_t seed)
     Random random { seed };
     const auto place = [&] (Bank& bank, double most)
     {
-        const auto u = stratified (random);
+        const auto u = stratified<lines> (random);
         for (size_t i = 0; i < lines; ++i) bank.delay[i] = std::max (1, (int) std::lround (u[i] * most * 0.001 * rate));
         bank.prepare();
     };
     for (size_t s = 0; s < stages; ++s) place (onset[s], onsetMs[s]);
     for (size_t s = 0; s < scatters; ++s) place (scatter[s], scatterMs * (double) (s + 1) / scatters);
 
-    const auto u = stratified (random);
+    const auto u = stratified<lines> (random);
     std::array<double, lines> share;
     double sum = 0;
     for (size_t i = 0; i < lines; ++i) sum += share[i] = std::pow (stretch, u[i]);
@@ -220,42 +146,30 @@ void Tank::prepare (double r, uint64_t seed)
         out[i] = random.sign();
         flip[i] = random.sign();
     }
-    for (auto* rotor : { &feedRotor, &loopRotor })
-        for (size_t q = 0; q < 2; ++q)
-            for (size_t i = 0; i < Rotor::pairs; ++i)
-            {
-                rotor->phase[q][i] = random.uniform();
-                rotor->speed[q][i] = (q == 0 ? 0.6 : 1.3) * (0.7 + 0.6 * random.uniform());
-            }
+    for (auto* rotor : { &feedRotor, &loopRotor }) rotor->wander.prepare (random, 0.6, 1.3);
     reset();
 }
 
-void Tank::reset()
+void Tank::wipe (size_t line)
 {
-    for (auto& b : onset) std::fill (b.data.begin(), b.data.end(), 0.0f);
-    for (auto& b : scatter) std::fill (b.data.begin(), b.data.end(), 0.0f);
-    std::fill (loop.data.begin(), loop.data.end(), 0.0f);
-    for (auto& f : filters) { f.s1 = {}; f.s2 = {}; if (ramping > 0) f.now = f.goal; }
-    ramping = 0;
+    const auto clear = [line] (Bank& b) { std::fill_n (b.data.begin() + (std::ptrdiff_t) (b.stride * line), b.stride, 0.0f); };
+    for (auto& b : onset) clear (b);
+    for (auto& b : scatter) clear (b);
+    clear (loop);
+    if (line > 0) return;
+    for (auto& f : filters) f.reset();
     held = heldMove = 0;
-    for (auto* rotor : { &feedRotor, &loopRotor }) { rotor->c.fill (1); rotor->s.fill (0); rotor->dc.fill (0); rotor->ds.fill (0); }
+    for (auto* rotor : { &feedRotor, &loopRotor }) rotor->reset();
 }
+
+void Tank::reset() { for (size_t i = 0; i < lines; ++i) wipe (i); }
 
 // Sound
 
 void Tank::step (double depth, double turns, bool frozen)
 {
     for (auto* rotor : { &feedRotor, &loopRotor }) rotor->step (depth, turns);
-    if (ramping > 0)
-    {
-        --ramping;
-        for (auto& f : filters)
-        {
-            if (ramping == 0) { f.now = f.goal; continue; }
-            for (size_t a = 0; a < weights; ++a)
-                for (size_t i = 0; i < lines; ++i) f.now[a][i] += f.move[a][i];
-        }
-    }
+    for (auto& f : filters) f.step();
     for (auto& t : spread) t.step();
     for (auto* v : { &near, &level, &own, &cross }) v->step();
     held = std::clamp (held, 0.0f, 1.0f);
@@ -290,7 +204,7 @@ OPENWORK_WIDE void Tank::process (const float* mine, const float* other, float* 
         if (s < plain)
             for (size_t i = 0; i < lines; ++i)
                 for (int n = 0; n < count; ++n) feed[i][(size_t) n] *= plainGain[s][i];
-        else filter (filters[s - plain], g.data(), k.data(), feed, count);
+        else filters[s - plain].process (feed, count);
         if (s == 0) continue;
         auto& t = spread[s - 1];
         for (size_t i = 0; i < lines; ++i)
@@ -303,7 +217,7 @@ OPENWORK_WIDE void Tank::process (const float* mine, const float* other, float* 
     loop.read (round, count);
     alignas (32) Rows kept;
     if (holding) kept = round;
-    filter (filters[filtered], g.data(), k.data(), round, count);
+    filters[filtered].process (round, count);
 
     if (holding)
         for (size_t i = 0; i < lines; ++i)

@@ -1,11 +1,11 @@
     const float rise = c.g, p = 1 / (1 + rise * (rise + c.k)), r = rise * p;
-    Wide a[4], b[4], band[4], low[4];
+    Wide a[groups], b[groups], band[groups], low[groups];
     std::memcpy (a, c.s1, sizeof a);
     std::memcpy (b, c.s2, sizeof b);
     std::memcpy (band, c.band, sizeof band);
     std::memcpy (low, c.low, sizeof low);
-    for (int n = 0; n < count; ++n, in += 32, out += 32)
-        for (int i = 0; i < 4; ++i)
+    for (int n = 0; n < count; ++n, in += 8 * groups, out += 8 * groups)
+        for (int i = 0; i < groups; ++i)
         {
             Wide x, y;
             std::memcpy (&x, in + 8 * i, sizeof x);

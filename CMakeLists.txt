@@ -124,7 +124,7 @@ endfunction()
 enable_testing()
 openwork_plugin(deesser OpenworkDeEsser "Openwork De-Esser" OwDs "de-esser" VST3 Dynamics DSP deesser/dsp/DeEsser.cpp)
 openwork_plugin(gate OpenworkGate "Openwork Gate" OwGt "gate" VST3 Dynamics DSP gate/dsp/Gate.cpp)
-openwork_plugin(reverb OpenworkReverb "Openwork Reverb" OwRv "reverb" VST3 Reverb DSP reverb/dsp/Absorb.cpp reverb/dsp/Decay.cpp reverb/dsp/Tank.cpp reverb/dsp/Early.cpp reverb/dsp/Reverb.cpp)
+openwork_plugin(reverb OpenworkReverb "Openwork Reverb" OwRv "reverb" VST3 Reverb DSP reverb/dsp/Absorb.cpp reverb/dsp/Decay.cpp reverb/dsp/Tank.cpp reverb/dsp/Drift.cpp reverb/dsp/Early.cpp reverb/dsp/Reverb.cpp)
 target_link_libraries(openwork_reverb_dsp PUBLIC openwork_eq_dsp)
 
 # Tests

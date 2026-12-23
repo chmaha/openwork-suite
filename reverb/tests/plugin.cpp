@@ -22,6 +22,7 @@ int main (int argc, char** argv)
     std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
     auto& editor = dynamic_cast<ReverbEditor&> (*window);
     auto& c = editor.curves;
+    if (argc > 1 && juce::String (argv[1]) == "live") { b.live (editor, c, juce::String (argv[2]).getFloatValue()); return 0; }
     for (int graph = 0; graph < 2; ++graph)
     {
         p.show ("graph", graph);
@@ -40,6 +41,44 @@ int main (int argc, char** argv)
         b.check ("there is room for six points", c.add ({ 60, 200 }) == -1);
         c.remove (0);
         b.check ("a point can be removed", p.value (graph, 0, P::on) < 0.5f);
+
+        const auto clear = [&] { c.selectAll(); c.removeGroup(); };
+        const auto shift = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier), alt = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier);
+        clear();
+        b.check ("select all and remove leaves an empty graph", c.bandCount() == 0 && c.chosen() == -1);
+        const auto on = c.onLine (400);
+        c.mouseMove (press (c, on.translated (0, 4)));
+        b.check ("hovering over the line offers a new point", c.ghostAt() > 0);
+        c.mouseMove (press (c, on.translated (0, 60)));
+        b.check ("and not away from it", c.ghostAt() < 0);
+        pull (c, on, { 430, on.y - 70 });
+        b.check ("click the line and drag makes a point that follows", c.bandCount() == 1 && c.handle (0).getDistanceFrom ({ 430, on.y - 70 }) < 2);
+        const auto before = c.handle (0);
+        c.mouseDown (press (c, before));
+        c.mouseDrag (press (c, before.translated (100, 50), shift));
+        c.mouseUp (press (c, before));
+        b.check ("Shift moves finely", c.handle (0).getDistanceFrom (before.translated (20, 10)) < 2);
+        const float hz = p.value (graph, 0, P::frequency);
+        const auto from = c.handle (0);
+        c.mouseDown (press (c, from));
+        c.mouseDrag (press (c, from.translated (90, 30), alt));
+        c.mouseUp (press (c, from));
+        b.check ("Alt keeps the frequency", std::abs (p.value (graph, 0, P::frequency) / hz - 1) < 0.001f && c.handle (0).y > from.y + 25);
+        c.add ({ 800, 220 });
+        pull (c, { 300, 5 }, { 900, 440 });
+        b.check ("a box selects several points", c.inGroup (0) && c.inGroup (1));
+        const auto one = c.handle (0), two = c.handle (1);
+        pull (c, one, one.translated (-40, 0));
+        b.check ("a group moves together", std::abs (c.handle (0).x - one.x + 40) < 2 && std::abs (c.handle (1).x - two.x + 40) < 2);
+        c.copy();
+        c.paste();
+        b.check ("copies are pasted", c.bandCount() == 4 && c.inGroup (2) && c.inGroup (3) && ! c.inGroup (0));
+        c.mouseDown (press (c, { 60, 20 }));
+        c.mouseUp (press (c, { 60, 20 }));
+        b.check ("clicking elsewhere lets go", c.chosen() == -1 && c.bandCount() == 4);
+        c.mouseDoubleClick (press (c, c.handle (1)));
+        b.check ("double-click resets a point", std::abs (p.band (graph, 1).gain) < 0.01 || std::abs (p.band (graph, 0).gain) < 0.01 || std::abs (p.band (graph, 3).gain) < 0.01);
+        clear();
     }
     b.fresh();
     b.check ("it opens as a hall of 2.6 seconds", std::abs (p.value ("decay") - 2.6f) < 0.01f && editor.library.name() == "Large Hall");
@@ -70,7 +109,18 @@ int main (int argc, char** argv)
         }
         b.check ("the curve is drawn", found == 3);
         p.show ("tail", 1);
+        b.play (3000, [] (int, int) { return 0.0; });
+        for (int i = 0; i < 200; ++i) editor.tick();
+        juce::Image still (juce::Image::ARGB, c.getWidth(), c.getHeight(), true);
+        juce::Graphics h (still);
+        c.paint (h);
+        float brightest = 0;
+        for (int y = c.getHeight() - 40; y < c.getHeight(); ++y) brightest = juce::jmax (brightest, still.getPixelAt (310, y).getBrightness());
+        b.check ("silence draws no line along the bottom", brightest < 0.2f);
     }
+    p.put ("style", 1);
+    b.play (40, [&] (int i, int) { return i % 7 == 0 ? 0.2 : -0.03; });
+    b.check ("Vintage is heard", b.play (20, [] (int, int) { return 0.0; }) > -60);
     b.common (editor);
     b.drawing (c);
     if (argc > 4)
@@ -87,6 +137,9 @@ int main (int argc, char** argv)
             point (1, 2, 2, 9000, 3, 0.7f);
             c.choose (1);
         }
+        if (look == 5) p.put ("style", 1);
+        if (look == 3) { c.mouseMove (press (c, c.handle (0))); c.mouseDown (press (c, c.handle (0), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier))); }
+        if (look == 4) c.mouseMove (press (c, c.onLine (420)));
         if (argc > 6) editor.setSize (juce::String (argv[5]).getIntValue(), juce::String (argv[6]).getIntValue());
         p.show ("graph", look == 2 ? 1 : 0);
         if (look == 2) p.put ("sync", 1);

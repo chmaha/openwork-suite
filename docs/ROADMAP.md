@@ -112,9 +112,8 @@ Postponed:
 
 ## Openwork Reverb
 
-First version, with the Clean style. Still to do:
+First version, with the Clean and Vintage styles. Still to do:
 
-- Vintage, on its own network with moving delays
 - Plate: dense at once, high notes arriving first. Its own start with the tail of Clean, or a network of its own, decided by listening
 - Surround
 - More factory presets, set by ear and measurement

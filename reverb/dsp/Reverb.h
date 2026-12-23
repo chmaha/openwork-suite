@@ -1,4 +1,5 @@
 #pragma once
+#include "Drift.h"
 #include "Early.h"
 #include "Engine.h"
 #include "Tank.h"
@@ -8,8 +9,12 @@ namespace openwork::reverb
 inline constexpr int bands = 6;
 inline constexpr double shortest = 0.05, longestDecay = 60;
 
+enum class Style { clean, vintage };
+inline constexpr size_t styles = 2;
+
 struct Settings
 {
+    Style style = Style::clean;
     double decay = 2.5, distance = 0.5, predelay = 0, brightness = 0, body = 0, movement = 0.3, width = 0.7;
     double ducking = 0, hold = 250, mix = 0.3, wet = 0, dry = 0;
     bool gate = false, freeze = false;
@@ -24,6 +29,7 @@ public:
     double seconds (double hz) const;
 
 private:
+    Style style = Style::clean;
     double decay = 2.5, bright = 0, rate = 48000;
     int count = 0;
     std::array<eq::Design, bands> designs;
@@ -41,6 +47,9 @@ public:
 private:
     void plan (bool now);
     void tones (bool now);
+    void absorb (bool now);
+    bool ready (Style) const;
+    void rest();
     void block (double* left, double* right, int count, float* tail);
 
     Settings settings, active;
@@ -49,6 +58,10 @@ private:
     Shape shape;
     Decay decay;
     std::array<Tank, 2> tanks;
+    Drift drift;
+    struct Part { double feed = 0, gain = 0; bool running = false; size_t wiped = (size_t) lines; };
+    std::array<Part, styles> parts;
+    Style playing = Style::clean;
     Early early;
     eq::Engine tone;
     std::array<std::vector<double>, 2> line;

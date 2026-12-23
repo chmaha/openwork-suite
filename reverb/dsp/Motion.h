@@ -1,0 +1,94 @@
+#pragma once
+#include "Absorb.h"
+#include "Random.h"
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace openwork::reverb
+{
+template <size_t lines>
+std::array<double, lines> stratified (Random& random)
+{
+    std::array<double, lines> u;
+    for (size_t i = 0; i < lines; ++i) u[i] = ((double) i + random.uniform()) / lines;
+    for (size_t i = lines - 1; i > 0; --i) std::swap (u[i], u[(size_t) (random.next() % (uint64_t) (i + 1))]);
+    return u;
+}
+
+inline bool prime (int n)
+{
+    for (int d = 2; d * d <= n; ++d)
+        if (n % d == 0) return false;
+    return n > 1;
+}
+
+struct Glide
+{
+    float now = 0, goal = 0, move = 0;
+    void aim (double v, bool jump) { goal = (float) v; if (jump) now = goal; }
+    void step() { move = (goal - now) * (0.12f / chunk); }
+};
+
+template <size_t count>
+struct Wander
+{
+    std::array<std::array<double, count>, 2> phase {}, speed {};
+    void prepare (Random& random, double first, double second)
+    {
+        for (size_t q = 0; q < 2; ++q)
+            for (size_t i = 0; i < count; ++i)
+            {
+                phase[q][i] = random.uniform();
+                speed[q][i] = (q == 0 ? first : second) * (0.7 + 0.6 * random.uniform());
+            }
+    }
+    double next (size_t i, double turns)
+    {
+        double v = 0;
+        for (size_t q = 0; q < 2; ++q)
+        {
+            phase[q][i] += speed[q][i] * turns;
+            phase[q][i] -= std::floor (phase[q][i]);
+            v += (q == 0 ? 0.65 : 0.35) * std::sin (2 * std::numbers::pi * phase[q][i]);
+        }
+        return v;
+    }
+};
+
+template <size_t lines>
+struct Rotor
+{
+    static constexpr size_t pairs = lines / 2;
+    Wander<pairs> wander;
+    alignas (32) std::array<float, pairs> c {}, s {}, dc {}, ds {};
+
+    void reset() { c.fill (1); s.fill (0); dc.fill (0); ds.fill (0); }
+
+    void step (double depth, double turns)
+    {
+        for (size_t i = 0; i < pairs; ++i)
+        {
+            const double angle = wander.next (i, turns) * depth * std::numbers::pi;
+            dc[i] = ((float) std::cos (angle) - c[i]) / chunk;
+            ds[i] = ((float) std::sin (angle) - s[i]) / chunk;
+        }
+    }
+
+    void turn (std::array<std::array<float, chunk>, lines>& rows, int count)
+    {
+        for (size_t i = 0; i < pairs; ++i)
+        {
+            float *a = rows[i].data(), *b = rows[i + pairs].data();
+            for (int n = 0; n < count; ++n)
+            {
+                const float p = c[i] + dc[i] * (float) (n + 1), q = s[i] + ds[i] * (float) (n + 1), x = a[n], y = b[n];
+                a[n] = p * x - q * y;
+                b[n] = q * x + p * y;
+            }
+            c[i] += dc[i] * (float) count;
+            s[i] += ds[i] * (float) count;
+        }
+    }
+};
+}

@@ -7,7 +7,7 @@ namespace openwork::reverb
 {
 namespace
 {
-constexpr double loudness = 0.98;
+constexpr double loudness = 0.98, vintageLoudness = 0.66;
 
 double gain (double db) { return std::pow (10, db / 20); }
 double decibels (double x) { return 20 * std::log10 (std::abs (x) + 1e-12); }
@@ -27,6 +27,7 @@ std::array<double, taps> buildUp (double decay, double distance)
 
 void Shape::set (const Settings& s, double r)
 {
+    style = s.style;
     decay = s.decay;
     bright = s.brightness;
     rate = r;
@@ -40,7 +41,8 @@ double Shape::seconds (double hz) const
     const double high = hz * hz / (hz * hz + 1.6e7);
     double power = 1;
     for (int i = 0; i < count; ++i) power *= eq::analoguePower (designs[(size_t) i], 2 * std::numbers::pi * hz / rate);
-    return std::clamp (decay * std::sqrt (power) * std::exp2 (0.4 * bright * high) / (1 + std::pow (hz / 16000, 1.6)), shortest, longestDecay);
+    const double own = style == Style::vintage ? 1.12 / (1 + std::pow (hz / 7500, 1.7)) / (1 + 0.12 * hz * hz / (hz * hz + 1.6e5)) : 1 / (1 + std::pow (hz / 16000, 1.6));
+    return std::clamp (decay * std::sqrt (power) * std::exp2 (0.4 * bright * high) * own, shortest, longestDecay);
 }
 
 // Setting up
@@ -53,6 +55,7 @@ void Reverb::prepare (double r)
     decay.prepare (rate, Tank::longest (rate));
     tanks[0].prepare (rate, 20261223);
     tanks[1].prepare (rate, 41017);
+    drift.prepare (rate, 7100423);
     int size = 64;
     while (size < (int) (rate * 2.1) + 64) size *= 2;
     mask = size - 1;
@@ -64,6 +67,8 @@ void Reverb::prepare (double r)
 void Reverb::reset()
 {
     for (auto& t : tanks) t.reset();
+    drift.reset();
+    parts = {};
     for (auto& l : line) std::fill (l.begin(), l.end(), 0.0);
     early.reset();
     tone.reset();
@@ -92,7 +97,14 @@ void Reverb::plan (bool now)
     b.near = 0.9 - 0.6 * near;
     b.own = own;
     b.cross = cross;
-    for (auto& t : tanks)
+    if (active.style == Style::vintage)
+    {
+        b.spread = { std::sqrt (1 - 0.8 * near), std::sqrt (0.8 * near), 0, 0 };
+        b.near = 1.6 - 1.4 * near;
+        b.level = vintageLoudness * std::pow (middle / 2, 0.4) * std::sqrt (1 - std::pow (10, -6 * 0.088 / middle));
+        drift.balance (b, now);
+    }
+    else for (auto& t : tanks)
     {
         const double pass = std::pow (10, -0.6 / middle);
         b.level = loudness * std::pow (middle / 2, 0.25) * std::sqrt (1 - pass);
@@ -129,8 +141,8 @@ void Reverb::tones (bool)
     low.q = 0.5;
     top.on = true;
     top.shape = eq::Shape::highShelf;
-    top.frequency = 7500;
-    top.gain = -9;
+    top.frequency = active.style == Style::vintage ? 5200 : 7500;
+    top.gain = active.style == Style::vintage ? -14 : -9;
     top.q = 0.5;
     tone.setBand (bands, high);
     tone.setBand (bands + 1, low);
@@ -146,11 +158,12 @@ void Reverb::process (double* left, double* right, int count, float* tail)
         if (countdown == 0)
         {
             countdown = chunk;
-            if (stale && ! decay.busy())
+            rest();
+            if (stale && ! decay.busy() && (fresh || settings.style == playing || ready (settings.style)))
             {
                 stale = false;
                 active = settings;
-                plan (fresh);
+                plan (fresh || active.style != playing);
                 tones (fresh);
                 Curve curve;
                 for (int i = 0; i < points; ++i) curve[(size_t) i] = shape.seconds (decay.hertz (i));
@@ -158,7 +171,9 @@ void Reverb::process (double* left, double* right, int count, float* tail)
                 if (fresh)
                 {
                     decay.finish();
-                    for (auto& t : tanks) t.absorb (decay, middle, true);
+                    playing = active.style;
+                    parts[(size_t) playing] = { 1, 1, true, 0 };
+                    absorb (true);
                     delay = nextDelay = (int) std::lround (std::min (active.predelay * 0.001 * rate, mask - 64.0));
                     fade = 1;
                     dryNow = gain (active.dry) * std::cos (active.mix * std::numbers::pi / 2);
@@ -173,10 +188,17 @@ void Reverb::process (double* left, double* right, int count, float* tail)
             {
                 for (int i = 0; i < 5 && decay.busy(); ++i) decay.work();
                 if (! decay.busy())
-                    for (auto& t : tanks) t.absorb (decay, middle, false);
+                {
+                    const bool other = playing != active.style;
+                    playing = active.style;
+                    if (other) parts[(size_t) playing] = { 0, 1, true, 0 };
+                    absorb (other);
+                }
             }
-            const double depth = settings.movement * (0.05 + settings.movement * (0.1 + 0.6 * settings.movement));
-            for (auto& t : tanks) t.step (depth, (0.7 + 4.5 * settings.movement * settings.movement) * chunk / rate, settings.freeze);
+            const double m = settings.movement;
+            if (parts[0].running)
+                for (auto& t : tanks) t.step (m * (0.05 + m * (0.1 + 0.6 * m)), (0.7 + 4.5 * m * m) * chunk / rate, settings.freeze);
+            if (parts[1].running) drift.step (0.0022 * m * (0.15 + 0.85 * m), (0.8 + 0.5 * m) * chunk / rate, settings.freeze);
         }
         const int n = std::min (countdown, count - done);
         block (left + done, right + done, n, tail != nullptr ? tail + done : nullptr);
@@ -185,9 +207,31 @@ void Reverb::process (double* left, double* right, int count, float* tail)
     }
 }
 
+void Reverb::absorb (bool now)
+{
+    if (active.style == Style::vintage) drift.absorb (decay, middle, now);
+    else for (auto& t : tanks) t.absorb (decay, middle, now);
+}
+
+bool Reverb::ready (Style s) const { const auto& p = parts[(size_t) s]; return ! p.running && p.wiped >= (size_t) lines; }
+
+void Reverb::rest()
+{
+    for (size_t s = 0; s < styles; ++s)
+    {
+        auto& p = parts[s];
+        if (p.running && (Style) s != playing && p.gain < 1e-4) { p.running = false; p.wiped = 0; }
+        if (p.running || p.wiped >= (size_t) lines) continue;
+        if (s == 0) for (auto& t : tanks) t.wipe (p.wiped);
+        else if (p.wiped < Drift::strands) drift.wipe (p.wiped);
+        ++p.wiped;
+    }
+}
+
 void Reverb::block (double* left, double* right, int count, float* tail)
 {
     const auto& s = settings;
+    const double turn = 1 - std::exp (-1 / (0.015 * rate)), leave = 1 - std::exp (-1 / (0.08 * rate));
     std::array<float, chunk> a, b, eL, eR, tL, tR;
     std::array<double, chunk> x, y, level, heard;
     const double ease = 1 - std::exp (-1 / (0.01 * rate)), average = 1 - std::exp (-1 / (0.01 * rate)), fallBrief = std::exp (-1 / (0.003 * rate)), quick = 1 - std::exp (-1 / (0.016 * rate)), slow = 1 - std::exp (-1 / (0.107 * rate)), bodyFall = 90 / rate;
@@ -230,15 +274,47 @@ void Reverb::block (double* left, double* right, int count, float* tail)
         a[n] = (float) x[n];
         b[n] = (float) y[n];
     }
-    tanks[0].process (a.data(), b.data(), tL.data(), count);
-    tanks[1].process (b.data(), a.data(), tR.data(), count);
-    early.process (a.data(), b.data(), eL.data(), eR.data(), count);
+    x.fill (0);
+    y.fill (0);
+    for (size_t p = 0; p < styles; ++p)
+    {
+        auto& part = parts[p];
+        if (! part.running) continue;
+        const bool on = (Style) p == playing;
+        std::array<float, chunk> l {}, r {};
+        for (int i = 0; i < count; ++i)
+        {
+            const auto n = (size_t) i;
+            part.feed += turn * ((on ? 1 : 0) - part.feed);
+            l[n] = (float) (part.feed * a[n]);
+            r[n] = (float) (part.feed * b[n]);
+        }
+        if (p == 0)
+        {
+            tanks[0].process (l.data(), r.data(), tL.data(), count);
+            tanks[1].process (r.data(), l.data(), tR.data(), count);
+            early.process (l.data(), r.data(), eL.data(), eR.data(), count);
+        }
+        else
+        {
+            drift.process (l.data(), r.data(), tL.data(), tR.data(), count);
+            eL.fill (0);
+            eR.fill (0);
+        }
+        for (int i = 0; i < count; ++i)
+        {
+            const auto n = (size_t) i;
+            if (! on) part.gain -= part.gain * leave;
+            x[n] += part.gain * (tL[n] + eL[n]);
+            y[n] += part.gain * (tR[n] + eR[n]);
+        }
+    }
     const double sideGoal = s.width <= 0.7 ? s.width / 0.7 : s.width <= 1 ? 1 : 1 + 2.4 * (s.width - 1);
     for (int i = 0; i < count; ++i)
     {
         const auto n = (size_t) i;
         sideNow += ease * (sideGoal - sideNow);
-        const double l = tL[n] + eL[n], r = tR[n] + eR[n], even = std::sqrt (2 / (1 + sideNow * sideNow)), m = (l + r) / 2 * even, d = (l - r) / 2 * even * sideNow;
+        const double l = x[n], r = y[n], even = std::sqrt (2 / (1 + sideNow * sideNow)), m = (l + r) / 2 * even, d = (l - r) / 2 * even * sideNow;
         x[n] = m + d;
         y[n] = m - d;
     }

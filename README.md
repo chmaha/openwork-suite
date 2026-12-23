@@ -15,7 +15,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with filters, ducking to the beat or MIDI notes, mid or side, three colours, oversampling, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side, sidechain input with low cut and high cut, dry level, hear the sidechain or what is removed, presets, A / B |
-| Openwork Reverb | Early version, one of three styles: a smooth, dense reverb whose decay you draw for each frequency, a tone curve, distance, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, the fading tail on display, A / B |
+| Openwork Reverb | Early version, two of three styles, Clean and Vintage: a reverb whose decay you draw for each frequency, a tone curve, distance, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, the fading tail on display, A / B |
 | Multiband | Planned next |
 | Saturator, Delay, Filter | Planned |
 | Two small filters, for quick jobs | Planned |
@@ -69,10 +69,11 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 
 ![Openwork Reverb](docs/img/openwork-reverb.png)
 
+- **Clean** is dense and even from the start. **Vintage** starts grainy, is warmer, and drifts in pitch as you turn up **Movement**.
 - **Decay** sets how long the reverb lasts. The white line in the graph shows it for every frequency, in seconds.
-- Double-click the graph to add a point, drag it to make those frequencies ring longer or shorter, and turn the mouse wheel for the width. Right-click for its shape or to remove it.
+- The graph works like the one in the EQ: click the line and drag to add a point and make those frequencies ring longer or shorter, turn the mouse wheel for the width, right-click for more. Selecting several points, Shift, Alt and the keyboard shortcuts are the same too.
 - **Tone** switches the graph to the tone of the reverb. The loudness is kept about the same.
-- The coloured lines are the reverb itself, fading: the newest in front, older ones behind.
+- The bright moving line is the reverb right now. The lines rising behind it show how it sounded a moment ago.
 - **Distance** moves from close, with clear first reflections, to far, where the sound builds up slowly.
 - **Body** lifts the quiet parts of the reverb, or lets them fall away. **Movement** keeps the tail changing slowly.
 - **Ducking** turns the reverb down while you play or sing. **Auto gate** cuts it off a set time after the sound stops.

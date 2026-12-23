@@ -18,22 +18,24 @@ struct Wide
 };
 #endif
 
-void plain (const Lines& c, const float* in, float* out, int count)
+template <int groups> void plain (const Lines& c, const float* in, float* out, int count)
 {
 #include "Absorb.inc"
 }
 
 #if defined(__x86_64__) && defined(__GNUC__)
-__attribute__ ((target ("avx2,fma"))) void fast (const Lines& c, const float* in, float* out, int count)
+template <int groups> __attribute__ ((target ("avx2,fma"))) void fast (const Lines& c, const float* in, float* out, int count)
 {
 #include "Absorb.inc"
 }
 
-const auto chosen = __builtin_cpu_supports ("avx2") && __builtin_cpu_supports ("fma") ? fast : plain;
+template <int groups> const auto chosen = __builtin_cpu_supports ("avx2") && __builtin_cpu_supports ("fma") ? fast<groups> : plain<groups>;
 #else
-constexpr auto chosen = plain;
+template <int groups> constexpr auto chosen = plain<groups>;
 #endif
 }
 
-void absorbLines (const Lines& c, const float* in, float* out, int count) { chosen (c, in, out, count); }
+template <int groups> void absorbLines (const Lines& c, const float* in, float* out, int count) { chosen<groups> (c, in, out, count); }
+template void absorbLines<2> (const Lines&, const float*, float*, int);
+template void absorbLines<4> (const Lines&, const float*, float*, int);
 }
