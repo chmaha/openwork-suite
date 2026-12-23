@@ -17,6 +17,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side, sidechain input with low cut and high cut, dry level, hear the sidechain or what is removed, presets, A / B |
 | Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, the fading tail on display, 300 presets, A / B |
 | Multiband | Planned next |
+| Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 12 to 48 dB/oct, lookahead, stereo link, mid or side, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
 | Saturator, Delay, Filter | Planned |
 | Two small filters, for quick jobs | Planned |
 | A simple synth and a large one | Planned |
@@ -78,6 +79,31 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - **Body** lifts the quiet parts of the reverb, or lets them fall away. **Movement** keeps the tail changing slowly.
 - **Ducking** turns the reverb down while you play or sing. **Auto gate** cuts it off a set time after the sound stops.
 - The presets are sorted by style and then by use. **Lock mix** keeps Mix where it is when you load another one.
+
+## Using the multiband
+
+![Openwork Multiband](docs/img/openwork-multiband.png)
+
+Double-click the graph to add a band. Sound outside the bands is left alone, so one band where the problem is will often do.
+
+| Action | Result |
+|---|---|
+| Drag the numbered handle | Up or down: level. Sideways: the whole band. Shift for fine moves, Alt to keep the frequency |
+| Drag the small hollow handle, or turn the wheel | Range: the most the band may move |
+| Drag an edge | Move it. It snaps to the band next to it |
+| Drag the two-coloured handle between touching bands | Move both edges at once |
+| Drag the line below that handle | Move only the selected band's edge. With neither selected, pull towards the band you want |
+| Double-click the numbered handle | Reset the level |
+| Right-click a band | Compress or expand, slopes, stereo, mid or side, solo, split, remove |
+| Delete | Remove the selected band |
+
+- The dashed line shows how far each band can go. The bright line shows what all bands do to the sound right now, and the number at the top how far each one has moved.
+- **Threshold** has a blue ring that shows the sound in the band. In the curve beside it, drag the handle for the threshold, or anywhere else, up or down, for the ratio.
+- **Compress** evens out the sound: loud parts go down when **Range** is below zero, quiet parts come up when it is above zero. **Expand** does the opposite: quiet parts go down, or loud parts come up.
+- **External** listens to the sidechain input. **Free range** listens to a range you set in the row above the knobs. They work together too. **Listen** lets you hear it.
+- **Mix** scales everything the bands do, from nothing at 0 % to double at 200 %.
+- **Dynamic phase** adds no latency and turns the phase only while a band is at work. **Minimum phase** adds none either, and bands that touch add up exactly. **Linear phase** keeps the phase intact and adds 59 ms at 48 kHz.
+- **Lookahead** adds 1, 5 or 20 ms of latency, whichever is just enough.
 
 ## Using the compressor
 

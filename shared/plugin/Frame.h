@@ -55,6 +55,34 @@ private:
     std::vector<float> smooth = std::vector<float> ((size_t) length / 2, -120.0f);
 };
 
+class Value : public juce::Label
+{
+public:
+    explicit Value (Base& b) : base (b) { setEditable (false, true); setJustificationType (juce::Justification::centredLeft); setFont (Skin::font (14, Skin::bold)); setMouseCursor (juce::MouseCursor::UpDownResizeCursor); }
+    void bind (const juce::String& parameter) { id = parameter; }
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void textWasEdited() override;
+
+private:
+    Base& base;
+    juce::String id;
+    float from = 0;
+    bool dragging = false;
+};
+
+class Slim : public juce::Component
+{
+public:
+    void feed (Base&, double passed);
+    void paint (juce::Graphics&) override;
+    float shown() const { return level[0]; }
+
+private:
+    std::array<float, 2> level { -80, -80 };
+};
+
 class Frame : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:

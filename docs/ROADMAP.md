@@ -121,7 +121,29 @@ First version, with the Clean, Vintage and Plate styles. Still to do:
 - Tone points for left, right, mid or side only
 - Impulse responses
 
-## Openwork Multiband, Saturator, Delay and Filter
+## Openwork Multiband
+
+First version. No delay until lookahead or linear phase is used. Compared with a leading multiband at the same settings:
+
+- Band shapes agree to within 0.12 dB from 30 Hz to 18 kHz, with every slope and in all three phase modes
+- On steady tones the amount of compression agrees to within 0.1 dB in most settings, and 0.6 dB at worst with a very wide knee
+- On four recorded voices and made-up drums in three bands, the typical (rms) difference in gain is 0.5 to 0.7 dB at medium and slow attack, and 1.1 dB at a fast attack and release. Up to 1.7 dB in the middle band on drums
+- After a jump in level the reference waits a little before it recovers, up to 100 ms or so with a slow release. Ours starts at once
+- Ratios follow the textbook in every mode, so the number means what it says. The reference uses another scale for expansion and for ranges above zero
+
+The voices and drums were partly the same ones used to choose the detector.
+
+Still to do:
+
+- A side by side comparison on finished music, and of lookahead, the free listening range and the sidechain input
+- 6 dB/oct slopes, and a different slope for each edge
+- Bands high up bend slightly towards the top at 48 kHz, compared with analogue filters. The graph shows it as it is
+- Pan for each band
+- Surround
+- Presets tuned by ear
+- Checks with independent plugin validators and in more hosts
+
+## Openwork Saturator, Delay and Filter
 
 Planned. Nothing postponed yet.
 

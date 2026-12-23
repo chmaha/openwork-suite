@@ -1,0 +1,415 @@
+#include "Multiband.h"
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace openwork::multiband
+{
+namespace
+{
+constexpr double toLog = 8.685889638065037;
+double decibels (double x) { return x > 1e-7 ? toLog * std::log (x) : -140; }
+double gainOf (double db) { return std::exp (db / toLog); }
+double pole (double ms, double rate) { return ms * rate < 1 ? 0 : std::exp (-std::numbers::ln10 * 1000 / (ms * rate)); }
+
+double bend (double over, double width)
+{
+    if (over <= -width / 2) return 0;
+    if (over >= width / 2) return over;
+    const double x = over + width / 2;
+    return x * x / (2 * width);
+}
+
+int room (double look) { int i = 0; while (i < 3 && look > Multiband::rooms[(size_t) i]) ++i; return i; }
+}
+
+// Curves
+
+bool below (const Band& b) { return b.expand != (b.range > 0); }
+
+double amount (const Band& b, double level)
+{
+    const double limit = std::abs (b.range), over = below (b) ? b.threshold - b.knee / 2 - level : level - b.threshold;
+    const double wanted = bend (over, b.knee) * (b.expand ? b.ratio - 1 : 1 - 1 / b.ratio), soft = below (b) ? 0 : std::min (12.0, 2 * limit);
+    return limit > 0 ? std::min (limit, wanted - bend (wanted - limit, soft)) : 0;
+}
+
+double change (const Band& b, double level) { return b.range < 0 ? -amount (b, level) : amount (b, level); }
+
+double weight (const Band& b, double hz, double rate)
+{
+    const auto bent = [rate] (double f) { return rate > 0 ? std::tan (std::numbers::pi * std::min (0.49, f / rate)) : f; };
+    const double at = bent (hz);
+    return (b.fromBottom() ? 1 : 1 / (1 + std::pow (bent (b.low) / at, 2 * b.slope))) * (b.toTop() ? 1 : 1 / (1 + std::pow (at / bent (b.high), 2 * b.slope)));
+}
+
+double response (const Settings& s, const std::array<double, bands>& gain, double hz, double rate)
+{
+    double sum = 1, product = 1;
+    for (size_t i = 0; i < bands; ++i)
+    {
+        const auto& b = s.band[i];
+        if (! b.active()) continue;
+        const double part = ((b.mute ? 0 : gainOf (gain[i])) - 1) * weight (b, hz, s.phase == Phase::linear ? 0 : rate);
+        sum += part;
+        product *= 1 + part;
+    }
+    return decibels (std::max (1e-6, s.phase == Phase::dynamic ? product : sum));
+}
+
+// Setup
+
+void Multiband::prepare (double r)
+{
+    rate = r;
+    for (size_t i = 0; i < rooms.size(); ++i) delays[i] = (int) std::ceil (rooms[i] * rate / 1000);
+    slices.prepare (rate);
+    int size = 1;
+    while (size < delays[3] + slices.latency() + 2) size *= 2;
+    mask = size - 1;
+    line.assign ((size_t) size, {});
+    for (auto& k : keys) k.assign ((size_t) size, {});
+    tapStep = blendStep = 1 / (0.02 * rate);
+    glideStep = 1 - std::exp (-Shaper::steps / (0.012 * rate));
+    levelStep = 1 - std::exp (-1 / (0.012 * rate));
+    quick = 1 - std::exp (-1 / (0.004 * rate));
+    hold = std::exp (-1 / (0.001 * rate));
+    holdBelow = std::exp (-1 / (0.005 * rate));
+    set (now);
+    reset();
+}
+
+double Multiband::corner (double hz) const { return std::tan (std::numbers::pi * std::clamp (hz / rate, 1e-5, 0.49)); }
+
+void Multiband::set (const Settings& s)
+{
+    now = s;
+    if (line.empty()) return;
+    double look = 0;
+    std::array<Slice, bands> cut;
+    for (size_t i = 0; i < bands; ++i)
+    {
+        const auto& b = now.band[i];
+        if (b.active()) look = std::max (look, b.look);
+        attack[i] = pole (b.attack, rate);
+        release[i] = pole (b.release, rate);
+        cut[i] = { b.active(), b.fromBottom() ? 20 : b.low, b.toTop() ? 20000 : b.high, b.slope };
+    }
+    slices.set (cut);
+    if (const int wanted = room (look); wanted != spot && taps >= 1)
+    {
+        before = spot;
+        spot = wanted;
+        taps = 0;
+    }
+    for (size_t i = 0; i < bands; ++i) keyLate[i] = std::max (0, latency() - (int) std::round (now.band[i].look * rate / 1000));
+    gliding = true;
+}
+
+void Multiband::reset()
+{
+    for (size_t i = 0; i < bands; ++i)
+    {
+        const auto& b = now.band[i];
+        glide[2 * i] = std::log (b.low);
+        glide[2 * i + 1] = std::log (b.high);
+        sideGlide[2 * i] = std::log (b.ranged ? b.sideLow : b.low);
+        sideGlide[2 * i + 1] = std::log (b.ranged ? b.sideHigh : b.high);
+        level[i].jump (b.level);
+        open[i].jump (b.mute ? 0 : 1);
+        soloed[i].jump (b.solo ? 1 : 0);
+        gain[i] = { 1, 1 };
+        awake[i] = b.active();
+        for (auto& f : followers[i]) f.reset();
+        std::fill (keys[i].begin(), keys[i].end(), Pair {});
+    }
+    std::fill (line.begin(), line.end(), Pair {});
+    slices.reset();
+    before = spot;
+    taps = blend = 1;
+    mix.jump (now.mix);
+    solo.jump (0);
+    hear.jump (0);
+    head = count = waiting = 0;
+    paths[(size_t) current].layout = layoutOf (now);
+    build (paths[(size_t) current], true);
+    keyFilters (true);
+    soloFilters();
+    gliding = false;
+}
+
+Multiband::Layout Multiband::layoutOf (const Settings& s) const
+{
+    Layout l;
+    l.phase = s.phase;
+    l.twin.fill (-1);
+    if (s.phase == Phase::linear) return l;
+    for (size_t i = 0; i < bands; ++i)
+    {
+        const auto& b = s.band[i];
+        if (b.active()) l.kind[i] = b.slope + (b.fromBottom() ? 16 : 0) + (b.toTop() ? 32 : 0) + 64 * (1 + (int) b.place);
+    }
+    if (s.phase == Phase::dynamic) return l;
+    const auto hertz = [&] (size_t e) { const auto& b = s.band[e / 2]; return e % 2 ? b.high : b.low; };
+    for (size_t a = 0; a < 2 * bands; ++a)
+    {
+        const auto& b = s.band[a / 2];
+        if (! b.active() || (a % 2 ? b.toTop() : b.fromBottom())) continue;
+        l.twin[a] = (int) a;
+        for (size_t c = 0; c < a; ++c)
+            if (l.twin[c] == (int) c && s.band[c / 2].slope == b.slope && std::abs (std::log (hertz (a) / hertz (c))) < 1e-4) { l.twin[a] = (int) c; break; }
+    }
+    return l;
+}
+
+void Multiband::build (Path& p, bool clear)
+{
+    if (p.layout.phase == Phase::linear) return;
+    const auto fill = [&] (std::array<Cell, 32>& cells, int count)
+    {
+        if (clear)
+            for (int i = 0; i < count; ++i) cells[(size_t) i].s1 = cells[(size_t) i].s2 = {};
+    };
+    const auto slope = [&] (size_t band) { return p.layout.kind[band] & 15; };
+    const auto at = [&] (size_t e) { return corner (std::exp (glide[e])); };
+    p.mains = 0;
+    if (p.layout.phase == Phase::minimum)
+        for (size_t e = 0; e < 2 * bands; ++e)
+            if (p.layout.twin[e] == (int) e) p.mains += allPass (p.main.data() + p.mains, slope (e / 2), at (e));
+    fill (p.main, p.mains);
+    for (size_t b = 0; b < bands; ++b)
+    {
+        const int kind = p.layout.kind[b];
+        p.splits[b] = 0;
+        if (kind == 0) continue;
+        if (p.layout.phase == Phase::dynamic)
+        {
+            if (clear) p.shapers[b].reset();
+            const double low = at (2 * b);
+            p.shapers[b].place ({ (kind & 16) != 0, (kind & 32) != 0, kind & 15, low, std::max (low * 1.0001, at (2 * b + 1)) });
+            if (clear) p.shapers[b].aim (1, 1, true);
+            continue;
+        }
+        auto* cells = p.split[b].data();
+        int n = 0;
+        const int low = p.layout.twin[2 * b], high = p.layout.twin[2 * b + 1];
+        if (low >= 0) n += highPass (cells + n, slope (b), at ((size_t) low));
+        if (high >= 0) n += lowPass (cells + n, slope (b), at ((size_t) high));
+        for (int e = 0; e < 2 * bands; ++e)
+            if (p.layout.twin[(size_t) e] == e && e != low && e != high) n += allPass (cells + n, slope ((size_t) e / 2), at ((size_t) e));
+        p.splits[b] = n;
+        fill (p.split[b], n);
+    }
+}
+
+void Multiband::keyFilters (bool clear)
+{
+    for (size_t i = 0; i < bands; ++i)
+    {
+        const auto& b = now.band[i];
+        const double low = std::exp (sideGlide[2 * i]), high = std::exp (sideGlide[2 * i + 1]);
+        const bool bottom = (b.ranged ? b.sideLow : b.low) <= lowest * 1.02, top = (b.ranged ? b.sideHigh : b.high) >= highest * 0.995;
+        const int kind = b.active() ? b.slope + (bottom ? 16 : 0) + (top ? 32 : 0) + (b.external ? 64 : 0) + 128 * (1 + (int) b.place) : 0;
+        auto* cells = keyCells[i].data();
+        int n = 0;
+        if (kind && ! bottom) n += highPass (cells, b.slope, corner (low));
+        if (kind && ! top) n += lowPass (cells + n, b.slope, corner (high));
+        keyCount[i] = n;
+        if (! clear && kind == keyKind[i]) continue;
+        for (auto& c : keyCells[i]) c.s1 = c.s2 = {};
+        for (auto& f : followers[i]) f.reset();
+        keyKind[i] = kind;
+    }
+}
+
+void Multiband::soloFilters()
+{
+    for (size_t i = 0; i < bands; ++i)
+    {
+        const auto& b = now.band[i];
+        auto* cells = soloCells[i].data();
+        int n = 0;
+        if (b.active() && ! b.fromBottom()) n += highPass (cells, b.slope, corner (std::exp (glide[2 * i])));
+        if (b.active() && ! b.toTop()) n += lowPass (cells + n, b.slope, corner (std::exp (glide[2 * i + 1])));
+        soloCount[i] = n;
+    }
+}
+
+// Sound
+
+Multiband::Pair Multiband::run (Path& p, const Pair& in, const std::array<Pair, bands>& gain, bool aim, std::array<Pair, bands>& parts)
+{
+    Pair out = in;
+    const auto turned = [] (const Pair& x, Place place) { return place == Place::stereo ? x : Pair { (x[0] + x[1]) / 2, (x[0] - x[1]) / 2 }; };
+    if (p.layout.phase == Phase::dynamic)
+    {
+        for (size_t b = 0; b < bands; ++b)
+        {
+            const int kind = p.layout.kind[b];
+            if (kind == 0) continue;
+            const auto place = (Place) (kind / 64 - 1);
+            if (aim) p.shapers[b].aim (place == Place::side ? 1 : gain[b][0], place == Place::mid ? 1 : gain[b][1]);
+            auto x = turned (out, place);
+            p.shapers[b].tick (x);
+            out = place == Place::stereo ? x : Pair { x[0] + x[1], x[0] - x[1] };
+        }
+        return out;
+    }
+    if (p.layout.phase == Phase::linear) slices.next (in, out, parts);
+    else
+    {
+        for (int i = 0; i < p.mains; ++i) p.main[(size_t) i].tick (out);
+        for (size_t b = 0; b < bands; ++b)
+        {
+            parts[b] = p.layout.kind[b] ? in : Pair {};
+            for (int i = 0; i < p.splits[b]; ++i) p.split[b][(size_t) i].tick (parts[b]);
+        }
+    }
+    for (size_t b = 0; b < bands; ++b)
+    {
+        const auto place = now.band[b].place;
+        const auto x = turned (parts[b], place);
+        const Pair d { place == Place::side ? 0 : (gain[b][0] - 1) * x[0], place == Place::mid ? 0 : (gain[b][1] - 1) * x[1] };
+        out[0] += place == Place::stereo ? d[0] : d[0] + d[1];
+        out[1] += place == Place::stereo ? d[1] : d[0] - d[1];
+    }
+    return out;
+}
+
+void Multiband::next (double* io, const double* side, int channels, Seen& seen)
+{
+    const Pair in { io[0], channels > 1 ? io[1] : io[0] }, other { side[0], channels > 1 ? side[1] : side[0] };
+    const auto at = (size_t) (head & mask);
+    line[at] = in;
+    const bool step = count == 0;
+    count = (count + 1) % Shaper::steps;
+    if (step && gliding)
+    {
+        gliding = false;
+        for (size_t i = 0; i < bands; ++i)
+        {
+            const auto& b = now.band[i];
+            const auto move = [&] (double& v, double hz)
+            {
+                const double goal = std::log (hz);
+                v = b.active() && std::abs (goal - v) > 1e-5 ? v + (goal - v) * glideStep : goal;
+                gliding = gliding || v != goal;
+            };
+            move (glide[2 * i], b.low);
+            move (glide[2 * i + 1], b.high);
+            move (sideGlide[2 * i], b.ranged ? b.sideLow : b.low);
+            move (sideGlide[2 * i + 1], b.ranged ? b.sideHigh : b.high);
+        }
+        if (blend >= 1)
+            if (const auto l = layoutOf (now); l != paths[(size_t) current].layout)
+            {
+                if (l.phase == Phase::linear) slices.reset();
+                current = 1 - current;
+                paths[(size_t) current].layout = l;
+                build (paths[(size_t) current], true);
+                blend = 0;
+                waiting = l.phase == Phase::linear ? slices.latency() + 64 : (int) (0.05 * rate);
+            }
+        for (auto& p : paths) build (p, false);
+        keyFilters (false);
+        soloFilters();
+    }
+    if (step && blend < 1 && layoutOf (now) != paths[(size_t) current].layout) gliding = true;
+
+    // Gains
+
+    bool anySolo = false, anyHear = false;
+    mix.next (now.mix, levelStep);
+    for (size_t i = 0; i < bands; ++i)
+    {
+        const auto& b = now.band[i];
+        if (! b.active())
+        {
+            awake[i] = false;
+            soloed[i].jump (0);
+            seen.level[i] = -140;
+            seen.moved[i] = 0;
+            continue;
+        }
+        if (! awake[i])
+        {
+            awake[i] = true;
+            level[i].jump (b.level);
+            open[i].jump (b.mute ? 0 : 1);
+        }
+        anySolo = anySolo || b.solo;
+        if (b.hear && ! anyHear)
+        {
+            anyHear = true;
+            heard = (int) i;
+        }
+        Pair k = b.external ? other : in;
+        if (b.place != Place::stereo && channels > 1) k = b.place == Place::mid ? Pair { (k[0] + k[1]) / 2, (k[0] + k[1]) / 2 } : Pair { (k[0] - k[1]) / 2, (k[0] - k[1]) / 2 };
+        for (int c = 0; c < keyCount[i]; ++c) keyCells[i][(size_t) c].tick (k);
+        keys[i][at] = k;
+        const auto& late = keys[i][(size_t) ((head - keyLate[i]) & mask)];
+        const double loud[] { decibels (std::abs (late[0])), decibels (std::abs (late[1])) };
+        const bool under = below (b);
+        const double wanted[] { amount (b, loud[0]), amount (b, loud[1]) }, most = under ? std::min (wanted[0], wanted[1]) : std::max (wanted[0], wanted[1]);
+        level[i].next (b.level, levelStep);
+        open[i].next (b.mute ? 0 : 1, quick);
+        soloed[i].next (b.solo ? 1 : 0, quick);
+        double furthest = 0;
+        for (size_t c = 0; c < 2; ++c)
+        {
+            const double moved = std::copysign (followers[i][c].next (wanted[c] + b.link * (most - wanted[c]), under, under ? holdBelow : hold, attack[i], release[i]), b.range);
+            if (std::abs (moved) > std::abs (furthest)) furthest = moved;
+            gain[i][c] = gainOf ((level[i].value + moved) * mix.value) * open[i].value;
+        }
+        seen.level[i] = std::max (loud[0], loud[1]);
+        seen.moved[i] = furthest * mix.value;
+    }
+
+    // Paths
+
+    taps = std::min (1.0, taps + tapStep);
+    auto x = line[(size_t) ((head - delays[(size_t) spot]) & mask)];
+    if (taps < 1)
+    {
+        const auto& old = line[(size_t) ((head - delays[(size_t) before]) & mask)];
+        for (size_t c = 0; c < 2; ++c) x[c] = old[c] + (x[c] - old[c]) * taps;
+    }
+    std::array<Pair, bands> parts {}, others {};
+    auto& path = paths[(size_t) current];
+    auto y = run (path, x, gain, step, parts);
+    if (blend < 1)
+    {
+        const auto old = run (paths[(size_t) (1 - current)], x, gain, step, others);
+        if (waiting > 0) --waiting;
+        else blend = std::min (1.0, blend + blendStep);
+        const double w = blend * blend * (3 - 2 * blend);
+        for (size_t c = 0; c < 2; ++c) y[c] = old[c] + (y[c] - old[c]) * w;
+        if (blend >= 1) gliding = true;
+    }
+
+    // Solo and listening
+
+    if (solo.next (anySolo ? 1 : 0, quick) > 1e-5)
+    {
+        Pair only {};
+        for (size_t i = 0; i < bands; ++i)
+        {
+            if (! now.band[i].active()) continue;
+            if (path.layout.phase == Phase::dynamic)
+            {
+                parts[i] = x;
+                for (int c = 0; c < soloCount[i]; ++c) soloCells[i][(size_t) c].tick (parts[i]);
+            }
+            for (size_t c = 0; c < 2; ++c) only[c] += parts[i][c] * gain[i][c] * soloed[i].value;
+        }
+        for (size_t c = 0; c < 2; ++c) y[c] += (only[c] - y[c]) * solo.value;
+    }
+    if (hear.next (anyHear ? 1 : 0, quick) > 1e-5)
+    {
+        const auto& k = keys[(size_t) heard][(size_t) ((head - latency()) & mask)];
+        for (size_t c = 0; c < 2; ++c) y[c] += (k[c] - y[c]) * hear.value;
+    }
+    ++head;
+    for (int c = 0; c < channels; ++c) io[c] = y[(size_t) c];
+}
+}

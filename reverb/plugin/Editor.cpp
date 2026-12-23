@@ -653,60 +653,6 @@ void Curves::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
     }
 }
 
-// Point values
-
-void Value::mouseDown (const juce::MouseEvent& e)
-{
-    if (id.isEmpty() || ! isEnabled() || e.getNumberOfClicks() > 1) return;
-    from = base.tree.getParameter (id)->getValue();
-    base.undo.beginNewTransaction();
-    base.tree.getParameter (id)->beginChangeGesture();
-    dragging = true;
-}
-
-void Value::mouseDrag (const juce::MouseEvent& e)
-{
-    if (dragging) base.tree.getParameter (id)->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, from - (float) e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 1500.0f : 300.0f)));
-}
-
-void Value::mouseUp (const juce::MouseEvent&)
-{
-    if (dragging) base.tree.getParameter (id)->endChangeGesture();
-    dragging = false;
-}
-
-void Value::textWasEdited()
-{
-    if (id.isEmpty() || ! getText().containsAnyOf ("0123456789")) return;
-    auto* p = base.tree.getParameter (id);
-    base.undo.beginNewTransaction();
-    p->setValueNotifyingHost (p->getValueForText (getText()));
-}
-
-// Meter
-
-void Slim::feed (Base& b, double passed)
-{
-    for (size_t c = 0; c < 2; ++c) level[c] = juce::jmax (juce::Decibels::gainToDecibels (b.peak (2 + (int) c), -80.0f), level[c] - (float) (40 * passed));
-    repaint();
-}
-
-void Slim::paint (juce::Graphics& g)
-{
-    const auto a = getLocalBounds().toFloat();
-    for (size_t c = 0; c < 2; ++c)
-    {
-        const auto bar = juce::Rectangle<float> (a.getX() + (float) c * 10, a.getY(), 7, a.getHeight());
-        g.setColour (Skin::raised);
-        g.fillRoundedRectangle (bar, 3);
-        juce::ColourGradient light (Skin::glass (2), 0, bar.getY(), Skin::glass (6), 0, bar.getBottom(), false);
-        light.addColour (0.12, Skin::glass (0));
-        light.addColour (0.35, Skin::glass (3));
-        g.setGradientFill (light);
-        g.fillRoundedRectangle (bar.withTop (juce::jmap (juce::jlimit (-60.0f, 0.0f, level[c]), -60.0f, 0.0f, bar.getBottom(), bar.getY())), 3);
-    }
-}
-
 // Editor
 
 ReverbEditor::ReverbEditor (ReverbProcessor& p)

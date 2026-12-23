@@ -1,6 +1,6 @@
 Openwork Suite @VERSION@ for macOS
 
-Six plugins: EQ, Limiter, Compressor, De-Esser, Gate and Reverb, as VST3 and CLAP.
+Seven plugins: EQ, Limiter, Compressor, De-Esser, Gate, Reverb and Multiband, as VST3 and CLAP.
 They run on Apple chips (macOS 11 or later) and Intel Macs (macOS 10.15 or later).
 There is no Audio Unit version yet, so they do not work in Logic Pro or GarageBand.
 
