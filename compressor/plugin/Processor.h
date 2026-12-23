@@ -14,6 +14,8 @@ public:
     float value (const char* id) const { return *tree.getRawParameterValue (id); }
     int seconds() const { return tree.state.getProperty ("view_seconds", 10); }
     void showSeconds (int s) { tree.state.setProperty ("view_seconds", s, nullptr); }
+    bool overlaid() const { return tree.state.getProperty ("view_overlay", false); }
+    void showOverlay (bool on) { tree.state.setProperty ("view_overlay", on, nullptr); }
     int page() const { return tree.state.getProperty ("view_page", 0); }
     void showPage (int p) { tree.state.setProperty ("view_page", p, nullptr); }
     bool canMatch() const { return loudIn.whole > -70 && loudOut.whole > -70 && value ("bypass") < 0.5f && value ("removed") < 0.5f && value ("listen") < 0.5f; }

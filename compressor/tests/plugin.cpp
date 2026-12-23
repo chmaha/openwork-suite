@@ -109,6 +109,14 @@ int main (int argc, char** argv)
     const auto grip = d.slope(), aim = grip.translated (0, 40);
     pull (grip, aim);
     check ("dragging the other handle moves the ratio", std::abs (d.slope().y - aim.y) < 4 && p.value ("ratio") > 3);
+    p.showOverlay (true);
+    editor.tick();
+    fresh();
+    const auto laid = d.knee();
+    pull (laid, laid.translated (-60, 0));
+    check ("laid over, the curve has no hidden handles", std::abs (d.knee().x - laid.x) < 0.01f);
+    p.showOverlay (false);
+    editor.tick();
     fresh();
     set (p, "threshold", -30);
     p.restartMeters();
@@ -179,6 +187,7 @@ int main (int argc, char** argv)
         if (argc > 2) juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]).loadFileAsData (song);
         const auto* from = static_cast<const float*> (song.getData());
         p.restartMeters();
+        p.showOverlay (argc > 4);
         if (argc > 3) editor.turnTo (juce::String (argv[3]).getIntValue());
         for (size_t at = 0; at + 1024 <= song.getSize() / sizeof (float); at += 1024)
         {

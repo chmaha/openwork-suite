@@ -9,7 +9,7 @@ class Display : public Stage, public juce::SettableTooltipClient
 public:
     explicit Display (CompressorProcessor&);
     ~Display() override { leave(); }
-    void follow() { seconds = processor.seconds(); }
+    void follow();
     juce::Point<float> knee() const;
     juce::Point<float> slope() const;
     void mouseMove (const juce::MouseEvent&) override;
@@ -26,6 +26,7 @@ private:
     void drawCurve (juce::Graphics&, juce::Rectangle<float>);
     void drawHistory (juce::Graphics&, juce::Rectangle<float>);
     float split() const { return juce::jmin ((float) getHeight(), (float) getWidth() * 0.42f); }
+    float past() const { return overlaid ? 0.0f : split(); }
     juce::Rectangle<float> square() const { return juce::Rectangle<float> (split(), (float) getHeight()); }
     float toX (double db) const { return (float) juce::jmap (db, (double) bottom, (double) top, 0.0, (double) split()); }
     float toY (double db) const { return (float) juce::jmap (db, (double) bottom, (double) top, (double) getHeight(), 0.0); }
@@ -39,6 +40,7 @@ private:
     double hold = 0, clock = 0;
     int held = 0;
     std::atomic<int> seconds { 10 }, over { 0 };
+    std::atomic<bool> overlaid { false };
 };
 
 class Levels : public juce::Component
@@ -86,7 +88,7 @@ private:
     std::array<Flag, 6> flags;
     std::array<Tool, 3> pages { Tool ("Compress"), Tool ("Sidechain"), Tool ("Colour and mix") };
     Tool undo { "Undo", Skin::Icon::undo }, redo { "Redo", Skin::Icon::redo }, bypass { "Bypass", Skin::Icon::power }, back { "Previous preset", Skin::Icon::back }, next { "Next preset", Skin::Icon::next };
-    Tool span { "10 s" }, sideA { "A" }, sideB { "B" }, preset { "Default" };
+    Tool span { "10 s" }, overlay { "Overlay" }, sideA { "A" }, sideB { "B" }, preset { "Default" };
     std::unique_ptr<Tree::ButtonAttachment> bypassLink;
     juce::TooltipWindow tips { nullptr, 600 };
     juce::Label purpose;

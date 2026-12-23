@@ -27,7 +27,14 @@ float decibels (float x) { return juce::Decibels::gainToDecibels (x, -100.0f); }
 
 // Display
 
-Display::Display (CompressorProcessor& p) : processor (p) { setTooltip ("Drag the round handle to set the threshold and the square one to set the ratio. The wheel changes the knee"); }
+Display::Display (CompressorProcessor& p) : processor (p) { follow(); }
+
+void Display::follow()
+{
+    seconds = processor.seconds();
+    overlaid = processor.overlaid();
+    setTooltip (overlaid ? "" : "Drag the round handle to set the threshold and the square one to set the ratio. The wheel changes the knee");
+}
 
 double Display::offset() const { return processor.value ("follow") > 0.5f ? processor.threshold.load() - processor.value ("threshold") : 0; }
 
@@ -48,7 +55,7 @@ juce::Point<float> Display::slope() const { return { split() - 9, juce::jlimit (
 
 int Display::grabAt (juce::Point<float> p) const
 {
-    if (p.x > split()) return 0;
+    if (overlaid || p.x > split()) return 0;
     if (p.getDistanceFrom (slope()) < 14) return 2;
     return p.getDistanceFrom (knee()) < 16 ? 1 : 0;
 }
@@ -97,12 +104,12 @@ void Display::mouseDoubleClick (const juce::MouseEvent& e)
 
 void Display::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    if (e.position.x < split()) set ("knee", juce::jlimit (0.0f, 72.0f, processor.value ("knee") + w.deltaY * (e.mods.isShiftDown() ? 4.0f : 16.0f)));
+    if (! overlaid && e.position.x < split()) set ("knee", juce::jlimit (0.0f, 72.0f, processor.value ("knee") + w.deltaY * (e.mods.isShiftDown() ? 4.0f : 16.0f)));
 }
 
 void Display::advance (double passed)
 {
-    const int width = juce::jmax (10, getWidth() - (int) split());
+    const int width = juce::jmax (10, getWidth() - (int) past());
     const int end = processor.trace.written(), span = juce::jmin (seconds * Trace::perSecond, Trace::size - 2048);
     constexpr double behind = 12;
     const double ahead = clock + passed * Trace::perSecond, off = end - behind - ahead;
@@ -110,7 +117,7 @@ void Display::advance (double passed)
     const int each = juce::jmax (1, 2 * span / width), first = juce::jmax (0, (int) clock - span) / each;
     const float scale = (float) width / (float) span;
     wide = scale * (float) each;
-    start = split() + (float) width - (float) (scale * (clock - first * each));
+    start = past() + (float) width - (float) (scale * (clock - first * each));
     shown.assign ((size_t) ((end + each - 1) / each - first), {});
     float deep = 0;
     for (int i = juce::jmax (first * each, end - Trace::size + 32); i < end; ++i)
@@ -138,7 +145,7 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
 
 void Display::drawHistory (juce::Graphics& g, juce::Rectangle<float> area)
 {
-    const float left = split(), base = area.getBottom();
+    const float left = past(), base = area.getBottom();
     g.setFont (Skin::font (12));
     for (int db = -12; db > (int) bottom; db -= 12)
     {
@@ -186,20 +193,25 @@ void Display::drawCurve (juce::Graphics& g, juce::Rectangle<float> area)
 {
     const auto s = processor.settings();
     const float h = area.getHeight();
-    g.setGradientFill (juce::ColourGradient (Skin::dusk.brighter (0.05f), area.getCentreX(), area.getCentreY(), Skin::night, 0, h, true));
-    g.fillRect (area);
+    const bool clear = overlaid;
+    if (! clear)
+    {
+        g.setGradientFill (juce::ColourGradient (Skin::dusk.brighter (0.05f), area.getCentreX(), area.getCentreY(), Skin::night, 0, h, true));
+        g.fillRect (area);
+    }
     g.setFont (Skin::font (12));
     for (int db = -12; db > (int) bottom; db -= 12)
     {
+        g.setColour (Skin::faint);
+        g.drawText (juce::String (db), juce::Rectangle<float> (8, toY (db) + 2, 34, 14), juce::Justification::left);
+        if (clear) continue;
+        g.drawText (juce::String (db), juce::Rectangle<float> (toX (db) + 4, h - 18, 34, 14), juce::Justification::left);
         g.setColour (Skin::rim.withAlpha (0.45f));
         g.fillRect (0.0f, toY (db), area.getWidth(), 1.0f);
         g.fillRect (toX (db), 0.0f, 1.0f, h);
-        g.setColour (Skin::faint);
-        g.drawText (juce::String (db), juce::Rectangle<float> (8, toY (db) + 2, 34, 14), juce::Justification::left);
-        g.drawText (juce::String (db), juce::Rectangle<float> (toX (db) + 4, h - 18, 34, 14), juce::Justification::left);
     }
     g.setColour (Skin::rim);
-    g.drawLine (0, h, area.getWidth(), 0, 1.2f);
+    if (! clear) g.drawLine (0, h, area.getWidth(), 0, 1.2f);
     juce::Path line, fill;
     for (float x = 0; x <= area.getWidth() + 2; x += 2)
     {
@@ -215,7 +227,7 @@ void Display::drawCurve (juce::Graphics& g, juce::Rectangle<float> area)
     juce::Graphics::ScopedSaveState keep (g);
     g.reduceClipRegion (area.toNearestInt());
     g.setGradientFill (juce::ColourGradient (Skin::glass (2).withAlpha (0.42f), area.getWidth(), 0, Skin::glass (0).withAlpha (0.05f), 0, h, false));
-    g.fillPath (fill);
+    if (! clear) g.fillPath (fill);
     for (const auto& [width, alpha] : { std::pair { 11.0f, 0.05f }, { 6.0f, 0.09f }, { 2.4f, 1.0f } })
     {
         g.setColour (Skin::ivory.withAlpha (alpha));
@@ -225,12 +237,13 @@ void Display::drawCurve (juce::Graphics& g, juce::Rectangle<float> area)
     {
         const juce::Point<float> at (toX (juce::jmin (0.0f, ball)), juce::jlimit (0.0f, h, toY (juce::jmin (0.0f, ball) - heard)));
         g.setColour (Skin::glass (3).withAlpha (0.5f));
-        g.fillRect (at.x - 0.5f, at.y, 1.0f, h - at.y);
+        if (! clear) g.fillRect (at.x - 0.5f, at.y, 1.0f, h - at.y);
         g.setGradientFill (juce::ColourGradient (Skin::glass (3).withAlpha (0.75f), at.x, at.y, Skin::glass (3).withAlpha (0.0f), at.x + 22, at.y, true));
         g.fillEllipse (juce::Rectangle<float> (44, 44).withCentre (at));
         g.setColour (Skin::glass (3).brighter (0.6f));
         g.fillEllipse (juce::Rectangle<float> (9, 9).withCentre (at));
     }
+    if (clear) return;
     const auto k = knee(), r = slope();
     g.setColour (Skin::night);
     g.fillEllipse (juce::Rectangle<float> (18, 18).withCentre (k));
@@ -382,7 +395,7 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p) : AudioProcessorEdit
     bypass.setTooltip ("Bypass");
     bypass.setColour (juce::TextButton::buttonOnColourId, Skin::glass (2));
     bypassLink = std::make_unique<Tree::ButtonAttachment> (p.tree, "bypass", bypass);
-    for (auto* b : { &undo, &redo, &back, &next, &sideA, &sideB, &preset, &bypass, &span }) addAndMakeVisible (*b);
+    for (auto* b : { &undo, &redo, &back, &next, &sideA, &sideB, &preset, &bypass, &span, &overlay }) addAndMakeVisible (*b);
     for (auto* b : { &undo, &redo }) b->setTooltip (b->getName());
     for (auto* b : { &sideA, &sideB }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     for (int i = 0; i < 3; ++i)
@@ -397,6 +410,9 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p) : AudioProcessorEdit
     back.onClick = [this] { library.step (-1); };
     next.onClick = [this] { library.step (1); };
     preset.onClick = [this] { library.showMenu (preset, skin); };
+    overlay.setTooltip ("Show the curve and the ball on top of the moving display, which then fills the whole width");
+    overlay.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+    overlay.onClick = [this] { processor.showOverlay (! processor.overlaid()); timerCallback(); };
     span.setTooltip ("How much time the display shows");
     span.onClick = [this]
     {
@@ -469,6 +485,7 @@ void CompressorEditor::timerCallback()
     flags[1].button.setEnabled (source < 2);
     knob ("drive").setEnabled (processor.value ("colour") > 0.5f);
     flags[3].button.setEnabled (processor.value ("colour") > 0.5f);
+    overlay.setToggleState (processor.overlaid(), juce::dontSendNotification);
     span.setButtonText (processor.seconds() < 60 ? juce::String (processor.seconds()) + " s" : juce::String (processor.seconds() / 60) + " min");
     const auto name = library.name() + (library.edited() ? "  (edited)" : "");
     if (preset.getButtonText() != name) preset.setButtonText (name);
@@ -515,6 +532,8 @@ void CompressorEditor::resized()
         strip.removeFromLeft (6);
     }
     span.setBounds (strip.removeFromRight (60));
+    strip.removeFromRight (6);
+    overlay.setBounds (strip.removeFromRight (84));
     levels.setBounds (area.removeFromRight (228));
     display.setBounds (area);
 
