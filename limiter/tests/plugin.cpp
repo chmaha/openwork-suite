@@ -101,7 +101,7 @@ int main (int argc, char** argv)
     if (argc > 1)
     {
         editor.library.load (2);
-        for (int k = 0; k < 300; ++k) play (1);
+        for (int k = 0; k < 1000; ++k) play (1);
         for (int k = 0; k < 40; ++k) { play (1); editor.tick(); }
         const auto image = editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f);
         juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]));

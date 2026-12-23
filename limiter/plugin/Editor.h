@@ -20,7 +20,7 @@ private:
     bool near (float y) const { return std::abs (y - place (processor.value ("ceiling"))) < 9; }
     LimiterProcessor& processor;
     std::vector<Moment> shown;
-    float strongest = 0;
+    float strongest = 0, start = 0, wide = 2;
     int hold = 0, grab = 0;
     bool held = false;
 };
@@ -63,7 +63,7 @@ private:
     juce::ComboBox style, bits;
     std::unique_ptr<Tree::ComboBoxAttachment> styleLink, bitsLink;
     Tool undo { "Undo", Skin::Icon::undo }, redo { "Redo", Skin::Icon::redo }, bypass { "Bypass", Skin::Icon::power }, back { "Previous preset", Skin::Icon::back }, next { "Next preset", Skin::Icon::next };
-    Tool sideA { "A" }, sideB { "B" }, preset { "Default" };
+    Tool span { "10 s" }, sideA { "A" }, sideB { "B" }, preset { "Default" };
     Tool truePeak { "True peak" }, unity { "Unity gain" }, removed { "Removed" }, offset { "DC filter" }, shaped { "Shaped" };
     std::vector<std::unique_ptr<Tree::ButtonAttachment>> links;
     juce::TooltipWindow tips { this, 600 };

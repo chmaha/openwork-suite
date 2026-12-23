@@ -25,13 +25,19 @@ Display::Display (LimiterProcessor& p) : processor (p) { setTooltip ("Drag the l
 
 void Display::refresh()
 {
-    const int wide = juce::jmax (2, getWidth() / 2), end = processor.trace.written(), count = juce::jmin (wide, end, Trace::size - 64);
-    shown.assign ((size_t) wide, {});
+    const int total = juce::jmin (processor.seconds() * Trace::perSecond, Trace::size - 64), end = processor.trace.written();
+    const int each = juce::jmax (1, 2 * total / juce::jmax (1, getWidth())), first = juce::jmax (0, end - total) / each;
+    const float scale = (float) getWidth() / (float) total;
+    wide = scale * (float) each;
+    start = (float) getWidth() - scale * (float) (end - first * each);
+    shown.assign ((size_t) ((end + each - 1) / each - first), {});
     float deep = 0;
-    for (int i = 0; i < count; ++i)
+    for (int i = juce::jmax (first * each, end - Trace::size + 32); i < end; ++i)
     {
-        shown[(size_t) (wide - count + i)] = processor.trace.at (end - count + i);
-        if (i > count - 100) deep = juce::jmax (deep, shown[(size_t) (wide - count + i)].down);
+        const auto m = processor.trace.at (i);
+        auto& s = shown[(size_t) (i / each - first)];
+        s = { juce::jmax (s.in, m.in), juce::jmax (s.out, m.out), juce::jmax (s.down, m.down) };
+        if (i > end - Trace::perSecond / 2) deep = juce::jmax (deep, m.down);
     }
     if (deep >= strongest || --hold < 0) { strongest = deep; hold = 40; }
     repaint();
@@ -53,13 +59,13 @@ void Display::paint (juce::Graphics& g)
     if (shown.size() > 1)
     {
         juce::Path in, out, down;
-        const float base = area.getBottom(), wide = area.getWidth() / (float) (shown.size() - 1);
-        in.startNewSubPath (0, base);
-        out.startNewSubPath (0, base);
-        down.startNewSubPath (0, 0);
+        const float base = area.getBottom();
+        in.startNewSubPath (start, base);
+        out.startNewSubPath (start, base);
+        down.startNewSubPath (start, 0);
         for (size_t i = 0; i < shown.size(); ++i)
         {
-            const float x = (float) i * wide;
+            const float x = i + 1 == shown.size() ? area.getRight() : start + (float) i * wide;
             in.lineTo (x, place (decibels (shown[i].in)));
             out.lineTo (x, place (decibels (shown[i].out)));
             down.lineTo (x, juce::jmin (base, shown[i].down * area.getHeight() / 39));
@@ -237,13 +243,21 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p) : AudioProcessorEditor (p), l
     back.onClick = [this] { library.step (-1); };
     next.onClick = [this] { library.step (1); };
     preset.onClick = [this] { library.showMenu (preset, skin); };
+    span.setTooltip ("How much time the display shows");
+    span.onClick = [this]
+    {
+        juce::PopupMenu m;
+        m.setLookAndFeel (&skin);
+        for (int s : { 5, 10, 20 }) m.addItem (juce::String (s) + " seconds", true, processor.seconds() == s, [this, s] { processor.showSeconds (s); });
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (span));
+    };
     sideA.onClick = [&p] { p.chooseSide (0); };
     sideB.onClick = [&p] { p.chooseSide (1); };
     purpose.setFont (Skin::font (13));
     purpose.setColour (juce::Label::textColourId, Skin::muted);
     purpose.setJustificationType (juce::Justification::topLeft);
     purpose.setMinimumHorizontalScale (1);
-    for (auto* c : std::initializer_list<juce::Component*> { &purpose, &display, &levels }) addAndMakeVisible (*c);
+    for (auto* c : std::initializer_list<juce::Component*> { &purpose, &display, &levels, &span }) addAndMakeVisible (*c);
     title.attach (*this);
     setResizable (true, true);
     setResizeLimits (1000, 560, 2600, 1600);
@@ -262,6 +276,7 @@ LimiterEditor::~LimiterEditor()
 void LimiterEditor::timerCallback()
 {
     display.refresh();
+    span.setButtonText (juce::String (processor.seconds()) + " s");
     levels.refresh();
     const auto name = library.name() + (library.edited() ? "  (edited)" : "");
     if (preset.getButtonText() != name) preset.setButtonText (name);
@@ -302,6 +317,7 @@ void LimiterEditor::resized()
     dock = area.removeFromBottom (156);
     levels.setBounds (area.removeFromRight (220));
     display.setBounds (area);
+    span.setBounds (area.getX() + 12, area.getBottom() - 40, 54, 28);
 
     auto d = dock.reduced (18, 16);
     auto left = d.removeFromLeft (170);

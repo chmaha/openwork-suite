@@ -9,8 +9,8 @@ struct Moment { float in = 0, out = 0, down = 0; };
 class Trace
 {
 public:
-    static constexpr int size = 4096;
-    void prepare (double rate) { step = juce::jmax (1, (int) (rate / 200)); }
+    static constexpr int size = 4096, perSecond = 200;
+    void prepare (double rate) { step = juce::jmax (1, (int) (rate / perSecond)); }
     void add (float in, float out, float down)
     {
         now.in = juce::jmax (now.in, in);
@@ -42,6 +42,8 @@ public:
     LimiterProcessor();
     openwork::limiter::Settings settings() const;
     float value (const char* id) const { return *tree.getRawParameterValue (id); }
+    int seconds() const { return tree.state.getProperty ("view_seconds", 10); }
+    void showSeconds (int s) { tree.state.setProperty ("view_seconds", s, nullptr); }
     float peak (int channel) { return peaks[(size_t) channel].exchange (0, std::memory_order_relaxed); }
     bool canShape() const { return speed < 50000; }
     int side() const { return chosenSide; }
