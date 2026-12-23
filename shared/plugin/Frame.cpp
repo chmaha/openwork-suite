@@ -161,7 +161,7 @@ void Analyser::advance (const Tap& tap, double passed)
     fft.forward (work.data());
     for (size_t i = 0; i < smooth.size(); ++i)
     {
-        const float db = decibels ((float) std::abs (work[i]) * 4.0f / (float) length);
+        const float db = juce::Decibels::gainToDecibels ((float) std::abs (work[i]) * 4.0f / (float) length, -160.0f);
         smooth[i] += (db - smooth[i]) * (float) (1 - std::exp (-passed / (db > smooth[i] ? 0.04 : 0.22)));
     }
 }
@@ -182,7 +182,7 @@ juce::Path Analyser::path (juce::Rectangle<float> a, double rate, bool closed, f
             sum += w * smooth[(size_t) i];
             weight += w;
         }
-        const double db = (weight > 0 ? sum / weight : -120) + 4.5 * std::log2 (hz / 1000);
+        const double db = (weight > 0 ? sum / weight : -160) + 4.5 * std::log2 (hz / 1000);
         points.push_back ({ x, juce::jmap (juce::jlimit (low - 4, high, (float) db), low, high, a.getBottom(), a.getY()) });
     }
     if (points.size() < 3) return p;

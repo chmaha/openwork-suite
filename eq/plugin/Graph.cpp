@@ -3,7 +3,7 @@
 using namespace openwork::eq;
 using juce::Colour;
 
-Graph::Graph (EqProcessor& p) : processor (p), work ((size_t) length * 2), pre ((size_t) length / 2 + 1, -120.0f), post (pre), single ((size_t) maxBands)
+Graph::Graph (EqProcessor& p) : processor (p), work ((size_t) length * 2), pre ((size_t) length / 2 + 1, -160.0f), post (pre), single ((size_t) maxBands)
 {
     setWantsKeyboardFocus (true);
     setOpaque (true);
@@ -388,7 +388,7 @@ void Graph::analyse (const Tap& tap, Spectrum& s, double passed)
     const float rise = over (speed <= 0 ? 0.2 : speed == 1 ? 0.45 : 0.8), fall = over (speed <= 0 ? 0.035 : speed == 1 ? 0.09 : 0.25);
     for (size_t i = 0; i < s.size(); ++i)
     {
-        const float db = juce::Decibels::gainToDecibels (work[i] * 2.0f / (float) length, -120.0f);
+        const float db = juce::Decibels::gainToDecibels (work[i] * 2.0f / (float) length, -160.0f);
         s[i] += (db - s[i]) * (db > s[i] ? rise : fall);
     }
 }
@@ -469,7 +469,7 @@ juce::Path Graph::trace (const Spectrum& s) const
             sum += w * s[(size_t) i];
             weight += w;
         }
-        const double db = (weight > 0 ? sum / weight : -120) + tilt * std::log2 (std::max (20.0, hz) / 1000);
+        const double db = (weight > 0 ? sum / weight : -160) + tilt * std::log2 (std::max (20.0, hz) / 1000);
         points.push_back ({ x, juce::jmap (juce::jlimit (bottom, 6.0f, (float) db), bottom, 6.0f, h + 2, h * 0.05f) });
     }
     if (points.size() < 3) return p;
