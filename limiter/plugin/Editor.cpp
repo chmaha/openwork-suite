@@ -21,37 +21,85 @@ float decibels (float x) { return juce::Decibels::gainToDecibels (x, -100.0f); }
 
 // Display
 
-Display::Display (LimiterProcessor& p) : processor (p) { setTooltip ("Drag the line to move the ceiling"); }
+Display::Display (LimiterProcessor& p) : processor (p) { setTooltip ("Drag the white line to move the ceiling. Click anywhere else to read a peak, and click it again to clear it"); }
 
-void Display::refresh (double passed)
+void Display::choose (bool covered)
 {
-    const int end = processor.trace.written(), total = juce::jmin (processor.seconds() * Trace::perSecond, Trace::size - 128);
+    seconds = processor.seconds();
+    aim = processor.loudnessTarget();
+    const bool wanted = isShowing() && ! covered && ! failed;
+    if (wanted != context.isAttached())
+    {
+        waited = 0;
+        drawn = 0;
+        if (! wanted) context.detach();
+        else
+        {
+            context.setRenderer (this);
+            context.setComponentPaintingEnabled (false);
+            context.setContinuousRepainting (true);
+            context.setSwapInterval (1);
+            context.attachTo (*this);
+        }
+    }
+    if (context.isAttached() && drawn == 0 && ++waited > 40)
+    {
+        failed = true;
+        context.detach();
+    }
+}
+
+void Display::renderOpenGL()
+{
+    double now = juce::Time::getMillisecondCounterHiRes();
+    if (now - last < 5)
+    {
+        juce::Thread::sleep (juce::jmax (1, (int) (6 - (now - last))));
+        now = juce::Time::getMillisecondCounterHiRes();
+    }
+    const double passed = last > 0 ? juce::jlimit (0.0, 0.25, (now - last) / 1000) : 0;
+    last = now;
+    const auto scale = (float) context.getRenderingScale();
+    const int across = juce::roundToInt (scale * (float) getWidth()), tall = juce::roundToInt (scale * (float) getHeight());
+    if (across < 1 || tall < 1) return;
+    advance (passed, getWidth());
+    if (const auto target = juce::createOpenGLGraphicsContext (context, across, tall))
+    {
+        juce::Graphics g (*target);
+        g.addTransform (juce::AffineTransform::scale (scale));
+        draw (g, { (float) across / scale, (float) tall / scale });
+    }
+    ++drawn;
+}
+
+void Display::advance (double passed, int width)
+{
+    const int end = processor.trace.written(), span = total();
     constexpr double behind = 12;
-    clock += passed * Trace::perSecond;
-    const double off = end - behind - clock;
-    clock = std::abs (off) > Trace::perSecond / 2 ? end - behind : clock + off * (1 - std::exp (-passed / 0.6));
-    clock = juce::jlimit (0.0, (double) end, clock);
-    const int each = juce::jmax (1, 2 * total / juce::jmax (1, getWidth())), first = juce::jmax (0, (int) clock - total) / each;
-    const float scale = (float) getWidth() / (float) total;
+    const double ahead = clock + passed * Trace::perSecond, off = end - behind - ahead;
+    const double now = juce::jlimit (0.0, (double) end, std::abs (off) > Trace::perSecond / 2 ? end - behind : ahead + off * (1 - std::exp (-passed / 0.6)));
+    clock = now;
+    const int each = juce::jmax (1, 2 * span / juce::jmax (1, width)), first = juce::jmax (0, (int) now - span) / each;
+    const float scale = (float) width / (float) span;
     wide = scale * (float) each;
-    start = (float) getWidth() - (float) (scale * (clock - first * each));
+    start = (float) width - (float) (scale * (now - first * each));
     shown.assign ((size_t) ((end + each - 1) / each - first), {});
     float deep = 0;
     for (int i = juce::jmax (first * each, end - Trace::size + 32); i < end; ++i)
     {
         const auto m = processor.trace.at (i);
         auto& s = shown[(size_t) (i / each - first)];
-        s = { juce::jmax (s.in, m.in), juce::jmax (s.out, m.out), juce::jmax (s.down, m.down) };
+        s = { juce::jmax (s.in, m.in), juce::jmax (s.out, m.out), juce::jmax (s.down, m.down), m.loud };
         if (i > end - Trace::perSecond / 2) deep = juce::jmax (deep, m.down);
     }
     hold -= passed;
     if (deep >= strongest || hold < 0) { strongest = deep; hold = 1; }
-    repaint();
 }
 
-void Display::paint (juce::Graphics& g)
+void Display::paint (juce::Graphics& g) { draw (g, getLocalBounds().toFloat()); }
+
+void Display::draw (juce::Graphics& g, juce::Rectangle<float> area)
 {
-    const auto area = getLocalBounds().toFloat();
     g.setGradientFill (juce::ColourGradient (Skin::dusk, area.getCentreX(), 0, Skin::night, area.getCentreX(), area.getBottom(), false));
     g.fillRect (area);
     g.setFont (Skin::font (12));
@@ -83,14 +131,38 @@ void Display::paint (juce::Graphics& g)
         for (auto* p : { &in, &out }) { p->lineTo (last, base); p->closeSubPath(); }
         down.lineTo (last, 0);
         down.closeSubPath();
-        g.setColour (Skin::glass (4).withAlpha (0.20f));
+        g.setColour (Skin::glass (4).withAlpha (0.34f));
         g.fillPath (in);
-        g.setGradientFill (juce::ColourGradient (Skin::glass (3).withAlpha (0.75f), 0, place (0), Skin::glass (4).withAlpha (0.25f), 0, base, false));
+        g.setGradientFill (juce::ColourGradient (Skin::glass (3).withAlpha (0.62f), 0, place (0), Skin::glass (4).withAlpha (0.03f), 0, base, false));
         g.fillPath (out);
+        g.setColour (Skin::glass (3).brighter (0.3f).withAlpha (0.8f));
+        g.strokePath (out, juce::PathStrokeType (1.1f));
         g.setGradientFill (juce::ColourGradient (Skin::glass (2).withAlpha (0.80f), 0, 0, Skin::glass (0).withAlpha (0.55f), 0, area.getHeight() * 0.4f, false));
         g.fillPath (down);
         g.setColour (Skin::glass (0));
         g.strokePath (down, juce::PathStrokeType (1.3f));
+        juce::Path loud;
+        bool drawing = false;
+        for (size_t i = 0; i < shown.size(); ++i)
+        {
+            const juce::Point<float> p (start + (float) i * wide, place (shown[i].loud));
+            if (shown[i].loud < bottom) { drawing = false; continue; }
+            if (drawing) loud.lineTo (p);
+            else loud.startNewSubPath (p);
+            drawing = true;
+        }
+        g.setColour (Skin::night.withAlpha (0.55f));
+        g.strokePath (loud, juce::PathStrokeType (4.0f));
+        g.setColour (Skin::ivory);
+        g.strokePath (loud, juce::PathStrokeType (1.8f));
+    }
+    if (const float t = aim; t < 0 && t > bottom)
+    {
+        const float line[] { 5, 5 };
+        g.setColour (Skin::ivory.withAlpha (0.55f));
+        g.drawDashedLine ({ 0, place (t), area.getWidth(), place (t) }, line, 2, 1.0f);
+        g.setFont (Skin::font (12));
+        g.drawText ("Target " + juce::String (t, std::abs (t - std::round (t)) < 0.01f ? 0 : 1) + " LUFS", juce::Rectangle<float> (area.getRight() - 170, place (t) - 18, 160, 16), juce::Justification::right);
     }
     const float y = place (processor.value ("ceiling"));
     g.setGradientFill (juce::ColourGradient (Skin::ivory.withAlpha (0.0f), 0, y - 14, Skin::ivory.withAlpha (held ? 0.2f : 0.08f), 0, y, false));
@@ -99,16 +171,58 @@ void Display::paint (juce::Graphics& g)
     g.fillRect (0.0f, y - 0.75f, area.getWidth(), 1.5f);
     g.setFont (Skin::font (13));
     g.drawText ("Ceiling " + processor.tree.getParameter ("ceiling")->getCurrentValueAsText(), juce::Rectangle<float> (area.getRight() - 170, y + 4, 160, 18), juce::Justification::right);
+    if (const int spot = pinned; spot >= 0)
+    {
+        const float x = across (spot);
+        if (x < 0) pinned = -1;
+        else
+        {
+            auto m = processor.trace.at (spot);
+            for (int i = juce::jmax (0, spot - 2); i <= spot + 2; ++i) m.down = juce::jmax (m.down, processor.trace.at (i).down);
+            g.setColour (Skin::ivory.withAlpha (0.8f));
+            g.fillRect (x - 0.5f, 0.0f, 1.0f, area.getHeight());
+            auto card = juce::Rectangle<float> (150, 72).withPosition (x + 162 > area.getWidth() ? x - 160 : x + 10, area.getHeight() * 0.42f);
+            g.setColour (Skin::night.withAlpha (0.88f));
+            g.fillRoundedRectangle (card, 7);
+            g.setColour (Skin::rim);
+            g.drawRoundedRectangle (card, 7, 1);
+            card.reduce (12, 8);
+            g.setFont (Skin::font (13.5f));
+            const std::pair<const char*, float> rows[] { { "Driven to", decibels (m.in) }, { "Came out at", decibels (m.out) }, { "Turned down", -m.down } };
+            for (const auto& [name, v] : rows)
+            {
+                const auto row = card.removeFromTop (18.6f);
+                g.setColour (Skin::muted);
+                g.drawText (name, row, juce::Justification::left);
+                g.setColour (Skin::ivory);
+                g.drawText (v < -90 ? juce::String ("--") : juce::String (std::abs (v) < 0.05f ? 0.0f : v, 1) + " dB", row, juce::Justification::right);
+            }
+        }
+    }
+    g.setColour (Skin::ivory);
     g.setFont (Skin::font (28, Skin::light));
     g.drawText (juce::String (strongest < 0.05f ? 0.0f : -strongest, 1) + " dB", juce::Rectangle<float> (area.getCentreX() - 100, area.getBottom() - 52, 200, 34), juce::Justification::centred);
 }
+
+float Display::across (int moment) const { return (float) getWidth() * (float) (1 - (clock - moment) / total()); }
 
 void Display::mouseMove (const juce::MouseEvent& e) { setMouseCursor (near (e.position.y) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor); }
 
 void Display::mouseDown (const juce::MouseEvent& e)
 {
     held = near (e.position.y);
-    if (! held) return;
+    if (! held)
+    {
+        if (pinned >= 0 && std::abs (across (pinned) - e.position.x) < 10) { pinned = -1; return; }
+        const double step = (double) total() / juce::jmax (1, getWidth());
+        const int at = (int) (clock - (getWidth() - e.position.x) * step), reach = juce::jmax (2, (int) (6 * step)), end = processor.trace.written();
+        int best = -1;
+        float most = 0;
+        for (int i = juce::jmax (0, at - reach); i <= juce::jmin (end - 1, at + reach); ++i)
+            if (const auto m = processor.trace.at (i); m.in > most) { most = m.in; best = i; }
+        pinned = best;
+        return;
+    }
     processor.undo.beginNewTransaction();
     processor.tree.getParameter ("ceiling")->beginChangeGesture();
 }
@@ -146,9 +260,7 @@ void Levels::refresh (double passed)
 
 void Levels::mouseDown (const juce::MouseEvent&)
 {
-    processor.loudness.restart();
-    processor.highest = 0;
-    processor.deepest = 0;
+    processor.restartMeters();
 }
 
 void Levels::paint (juce::Graphics& g)
@@ -177,7 +289,7 @@ void Levels::paint (juce::Graphics& g)
     const auto number = [] (float v) { return v <= -70 ? juce::String ("--") : juce::String (std::abs (v) < 0.05f ? 0.0f : v, 1); };
     const std::array<std::tuple<const char*, juce::String, const char*>, 5> rows { { { "Integrated", number (processor.loudness.whole), "LUFS" }, { "Short term", number (processor.loudness.recent), "LUFS" }, { "Momentary", number (processor.loudness.momentary), "LUFS" },
         { "True peak", number (peak), "dBTP" }, { "Most reduction", juce::String (down < 0.05f ? 0.0f : -down, 1), "dB" } } };
-    const float each = juce::jmin (74.0f, (area.getHeight() - 20) / 5);
+    const float each = juce::jmin (66.0f, (area.getHeight() - 76) / 5);
     for (size_t i = 0; i < rows.size(); ++i)
     {
         auto row = area.removeFromTop (each);
@@ -194,12 +306,72 @@ void Levels::paint (juce::Graphics& g)
     }
     g.setColour (Skin::faint);
     g.setFont (Skin::font (12));
-    g.drawText ("Click to restart", getLocalBounds().toFloat().reduced (16, 14).withTrimmedLeft (46).removeFromBottom (16), juce::Justification::left);
+    g.drawText ("Click to restart", getLocalBounds().toFloat().reduced (16, 14).withTrimmedLeft (46).removeFromBottom (28), juce::Justification::centredLeft);
+}
+
+// Target
+
+Target::Target (LimiterProcessor& p) : processor (p)
+{
+    addAndMakeVisible (choice);
+    addAndMakeVisible (match);
+    choice.setTooltip ("The loudness you are aiming for. It is drawn as a dashed line");
+    match.setTooltip ("Sets Gain from what has been heard so far to reach the target. Play a loud part first, and press it again to get closer");
+    choice.onClick = [this] { menu(); };
+    match.onClick = [this] { processor.match(); };
+}
+
+void Target::menu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (&getLookAndFeel());
+    const float now = processor.loudnessTarget();
+    for (auto [v, name] : { std::pair { -9.0f, "-9 LUFS, loud" }, std::pair { -14.0f, "-14 LUFS, most streaming" }, std::pair { -16.0f, "-16 LUFS, podcasts and Apple Music" }, std::pair { -23.0f, "-23 LUFS, European broadcast" }, std::pair { -24.0f, "-24 LUFS, American broadcast" } })
+        m.addItem (name, true, std::abs (now - v) < 0.01f, [this, v = v] { processor.aimFor (v); });
+    m.addSeparator();
+    m.addItem ("Other...", [this] { ask(); });
+    m.addItem ("No target", true, now >= 0, [this] { processor.aimFor (0); });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (choice));
+}
+
+void Target::ask()
+{
+    box = std::make_unique<juce::AlertWindow> ("Loudness target", "In LUFS, from -40 to -5", juce::MessageBoxIconType::NoIcon, this);
+    box->addTextEditor ("lufs", juce::String (juce::jmin (-5.0f, processor.loudnessTarget()), 1));
+    box->addButton ("Set", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    box->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    box->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<Target> (this)] (int chosen)
+    {
+        if (safe == nullptr || safe->box == nullptr) return;
+        if (const float v = safe->box->getTextEditorContents ("lufs").getFloatValue(); chosen == 1 && v < 0) safe->processor.aimFor (juce::jlimit (-40.0f, -5.0f, v));
+        safe->box->setVisible (false);
+    }));
+}
+
+void Target::refresh()
+{
+    const float t = processor.loudnessTarget(), now = processor.loudnessNow();
+    juce::String text = "No target";
+    if (t < 0)
+    {
+        text = juce::String (t, std::abs (t - std::round (t)) < 0.01f ? 0 : 1) + " LUFS";
+        if (now > -70) text << "  " << (now - t >= 0.05f ? "+" : "") << juce::String (std::abs (now - t) < 0.05f ? 0.0f : now - t, 1);
+    }
+    if (choice.getButtonText() != text) choice.setButtonText (text);
+    match.setEnabled (t < 0 && processor.canMatch());
+}
+
+void Target::resized()
+{
+    auto r = getLocalBounds();
+    match.setBounds (r.removeFromRight (56));
+    r.removeFromRight (6);
+    choice.setBounds (r);
 }
 
 // Editor
 
-LimiterEditor::LimiterEditor (LimiterProcessor& p) : AudioProcessorEditor (p), library (p.tree, "Limiter", factory()), display (p), processor (p), levels (p)
+LimiterEditor::LimiterEditor (LimiterProcessor& p) : AudioProcessorEditor (p), library (p.tree, "Limiter", factory()), display (p), processor (p), levels (p), target (p)
 {
     setLookAndFeel (&skin);
     constexpr std::array<std::tuple<const char*, const char*, const char*, int>, 7> all { { { "gain", "Gain", "Drives the sound into the ceiling", 0 }, { "look", "Lookahead", "How early the volume starts to dip before a peak. Longer is cleaner, shorter is louder", 4 },
@@ -258,7 +430,7 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p) : AudioProcessorEditor (p), l
     {
         juce::PopupMenu m;
         m.setLookAndFeel (&skin);
-        for (int s : { 5, 10, 20 }) m.addItem (juce::String (s) + " seconds", true, processor.seconds() == s, [this, s] { processor.showSeconds (s); });
+        for (int s : { 5, 10, 20, 60, 300 }) m.addItem (s < 60 ? juce::String (s) + " seconds" : s == 60 ? juce::String ("1 minute") : juce::String ("5 minutes"), true, processor.seconds() == s, [this, s] { processor.showSeconds (s); });
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (span));
     };
     sideA.onClick = [&p] { p.chooseSide (0); };
@@ -267,7 +439,7 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p) : AudioProcessorEditor (p), l
     purpose.setColour (juce::Label::textColourId, Skin::muted);
     purpose.setJustificationType (juce::Justification::topLeft);
     purpose.setMinimumHorizontalScale (1);
-    for (auto* c : std::initializer_list<juce::Component*> { &purpose, &display, &levels, &span }) addAndMakeVisible (*c);
+    for (auto* c : std::initializer_list<juce::Component*> { &purpose, &display, &levels, &span, &target }) addAndMakeVisible (*c);
     title.attach (*this);
     setResizable (true, true);
     setResizeLimits (1000, 560, 2600, 1600);
@@ -285,13 +457,15 @@ LimiterEditor::~LimiterEditor()
 
 void LimiterEditor::frame (double passed)
 {
-    display.refresh (passed);
+    if (! display.ownThread()) display.refresh (passed);
     levels.refresh (passed);
 }
 
 void LimiterEditor::timerCallback()
 {
-    span.setButtonText (juce::String (processor.seconds()) + " s");
+    target.refresh();
+    display.choose (title.about.isVisible());
+    span.setButtonText (processor.seconds() < 60 ? juce::String (processor.seconds()) + " s" : juce::String (processor.seconds() / 60) + " min");
     const auto name = library.name() + (library.edited() ? "  (edited)" : "");
     if (preset.getButtonText() != name) preset.setButtonText (name);
     purpose.setText (openwork::limiter::styles[(size_t) juce::jlimit (0, 5, (int) processor.value ("style"))].purpose, juce::dontSendNotification);
@@ -329,9 +503,10 @@ void LimiterEditor::resized()
     next.setBounds (centre.removeFromRight (32));
     preset.setBounds (centre.reduced (4, 0));
     dock = area.removeFromBottom (156);
-    levels.setBounds (area.removeFromRight (220));
+    levels.setBounds (area.removeFromRight (240));
     display.setBounds (area);
-    span.setBounds (area.getX() + 12, area.getBottom() - 40, 54, 28);
+    target.setBounds (levels.getX() + 62, levels.getBottom() - 78, 162, 28);
+    span.setBounds (levels.getRight() - 70, levels.getBottom() - 42, 54, 28);
 
     auto d = dock.reduced (18, 16);
     auto left = d.removeFromLeft (170);

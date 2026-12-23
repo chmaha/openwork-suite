@@ -61,7 +61,7 @@ juce_add_plugin(OpenworkLimiter
 target_sources(OpenworkLimiter PRIVATE limiter/plugin/Processor.cpp limiter/plugin/Editor.cpp shared/interface/Library.cpp shared/interface/Skin.cpp shared/interface/Title.cpp)
 target_include_directories(OpenworkLimiter PUBLIC shared/interface limiter/plugin)
 target_compile_definitions(OpenworkLimiter PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(OpenworkLimiter PRIVATE OpenworkFonts juce::juce_audio_processors PUBLIC openwork_limiter_dsp juce::juce_recommended_config_flags)
+target_link_libraries(OpenworkLimiter PRIVATE OpenworkFonts juce::juce_audio_processors juce::juce_opengl PUBLIC openwork_limiter_dsp juce::juce_recommended_config_flags)
 clap_juce_extensions_plugin(TARGET OpenworkLimiter CLAP_ID com.github.chmaha.openwork.limiter CLAP_FEATURES audio-effect limiter mastering stereo)
 
 # Tests
@@ -83,7 +83,7 @@ target_link_libraries(limiter_engine PRIVATE openwork_limiter_dsp)
 add_test(NAME limiter_engine COMMAND limiter_engine)
 juce_add_console_app(limiter_plugin PRODUCT_NAME "limiter_plugin")
 target_sources(limiter_plugin PRIVATE limiter/tests/plugin.cpp)
-target_link_libraries(limiter_plugin PRIVATE OpenworkLimiter juce::juce_audio_processors)
+target_link_libraries(limiter_plugin PRIVATE OpenworkLimiter juce::juce_audio_processors juce::juce_opengl)
 target_include_directories(limiter_plugin PRIVATE $<TARGET_PROPERTY:OpenworkLimiter,INCLUDE_DIRECTORIES>)
 target_compile_definitions(limiter_plugin PRIVATE $<FILTER:$<TARGET_PROPERTY:OpenworkLimiter,COMPILE_DEFINITIONS>,EXCLUDE,^JUCE_STANDALONE_APPLICATION>)
 add_test(NAME limiter_plugin COMMAND limiter_plugin)

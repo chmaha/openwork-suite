@@ -70,6 +70,41 @@ int main (int argc, char** argv)
     d.mouseDrag (event (d.place (-6)));
     d.mouseUp (event (d.place (-6)));
     check ("dragging the line moves the ceiling", std::abs (p.value ("ceiling") + 6) < 0.06f);
+    set (p, "ceiling", -1);
+    set (p, "gain", 0);
+    p.aimFor (-14);
+    const auto listenTo = [&] (int blocks, float size)
+    {
+        for (int k = 0; k < blocks; ++k)
+        {
+            for (int i = 0; i < 512; ++i, ++clock)
+                for (int c = 0; c < 2; ++c) buffer.setSample (c, i, size * std::sin ((float) clock * 0.13f));
+            p.processBlock (buffer, midi);
+        }
+    };
+    p.restartMeters();
+    listenTo (600, 0.05f);
+    p.match();
+    listenTo (600, 0.05f);
+    check ("match reaches the loudness target", std::abs (p.loudnessNow() + 14) < 0.15f && p.value ("gain") > 5);
+    set (p, "unity", 1);
+    listenTo (100, 0.05f);
+    p.restartMeters();
+    listenTo (600, 0.05f);
+    check ("the target allows for unity gain", std::abs (p.loudnessNow() + 14) < 0.15f && p.loudness.whole < -18);
+    set (p, "unity", 0);
+    check ("loudness history is kept", std::abs (p.trace.at (p.trace.written() - 1).loud - p.loudness.recent) < 0.5f);
+    set (p, "gain", 9);
+    listenTo (40, 0.05f);
+    listenTo (1, 0.9f);
+    const int burst = p.trace.written();
+    listenTo (60, 0.05f);
+    editor.tick();
+    const auto click = [&] (float x) { const auto now = juce::Time::getCurrentTime(); d.mouseDown ({ juce::Desktop::getInstance().getMainMouseSource(), { x, d.place (-20) }, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &d, &d, now, { x, d.place (-20) }, now, 1, false }); };
+    click (d.across (burst) + 3);
+    const bool found = std::abs (d.marked() - burst) <= 4 && p.trace.at (d.marked()).in > 2;
+    click (d.across (d.marked()));
+    check ("clicking reads the nearest peak, clicking again clears it", found && d.marked() < 0);
     p.chooseSide (1);
     set (p, "gain", 2);
     p.chooseSide (0);
@@ -118,9 +153,19 @@ int main (int argc, char** argv)
 
     if (argc > 1)
     {
-        editor.library.load (2);
-        for (int k = 0; k < 1000; ++k) play (1);
-        for (int k = 0; k < 40; ++k) { play (1); editor.tick(); }
+        editor.library.load (1);
+        p.restartMeters();
+        juce::MemoryBlock song;
+        if (argc > 2) juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]).loadFileAsData (song);
+        const auto* from = static_cast<const float*> (song.getData());
+        if (argc > 3) set (p, "gain", juce::String (argv[3]).getFloatValue());
+        for (size_t at = 0; at + 1024 <= song.getSize() / sizeof (float); at += 1024)
+        {
+            for (int i = 0; i < 512; ++i)
+                for (int c = 0; c < 2; ++c) buffer.setSample (c, i, from[at + (size_t) (2 * i + c)]);
+            p.processBlock (buffer, midi);
+            editor.tick (512.0 / 48000);
+        }
         const auto image = editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f);
         juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]));
         file.deleteFile();

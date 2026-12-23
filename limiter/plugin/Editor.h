@@ -2,13 +2,19 @@
 #include "Library.h"
 #include "Processor.h"
 #include "Title.h"
+#include <juce_opengl/juce_opengl.h>
 
-class Display : public juce::Component, public juce::SettableTooltipClient
+class Display : public juce::Component, public juce::SettableTooltipClient, private juce::OpenGLRenderer
 {
 public:
     explicit Display (LimiterProcessor&);
-    void refresh (double passed);
+    ~Display() override { context.detach(); }
+    void choose (bool covered);
+    bool ownThread() const { return context.isAttached(); }
+    void refresh (double passed) { advance (passed, getWidth()); repaint(); }
     double position() const { return clock; }
+    int marked() const { return pinned; }
+    float across (int moment) const;
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -18,12 +24,25 @@ public:
     static constexpr float bottom = -36;
 
 private:
+    void newOpenGLContextCreated() override { drawn = 0; }
+    void openGLContextClosing() override {}
+    void renderOpenGL() override;
+    void advance (double passed, int width);
+    void draw (juce::Graphics&, juce::Rectangle<float>);
     bool near (float y) const { return std::abs (y - place (processor.value ("ceiling"))) < 9; }
     LimiterProcessor& processor;
     std::vector<Moment> shown;
     float strongest = 0, start = 0, wide = 2;
-    double clock = 0, hold = 0;
-    bool held = false;
+    std::atomic<double> clock { 0 };
+    double hold = 0;
+    std::atomic<bool> held { false };
+    std::atomic<int> drawn { 0 }, seconds { 10 }, pinned { -1 };
+    std::atomic<float> aim { -14 };
+    int total() const { return juce::jmin (seconds * Trace::perSecond, Trace::size - 2048); }
+    int waited = 0;
+    bool failed = false;
+    double last = 0;
+    juce::OpenGLContext context;
 };
 
 class Levels : public juce::Component
@@ -38,6 +57,21 @@ private:
     LimiterProcessor& processor;
     std::array<float, 2> level { -80, -80 }, hold { -80, -80 };
     float peak = -100, down = 0;
+};
+
+class Target : public juce::Component
+{
+public:
+    explicit Target (LimiterProcessor&);
+    void refresh();
+    void resized() override;
+    void ask();
+
+private:
+    void menu();
+    LimiterProcessor& processor;
+    Tool choice { "Target" }, match { "Match" };
+    std::unique_ptr<juce::AlertWindow> box;
 };
 
 class LimiterEditor : public juce::AudioProcessorEditor, private juce::Timer
@@ -61,6 +95,7 @@ private:
     Skin skin;
     Title title { { "Limiter", JucePlugin_VersionString, "A true peak limiter for mixing and mastering" } };
     Levels levels;
+    Target target;
     std::array<Knob, 7> knobs;
     juce::ComboBox style, bits;
     std::unique_ptr<Tree::ComboBoxAttachment> styleLink, bitsLink;
@@ -68,7 +103,7 @@ private:
     Tool span { "10 s" }, sideA { "A" }, sideB { "B" }, preset { "Default" };
     Tool truePeak { "True peak" }, unity { "Unity gain" }, removed { "Removed" }, offset { "DC filter" }, shaped { "Shaped" };
     std::vector<std::unique_ptr<Tree::ButtonAttachment>> links;
-    juce::TooltipWindow tips { this, 600 };
+    juce::TooltipWindow tips { nullptr, 600 };
     juce::Label purpose;
     juce::Rectangle<int> dock;
     double before = 0;

@@ -11,10 +11,11 @@ Openwork is an original design built on published research. It is not affiliated
 | Plugin | State |
 |---|---|
 | Openwork EQ | Early version: 24 bands, ten shapes, slopes from 6 dB/oct to brickwall, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, presets, A / B, analyser |
-| Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters, dither with noise shaping, unity gain, hear what is removed, presets, A / B |
-| Compressor, Reverb | Planned next |
+| Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target, dither with noise shaping, unity gain, hear what is removed, presets, A / B |
+| Compressor | Planned next |
 | De-Esser, Gate, Multiband | Planned |
 | Saturator, Delay, Filter | Planned |
+| Reverb | Planned, last |
 
 Plugin settings may change before version 1.0.
 
@@ -56,6 +57,9 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - **Removed** lets you hear only what the limiter takes away.
 - **Dither** is for exporting to a lower bit depth. Use it as the last step.
 - Click the meters to restart the loudness reading.
+- Pick a loudness target under the meters. **Match** sets Gain from what has been heard so far to reach it. When the limiter is working hard, play the part again and press it once more to get closer.
+- The pale line across the display is the short-term loudness. The dashed line is your target. The time button shows from 5 seconds to 5 minutes.
+- Click a peak on the display to read how loud it was and how far it was turned down.
 
 ## Build
 

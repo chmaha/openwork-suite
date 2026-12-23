@@ -65,6 +65,17 @@ Settings LimiterProcessor::settings() const
     return s;
 }
 
+void LimiterProcessor::match()
+{
+    if (! canMatch()) return;
+    auto* gain = tree.getParameter ("gain");
+    undo.beginNewTransaction();
+    gain->beginChangeGesture();
+    gain->setValueNotifyingHost (gain->convertTo0to1 (juce::jlimit (0.0f, 30.0f, value ("gain") + loudnessTarget() - loudnessNow())));
+    gain->endChangeGesture();
+    restartMeters();
+}
+
 void LimiterProcessor::chooseSide (int s)
 {
     if (s == chosenSide) return;
@@ -151,7 +162,7 @@ void LimiterProcessor::render (juce::AudioBuffer<Sample>& all)
             for (int c = 0; c < channels; ++c) in = juce::jmax (in, (float) std::abs (dry[(size_t) c][(size_t) i] * drive));
             float out = 0;
             for (int c = 0; c < channels; ++c) out = juce::jmax (out, (float) std::abs (work[(size_t) c][(size_t) i]));
-            trace.add (in, out, (float) down);
+            trace.add (in, out, (float) down, loudness.recent.load (std::memory_order_relaxed));
             deep = juce::jmax (deep, (float) down);
         });
         for (int i = 0; i < n; ++i)

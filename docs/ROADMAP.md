@@ -52,7 +52,6 @@ Postponed:
 - Oversampling. Folded-back distortion without it was close to the reference's in our tests
 - Trigger from the sidechain input
 - Surround
-- Loudness targets and a loudness history
 - Factory presets and styles tuned by ear
 - Checks with independent plugin validators and in more hosts
 
@@ -60,13 +59,13 @@ Postponed:
 
 Planned. Nothing postponed yet.
 
-## Openwork Reverb
-
-Planned, based on the Skyloom engine. Nothing postponed yet.
-
 ## Openwork De-Esser, Gate, Multiband, Saturator, Delay and Filter
 
 Planned. Nothing postponed yet.
+
+## Openwork Reverb
+
+Planned, based on the Skyloom engine. Nothing postponed yet.
 
 ## The whole suite
 
