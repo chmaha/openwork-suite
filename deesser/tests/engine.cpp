@@ -140,6 +140,14 @@ int main()
     s.target = Target::side;
     y = run (tone ({ { 0.4, 9000, -10 } }), s);
     check ("side only leaves the middle alone, dB", std::abs (db (size (y[0], 9600, 19000)) + 13.01), 0.01);
+    check ("side only: a loud middle does not trigger it, dB", down.back(), 1e-9);
+    auto wide = tone ({ { 0.4, 9000, -10 } });
+    for (auto& v : wide[1]) v = -v;
+    run (wide, s);
+    const double sides = down.back();
+    s.target = Target::stereo;
+    run (wide, s);
+    check ("side only: loud sides do, as much as in stereo, dB apart", sides > 1 ? std::abs (down.back() - sides) : 99, 1e-9);
     s = {};
     s.voice = false;
     for (auto& v : quiet) for (auto& q : v) q *= 200;

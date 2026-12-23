@@ -10,7 +10,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
 {
     using namespace juce;
     AudioProcessorValueTreeState::ParameterLayout all;
-    const auto read = [] (const String& t) { return t.trimStart().getFloatValue() * (t.containsIgnoreCase ("s") && ! t.containsIgnoreCase ("ms") ? 1000.0f : 1.0f); };
     const auto number = [&] (const char* id, const char* name, NormalisableRange<float> range, float start, int places, const String& unit)
     {
         all.add (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, start, AudioParameterFloatAttributes()
@@ -18,7 +17,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
             {
                 if (unit == "ms" && v >= 1000) return fixed (v / 1000, 2) + " s";
                 return fixed (v, unit == "ms" && v >= 10 ? 0 : places) + " " + unit;
-            }).withValueFromStringFunction (read)));
+            }).withValueFromStringFunction ([unit] (const String& t) { return typed (t, unit); })));
     };
     const auto curved = [] (float low, float high, float middle) { NormalisableRange<float> r (low, high); r.setSkewForCentre (middle); return r; };
     StringArray names;
@@ -75,20 +74,6 @@ void LimiterProcessor::match()
     gain->setValueNotifyingHost (gain->convertTo0to1 (juce::jlimit (0.0f, 30.0f, value ("gain") + loudnessTarget() - loudnessNow())));
     gain->endChangeGesture();
     restartMeters();
-}
-
-void LimiterProcessor::chooseSide (int s)
-{
-    if (s == chosenSide) return;
-    sides[(size_t) chosenSide] = tree.copyState();
-    if (auto& other = sides[(size_t) s]; other.isValid())
-    {
-        auto state = other.createCopy();
-        for (int i = 0; i < tree.state.getNumProperties(); ++i)
-            if (const auto name = tree.state.getPropertyName (i); name.toString().startsWith ("view_")) state.setProperty (name, tree.state[name], nullptr);
-        tree.replaceState (state);
-    }
-    chosenSide = s;
 }
 
 bool LimiterProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -198,7 +183,7 @@ void LimiterProcessor::getStateInformation (juce::MemoryBlock& out)
 
 void LimiterProcessor::setStateInformation (const void* data, int size)
 {
-    if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType())) tree.replaceState (juce::ValueTree::fromXml (*xml));
+    if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType())) state::Sides::restore (tree, juce::ValueTree::fromXml (*xml));
 }
 
 juce::AudioProcessorEditor* LimiterProcessor::createEditor() { return new LimiterEditor (*this); }

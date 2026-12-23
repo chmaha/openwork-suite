@@ -132,23 +132,6 @@ double EqProcessor::spectralGain (double hz) const
     return spectra.shown (low) + f * (spectra.shown (low + 1) - spectra.shown (low));
 }
 
-void EqProcessor::restore (juce::ValueTree state)
-{
-    for (int i = state.getNumProperties(); --i >= 0;)
-        if (const auto name = state.getPropertyName (i); name.toString().startsWith ("view_")) state.removeProperty (name, nullptr);
-    for (int i = 0; i < tree.state.getNumProperties(); ++i)
-        if (const auto name = tree.state.getPropertyName (i); name.toString().startsWith ("view_")) state.setProperty (name, tree.state[name], nullptr);
-    tree.replaceState (state);
-}
-
-void EqProcessor::chooseSide (int s)
-{
-    if (s == chosenSide) return;
-    sides[(size_t) chosenSide] = tree.copyState();
-    if (sides[(size_t) s].isValid()) restore (sides[(size_t) s].createCopy());
-    chosenSide = s;
-}
-
 Band EqProcessor::band (int i) const
 {
     Band b;
@@ -340,7 +323,7 @@ void EqProcessor::getStateInformation (juce::MemoryBlock& out)
 
 void EqProcessor::setStateInformation (const void* data, int size)
 {
-    if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType())) tree.replaceState (juce::ValueTree::fromXml (*xml));
+    if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType())) state::Sides::restore (tree, juce::ValueTree::fromXml (*xml));
 }
 
 juce::AudioProcessorEditor* EqProcessor::createEditor() { return new EqEditor (*this); }

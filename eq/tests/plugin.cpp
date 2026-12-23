@@ -165,6 +165,10 @@ int main (int argc, char** argv)
         check ("a preset saves", list.save (file));
         list.load (0);
         check ("a saved preset opens", list.load (file) && q.value (2, P::on) > 0.5f && ! list.edited());
+        q.undo.undo();
+        const bool emptied = q.value (2, P::on) < 0.5f && list.name() == "Default" && ! list.edited();
+        q.undo.redo();
+        check ("opening a saved preset can be undone and redone", emptied && q.value (2, P::on) > 0.5f && ! list.edited());
         check ("presets leave the view settings alone", q.view ("span", 0) == 6);
         file.deleteFile();
         list.load (0);

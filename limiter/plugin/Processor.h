@@ -2,6 +2,7 @@
 #include "Dither.h"
 #include "Limiter.h"
 #include "Loudness.h"
+#include "State.h"
 #include "Trace.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -13,16 +14,16 @@ public:
     float value (const char* id) const { return *tree.getRawParameterValue (id); }
     int seconds() const { return tree.state.getProperty ("view_seconds", 10); }
     void showSeconds (int s) { tree.state.setProperty ("view_seconds", s, nullptr); }
-    float loudnessTarget() const { return tree.state.getProperty ("target", -14.0f); }
-    void aimFor (float lufs) { tree.state.setProperty ("target", lufs, nullptr); }
+    float loudnessTarget() const { return tree.state.getProperty ("view_target", -14.0f); }
+    void aimFor (float lufs) { tree.state.setProperty ("view_target", lufs, nullptr); }
     float loudnessNow() const { const float heard = loudness.whole; return heard <= -70 ? heard : heard + (value ("unity") > 0.5f ? value ("gain") : 0); }
     bool canMatch() const { return loudnessNow() > -70 && value ("bypass") < 0.5f && value ("removed") < 0.5f; }
     void match();
     void restartMeters() { loudness.restart(); highest = 0; deepest = 0; }
     float peak (int channel) { return peaks[(size_t) channel].exchange (0, std::memory_order_relaxed); }
     bool canShape() const { return speed < 50000; }
-    int side() const { return chosenSide; }
-    void chooseSide (int);
+    int side() const { return state::Sides::now (tree); }
+    void chooseSide (int s) { sides.choose (tree, s); }
 
     void prepareToPlay (double, int) override;
     void releaseResources() override {}
@@ -59,8 +60,8 @@ private:
     std::array<std::vector<double>, 2> work, dry, line;
     std::array<double, 2> lastIn {}, lastOut {};
     std::array<std::atomic<float>, 2> peaks {};
-    std::array<juce::ValueTree, 2> sides;
+    state::Sides sides;
     double speed = 48000;
-    int head = 0, chosenSide = 0;
+    int head = 0;
     juce::SmoothedValue<double> wet, blocker;
 };

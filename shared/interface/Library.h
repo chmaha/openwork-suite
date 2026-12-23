@@ -17,14 +17,13 @@ public:
     bool save (const juce::File&);
     void step (int direction);
     bool edited() const { return tree.state.getProperty ("presetMark").toString() != mark(); }
-    void restore (juce::ValueTree);
     juce::String locked;
     void fill (juce::PopupMenu&, juce::LookAndFeel&, int only = -1);
     void showMenu (juce::Component& under, juce::LookAndFeel&);
 
 private:
     juce::String mark() const;
-    void stamp (const juce::String&);
+    void stamp (const juce::String&, juce::UndoManager*);
     juce::AudioProcessorValueTreeState& tree;
     juce::String product;
     std::vector<Preset> list;

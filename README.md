@@ -16,7 +16,6 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side, sidechain input with low cut and high cut, dry level, hear the sidechain or what is removed, presets, A / B |
 | Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, the fading tail on display, 300 presets, A / B |
-| Multiband | Planned next |
 | Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 12 to 48 dB/oct, lookahead, stereo link, mid or side, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
 | Saturator, Delay, Filter | Planned |
 | Two small filters, for quick jobs | Planned |

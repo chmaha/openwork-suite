@@ -471,7 +471,7 @@ void CompressorEditor::timerCallback()
     for (const char* id : { "shift", "length" }) knob (id).setEnabled (source == 2);
     knob ("link").setEnabled (processor.value ("target") < 0.5f);
     boxes[3].box.setEnabled (source == 2);
-    flags[1].button.setEnabled (source < 2);
+    for (size_t i : { 1u, 2u }) flags[i].button.setEnabled (source < 2);
     knob ("drive").setEnabled (processor.value ("colour") > 0.5f);
     flags[3].button.setEnabled (processor.value ("colour") > 0.5f);
     overlay.setToggleState (processor.overlaid(), juce::dontSendNotification);

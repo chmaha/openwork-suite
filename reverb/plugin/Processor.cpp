@@ -103,6 +103,17 @@ reverb::Settings ReverbProcessor::settings() const
     return s;
 }
 
+double ReverbProcessor::getTailLengthSeconds() const
+{
+    const auto s = settings();
+    if (s.freeze) return 3600;
+    reverb::Shape shape;
+    shape.set (s, speed);
+    double longest = 0;
+    for (double hz = 20; hz < 20000; hz *= 1.15) longest = std::max (longest, shape.seconds (hz));
+    return s.predelay / 1000 + 1.5 * longest;
+}
+
 void ReverbProcessor::begin (double rate, int block)
 {
     seen.assign ((size_t) block, 0);

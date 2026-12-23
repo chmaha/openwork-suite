@@ -195,6 +195,25 @@ int main()
         std::printf ("     spectral: peak %+.2f dB, nearby noise %+.2f dB\n", level (l, 3000) - peak, noise (l, 3400, 3900) - near);
         check ("spectral: peak is cut, dB from -12", std::abs (level (l, 3000) - peak + 12), 3);
         check ("spectral: nearby noise is left alone, dB", std::abs (noise (l, 3400, 3900) - near), 1);
+        for (const bool automatic : { false, true })
+            for (const bool around : { false, true })
+            {
+                auto ranged = bands;
+                ranged[0].ranged = true;
+                ranged[0].automatic = automatic;
+                ranged[0].low = around ? 1000 : 50;
+                ranged[0].high = around ? 9000 : 200;
+                s.reset();
+                s.setBands (ranged);
+                fill();
+                const double start = level (l, 3000);
+                for (int i = 0; i < n; i += 200) s.process (&l[(size_t) i], &r[(size_t) i], std::min (200, n - i), nullptr, nullptr, true);
+                const double moved = level (l, 3000) - start;
+                std::printf ("     spectral, %s threshold, range %s the tone: %+.2f dB\n", automatic ? "automatic" : "fixed", around ? "around" : "away from", moved);
+                if (around) check ("spectral: a range around the tone cuts it, dB from -12", std::abs (moved + 12), 3);
+                else if (! automatic) check ("spectral: a range away from the tone leaves it alone, dB", std::abs (moved), 0.1);
+            }
+        s.setBands (bands);
 
         s.reset();
         for (int i = 0; i < n; ++i) l[(size_t) i] = r[(size_t) i] = 1e-4 * flat (random);

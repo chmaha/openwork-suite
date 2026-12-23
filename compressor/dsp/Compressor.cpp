@@ -184,9 +184,16 @@ void Compressor::tick (double* io, const double* key, int channels, Seen& seen)
         for (int c = 0; c < channels; ++c) pair[c] *= gain (-reduced[c]);
     if (kind != Tone::none && ! now.colourFirst)
         for (int c = 0; c < channels; ++c) pair[c] = tones[(size_t) c].next (pair[c], kind, push);
+    double raised[2] { pair[0] * wet, pair[1] * wet };
+    if (coded)
+    {
+        const double m = (pair[0] + pair[1]) / 2, s = (pair[0] - pair[1]) / 2, a = now.target == Target::mid ? m * wet : m, b = now.target == Target::side ? s * wet : s;
+        raised[0] = a + b;
+        raised[1] = a - b;
+    }
     for (int c = 0; c < channels; ++c)
     {
-        const double out = now.removed ? delayed[c] - pair[c] : delayed[c] + mix * (pair[c] * wet - delayed[c]);
+        const double out = now.removed ? delayed[c] - pair[c] : delayed[c] + mix * (raised[c] - delayed[c]);
         io[c] = out * output;
     }
 }
@@ -200,6 +207,7 @@ void Compressor::sample (double* in, double* key, int channels, Seen& seen)
     depth += blend * factor * (now.depth - depth);
     const double drive = gain (now.side);
     double power = 0;
+    if (channels == 2 && now.target != Target::stereo && now.filtered) key[0] = key[1] = (now.target == Target::mid ? key[0] + key[1] : key[0] - key[1]) / 2;
     for (int c = 0; c < channels; ++c)
     {
         const auto i = (size_t) c;

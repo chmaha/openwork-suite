@@ -102,6 +102,17 @@ int main (int argc, char** argv)
     midi.clear();
     play (60, 0.05f);
     check ("a note ducks until it ends", down > 11 && p.now < 0.1f);
+    set (p, "listen", 1);
+    midi.addEvent (juce::MidiMessage::noteOn (1, 60, 1.0f), 0);
+    play (1, 0.05f);
+    midi.clear();
+    play (4, 0.05f);
+    float sum = 0;
+    for (int i = 0; i < 512; ++i) sum = juce::jmax (sum, std::abs (buffer.getSample (0, i)));
+    check ("hearing the sidechain never plays the note trigger itself", sum < 0.06f);
+    midi.addEvent (juce::MidiMessage::noteOff (1, 60), 0);
+    play (1, 0.05f);
+    midi.clear();
     fresh();
 
     std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
@@ -134,6 +145,12 @@ int main (int argc, char** argv)
     set (p, "ratio", 9);
     p.chooseSide (0);
     check ("A and B keep their own settings", std::abs (p.value ("ratio") - 3) < 0.01f);
+    p.undo.undo();
+    const bool other = p.side() == 1 && std::abs (p.value ("ratio") - 9) < 0.01f;
+    p.undo.redo();
+    check ("switching between A and B can be undone", other && p.side() == 0 && std::abs (p.value ("ratio") - 3) < 0.01f);
+    const auto text = [&] (const char* id, const char* t) { auto* q = p.tree.getParameter (id); return q->convertFrom0to1 (q->getValueForText (t)); };
+    check ("typed text is understood", std::abs (text ("highcut", "1k") - 1000) < 1 && std::abs (text ("highcut", "1.5 kHz") - 1500) < 2 && std::abs (text ("release", "2 s") - 2000) < 3 && std::abs (text ("release", "300 ms") - 300) < 1);
     const auto names = editor.library.factory();
     bool loaded = true;
     for (int i = 0; i < names.size(); ++i)

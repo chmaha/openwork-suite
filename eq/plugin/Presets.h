@@ -18,6 +18,6 @@ public:
 private:
     void clear();
     juce::String mark() const;
-    void stamp (const juce::String& name);
+    void stamp (const juce::String& name, juce::UndoManager*);
     EqProcessor& processor;
 };

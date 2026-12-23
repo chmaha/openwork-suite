@@ -102,10 +102,12 @@ DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
     double need[2] {}, filtered[2] {}, dry[2] {}, down[2] {};
     const double drive = std::exp (now.side * 0.11512925464970229);
     const bool coded = channels == 2 && now.target != Target::stereo;
+    double hears[2] { key[0], channels > 1 ? key[1] : 0 };
+    if (coded) hears[0] = hears[1] = (now.target == Target::mid ? key[0] + key[1] : key[0] - key[1]) / 2;
     for (int i = 0; i < channels; ++i)
     {
         auto& c = channel[(size_t) i];
-        need[i] = wanted (c, key[i] * drive, filtered[i]);
+        need[i] = wanted (c, hears[i] * drive, filtered[i]);
         seen.level = std::max (seen.level, c.top > 1e-5 ? 20 * std::log10 (c.top) : -100);
     }
     const double most = std::max (need[0], need[1]);

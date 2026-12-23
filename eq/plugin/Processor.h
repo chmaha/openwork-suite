@@ -3,6 +3,7 @@
 #include "Linear.h"
 #include "Natural.h"
 #include "Character.h"
+#include "State.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
 struct Tap
@@ -41,9 +42,8 @@ public:
     double gainScale() const { return *tree.getRawParameterValue ("scale") / 100; }
     bool linearPhase() const { return *tree.getRawParameterValue ("mode") > 1.5f; }
     float peak (int channel) { return peaks[(size_t) channel].exchange (0, std::memory_order_relaxed); }
-    int side() const { return chosenSide; }
-    void chooseSide (int);
-    void restore (juce::ValueTree);
+    int side() const { return state::Sides::now (tree); }
+    void chooseSide (int s) { sides.choose (tree, s); }
     int view (const char* name, int fallback) const { return tree.state.getProperty (juce::String ("view_") + name, fallback); }
     void setView (const char* name, int v) { tree.state.setProperty (juce::String ("view_") + name, v, nullptr); }
     void refreshLatency() { handleAsyncUpdate(); }
@@ -96,8 +96,8 @@ private:
     std::array<std::vector<double>, 2> wetSignal, drySignal, sideSignal, history;
     std::array<std::atomic<float>, 4> peaks {};
     std::array<openwork::SvfState, 2> listenState;
-    std::array<juce::ValueTree, 2> sides;
-    int mode = 0, historyHead = 0, chosenSide = 0;
+    state::Sides sides;
+    int mode = 0, historyHead = 0;
     double modeFade = 1, compensation = 1;
     bool spectralRan = false;
     juce::SmoothedValue<double> level, wet;

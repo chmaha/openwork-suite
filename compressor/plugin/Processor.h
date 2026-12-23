@@ -1,6 +1,7 @@
 #pragma once
 #include "Compressor.h"
 #include "Loudness.h"
+#include "State.h"
 #include "Trace.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -23,8 +24,8 @@ public:
     void match();
     void restartMeters() { loudIn.restart(); loudOut.restart(); deepest = 0; }
     float peak (int which) { return peaks[(size_t) which].exchange (0, std::memory_order_relaxed); }
-    int side() const { return chosenSide; }
-    void chooseSide (int);
+    int side() const { return state::Sides::now (tree); }
+    void chooseSide (int s) { sides.choose (tree, s); }
     void refreshLatency() { handleUpdateNowIfNeeded(); }
 
     void prepareToPlay (double, int) override;
@@ -61,11 +62,11 @@ private:
     std::array<std::vector<double>, 2> work, dry, key, line;
     std::vector<double> level;
     std::array<std::atomic<float>, 4> peaks {};
-    std::array<juce::ValueTree, 2> sides;
+    state::Sides sides;
     std::array<float, 128> held {};
     float loudest = 0;
     std::atomic<int> wanted { 0 };
     double speed = 48000;
-    int head = 0, chosenSide = 0;
+    int head = 0;
     juce::SmoothedValue<double> wet;
 };

@@ -1,5 +1,6 @@
 #pragma once
 #include "Loudness.h"
+#include "State.h"
 #include "Trace.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -27,7 +28,6 @@ struct Controls
     static Range curved (float low, float high, float middle);
     static Range even (float low, float high);
     static juce::String write (float v, int places, const juce::String& unit);
-    static float read (const juce::String&);
     void number (const juce::String& id, const juce::String& name, Range, float start, int places, const juce::String& unit);
     void flag (const juce::String& id, const juce::String& name, bool on = false);
     void choice (const juce::String& id, const juce::String& name, juce::StringArray items, int start = 0);
@@ -55,8 +55,8 @@ public:
     void match();
     void restartMeters() { loudIn.restart(); loudOut.restart(); deepest = 0; }
     float peak (int which) { return peaks[(size_t) which].exchange (0, std::memory_order_relaxed); }
-    int side() const { return chosenSide; }
-    void chooseSide (int);
+    int side() const { return state::Sides::now (tree); }
+    void chooseSide (int s) { sides.choose (tree, s); }
     void refreshLatency() { handleUpdateNowIfNeeded(); }
 
     void prepareToPlay (double, int) override;
@@ -102,8 +102,8 @@ private:
     std::array<std::vector<double>, 2> main, dry, key, line;
     std::vector<double> level, extra;
     std::array<std::atomic<float>, 4> peaks {};
-    std::array<juce::ValueTree, 2> sides;
+    state::Sides sides;
     std::atomic<int> wanted { 0 };
-    int head = 0, chosenSide = 0;
+    int head = 0;
     juce::SmoothedValue<double> wet;
 };

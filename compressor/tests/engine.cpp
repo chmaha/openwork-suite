@@ -174,6 +174,19 @@ int main()
     worst = 0;
     for (size_t i = 0; i < x[0].size(); ++i) worst = std::max (worst, std::abs ((y[0][i] - y[1][i]) - (x[0][i] - x[1][i])));
     check ("mid only leaves the sides alone", worst, 1e-12);
+    s.makeup = 6;
+    y = run (x, s);
+    worst = 0;
+    for (size_t i = 0; i < x[0].size(); ++i) worst = std::max (worst, std::abs ((y[0][i] - y[1][i]) - (x[0][i] - x[1][i])));
+    check ("mid only: makeup leaves the sides alone too", worst, 1e-12);
+    s.makeup = 0;
+    auto wide = flat ({ { 0.5, -6 } }, 48000, 1000);
+    for (auto& v : wide[1]) v = -v;
+    run (wide, s);
+    check ("mid only: loud sides do not trigger it, dB", *std::max_element (down.begin(), down.end()), 1e-9);
+    s.target = Target::side;
+    run (wide, s);
+    check ("side only: loud sides do, dB from 10.5", std::abs (down.back() - 10.5), 0.1);
 
     // Level following
 

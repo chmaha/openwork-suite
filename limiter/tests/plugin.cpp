@@ -115,6 +115,23 @@ int main (int argc, char** argv)
     set (p, "gain", 2);
     p.chooseSide (0);
     check ("A and B keep their own settings", std::abs (p.value ("gain") - 9) < 0.01f);
+    p.undo.undo();
+    const bool other = p.side() == 1 && std::abs (p.value ("gain") - 2) < 0.01f;
+    p.undo.redo();
+    check ("switching between A and B can be undone", other && p.side() == 0 && std::abs (p.value ("gain") - 9) < 0.01f);
+    {
+        const auto kept = juce::File::createTempFile ("openwork");
+        editor.library.save (kept);
+        p.aimFor (-9);
+        editor.library.load (1);
+        const float before = p.value ("gain");
+        editor.library.load (kept);
+        const bool opened = std::abs (p.value ("gain") - 9) < 0.01f;
+        p.undo.undo();
+        check ("opening a saved preset can be undone", opened && std::abs (p.value ("gain") - before) < 0.01f && editor.library.name() == editor.library.factory()[1]);
+        check ("presets leave the loudness target alone", p.loudnessTarget() == -9);
+        kept.deleteFile();
+    }
     const auto names = editor.library.factory();
     bool loaded = true;
     for (int i = 0; i < names.size(); ++i) { editor.library.load (i); loaded = loaded && editor.library.name() == names[i] && ! editor.library.edited(); }

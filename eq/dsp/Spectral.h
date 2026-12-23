@@ -47,7 +47,7 @@ private:
     std::array<std::vector<double>, 2> late, sum;
     std::array<std::vector<double>, 4> ring;
     std::array<std::vector<double>, 4> main, other, curves;
-    std::array<std::vector<double>, maxBands> weight, held, offset;
+    std::array<std::vector<double>, maxBands> weight, held, offset, muted;
     std::array<double, maxBands> usual {};
     static constexpr int memory = 13;
     std::array<std::vector<float>, maxBands> goals;

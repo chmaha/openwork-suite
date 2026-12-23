@@ -1,13 +1,5 @@
 #include "Library.h"
-
-namespace
-{
-void dropViews (juce::ValueTree& state)
-{
-    for (int i = state.getNumProperties(); --i >= 0;)
-        if (const auto name = state.getPropertyName (i); name.toString().startsWith ("view_")) state.removeProperty (name, nullptr);
-}
-}
+#include "State.h"
 
 Library::Library (juce::AudioProcessorValueTreeState& t, juce::String p, std::vector<Preset> l) : tree (t), product (std::move (p)), list (std::move (l))
 {
@@ -26,10 +18,10 @@ juce::String Library::mark() const
     return juce::String::toHexString ((juce::int64) hash);
 }
 
-void Library::stamp (const juce::String& name)
+void Library::stamp (const juce::String& name, juce::UndoManager* undo)
 {
-    tree.state.setProperty ("preset", name, nullptr);
-    tree.state.setProperty ("presetMark", mark(), nullptr);
+    tree.state.setProperty ("preset", name, undo);
+    tree.state.setProperty ("presetMark", mark(), undo);
 }
 
 juce::File Library::folder() const
@@ -54,7 +46,7 @@ juce::Array<juce::File> Library::saved() const
 void Library::load (int index)
 {
     if (! juce::isPositiveAndBelow (index, (int) list.size())) return;
-    if (tree.undoManager != nullptr) tree.undoManager->beginNewTransaction();
+    state::begin (tree);
     const auto& preset = list[(size_t) index];
     for (auto* q : tree.processor.getParameters())
     {
@@ -65,36 +57,25 @@ void Library::load (int index)
             if (p->paramID == id) wanted = p->convertTo0to1 (v);
         if (p->getValue() != wanted) p->setValueNotifyingHost (wanted);
     }
-    stamp (preset.name);
-}
-
-void Library::restore (juce::ValueTree state)
-{
-    dropViews (state);
-    for (int i = 0; i < tree.state.getNumProperties(); ++i)
-        if (const auto name = tree.state.getPropertyName (i); name.toString().startsWith ("view_")) state.setProperty (name, tree.state[name], nullptr);
-    tree.replaceState (state);
+    stamp (preset.name, tree.undoManager);
+    tree.copyState();
 }
 
 bool Library::load (const juce::File& file)
 {
     const auto xml = juce::parseXML (file);
     if (xml == nullptr || ! xml->hasTagName (tree.state.getType())) return false;
-    if (tree.undoManager != nullptr) tree.undoManager->beginNewTransaction();
-    auto* kept = locked.isEmpty() ? nullptr : tree.getParameter (locked);
-    const float held = kept != nullptr ? kept->getValue() : 0;
-    restore (juce::ValueTree::fromXml (*xml));
-    if (kept != nullptr) kept->setValueNotifyingHost (held);
-    stamp (file.getFileNameWithoutExtension());
+    state::apply (tree, juce::ValueTree::fromXml (*xml), locked);
+    stamp (file.getFileNameWithoutExtension(), tree.undoManager);
     return true;
 }
 
 bool Library::save (const juce::File& file)
 {
-    stamp (file.getFileNameWithoutExtension());
-    auto state = tree.copyState();
-    dropViews (state);
-    const auto xml = state.createXml();
+    stamp (file.getFileNameWithoutExtension(), nullptr);
+    auto kept = tree.copyState();
+    state::dropViews (kept);
+    const auto xml = kept.createXml();
     return file.getParentDirectory().createDirectory().wasOk() && xml != nullptr && xml->writeTo (file);
 }
 

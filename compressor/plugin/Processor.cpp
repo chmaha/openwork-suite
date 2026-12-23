@@ -12,12 +12,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
 {
     using namespace juce;
     AudioProcessorValueTreeState::ParameterLayout all;
-    const auto read = [] (const String& t)
-    {
-        const float v = t.trimStart().getFloatValue();
-        if (t.containsIgnoreCase ("khz")) return v * 1000;
-        return v * (t.containsIgnoreCase ("s") && ! t.containsIgnoreCase ("ms") ? 1000.0f : 1.0f);
-    };
     const auto number = [&] (const char* id, const char* name, NormalisableRange<float> range, float start, int places, const String& unit)
     {
         all.add (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, start, AudioParameterFloatAttributes()
@@ -27,7 +21,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
                 if (unit == "ms" && v >= 1000) return fixed (v / 1000, 2) + " s";
                 if (unit == "Hz") return v < 1000 ? fixed (v, v < 100 ? 1 : 0) + " Hz" : fixed (v / 1000, 2) + " kHz";
                 return fixed (v, unit == "ms" && v >= 10 ? 0 : places) + (unit.isEmpty() ? "" : " " + unit);
-            }).withValueFromStringFunction (read)));
+            }).withValueFromStringFunction ([unit] (const String& t) { return typed (t, unit); })));
     };
     const auto curved = [] (float low, float high, float middle) { NormalisableRange<float> r (low, high); r.setSkewForCentre (middle); return r; };
     const auto even = [] (float low, float high) { return NormalisableRange<float> (low, high, [] (float a, float b, float x) { return a * std::pow (b / a, x); }, [] (float a, float b, float v) { return std::log (v / a) / std::log (b / a); }); };
@@ -104,7 +98,7 @@ Settings CompressorProcessor::settings() const
     s.bellHz = value ("bellhz");
     s.bellGain = value ("bellgain");
     s.bellQ = value ("bellq");
-    s.listen = on ("listen");
+    s.listen = on ("listen") && s.filtered;
     s.colour = (int) value ("colour");
     s.drive = value ("drive");
     s.colourFirst = on ("first");
@@ -128,20 +122,6 @@ void CompressorProcessor::match()
     p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (-36.0f, 36.0f, value ("output") - difference())));
     p->endChangeGesture();
     restartMeters();
-}
-
-void CompressorProcessor::chooseSide (int s)
-{
-    if (s == chosenSide) return;
-    sides[(size_t) chosenSide] = tree.copyState();
-    if (auto& other = sides[(size_t) s]; other.isValid())
-    {
-        auto state = other.createCopy();
-        for (int i = 0; i < tree.state.getNumProperties(); ++i)
-            if (const auto name = tree.state.getPropertyName (i); name.toString().startsWith ("view_")) state.setProperty (name, tree.state[name], nullptr);
-        tree.replaceState (state);
-    }
-    chosenSide = s;
 }
 
 bool CompressorProcessor::isBusesLayoutSupported (const BusesLayout& l) const
@@ -279,7 +259,7 @@ void CompressorProcessor::getStateInformation (juce::MemoryBlock& out)
 
 void CompressorProcessor::setStateInformation (const void* data, int size)
 {
-    if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType())) tree.replaceState (juce::ValueTree::fromXml (*xml));
+    if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType())) state::Sides::restore (tree, juce::ValueTree::fromXml (*xml));
 }
 
 juce::AudioProcessorEditor* CompressorProcessor::createEditor() { return new CompressorEditor (*this); }

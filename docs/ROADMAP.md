@@ -35,7 +35,6 @@ Linear phase is as accurate as the reference or better at Low, Medium and High, 
 - Spectral mode: finer detail in the bass, and a version without delay
 - Spectrum of another track behind your own, to spot clashes
 - Matching the tone of a reference track
-- Free sidechain range for spectral bands. It works on dynamic bands only
 - Factory presets tuned by ear
 - Checks with independent plugin validators and in more hosts
 

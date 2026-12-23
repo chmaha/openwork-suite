@@ -19,7 +19,7 @@ public:
     openwork::eq::Band band (int graph, int index) const;
     static openwork::eq::Shape shapeOf (int graph, int index);
     openwork::reverb::Settings settings() const;
-    double getTailLengthSeconds() const override { return 0.001 * value ("predelay") + 1.5 * value ("decay"); }
+    double getTailLengthSeconds() const override;
     juce::AudioProcessorEditor* createEditor() override;
     Tap tail;
 

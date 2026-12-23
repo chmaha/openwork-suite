@@ -88,6 +88,25 @@ public:
         output->setValueNotifyingHost (0.7f);
         p().chooseSide (0);
         check ("A and B keep their own settings", std::abs (output->getValue() - 0.3f) < 0.001f);
+        p().undo.undo();
+        const bool other = p().side() == 1 && std::abs (output->getValue() - 0.7f) < 0.001f;
+        p().undo.redo();
+        check ("switching between A and B can be undone", other && p().side() == 0 && std::abs (output->getValue() - 0.3f) < 0.001f);
+
+        {
+            const auto kept = juce::File::createTempFile ("openwork");
+            frame.library.save (kept);
+            const auto called = frame.library.name();
+            frame.library.load (1);
+            const float other = output->getValue();
+            frame.library.load (kept);
+            const bool opened = std::abs (output->getValue() - 0.3f) < 0.001f && frame.library.name() == called && ! frame.library.edited();
+            p().undo.undo();
+            const bool back = std::abs (output->getValue() - other) < 0.001f && frame.library.name() == frame.library.factory()[1] && ! frame.library.edited();
+            p().undo.undo();
+            check ("opening a saved preset can be undone, name and all", opened && back && std::abs (output->getValue() - 0.3f) < 0.001f && frame.library.name() == called);
+            kept.deleteFile();
+        }
 
         juce::Random dice (11);
         bool sound = true;

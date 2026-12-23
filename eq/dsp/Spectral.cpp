@@ -29,7 +29,7 @@ void Spectral::prepare (double sampleRate)
     for (auto& r : ring) r.assign ((size_t) size, 0);
     for (auto* set : { &main, &other, &curves })
         for (auto& v : *set) v.assign (n, 0);
-    for (auto* set : { &weight, &held, &offset })
+    for (auto* set : { &weight, &held, &offset, &muted })
         for (auto& v : *set) v.assign (n, 0);
     work.assign ((size_t) size, {});
     heard.assign (n, 0);
@@ -78,6 +78,12 @@ void Spectral::setBands (const std::array<Band, maxBands>& all)
                 const auto d = prototype (shape, b.order, b.frequency, reach, isBand (shape) ? b.q * std::numbers::sqrt2 : b.q, rate);
                 for (int k = 0; k < bins(); ++k) weight[i][(size_t) k] = std::clamp (10 * std::log10 (analoguePower (d, 2 * std::numbers::pi * k / size)) / reach, 0.0, 1.0);
             }
+            if (! live (w) || w.ranged != b.ranged || w.low != b.low || w.high != b.high)
+                for (int k = 0; k < bins(); ++k)
+                {
+                    const double hz = std::max (1.0, k * rate / size);
+                    muted[i][(size_t) k] = b.ranged ? -10 * std::log10 ((1 + std::pow (b.low / hz, 4)) * (1 + std::pow (hz / b.high, 4))) : 0;
+                }
         }
         else if (live (bands[i]))
         {
@@ -173,7 +179,7 @@ void Spectral::update()
                 if (weight[i][k] < 0.01) continue;
                 const double hz = (double) k * rate / size, off = shown * (hz / b.frequency - b.frequency / hz);
                 const double filter = isBand (b.shape) ? 1 / (1 + off * off) : weight[i][k];
-                sum += std::exp (tuning.crowd * std::numbers::ln10 / 10 * (wide[k] + tuning.focus * 10 * std::log10 (filter)));
+                sum += std::exp (tuning.crowd * std::numbers::ln10 / 10 * (wide[k] + tuning.focus * 10 * std::log10 (filter) + muted[i][k]));
             }
             const double now = std::max (-120.0, 10 / tuning.crowd * std::log10 (sum)), root = tuning.root / 10, fresh = std::pow (10, root * now), old = std::pow (10, root * usual[i]);
             usual[i] = now > usual[i] ? now : std::log10 (old + (fresh - old) * glide (tuning.calm)) / root;
@@ -183,7 +189,7 @@ void Spectral::update()
         {
             if (weight[i][k] < 0.01) continue;
             const double edge = tuning.skirt * 10 * std::log10 (weight[i][k]);
-            const auto part = [&] (size_t j) { return std::clamp ((wide[j] + edge - threshold) / range, 0.0, 1.0); };
+            const auto part = [&] (size_t j) { return std::clamp ((wide[j] + muted[i][j] + edge - threshold) / range, 0.0, 1.0); };
             const size_t below = k > 0 ? k - 1 : k, above = std::min (k + 1, (size_t) n - 1);
             const double reach = (part (below) + 2 * part (k) + part (above)) / 4;
             auto* past = goals[i].data() + k * memory;

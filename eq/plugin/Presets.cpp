@@ -47,10 +47,10 @@ juce::String Presets::mark() const
     return juce::String::toHexString ((juce::int64) hash);
 }
 
-void Presets::stamp (const juce::String& name)
+void Presets::stamp (const juce::String& name, juce::UndoManager* undo)
 {
-    processor.tree.state.setProperty ("preset", name, nullptr);
-    processor.tree.state.setProperty ("presetMark", mark(), nullptr);
+    processor.tree.state.setProperty ("preset", name, undo);
+    processor.tree.state.setProperty ("presetMark", mark(), undo);
 }
 
 juce::File Presets::folder()
@@ -82,7 +82,7 @@ void Presets::clear()
 void Presets::load (int index)
 {
     if (! juce::isPositiveAndBelow (index, (int) all().size())) return;
-    processor.undo.beginNewTransaction();
+    state::begin (processor.tree);
     clear();
     const auto& preset = all()[(size_t) index];
     for (size_t b = 0; b < preset.points.size(); ++b)
@@ -92,27 +92,25 @@ void Presets::load (int index)
                                                  { P::threshold, v.threshold }, { P::spectral, v.spectral ? 1.0f : 0.0f }, { P::on, 1 } };
         for (const auto& [field, value] : set) { auto& p = processor.parameter ((int) b, field); p.setValueNotifyingHost (p.convertTo0to1 (value)); }
     }
-    stamp (preset.name);
+    stamp (preset.name, &processor.undo);
+    processor.tree.copyState();
 }
 
 bool Presets::load (const juce::File& file)
 {
     const auto xml = juce::parseXML (file);
     if (xml == nullptr || ! xml->hasTagName (processor.tree.state.getType())) return false;
-    auto state = juce::ValueTree::fromXml (*xml);
-    processor.undo.beginNewTransaction();
-    processor.restore (state);
-    stamp (file.getFileNameWithoutExtension());
+    state::apply (processor.tree, juce::ValueTree::fromXml (*xml));
+    stamp (file.getFileNameWithoutExtension(), &processor.undo);
     return true;
 }
 
 bool Presets::save (const juce::File& file)
 {
-    stamp (file.getFileNameWithoutExtension());
-    auto state = processor.tree.copyState();
-    for (int i = state.getNumProperties(); --i >= 0;)
-        if (const auto name = state.getPropertyName (i); name.toString().startsWith ("view_")) state.removeProperty (name, nullptr);
-    const auto xml = state.createXml();
+    stamp (file.getFileNameWithoutExtension(), nullptr);
+    auto kept = processor.tree.copyState();
+    state::dropViews (kept);
+    const auto xml = kept.createXml();
     return file.getParentDirectory().createDirectory().wasOk() && xml != nullptr && xml->writeTo (file);
 }
 

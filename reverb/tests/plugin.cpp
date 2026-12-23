@@ -14,6 +14,16 @@ int main (int argc, char** argv)
     auto& p = dynamic_cast<ReverbProcessor&> (b.p());
     using P = ReverbProcessor;
     b.check ("no delay", p.getLatencySamples() == 0);
+    const auto text = [&] (const juce::String& id, const char* t) { auto* q = p.tree.getParameter (id); return q->convertFrom0to1 (q->getValueForText (t)); };
+    b.check ("typed times are understood", std::abs (text ("decay", "3 s") - 3) < 0.01f && std::abs (text ("decay", "3") - 3) < 0.01f && std::abs (text ("decay", "800 ms") - 0.8f) < 0.01f && std::abs (text ("predelay", "0.2 s") - 200) < 0.1f);
+    b.check ("a point's text can be typed over", std::abs (text (P::id (0, 0, P::amount), "118 % \xc2\xb7 2.90 s") - 118) < 0.5f && std::abs (text (P::id (0, 0, P::frequency), "1k") - 1000) < 1);
+    const double plainly = p.getTailLengthSeconds();
+    p.put (0, 1, P::on, 1);
+    p.put (0, 1, P::amount, 400);
+    const double longer = p.getTailLengthSeconds();
+    p.put ("freeze", 1);
+    b.check ("the reported tail follows decay points and freeze", plainly > 1.5 * 2.6 && longer > 2.5 * plainly && p.getTailLengthSeconds() > 1000);
+    b.fresh();
     p.put ("mix", 0);
     b.tone (20, 1000, -20);
     b.check ("mix at zero leaves the sound alone", std::abs (b.tone (20, 1000, -20) + 20) < 0.01f);
