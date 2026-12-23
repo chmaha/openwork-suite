@@ -76,6 +76,7 @@ int main()
 
     // Time
 
+    Sound x;
     s = {};
     s.ratio = 2.75;
     s.attack = 100;
@@ -98,11 +99,25 @@ int main()
     run (tone ({ { 0.3, 1000, -60 }, { 0.8, 1000, -10 }, { 0.5, 1000, -60 } }), s);
     check ("Clean fades out slower after long sounds", at (1300) - brief, -5);
 
+    s = {};
+    s.style = 3;
+    s.hold = 0;
+    s.ratio = 2.75;
+    s.range = 16;
+    s.release = 100;
+    x = tone ({ { 1.0, 1000, -4 } });
+    for (size_t i = 0; i < x[0].size(); ++i) for (auto& v : x) v[i] *= std::exp (-(double) i / 48 / 80);
+    run (x, s);
+    int shut = 48;
+    while (shut < (int) down.size() && down[(size_t) shut] < 3) ++shut;
+    check ("Guitar lets a fading note ring for about 460 ms, ms off", std::abs (shut / 48.0 - 460), 40);
+
     // Lookahead, stereo, sidechain
 
     s = {};
     s.look = 5;
-    auto x = tone ({ { 0.3, 1000, -80 }, { 0.3, 1000, -10 } }), y = run (x, s);
+    x = tone ({ { 0.3, 1000, -80 }, { 0.3, 1000, -10 } });
+    auto y = run (x, s);
     check ("the delay is 10 ms", std::abs (late - 480), 0);
     double off = 0;
     for (int i = 300 * 48; i < 400 * 48; ++i) off = std::max (off, std::abs (y[0][(size_t) (i + late)] - x[0][(size_t) i]));

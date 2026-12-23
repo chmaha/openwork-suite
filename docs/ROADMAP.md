@@ -95,11 +95,11 @@ Compared with a leading gate at the same settings, on three recorded voices, mad
 
 - Classic, Clean and Ducking: 0.1 to 0.6 dB
 - Vocal: 0.1 to 1.0 dB
-- Guitar: 0.4 to 1.3 dB, and 1.9 dB on the drums, where ours closes a little between hits and the reference does not
+- Guitar: 0.1 to 0.8 dB. On a test tone with a slow attack it is about 4 dB apart, mostly while closing
 - Upward: 0.6 to 1.4 dB. Ours turns up slightly more. The reference has a separate threshold and ratio for it, ours uses the same knobs
-- On steady tones most settings agree to within 0.2 dB. With a ratio of 100:1, Clean and Vocal fade more slowly than the reference once the sound is already far down
+- On steady tones most settings agree to within 0.2 dB. With a ratio of 100:1, Clean and Vocal close faster than the reference once the sound is already about 50 dB down
 
-Some of these sounds were also used for tuning Upward.
+Some of these sounds were also used for tuning Upward and Guitar.
 
 Postponed:
 
