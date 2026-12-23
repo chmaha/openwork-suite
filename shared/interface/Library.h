@@ -18,6 +18,7 @@ public:
     void step (int direction);
     bool edited() const { return tree.state.getProperty ("presetMark").toString() != mark(); }
     void restore (juce::ValueTree);
+    juce::String locked;
     void showMenu (juce::Component& under, juce::LookAndFeel&);
 
 private:

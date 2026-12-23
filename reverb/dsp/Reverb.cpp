@@ -1,0 +1,264 @@
+#include "Reverb.h"
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace openwork::reverb
+{
+namespace
+{
+constexpr double loudness = 0.98;
+
+double gain (double db) { return std::pow (10, db / 20); }
+double decibels (double x) { return 20 * std::log10 (std::abs (x) + 1e-12); }
+
+std::array<double, taps> buildUp (double decay, double distance)
+{
+    constexpr std::array<std::array<double, taps>, 4> marks { { { 0.35, 0.45, 0.2, 0 }, { 0.1, 0.38, 0.4, 0.12 }, { 0, 0.15, 0.45, 0.4 }, { 0, 0, 0.25, 0.75 } } };
+    const double place = 3 * std::clamp (std::log (decay / 0.2) / std::log (50) + 0.1 + 0.6 * (distance - 0.5), 0.0, 1.0);
+    const auto i = (size_t) std::min ((int) place, 2);
+    std::array<double, taps> w;
+    for (size_t t = 0; t < taps; ++t) w[t] = std::sqrt (marks[i][t] + (place - (double) i) * (marks[i + 1][t] - marks[i][t]));
+    return w;
+}
+}
+
+// Decay curve
+
+void Shape::set (const Settings& s, double r)
+{
+    decay = s.decay;
+    bright = s.brightness;
+    rate = r;
+    count = 0;
+    for (const auto& b : s.times)
+        if (b.on) designs[(size_t) count++] = eq::prototype (b.shape, b.order, b.frequency, b.gain, b.q, rate);
+}
+
+double Shape::seconds (double hz) const
+{
+    const double high = hz * hz / (hz * hz + 1.6e7);
+    double power = 1;
+    for (int i = 0; i < count; ++i) power *= eq::analoguePower (designs[(size_t) i], 2 * std::numbers::pi * hz / rate);
+    return std::clamp (decay * std::sqrt (power) * std::exp2 (0.4 * bright * high) / (1 + std::pow (hz / 16000, 1.6)), shortest, longestDecay);
+}
+
+// Setting up
+
+void Reverb::prepare (double r)
+{
+    rate = r;
+    tone.prepare (rate);
+    early.prepare (rate);
+    decay.prepare (rate, Tank::longest (rate));
+    tanks[0].prepare (rate, 20261223);
+    tanks[1].prepare (rate, 41017);
+    int size = 64;
+    while (size < (int) (rate * 2.1) + 64) size *= 2;
+    mask = size - 1;
+    for (auto& l : line) l.assign ((size_t) size, 0);
+    fresh = true;
+    reset();
+}
+
+void Reverb::reset()
+{
+    for (auto& t : tanks) t.reset();
+    for (auto& l : line) std::fill (l.begin(), l.end(), 0.0);
+    early.reset();
+    tone.reset();
+    at = countdown = 0;
+    held = -120;
+    brief = duck = shut = open = 0;
+    power = {};
+    fresh = true;
+}
+
+void Reverb::set (const Settings& s)
+{
+    settings = s;
+    if (! fresh && s == active) return;
+    stale = true;
+}
+
+void Reverb::plan (bool now)
+{
+    shape.set (active, rate);
+    middle = std::cbrt (shape.seconds (500) * shape.seconds (1000) * shape.seconds (2000));
+    const double near = std::clamp (active.distance, 0.0, 1.0), wide = active.width, swap = wide <= 0.7 ? 0.5 : std::max (0.0, 0.5 * (1 - (wide - 0.7) / 0.3));
+    const double own = 1 / std::sqrt (1 + swap * swap), cross = swap * own;
+    Balance b;
+    b.spread = buildUp (middle, near);
+    b.near = 0.9 - 0.6 * near;
+    b.own = own;
+    b.cross = cross;
+    for (auto& t : tanks)
+    {
+        const double pass = std::pow (10, -0.6 / middle);
+        b.level = loudness * std::pow (middle / 2, 0.25) * std::sqrt (1 - pass);
+        t.balance (b, now);
+    }
+    const double tail = loudness * std::pow (middle / 2, 0.25);
+    Early::Gains gains;
+    for (int t = 0; t < Early::groups; ++t)
+    {
+        const double time = early.middle (t), kept = std::pow (10, -3 * time / middle), lean = std::pow (10, (0.5 - near) * (0.5 - time / 0.09) * 0.7);
+        const double level = tail * gain (-1 - 15 * near - 8 * near * near) * kept * lean;
+        gains[0][(size_t) t] = level * own;
+        gains[1][(size_t) t] = level * cross;
+    }
+    early.aim (gains, now);
+}
+
+void Reverb::tones (bool)
+{
+    std::array<eq::Band, eq::maxBands> all {};
+    for (size_t i = 0; i < bands; ++i) all[i] = active.tones[i];
+    matchGoal = eq::autoGain (all, rate);
+    for (int i = 0; i < bands; ++i) tone.setBand (i, active.tones[(size_t) i]);
+    eq::Band high, low, top;
+    high.on = std::abs (active.brightness) > 0.002;
+    high.shape = eq::Shape::highShelf;
+    high.frequency = 3200;
+    high.gain = active.brightness * (active.brightness > 0 ? 6 : 18);
+    high.q = 0.5;
+    low.on = high.on;
+    low.shape = eq::Shape::lowShelf;
+    low.frequency = 260;
+    low.gain = -active.brightness * 4;
+    low.q = 0.5;
+    top.on = true;
+    top.shape = eq::Shape::highShelf;
+    top.frequency = 7500;
+    top.gain = -9;
+    top.q = 0.5;
+    tone.setBand (bands, high);
+    tone.setBand (bands + 1, low);
+    tone.setBand (bands + 2, top);
+}
+
+// Sound
+
+void Reverb::process (double* left, double* right, int count, float* tail)
+{
+    for (int done = 0; done < count;)
+    {
+        if (countdown == 0)
+        {
+            countdown = chunk;
+            if (stale && ! decay.busy())
+            {
+                stale = false;
+                active = settings;
+                plan (fresh);
+                tones (fresh);
+                Curve curve;
+                for (int i = 0; i < points; ++i) curve[(size_t) i] = shape.seconds (decay.hertz (i));
+                decay.aim (curve);
+                if (fresh)
+                {
+                    decay.finish();
+                    for (auto& t : tanks) t.absorb (decay, middle, true);
+                    delay = nextDelay = (int) std::lround (std::min (active.predelay * 0.001 * rate, mask - 64.0));
+                    fade = 1;
+                    dryNow = gain (active.dry) * std::cos (active.mix * std::numbers::pi / 2);
+                    wetNow = gain (active.wet) * std::sin (active.mix * std::numbers::pi / 2);
+                    sideNow = std::min (active.width / 0.7, 1.0);
+                    matchNow = matchGoal;
+                    bodyNow = active.body;
+                }
+                fresh = false;
+            }
+            if (decay.busy())
+            {
+                for (int i = 0; i < 5 && decay.busy(); ++i) decay.work();
+                if (! decay.busy())
+                    for (auto& t : tanks) t.absorb (decay, middle, false);
+            }
+            const double depth = settings.movement * (0.05 + settings.movement * (0.1 + 0.6 * settings.movement));
+            for (auto& t : tanks) t.step (depth, (0.7 + 4.5 * settings.movement * settings.movement) * chunk / rate, settings.freeze);
+        }
+        const int n = std::min (countdown, count - done);
+        block (left + done, right + done, n, tail != nullptr ? tail + done : nullptr);
+        countdown -= n;
+        done += n;
+    }
+}
+
+void Reverb::block (double* left, double* right, int count, float* tail)
+{
+    const auto& s = settings;
+    std::array<float, chunk> a, b, eL, eR, tL, tR;
+    std::array<double, chunk> x, y, level, heard;
+    const double ease = 1 - std::exp (-1 / (0.01 * rate)), average = 1 - std::exp (-1 / (0.01 * rate)), fallBrief = std::exp (-1 / (0.003 * rate)), quick = 1 - std::exp (-1 / (0.016 * rate)), slow = 1 - std::exp (-1 / (0.107 * rate)), bodyFall = 90 / rate;
+    const int wanted = (int) std::lround (std::min (s.predelay * 0.001 * rate, mask - 64.0));
+    for (int i = 0; i < count; ++i)
+    {
+        const auto n = (size_t) i;
+        line[0][(size_t) at] = left[i];
+        line[1][(size_t) at] = right[i];
+        if (fade >= 1 && wanted != delay) { nextDelay = wanted; fade = 0; }
+        const auto read = [&] (size_t c, int d) { return line[c][(size_t) ((at - d) & mask)]; };
+        x[n] = read (0, delay);
+        y[n] = read (1, delay);
+        if (fade < 1)
+        {
+            fade = std::min (1.0, fade + 1 / (0.03 * rate));
+            x[n] += fade * (read (0, nextDelay) - x[n]);
+            y[n] += fade * (read (1, nextDelay) - y[n]);
+            if (fade >= 1) delay = nextDelay;
+        }
+        at = (at + 1) & mask;
+        power[0] += average * (left[i] * left[i] - power[0]);
+        power[1] += average * (right[i] * right[i] - power[1]);
+        level[n] = 10 * std::log10 (2 * std::max (power[0], power[1]) + 1e-20);
+        brief = std::max (std::max (std::abs (left[i]), std::abs (right[i])), brief * fallBrief);
+        heard[n] = brief;
+
+        bodyNow += ease * (s.body - bodyNow);
+        const double loud = decibels (std::max (std::abs (x[n]), std::abs (y[n])));
+        held = std::max (loud, held - bodyFall);
+        if (std::abs (bodyNow) > 1e-4)
+        {
+            const double under = std::max (0.0, -14 - held), g = gain (bodyNow > 0 ? bodyNow * std::min (16.0, under / 2) : bodyNow * std::min (18.0, under / 2));
+            for (auto* v : { &x[n], &y[n] })
+            {
+                *v *= g;
+                if (bodyNow > 0) *v += bodyNow * (std::tanh (1.6 * *v) / 1.6 - *v);
+            }
+        }
+        a[n] = (float) x[n];
+        b[n] = (float) y[n];
+    }
+    tanks[0].process (a.data(), b.data(), tL.data(), count);
+    tanks[1].process (b.data(), a.data(), tR.data(), count);
+    early.process (a.data(), b.data(), eL.data(), eR.data(), count);
+    const double sideGoal = s.width <= 0.7 ? s.width / 0.7 : s.width <= 1 ? 1 : 1 + 2.4 * (s.width - 1);
+    for (int i = 0; i < count; ++i)
+    {
+        const auto n = (size_t) i;
+        sideNow += ease * (sideGoal - sideNow);
+        const double l = tL[n] + eL[n], r = tR[n] + eR[n], even = std::sqrt (2 / (1 + sideNow * sideNow)), m = (l + r) / 2 * even, d = (l - r) / 2 * even * sideNow;
+        x[n] = m + d;
+        y[n] = m - d;
+    }
+    tone.process (x.data(), y.data(), count);
+    const double dryGoal = gain (s.dry) * std::cos (s.mix * std::numbers::pi / 2), wetGoal = gain (s.wet) * std::sin (s.mix * std::numbers::pi / 2);
+    for (int i = 0; i < count; ++i)
+    {
+        const auto n = (size_t) i;
+        const double want = s.ducking * std::max (0.0, level[n] + 35) / 36.7;
+        duck += (want > duck ? quick : slow) * (want - duck);
+        if (heard[n] > 0.00224) open = s.hold * 0.001 * rate;
+        else if (open > 0) open -= 1;
+        shut = std::clamp (shut + (! s.gate || open > 0 ? -95 / (0.004 * rate) : 95 / (0.1 * rate)), 0.0, 120.0);
+        dryNow += ease * (dryGoal - dryNow);
+        wetNow += ease * (wetGoal - wetNow);
+        matchNow += ease * (matchGoal - matchNow);
+        const double w = wetNow * matchNow * (duck > 1e-4 || shut > 0 ? gain (-duck - shut) : 1) * (shut >= 95 ? 0 : 1);
+        if (tail != nullptr) tail[i] = (float) (matchNow * (x[n] + y[n]) / 2);
+        left[i] = dryNow * left[i] + w * x[n];
+        right[i] = dryNow * right[i] + w * y[n];
+    }
+}
+}

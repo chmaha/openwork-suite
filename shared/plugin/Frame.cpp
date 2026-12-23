@@ -362,6 +362,26 @@ juce::Component& Frame::control (const juce::String& id)
     return levels;
 }
 
+void Frame::set (const juce::String& id, juce::Rectangle<int> area)
+{
+    for (auto& c : controls)
+        if (id == c->item.id)
+        {
+            if (dynamic_cast<juce::Slider*> (c->body.get()) != nullptr) c->label.setBounds (area.removeFromTop (18));
+            c->body->setBounds (area);
+        }
+}
+
+void Frame::show (const juce::String& id, bool visible)
+{
+    for (auto& c : controls)
+        if (id == c->item.id)
+        {
+            c->body->setVisible (visible);
+            c->label.setVisible (visible && dynamic_cast<juce::Slider*> (c->body.get()) != nullptr);
+        }
+}
+
 void Frame::turnTo (int page)
 {
     base.show ("page", page);
@@ -371,7 +391,7 @@ void Frame::turnTo (int page)
 void Frame::frame (double passed)
 {
     for (auto* s : stages) s->refresh (passed);
-    levels.refresh (passed);
+    if (levels.isVisible()) levels.refresh (passed);
     moved (passed);
 }
 
@@ -429,6 +449,7 @@ void Frame::resized()
     back.setBounds (centre.removeFromLeft (32));
     next.setBounds (centre.removeFromRight (32));
     preset.setBounds (centre.reduced (4, 0));
+    if (arrange (area)) return;
     dock = area.removeFromBottom (152);
     strip = area.removeFromBottom (38).reduced (18, 5);
     if (pages.size() > 1)

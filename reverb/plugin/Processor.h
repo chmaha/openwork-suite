@@ -1,0 +1,35 @@
+#pragma once
+#include "Base.h"
+#include "Reverb.h"
+
+class ReverbProcessor : public Base
+{
+public:
+    enum Field { on, shape, frequency, amount, q, slope, fields };
+    enum Graph { time, tone };
+    static constexpr int bands = openwork::reverb::bands;
+    static constexpr std::array<double, 5> beats { 0.125, 0.25, 0.5, 1, 2 };
+
+    ReverbProcessor();
+    static juce::String id (int graph, int band, Field);
+    float value (int graph, int band, Field f) const { return *raw[(size_t) graph][(size_t) band][(size_t) f]; }
+    using Base::value;
+    using Base::put;
+    void put (int graph, int band, Field f, float v) { Base::put (id (graph, band, f), v); }
+    openwork::eq::Band band (int graph, int index) const;
+    static openwork::eq::Shape shapeOf (int graph, int index);
+    openwork::reverb::Settings settings() const;
+    double getTailLengthSeconds() const override { return 0.001 * value ("predelay") + 1.5 * value ("decay"); }
+    juce::AudioProcessorEditor* createEditor() override;
+    Tap tail;
+
+private:
+    void begin (double rate, int block) override;
+    int update() override { return 0; }
+    void work (const Block&) override;
+    openwork::reverb::Reverb engine;
+    std::array<std::array<std::array<std::atomic<float>*, fields>, bands>, 2> raw {};
+    std::vector<float> seen;
+    std::vector<double> twin;
+    std::atomic<double> tempo { 120 };
+};

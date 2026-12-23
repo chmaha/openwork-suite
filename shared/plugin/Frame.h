@@ -74,6 +74,9 @@ protected:
     virtual void follow() {}
     virtual void moved (double) {}
     virtual juce::String note() { return {}; }
+    virtual bool arrange (juce::Rectangle<int>) { return false; }
+    void set (const juce::String& id, juce::Rectangle<int>);
+    void show (const juce::String& id, bool);
     void begin (int width, int height, int leastWidth = 1040, int leastHeight = 580);
     void end() { stopTimer(); }
     void add (Stage& s) { stages.push_back (&s); addAndMakeVisible (s); }
@@ -83,7 +86,9 @@ protected:
     Skin skin;
     Title title;
     Levels levels;
-    juce::Rectangle<int> strip;
+    juce::Rectangle<int> strip, dock;
+    juce::Label notes;
+    juce::OwnedArray<Tool> pages;
 
 private:
     struct Control
@@ -101,13 +106,10 @@ private:
     juce::String prefix;
     std::vector<std::unique_ptr<Control>> controls;
     std::vector<Stage*> stages;
-    juce::OwnedArray<Tool> pages;
     Tool undo { "Undo", Skin::Icon::undo }, redo { "Redo", Skin::Icon::redo }, bypass { "Bypass", Skin::Icon::power }, back { "Previous preset", Skin::Icon::back }, next { "Next preset", Skin::Icon::next };
     Tool span { "10 s" }, sideA { "A" }, sideB { "B" }, preset { "Default" };
     std::unique_ptr<Tree::ButtonAttachment> bypassLink;
     juce::TooltipWindow tips { nullptr, 600 };
-    juce::Label notes;
-    juce::Rectangle<int> dock;
     int shownPage = -1;
     bool showsTime;
     double seen = 0;

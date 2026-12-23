@@ -12,6 +12,7 @@ void dropViews (juce::ValueTree& state)
 Library::Library (juce::AudioProcessorValueTreeState& t, juce::String p, std::vector<Preset> l) : tree (t), product (std::move (p)), list (std::move (l))
 {
     if (tree.state.hasProperty ("presetMark")) return;
+    if (! list.empty()) tree.state.setProperty ("preset", list[0].name, nullptr);
     bool untouched = true;
     for (auto* q : tree.processor.getParameters()) untouched = untouched && std::abs (q->getValue() - q->getDefaultValue()) < 1e-6f;
     tree.state.setProperty ("presetMark", untouched ? mark() : juce::String ("edited"), nullptr);
@@ -58,7 +59,7 @@ void Library::load (int index)
     for (auto* q : tree.processor.getParameters())
     {
         auto* p = dynamic_cast<juce::RangedAudioParameter*> (q);
-        if (p == nullptr || p == tree.processor.getBypassParameter()) continue;
+        if (p == nullptr || p == tree.processor.getBypassParameter() || p->paramID == locked) continue;
         float wanted = p->getDefaultValue();
         for (const auto& [id, v] : preset.values)
             if (p->paramID == id) wanted = p->convertTo0to1 (v);
@@ -80,7 +81,10 @@ bool Library::load (const juce::File& file)
     const auto xml = juce::parseXML (file);
     if (xml == nullptr || ! xml->hasTagName (tree.state.getType())) return false;
     if (tree.undoManager != nullptr) tree.undoManager->beginNewTransaction();
+    auto* kept = locked.isEmpty() ? nullptr : tree.getParameter (locked);
+    const float held = kept != nullptr ? kept->getValue() : 0;
     restore (juce::ValueTree::fromXml (*xml));
+    if (kept != nullptr) kept->setValueNotifyingHost (held);
     stamp (file.getFileNameWithoutExtension());
     return true;
 }

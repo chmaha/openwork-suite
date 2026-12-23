@@ -110,6 +110,19 @@ Postponed:
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts
 
+## Openwork Reverb
+
+First version, with the Clean style. Still to do:
+
+- Vintage, on its own network with moving delays
+- Plate: dense at once, high notes arriving first. Its own start with the tail of Clean, or a network of its own, decided by listening
+- Surround
+- More factory presets, set by ear and measurement
+- Very deep narrow cuts in the decay curve do not go quite as deep as drawn
+- Less processor use: about 7 % of one core at 48 kHz now
+- Tone points for left, right, mid or side only
+- Impulse responses
+
 ## Openwork Multiband, Saturator, Delay and Filter
 
 Planned. Nothing postponed yet.
@@ -117,10 +130,6 @@ Planned. Nothing postponed yet.
 ## Two small filters, a simple synth and a large synth
 
 Planned, in that order, after Filter. They reuse its filters, and the large synth reuses the effects. Nothing postponed yet.
-
-## Openwork Reverb
-
-Planned, based on the Skyloom engine. Nothing postponed yet.
 
 ## The whole suite
 

@@ -1,4 +1,7 @@
 #include <clap/clap.h>
+#include <clap/ext/audio-ports-config.h>
+#include <clap/ext/configurable-audio-ports.h>
+#include <clap/ext/surround.h>
 
 #include <algorithm>
 #include <atomic>
@@ -125,12 +128,16 @@ static int usage()
 {
     std::puts ("claphost FILE list\n"
                "claphost FILE params [options]\n"
+               "claphost FILE layouts\n"
                "claphost FILE text PARAM STEPS [options]\n"
                "claphost FILE render IN.f32 OUT.f32 [options]\n"
                "  --plugin ID        plugin inside the file, first by default\n"
                "  --set PARAM=VALUE  PARAM is an id or an exact name, VALUE is in the parameter's own range\n"
                "  --say PARAM=TEXT   set by displayed text\n"
                "  --late PARAM=VALUE like --set, sent halfway through the preroll\n"
+               "  --at SECONDS:PARAM=VALUE  like --set, sent during the audio\n"
+               "  --layout MAP       surround speakers as CLAP channel numbers, such as 0,1,2,3,9,10; sets --channels\n"
+               "  --fixed ID         one of the plugin's own layouts, as listed by layouts; also pass --channels\n"
                "  --rate HZ --block N --channels N --preroll SAMPLES\n"
                "Audio files are raw interleaved 32-bit float.");
     return 2;
@@ -141,11 +148,14 @@ int main (int argc, char** argv)
     mainThread = std::this_thread::get_id();
     if (argc < 3) return usage();
     const std::string mode = argv[2];
-    const int fixed = mode == "list" || mode == "params" ? 3 : 5;
-    if ((mode != "list" && mode != "params" && mode != "text" && mode != "render") || argc < fixed) return usage();
+    const int fixed = mode == "list" || mode == "params" || mode == "layouts" ? 3 : 5;
+    if ((mode != "list" && mode != "layouts" && mode != "params" && mode != "text" && mode != "render") || argc < fixed) return usage();
 
     std::string pluginId;
     std::vector<std::pair<std::string, std::string>> sets, says, lates;
+    std::vector<std::pair<double, std::pair<std::string, std::string>>> timed;
+    std::vector<uint8_t> layout;
+    long fixedLayout = -1;
     double rate = 48000;
     long block = 512, channels = 2, preroll = 48000;
     for (int i = fixed; i < argc; ++i)
@@ -157,6 +167,23 @@ int main (int argc, char** argv)
         if (key == "--plugin") pluginId = value;
         else if (key == "--set") sets.push_back (pair());
         else if (key == "--late") lates.push_back (pair());
+        else if (key == "--at")
+        {
+            const auto colon = value.find (':'), at = value.find ('=');
+            if (colon == std::string::npos || at == std::string::npos || at < colon) return usage();
+            timed.push_back ({ std::atof (value.c_str()), { value.substr (colon + 1, at - colon - 1), value.substr (at + 1) } });
+        }
+        else if (key == "--layout")
+        {
+            for (size_t start = 0; start <= value.size(); )
+            {
+                const auto comma = std::min (value.find (',', start), value.size());
+                layout.push_back ((uint8_t) std::atoi (value.substr (start, comma - start).c_str()));
+                start = comma + 1;
+            }
+            channels = (long) layout.size();
+        }
+        else if (key == "--fixed") fixedLayout = std::atol (value.c_str());
         else if (key == "--say") says.push_back (pair());
         else if (key == "--rate") rate = std::atof (value.c_str());
         else if (key == "--block") block = std::atol (value.c_str());
@@ -181,6 +208,40 @@ int main (int argc, char** argv)
     const auto* plugin = factory->create_plugin (factory, &host, pluginId.c_str());
     if (! plugin || ! plugin->init (plugin)) { std::fprintf (stderr, "could not create %s\n", pluginId.c_str()); return 1; }
     pump (plugin);
+    if (fixedLayout >= 0)
+    {
+        const auto* configs = static_cast<const clap_plugin_audio_ports_config*> (plugin->get_extension (plugin, CLAP_EXT_AUDIO_PORTS_CONFIG));
+        if (! configs || ! configs->select (plugin, (clap_id) fixedLayout)) { std::fprintf (stderr, "layout refused\n"); return 1; }
+        const auto* surround = static_cast<const clap_plugin_surround*> (plugin->get_extension (plugin, CLAP_EXT_SURROUND));
+        if (! surround) surround = static_cast<const clap_plugin_surround*> (plugin->get_extension (plugin, CLAP_EXT_SURROUND_COMPAT));
+        std::vector<uint8_t> map ((size_t) channels);
+        const auto count = surround ? surround->get_channel_map (plugin, false, 0, map.data(), (uint32_t) channels) : 0;
+        std::fprintf (stderr, "speakers");
+        for (uint32_t i = 0; i < count; ++i) std::fprintf (stderr, " %u", map[i]);
+        std::fprintf (stderr, "\n");
+    }
+    if (! layout.empty())
+    {
+        const auto* configurable = static_cast<const clap_plugin_configurable_audio_ports*> (plugin->get_extension (plugin, CLAP_EXT_CONFIGURABLE_AUDIO_PORTS));
+        if (! configurable) configurable = static_cast<const clap_plugin_configurable_audio_ports*> (plugin->get_extension (plugin, CLAP_EXT_CONFIGURABLE_AUDIO_PORTS_COMPAT));
+        clap_audio_port_configuration_request requests[2] {
+            { true, 0, (uint32_t) channels, CLAP_PORT_SURROUND, layout.data() }, { false, 0, (uint32_t) channels, CLAP_PORT_SURROUND, layout.data() } };
+        if (! configurable || ! configurable->apply_configuration (plugin, requests, 2)) { std::fprintf (stderr, "layout refused%s\n", configurable ? "" : ", no configurable ports"); return 1; }
+    }
+    if (mode == "layouts")
+    {
+        const auto* configs = static_cast<const clap_plugin_audio_ports_config*> (plugin->get_extension (plugin, CLAP_EXT_AUDIO_PORTS_CONFIG));
+        for (uint32_t i = 0; configs && i < configs->count (plugin); ++i)
+        {
+            clap_audio_ports_config c {};
+            configs->get (plugin, i, &c);
+            std::printf ("%u\t%s\t%u in\t%u out\n", c.id, c.name, c.main_input_channel_count, c.main_output_channel_count);
+        }
+        if (! configs) std::puts ("no fixed layouts");
+        plugin->destroy (plugin);
+        entry->deinit();
+        return 0;
+    }
     const auto* params = static_cast<const clap_plugin_params*> (plugin->get_extension (plugin, CLAP_EXT_PARAMS));
     const auto* ports = static_cast<const clap_plugin_audio_ports*> (plugin->get_extension (plugin, CLAP_EXT_AUDIO_PORTS));
     const auto* latency = static_cast<const clap_plugin_latency*> (plugin->get_extension (plugin, CLAP_EXT_LATENCY));
@@ -216,6 +277,15 @@ int main (int argc, char** argv)
             if (! p || value.empty() || *end) return 1;
             (group == &sets ? events : late).add (*p, v);
         }
+    struct Change { long sample; std::unique_ptr<Events> events; };
+    std::vector<Change> changes;
+    for (const auto& [seconds, change] : timed)
+    {
+        const auto* p = find (change.first);
+        if (! p) return 1;
+        changes.push_back ({ (long) (seconds * rate), std::make_unique<Events>() });
+        changes.back().events->add (*p, std::atof (change.second.c_str()));
+    }
     for (const auto& [name, text] : says)
     {
         const auto* p = find (name);
@@ -294,7 +364,13 @@ int main (int argc, char** argv)
         while (position < frames && result == 0)
         {
             const long limit = position < 0 ? -position : frames - position;
-            const long n = std::min (block, limit);
+            long n = std::min (block, limit);
+            const Change* due = nullptr;
+            for (const auto& c : changes)
+            {
+                if (c.sample == position) due = &c;
+                else if (c.sample > position) n = std::min (n, c.sample - position);
+            }
             for (long c = 0; c < channels; ++c)
                 for (long i = 0; i < n; ++i)
                     ins[0].data32[c][i] = position < 0 ? 0.0f : input[(size_t) ((position + i) * channels + c)];
@@ -307,7 +383,7 @@ int main (int argc, char** argv)
             process.audio_outputs_count = (uint32_t) outs.size();
             const bool second = ! first && waiting && position >= -preroll / 2;
             if (second) waiting = false;
-            process.in_events = first ? &events.in : second ? &late.in : &none.in;
+            process.in_events = first ? &events.in : second ? &late.in : due ? &due->events->in : &none.in;
             process.out_events = &none.out;
             inAudioCall = true;
             if (plugin->process (plugin, &process) == CLAP_PROCESS_ERROR) result = 1;

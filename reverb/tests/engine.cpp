@@ -1,0 +1,206 @@
+#include "Reverb.h"
+#include <chrono>
+#include <cstdio>
+#include <future>
+#include <functional>
+
+using namespace openwork;
+using namespace openwork::reverb;
+using Sound = std::array<std::vector<double>, 2>;
+
+static double db (double x) { return 20 * std::log10 (std::abs (x) + 1e-15); }
+
+static Settings wet() { Settings s; s.mix = 1; s.movement = 0; return s; }
+
+static Sound run (Settings s, Sound x, double rate = 48000, int block = 480, const std::function<void (Settings&, size_t)>& change = {})
+{
+    Reverb r;
+    r.set (s);
+    r.prepare (rate);
+    for (size_t at = 0; at < x[0].size(); at += (size_t) block)
+    {
+        if (change) { change (s, at); r.set (s); }
+        r.process (&x[0][at], &x[1][at], (int) std::min ((size_t) block, x[0].size() - at));
+    }
+    return x;
+}
+
+static Sound click (double seconds, double rate = 48000) { Sound s; for (auto& c : s) { c.assign ((size_t) (seconds * rate), 0); c[0] = 1; } return s; }
+
+static Sound noise (double seconds, double level, double rate = 48000)
+{
+    Random g { 7 };
+    Sound s;
+    for (auto& c : s) for (int i = 0; i < (int) (seconds * rate); ++i) c.push_back (level * (2 * g.uniform() - 1));
+    return s;
+}
+
+static double decayAt (const Sound& x, double hz, double rate)
+{
+    std::vector<double> power (x[0].size());
+    for (const auto& c : x)
+    {
+        const double g = std::tan (std::numbers::pi * hz / rate);
+        std::array<SvfState, 4> s;
+        for (size_t i = 0; i < c.size(); ++i)
+        {
+            double v = c[i];
+            for (auto& q : s) v = q.tick (v, { g, 0.5, 0, 0.5, 0 });
+            power[i] += v * v;
+        }
+    }
+    for (size_t i = power.size() - 1; i-- > 0;) power[i] += power[i + 1];
+    const double top = power[0];
+    double sx = 0, sy = 0, sxx = 0, sxy = 0, n = 0;
+    for (size_t i = 0; i < power.size(); i += 16)
+    {
+        const double level = 10 * std::log10 (power[i] / top + 1e-30), t = (double) i / rate;
+        if (level > -5) continue;
+        if (level < -40) break;
+        sx += t; sy += level; sxx += t * t; sxy += t * level; ++n;
+    }
+    return -60 * (n * sxx - sx * sx) / (n * sxy - sx * sy);
+}
+
+static double size (const std::vector<double>& x, size_t from, size_t to) { double t = 0; for (size_t i = from; i < to; ++i) t += x[i] * x[i]; return std::sqrt (t / (double) (to - from)); }
+
+int main()
+{
+    bool good = true;
+    const auto check = [&] (const char* name, double value, double limit) { const bool ok = value <= limit; good = good && ok; std::printf ("%-4s %-66s %.4g (limit %.4g)\n", ok ? "ok" : "FAIL", name, value, limit); };
+
+    // Decay follows the curve
+
+    std::vector<std::future<double>> waiting;
+    std::vector<double> rates { 44100, 48000, 96000, 192000 };
+    for (double rate : rates)
+        for (int kind = 0; kind < 4; ++kind)
+            waiting.push_back (std::async (std::launch::async, [rate, kind]
+            {
+                auto s = wet();
+                s.decay = kind == 3 ? 0.8 : 2;
+                if (kind == 1) s.times[0] = { .on = true, .shape = eq::Shape::bell, .frequency = 1000, .gain = -9, .q = 0.6 };
+                if (kind == 2) { s.times[0] = { .on = true, .shape = eq::Shape::lowShelf, .frequency = 250, .gain = 5, .q = 0.7 }; s.times[1] = { .on = true, .shape = eq::Shape::highShelf, .frequency = 3000, .gain = -8, .q = 0.7 }; }
+                Shape shape;
+                shape.set (s, rate);
+                const auto x = run (s, click (rate > 100000 ? 3 : 4.5, rate), rate);
+                double worst = 0;
+                for (double hz : { 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0 })
+                {
+                    const double e = std::abs (decayAt (x, hz, rate) / shape.seconds (hz) - 1);
+                    if (e > 0.1) std::printf ("     %.0f Hz sampling, curve %d, %.0f Hz: %.2f s instead of %.2f\n", rate, kind, hz, decayAt (x, hz, rate), shape.seconds (hz));
+                    worst = std::max (worst, e);
+                }
+                return worst * 100;
+            }));
+    double worst = 0;
+    for (auto& w : waiting) worst = std::max (worst, w.get());
+    check ("decay follows the curve at every sampling rate, % off", worst, 15);
+
+    // Exactness
+
+    auto s = wet();
+    const auto a = run (s, noise (1, 0.1)), b = run (s, noise (1, 0.1), 48000, 37);
+    double off = 0;
+    for (size_t i = 0; i < a[0].size(); ++i) off = std::max (off, std::abs (a[0][i] - b[0][i]));
+    check ("the block size changes nothing, dB", db (off), -100);
+    auto loud = noise (1, 0.1);
+    for (auto& c : loud) for (auto& v : c) v *= 4;
+    loud = run (s, loud);
+    off = 0;
+    for (size_t i = 0; i < a[0].size(); ++i) off = std::max (off, std::abs (loud[0][i] / 4 - a[0][i]));
+    check ("with body at zero it is linear, dB", db (off), -110);
+    s.mix = 0;
+    const auto in = noise (0.3, 0.3), same = run (s, in);
+    off = 0;
+    for (size_t i = 0; i < in[0].size(); ++i) off = std::max (off, std::abs (same[0][i] - in[0][i]));
+    check ("mix at zero passes the input unchanged", off, 0);
+    s = wet();
+    s.predelay = 100;
+    const auto late = run (s, click (0.5));
+    check ("nothing before the predelay", db (size (late[0], 0, 4799)), -290);
+
+    // Freeze
+
+    s = wet();
+    s.decay = 1;
+    auto hold = noise (12, 0.1);
+    const auto ice = run (s, hold, 48000, 480, [] (Settings& q, size_t at) { q.freeze = at > 48000 && at < 480000; });
+    check ("freeze holds the level for eight seconds, dB off", std::abs (db (size (ice[0], 432000, 475000) / size (ice[0], 72000, 115000))), 0.3);
+    check ("freeze is as loud as the sound before it, dB off", std::abs (db (size (ice[0], 72000, 115000) / size (ice[0], 24000, 48000))), 1.5);
+
+    // Moving controls
+
+    s = wet();
+    s.decay = 6;
+    auto tone = click (6);
+    for (auto& c : tone) for (size_t i = 0; i < c.size(); ++i) c[i] = i < 96000 ? 0.2 * std::sin (2 * std::numbers::pi * 220 * (double) i / 48000) * std::min (1.0, (double) std::min (i, 96000 - i) / 4800) : 0;
+    const auto high = [] (const std::vector<double>& x, size_t from, size_t to)
+    {
+        std::array<SvfState, 4> f;
+        const double g = std::tan (std::numbers::pi * 6000 / 48000);
+        double top = 0;
+        for (size_t i = from; i < to; ++i)
+        {
+            double v = x[i];
+            for (auto& q : f) v = q.tick (v, { g, 1.2, 1, -1.2, -1 });
+            if (i > from + 2000) top = std::max (top, std::abs (v));
+        }
+        return top;
+    };
+    const auto swept = run (s, tone, 48000, 480, [] (Settings& q, size_t at)
+    {
+        if (at < 120000) return;
+        const double t = (double) (at - 120000) / 48000;
+        q.times[0] = { .on = true, .shape = eq::Shape::bell, .frequency = 200 * std::pow (20, 0.5 + 0.5 * std::sin (5 * t)), .gain = 6 * std::sin (9 * t), .q = 0.6 };
+        q.decay = 6 + 3 * std::sin (3 * t);
+    });
+    check ("dragging the decay curve makes no clicks, dB against the tail", db (high (swept[0], 110000, 280000) / size (swept[0], 100000, 118000)), -50);
+    check ("the tail rings on while the curve moves, dB lost", db (size (swept[0], 100000, 118000) / size (swept[0], 122000, 140000)), 9);
+
+    const auto wild = run (wet(), noise (20, 0.5), 48000, 480, [g = Random { 5 }] (Settings& q, size_t) mutable
+    {
+        if (g.uniform() > 0.2) return;
+        const auto pick = [&] (double low, double high) { return low + (high - low) * g.uniform(); };
+        q.decay = 0.2 * std::pow (100, g.uniform());
+        q.distance = g.uniform(); q.brightness = pick (-1, 1); q.body = pick (-1, 1); q.movement = g.uniform(); q.width = pick (0, 1.2);
+        q.predelay = pick (0, 500); q.ducking = pick (0, 48); q.gate = g.uniform() > 0.5; q.freeze = g.uniform() > 0.8;
+        for (auto& p : q.times) p = { .on = g.uniform() > 0.4, .shape = g.uniform() > 0.5 ? eq::Shape::bell : eq::Shape::highShelf, .frequency = 30 * std::pow (500, g.uniform()), .gain = pick (-18, 6), .q = pick (0.1, 1.5) };
+    });
+    double top = 0;
+    for (const auto& c : wild) for (double v : c) top = std::max (top, std::isfinite (v) ? std::abs (v) : 1e9);
+    check ("random changes never blow up, highest peak dB", db (top), 12);
+
+    // Reactions
+
+    s = wet();
+    s.ducking = 24;
+    s.decay = 1;
+    const auto duck = run (s, noise (2, 0.5)), free = run ([&] { auto q = s; q.ducking = 0; return q; }(), noise (2, 0.5));
+    check ("ducking turns down by its rule, dB off", std::abs (db (size (duck[0], 48000, 96000) / size (free[0], 48000, 96000)) + 24 * (35 - 7.8) / 36.7), 0.6);
+    s = wet();
+    s.gate = true;
+    s.hold = 200;
+    auto burst = noise (2, 0.3);
+    for (auto& c : burst) std::fill (c.begin() + 24000, c.end(), 0.0);
+    const auto gated = run (s, burst);
+    check ("the gate stays open for its time, dB off", std::abs (db (size (gated[0], 28800, 33000) / size (run (wet(), burst)[0], 28800, 33000))), 0.01);
+    check ("and is shut soon after", db (size (gated[0], 41000, 96000)), -290);
+
+    // Tail quality
+
+    const auto tail = run (wet(), click (2.5));
+    double fourth = 0, second = 0;
+    for (size_t i = 24000; i < 72000; ++i) { const double v = tail[0][i] * std::pow (10, 3 * (double) i / 48000 / 2.5); second += v * v / 48000; fourth += v * v * v * v / 48000; }
+    check ("the tail is as smooth as white noise, kurtosis away from 3", std::abs (fourth / second / second - 3), 0.25);
+    double cross = 0;
+    for (size_t i = 0; i < tail[0].size(); ++i) cross += tail[0][i] * tail[1][i];
+    check ("both sides are unrelated, correlation", std::abs (cross / 120000 / size (tail[0], 0, 120000) / size (tail[1], 0, 120000)), 0.1);
+
+    auto speed = noise (4, 0.1);
+    s = Settings();
+    const auto began = std::chrono::steady_clock::now();
+    run (s, speed);
+    check ("share of one core at 48 kHz, %", std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count() / 4 * 100, 14);
+    return good ? 0 : 1;
+}
