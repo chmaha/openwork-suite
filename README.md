@@ -11,7 +11,8 @@ Openwork is an original design built on published research. It is not affiliated
 | Plugin | State |
 |---|---|
 | Openwork EQ | Early version: 24 bands, ten shapes, slopes from 6 dB/oct to brickwall, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, presets, A / B, analyser |
-| Limiter, Compressor, Reverb | Planned next |
+| Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters, dither with noise shaping, unity gain, hear what is removed, presets, A / B |
+| Compressor, Reverb | Planned next |
 | De-Esser, Gate, Multiband | Planned |
 | Saturator, Delay, Filter | Planned |
 
@@ -40,6 +41,21 @@ Turn **Range** away from zero to make a band move by up to that amount when the 
 - **Character**, next to Auto gain, adds saturation. **Subtle** rounds off peaks above full scale. **Warm** adds second harmonics, most in the bass. Neither adds latency.
 - **Natural phase** gives the phase of analogue filters right up to the highest frequencies, and adds 320 samples of latency.
 - **Linear phase** keeps the phase intact and adds latency: 48, 96, 192, 405 or 811 ms at 48 kHz, from Low to Highest. The longer settings are for narrow bands in deep bass.
+
+## Using the limiter
+
+![Openwork Limiter](docs/img/openwork-limiter.png)
+
+Turn up **Gain** until the sound is as loud as you want. The output never passes the **Ceiling**, which you can also drag on the display.
+
+- **Style** sets how the volume recovers after a peak, from Loud to Gentle.
+- **Lookahead** starts each dip a little before the peak. Longer is cleaner, shorter is louder. The latency stays at 6 ms at 48 kHz wherever you set it.
+- **Attack** and **Release** shape the slow recovery that takes over when the sound stays loud.
+- **Link peaks** and **Link recovery** set how closely left and right move together.
+- **Unity gain** takes the added gain back off, so you can judge the sound without the extra loudness. Turn it off before you export.
+- **Removed** lets you hear only what the limiter takes away.
+- **Dither** is for exporting to a lower bit depth. Use it as the last step.
+- Click the meters to restart the loudness reading.
 
 ## Build
 

@@ -41,7 +41,20 @@ Linear phase is as accurate as the reference or better at Low, Medium and High, 
 
 ## Openwork Limiter
 
-Next. Measure first, then build. Nothing postponed yet.
+Early version. It adds 6 ms of delay at 48 kHz.
+
+On a standard loudness meter the true peak stays within 0.05 dB of the ceiling in all our tests. Meters that use another filter can read more on very bright sound, by up to about 1 dB on white noise and 0.3 dB on music. Limiters in general share this.
+
+At equal loudness the distortion is within about 1 dB of the leading limiter we compared, measured with an early version of the Clear style. The styles are our own and are not copies of any other limiter's.
+
+Postponed:
+
+- Oversampling. Folded-back distortion without it was close to the reference's in our tests
+- Trigger from the sidechain input
+- Surround
+- Loudness targets and a loudness history
+- Factory presets and styles tuned by ear
+- Checks with independent plugin validators and in more hosts
 
 ## Openwork Compressor
 
