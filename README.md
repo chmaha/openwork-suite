@@ -13,10 +13,12 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork EQ | Early version: 24 bands, ten shapes, slopes from 6 dB/oct to brickwall, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, presets, A / B, analyser |
 | Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target, dither with noise shaping, unity gain, hear what is removed, presets, A / B |
 | Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with filters, ducking to the beat or MIDI notes, mid or side, three colours, oversampling, parallel mix, loudness match, presets, A / B |
-| Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out, or all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, hear the band or what is removed, presets, A / B |
+| Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, hear the band or what is removed, presets, A / B |
 | Gate | Planned next |
 | Multiband | Planned |
 | Saturator, Delay, Filter | Planned |
+| Two small filters, for quick jobs | Planned |
+| A simple synth and a large one | Planned |
 | Reverb | Planned, last |
 
 Plugin settings may change before version 1.0.
@@ -67,7 +69,7 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 
 ![Openwork Compressor](docs/img/openwork-compressor.png)
 
-The left graph shows how loud each level comes out. The dot is the sound right now. The display beside it shows the input, the output and the change in volume over time.
+The left graph shows how loud each level comes out. The dot is the sound right now. The display beside it shows the input, the output and the change in volume over time. **Overlay** shows just the curve and the dot on top of that display, which then fills the whole width.
 
 - Drag the round handle to set the **Threshold** and the other one to set the **Ratio**. The mouse wheel changes the **Knee**.
 - **Style** sets how it reacts, from Clean to Pump. **Lift** turns up what is below the threshold instead, and **Two-way** does both.
@@ -78,6 +80,19 @@ The left graph shows how loud each level comes out. The dot is the sound right n
 - **Colour** adds harmonics. Use it with oversampling, which also helps very fast settings.
 - **Match** sets Output so that the result is as loud as the input, judged from what has been heard so far. Click the meters to restart the reading.
 - There is no latency until you use **Lookahead** or oversampling.
+
+## Using the de-esser
+
+![Openwork De-Esser](docs/img/openwork-deesser.png)
+
+Lower the **Threshold** until the sharp S sounds are turned down, then set **Range** to the most you ever want taken away.
+
+- Drag the two handles on the lower graph to choose which highs it listens for. Drag between them to move both.
+- **Voice** reacts only when the highs stand out from the vowels, as they do in an S. **Everything** reacts to all highs, which suits cymbals or a full mix.
+- **The whole sound** is the natural choice for a single voice. **Only the highs** leaves the body of the sound mostly alone, which is better for a full mix.
+- **Hear band** plays only what it listens to. **Removed** plays only what is taken away. If you hear words in it, raise the threshold.
+- **Lookahead** starts turning down before the S arrives. It is also the delay, which the host makes up for.
+- The **Sidechain** page lets it listen to another track, work on only the middle or the sides, and sets how closely left and right move together.
 
 ## Build
 

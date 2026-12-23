@@ -10,17 +10,19 @@ double depth (double level, double threshold, double range)
 void DeEsser::prepare (double r)
 {
     rate = r;
-    fall = std::exp (-1 / (0.002 * rate));
+    fall = std::exp (-1 / (0.00036 * rate));
     slow = 1 - std::exp (-1 / (0.003 * rate));
-    span = std::max (1, (int) (glide / 2000 * rate));
-    const int most = (int) std::ceil (longest * rate / 1000) + 1;
+    ease = 1 - std::exp (-1 / (0.00495 * rate));
+    window = std::max (1, (int) std::round (0.0034 * rate));
+    spans = { std::max (1, (int) std::round (0.00786 * rate)), std::max (1, (int) std::round (0.00238 * rate)) };
     for (auto& c : channel)
     {
-        c.line.assign ((size_t) most + 1, 0);
-        c.highest.prepare (most + (int) (0.01 * rate));
-        for (auto& b : c.smooth) b.prepare (span + 1);
+        c.line.assign ((size_t) std::ceil (longest * rate / 1000) + 2, 0);
+        c.highest.prepare (window + 1);
+        for (size_t i = 0; i < 2; ++i) c.smooth[i].prepare (spans[i] + 1);
+        c.shelf.prepare (rate);
     }
-    late = -1;
+    shapedLow = 0;
     set (now);
     reset();
 }
@@ -30,11 +32,12 @@ void DeEsser::reset()
     for (auto& c : channel)
     {
         c.filter = {};
+        c.balance = {};
         c.highest.reset();
-        for (auto& b : c.smooth) b.reset (span, 0);
+        for (size_t i = 0; i < 2; ++i) c.smooth[i].reset (spans[i], 0);
         c.shelf.reset();
         std::fill (c.line.begin(), c.line.end(), 0.0);
-        c.top = c.band = c.all = 0;
+        c.top = c.bright = c.body = c.eased = 0;
     }
     head = 0;
 }
@@ -42,39 +45,51 @@ void DeEsser::reset()
 void DeEsser::set (const Settings& s)
 {
     now = s;
-    now.high = std::max (now.high, now.low * 1.1);
-    filters = { Cook::lowCut (now.low, 0.541196, rate), Cook::lowCut (now.low, 1.306563, rate), Cook::highCut (now.high, 0.541196, rate), Cook::highCut (now.high, 1.306563, rate) };
-    for (auto& c : channel) c.shelf.prepare (now.low * 0.7, rate);
+    now.high = std::max (now.high, now.low * 1.05);
     if (channel[0].line.empty()) return;
-    const int wantedLate = (int) std::round (now.look * rate / 1000);
-    if (wantedLate == late) return;
-    late = wantedLate;
-    window = late + (int) (0.002 * rate);
+    if (now.low != shapedLow || now.high != shapedHigh) shape();
+    late = (int) std::round (now.look * rate / 1000);
+}
+
+// The band: fourth-order edges, and a bell in the middle that grows as the band gets narrower
+
+void DeEsser::shape()
+{
+    shapedLow = now.low;
+    shapedHigh = now.high;
+    constexpr double flat = std::numbers::sqrt2 / 2;
+    sides = { Cook::lowCut (1.359 * now.low, flat, rate), Cook::highCut (1.359 * now.low, flat, rate), Cook::lowCut (197, flat, rate), Cook::highCut (0.283 * now.low, flat, rate) };
+    const auto cook = [this] (Analogue a, double hz) { const auto b = match (a, 2 * std::numbers::pi * std::min (hz, 0.49 * rate) / rate); return Cook { b.b0, b.b1, b.b2, b.a1, b.a2 }; };
+    const double wide = std::log2 (now.high / now.low), rest = std::max (0.0, 1 - 0.49 * wide), boost = 24.8 * rest * rest;
+    const double q = std::exp (2.33 - 1.5 * wide - 1.15 * wide * wide), a = std::pow (10, boost / 40);
+    constexpr double first = 1 / 0.541196, second = 1 / 1.306563;
+    filters = { cook ({ 1, 0, 0, 1, first, 1 }, now.low), cook ({ 1, 0, 0, 1, second, 1 }, now.low), Cook {}, Cook {}, Cook {} };
+    if (! open())
+    {
+        filters[2] = cook ({ 0, 0, 1, 1, first, 1 }, now.high);
+        filters[3] = cook ({ 0, 0, 1, 1, second, 1 }, now.high);
+    }
+    if (boost > 0.01) filters[4] = cook ({ 1, a / q, 1, 1, 1 / (a * q), 1 }, std::sqrt (now.low * now.high));
 }
 
 double DeEsser::heard (double hz) const
 {
     double sum = 0;
-    for (size_t i = 0; i < (now.high < 19900 ? 4 : 2); ++i) sum += filters[i].decibels (hz, rate);
+    for (const auto& f : filters) sum += f.decibels (hz, rate);
     return sum;
 }
 
 double DeEsser::wanted (Channel& c, double key, double& filtered)
 {
     double v = key;
-    for (size_t i = 0; i < (now.high < 19900 ? 4 : 2); ++i) v = c.filter[i].next (v, filters[i]);
+    for (size_t i = 0; i < 4; ++i) v = c.filter[i].next (v, filters[i]);
     filtered = v;
-    c.top = std::max (std::abs (v), c.top * fall);
-    c.band += slow * (v * v - c.band);
-    c.all += slow * (key * key - c.all);
-    const double level = c.top > 1e-6 ? 20 * std::log10 (c.top) : -120;
-    double amount = depth (level, now.threshold, now.range);
-    if (now.voice && amount > 0)
-    {
-        const double share = std::clamp ((c.band / (c.all + 1e-12) - 0.3) / 0.2, 0.0, 1.0);
-        amount *= share * share * (3 - 2 * share);
-    }
-    return amount;
+    const double bright = c.balance[1].next (c.balance[0].next (key, sides[0]), sides[1]), body = c.balance[3].next (c.balance[2].next (key, sides[2]), sides[3]);
+    c.bright += slow * (bright * bright - c.bright);
+    c.body += slow * (body * body - c.body);
+    c.top = std::max (std::abs (c.filter[4].next (v, filters[4])), c.top * fall);
+    const double held = c.highest.next (depth (c.top > 1e-6 ? 20 * std::log10 (c.top) : -120, now.threshold, now.range), window);
+    return now.voice && c.bright < 0.9 * c.body ? 0 : held;
 }
 
 DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
@@ -96,8 +111,10 @@ DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
         auto& c = channel[(size_t) i];
         c.line[(size_t) head] = io[i];
         dry[i] = c.line[from];
-        const double held = c.highest.next (coded ? most : need[i] + now.link * (most - need[i]), window);
-        down[i] = c.smooth[1].next (c.smooth[0].next (held));
+        const double target = coded ? most : need[i] + now.link * (most - need[i]);
+        c.eased += ease * (target - c.eased);
+        if (target == 0 && c.eased < 1e-4) c.eased = 0;
+        down[i] = c.smooth[1].next (c.smooth[0].next (c.eased));
         seen.down = std::max (seen.down, down[i]);
     }
     head = (head + 1) % (int) size;
@@ -108,7 +125,11 @@ DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
         out[1] = (dry[0] - dry[1]) / 2;
         down[now.target == Target::mid ? 1 : 0] = 0;
     }
-    for (int i = 0; i < channels; ++i) out[i] = now.band ? channel[(size_t) i].shelf.next (out[i], -down[i]) : out[i] * std::exp (-down[i] * 0.11512925464970229);
+    for (int i = 0; i < channels; ++i)
+    {
+        const double gain = std::exp (-down[i] * 0.11512925464970229);
+        out[i] = now.band ? channel[(size_t) i].shelf.next (out[i], gain, now.low * 0.2528 * std::exp (-down[i] * 0.0298)) : out[i] * gain;
+    }
     if (coded)
     {
         const double m = out[0], s = out[1];

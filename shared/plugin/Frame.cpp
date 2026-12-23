@@ -153,8 +153,6 @@ void History::draw (juce::Graphics& g, juce::Rectangle<float> area, bool raises,
 
 // Analyser
 
-Analyser::Analyser() = default;
-
 void Analyser::advance (const Tap& tap, double passed)
 {
     static const openwork::Fft fft (length);
@@ -200,10 +198,11 @@ juce::Path Analyser::path (juce::Rectangle<float> a, double rate, bool closed, f
     return p;
 }
 
-void Analyser::grid (juce::Graphics& g, juce::Rectangle<float> a)
+void Analyser::grid (juce::Graphics& g, juce::Rectangle<float> a) const
 {
     g.setFont (Skin::font (12));
-    for (int hz : { 50, 100, 200, 500, 1000, 2000, 5000, 10000 })
+    const auto marks = from < 500 ? std::vector<int> { 50, 100, 200, 500, 1000, 2000, 5000, 10000 } : std::vector<int> { 2000, 3000, 4000, 6000, 8000, 10000, 15000, 20000 };
+    for (int hz : marks)
     {
         const float x = toX (a, hz);
         g.setColour (Skin::rim.withAlpha (0.45f));

@@ -47,8 +47,8 @@ void Display::mouseDrag (const juce::MouseEvent& e)
 {
     if (held < 0) return;
     const auto a = lower();
-    const float left = Analyser::toX (a, 2000), right = Analyser::toX (a, 20000), gap = 14, shift = e.position.x - from;
-    const auto write = [&] (const char* id, float x) { processor.put (id, juce::jlimit (2000.0f, 20000.0f, (float) Analyser::toHz (a, x))); };
+    const float left = in.toX (a, 2000), right = in.toX (a, 20000), gap = 14, shift = e.position.x - from;
+    const auto write = [&] (const char* id, float x) { processor.put (id, juce::jlimit (2000.0f, 20000.0f, (float) in.toHz (a, x))); };
     if (held == 0) write ("low", juce::jlimit (left, high - gap, low + shift));
     if (held == 1) write ("high", juce::jlimit (low + gap, right, high + shift));
     if (held == 2)
@@ -82,17 +82,19 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
     const double rate = juce::jmax (8000.0, processor.getSampleRate());
     g.setColour (Skin::night.withAlpha (0.6f));
     g.fillRect (a);
-    Analyser::grid (g, a);
+    in.grid (g, a);
     g.setColour (Skin::glass (4).withAlpha (0.3f));
     g.fillPath (in.path (a, rate, true));
     g.setColour (Skin::glass (3).brighter (0.2f).withAlpha (0.9f));
     g.strokePath (out.path (a, rate, false), juce::PathStrokeType (1.3f));
 
-    shape.prepare (rate);
+    if (rate != shapedRate) shape.prepare (shapedRate = rate);
     shape.set (processor.settings());
+    float most = 0;
+    for (float x = a.getX(); x <= a.getRight(); x += 3) most = juce::jmax (most, (float) shape.heard (juce::jmin (rate * 0.49, in.toHz (a, x))));
     juce::Path band;
     band.startNewSubPath (a.getX(), a.getBottom());
-    for (float x = a.getX(); x <= a.getRight(); x += 3) band.lineTo (x, juce::jmap (juce::jlimit (-48.0f, 0.0f, (float) shape.heard (juce::jmin (rate * 0.49, Analyser::toHz (a, x)))), -48.0f, 0.0f, a.getBottom(), a.getY() + 14));
+    for (float x = a.getX(); x <= a.getRight(); x += 3) band.lineTo (x, juce::jmap (juce::jlimit (-48.0f, 0.0f, (float) shape.heard (juce::jmin (rate * 0.49, in.toHz (a, x))) - most), -48.0f, 0.0f, a.getBottom(), a.getY() + 14));
     band.lineTo (a.getRight(), a.getBottom());
     band.closeSubPath();
     const float push = juce::jlimit (0.0f, 1.0f, processor.now / juce::jmax (1.0f, processor.value ("range")));

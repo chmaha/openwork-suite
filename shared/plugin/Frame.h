@@ -42,14 +42,15 @@ class Analyser
 {
 public:
     static constexpr int order = 12, length = 1 << order;
-    Analyser();
+    explicit Analyser (double lowest = 20) : from (lowest) {}
     void advance (const Tap&, double passed);
     juce::Path path (juce::Rectangle<float>, double rate, bool closed, float low = -84, float high = 0) const;
-    static float toX (juce::Rectangle<float> a, double hz) { return a.getX() + (float) (std::log (hz / 20) / std::log (1100.0) * a.getWidth()); }
-    static double toHz (juce::Rectangle<float> a, float x) { return 20 * std::pow (1100.0, (x - a.getX()) / a.getWidth()); }
-    static void grid (juce::Graphics&, juce::Rectangle<float>);
+    float toX (juce::Rectangle<float> a, double hz) const { return a.getX() + (float) (std::log (hz / from) / std::log (22000 / from) * a.getWidth()); }
+    double toHz (juce::Rectangle<float> a, float x) const { return from * std::pow (22000 / from, (x - a.getX()) / a.getWidth()); }
+    void grid (juce::Graphics&, juce::Rectangle<float>) const;
 
 private:
+    double from;
     std::vector<std::complex<double>> work = std::vector<std::complex<double>> ((size_t) length);
     std::vector<float> smooth = std::vector<float> ((size_t) length / 2, -120.0f);
 };

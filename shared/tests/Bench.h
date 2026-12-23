@@ -21,7 +21,7 @@ struct Host : juce::AudioPlayHead
 class Bench
 {
 public:
-    explicit Bench (bool keyed) : hasSide (keyed) { made.reset (createPluginFilter()); p().prepareToPlay (48000, 512); }
+    explicit Bench (bool keyed) : hasSide (keyed) { made.reset (createPluginFilter()); p().setRateAndBufferSizeDetails (48000, 512); p().prepareToPlay (48000, 512); }
     Base& p() { return dynamic_cast<Base&> (*made); }
     void check (const char* name, bool ok) { good = good && ok; std::printf ("%-4s %s\n", ok ? "ok" : "FAIL", name); }
     void fresh() { for (auto* q : p().getParameters()) q->setValueNotifyingHost (q->getDefaultValue()); }

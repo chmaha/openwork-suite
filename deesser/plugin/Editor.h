@@ -8,7 +8,7 @@ public:
     explicit Display (DeEsserProcessor&);
     ~Display() override { leave(); }
     void follow() { history.follow(); }
-    float edge (int which) const { return Analyser::toX (lower(), processor.value (which == 0 ? "low" : "high")); }
+    float edge (int which) const { return in.toX (lower(), processor.value (which == 0 ? "low" : "high")); }
     juce::Rectangle<float> upper() const { return getLocalBounds().toFloat().withTrimmedBottom ((float) getHeight() * 0.42f); }
     juce::Rectangle<float> lower() const { return getLocalBounds().toFloat().withTrimmedTop ((float) getHeight() * 0.58f); }
     void mouseMove (const juce::MouseEvent&) override;
@@ -23,7 +23,8 @@ private:
     void end();
     DeEsserProcessor& processor;
     History history;
-    Analyser in, out;
+    Analyser in { 1000 }, out { 1000 };
+    double shapedRate = 0;
     openwork::deesser::DeEsser shape;
     std::atomic<int> over { -1 };
     int held = -1;
