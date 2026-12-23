@@ -17,7 +17,7 @@ void Graph::choose (int band)
     group = {};
     if (band >= 0) group[(size_t) band] = true;
     if (changed) changed();
-    repaint();
+    show();
 }
 
 void Graph::set (int band, EqProcessor::Field f, float v)
@@ -34,10 +34,17 @@ juce::Point<float> Graph::handle (int i) const
 
 juce::Point<float> Graph::onLine (float x) const
 {
-    if (total.empty()) return { x, toY (0) };
-    const float at = juce::jlimit (0.0f, (float) total.size() - 1.001f, x / 2);
-    const auto i = (size_t) at;
-    return { x, toY (total[i] + (at - (float) i) * (total[i + 1] - total[i])) };
+    const double r = rate(), w = 2 * std::numbers::pi * std::min (toHz (x), r * 0.4999) / r;
+    const bool linear = processor.linearPhase();
+    double sum = 0;
+    for (int i = 0; i < maxBands; ++i)
+    {
+        const auto b = processor.band (i);
+        if (! b.on) continue;
+        const double gain = b.gain + processor.liveGain (i);
+        sum += 10 * std::log10 ((linear ? analoguePower (prototype (b.shape, b.order, b.frequency, gain, b.q, r), w) : digitalPower (design (b.shape, b.order, b.frequency, gain, b.q, r), w)) + 1e-14);
+    }
+    return { x, toY (sum) };
 }
 
 int Graph::bandAt (juce::Point<float> at) const
@@ -63,7 +70,6 @@ int Graph::add (Shape shape, double hz, double gain)
         set (i, EqProcessor::frequency, (float) juce::jlimit (10.0, 20000.0, hz));
         set (i, EqProcessor::gain, (float) juce::jlimit (-30.0, 30.0, gain / std::max (0.1, processor.gainScale())));
         set (i, EqProcessor::on, 1);
-        measure();
         choose (i);
         return i;
     }
@@ -126,7 +132,6 @@ void Graph::paste()
         ++slot;
     }
     if (first < 0) return;
-    measure();
     choose (first);
     group = made;
 }
@@ -150,7 +155,6 @@ void Graph::remove (int band)
         p.setValueNotifyingHost (p.getDefaultValue());
         p.endChangeGesture();
     }
-    measure();
     hovered = -1;
     if (selected == band) choose (-1);
 }
@@ -194,7 +198,7 @@ void Graph::look (juce::Point<float> at)
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
         hovered = -1;
         ghost = -1;
-        repaint();
+        show();
         return;
     }
     const int hit = bandAt (at);
@@ -206,7 +210,7 @@ void Graph::look (juce::Point<float> at)
     if (hit == hovered && juce::approximatelyEqual (line, ghost)) return;
     hovered = hit;
     ghost = line;
-    repaint();
+    show();
 }
 
 void Graph::mouseMove (const juce::MouseEvent& e) { look (e.position); }
@@ -215,7 +219,7 @@ void Graph::mouseExit (const juce::MouseEvent&)
 {
     hovered = -1;
     ghost = -1;
-    repaint();
+    show();
 }
 
 void Graph::grab (int band)
@@ -287,7 +291,7 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
         const float hz = (float) toHz (e.position.x), low = processor.value (selected, EqProcessor::low), high = processor.value (selected, EqProcessor::high);
         if (edge == 0) set (selected, EqProcessor::low, juce::jlimit (10.0f, std::max (10.0f, high / 1.2f), hz));
         else set (selected, EqProcessor::high, juce::jlimit (std::min (20000.0f, low * 1.2f), 20000.0f, hz));
-        repaint();
+        show();
         return;
     }
     if (dragged < 0)
@@ -303,7 +307,7 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
             choose (lead);
             group = inside;
         }
-        repaint();
+        show();
         return;
     }
     const float fine = e.mods.isShiftDown() ? 0.2f : 1.0f;
@@ -315,8 +319,7 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
         if (! e.mods.isAltDown()) set (i, EqProcessor::frequency, juce::jlimit (10.0f, 20000.0f, (float) toHz (toX (startFrequency[(size_t) i]) + moved.x)));
         if (hasGain (processor.band (i).shape)) set (i, EqProcessor::gain, juce::jlimit (-30.0f, 30.0f, startGain[(size_t) i] - lift));
     }
-    measure();
-    repaint();
+    show();
 }
 
 void Graph::mouseUp (const juce::MouseEvent& e)
@@ -329,7 +332,7 @@ void Graph::mouseUp (const juce::MouseEvent& e)
         return;
     }
     lasso = {};
-    repaint();
+    show();
     if (dragged < 0) return;
     for (int i = 0; i < maxBands; ++i)
     {
@@ -374,14 +377,15 @@ bool Graph::keyPressed (const juce::KeyPress& k)
 
 // Measuring
 
-void Graph::analyse (const Tap& tap, Spectrum& s)
+void Graph::analyse (const Tap& tap, Spectrum& s, double passed)
 {
     std::fill (work.begin(), work.end(), 0.0f);
     tap.latest (work.data(), length);
     hann.multiplyWithWindowingTable (work.data(), (size_t) length);
     fft.performFrequencyOnlyForwardTransform (work.data(), true);
-    const int speed = juce::jlimit (0, 2, processor.view ("speed", 1));
-    const float rise = speed == 0 ? 0.2f : speed == 1 ? 0.45f : 0.8f, fall = speed == 0 ? 0.035f : speed == 1 ? 0.09f : 0.25f;
+    const auto over = [passed] (double each) { return (float) (1 - std::pow (1 - each, 40 * passed)); };
+    const int speed = scene.speed;
+    const float rise = over (speed <= 0 ? 0.2 : speed == 1 ? 0.45 : 0.8), fall = over (speed <= 0 ? 0.035 : speed == 1 ? 0.09 : 0.25);
     for (size_t i = 0; i < s.size(); ++i)
     {
         const float db = juce::Decibels::gainToDecibels (work[i] * 2.0f / (float) length, -120.0f);
@@ -412,33 +416,45 @@ void Graph::measure()
     }
 }
 
-void Graph::refresh()
+void Graph::show()
 {
-    if (! frozen)
     {
-        analyse (processor.before, pre);
-        analyse (processor.after, post);
+        const std::lock_guard lock (guard);
+        shared = { selected, dragged, hovered, ghost, group, lasso, frozen, processor.view ("before", 1) != 0, processor.view ("after", 1) != 0, processor.view ("speed", 1), processor.view ("range", 90), processor.view ("tilt", 45), processor.view ("span", 0) };
+    }
+    if (! ownThread()) repaint();
+}
+
+void Graph::follow()
+{
+    if (selected >= 0 && ! used (selected)) choose (-1);
+    show();
+}
+
+void Graph::advance (double passed)
+{
+    {
+        const std::lock_guard lock (guard);
+        scene = shared;
+    }
+    if (! scene.frozen)
+    {
+        analyse (processor.before, pre, passed);
+        analyse (processor.after, post, passed);
     }
     double most = 0;
     for (int i = 0; i < maxBands; ++i)
         if (const auto b = processor.band (i); b.on && hasGain (b.shape)) most = std::max ({ most, std::abs (b.gain), std::abs (b.gain + b.range) });
-    if (const int fixed = processor.view ("span", 0); fixed > 0) wantedSpan = fixed * 1.2;
-    else if (dragged < 0) wantedSpan = most > 13.5 ? 36 : 14.4;
-    if (std::abs (wantedSpan - span) > 0.01)
-    {
-        span += (wantedSpan - span) * 0.25;
-        if (std::abs (wantedSpan - span) < 0.05) span = wantedSpan;
-        backdrop = {};
-    }
+    if (scene.span > 0) wantedSpan = scene.span * 1.2;
+    else if (scene.dragged < 0) wantedSpan = most > 13.5 ? 36 : 14.4;
+    if (const double off = wantedSpan - span; off != 0) span = std::abs (off) < 0.05 ? wantedSpan : span + off * (1 - std::exp (-passed * 11.5));
     measure();
-    if (selected >= 0 && processor.value (selected, EqProcessor::on) < 0.5f) choose (-1);
-    repaint();
 }
 
 juce::Path Graph::trace (const Spectrum& s) const
 {
-    const double bin = rate() / length, tilt = processor.view ("tilt", 45) / 10.0;
-    const float bottom = (float) -processor.view ("range", 90) - 6;
+    const double bin = rate() / length, tilt = scene.tilt / 10.0;
+    const float bottom = (float) -scene.range - 6;
     const float h = (float) getHeight();
     juce::Path p;
     std::vector<juce::Point<float>> points;
@@ -465,10 +481,10 @@ juce::Path Graph::trace (const Spectrum& s) const
 
 // Drawing
 
-void Graph::drawBackdrop()
+void Graph::drawBackdrop (float scale)
 {
-    const auto scale = juce::jmax (1.0f, (float) juce::Component::getApproximateScaleFactorForComponent (this));
     const auto w = (float) getWidth(), h = (float) getHeight();
+    backdropSpan = span;
     backdrop = juce::Image (juce::Image::RGB, juce::roundToInt (w * scale), juce::roundToInt (h * scale), false);
     juce::Graphics g (backdrop);
     g.addTransform (juce::AffineTransform::scale (scale));
@@ -534,9 +550,9 @@ void Graph::drawReadout (juce::Graphics& g, int band) const
 
 void Graph::drawRange (juce::Graphics& g) const
 {
-    if (selected < 0 || ! used (selected) || processor.value (selected, EqProcessor::ranged) < 0.5f) return;
-    const auto tint = Skin::glass (selected);
-    const float y = (float) getHeight() - 42, a = std::max (8.0f, toX (processor.value (selected, EqProcessor::low))), b = std::min ((float) getWidth() - 8, toX (processor.value (selected, EqProcessor::high)));
+    if (scene.selected < 0 || ! used (scene.selected) || processor.value (scene.selected, EqProcessor::ranged) < 0.5f) return;
+    const auto tint = Skin::glass (scene.selected);
+    const float y = (float) getHeight() - 42, a = std::max (8.0f, toX (processor.value (scene.selected, EqProcessor::low))), b = std::min ((float) getWidth() - 8, toX (processor.value (scene.selected, EqProcessor::high)));
     g.setColour (tint.withAlpha (0.10f));
     g.fillRect (juce::Rectangle<float> (a, y - 13, b - a, 26));
     g.setColour (tint.withAlpha (0.8f));
@@ -550,7 +566,7 @@ void Graph::drawRange (juce::Graphics& g) const
     }
     if (b - a < 190) return;
     g.setFont (Skin::font (12));
-    const auto label = processor.parameter (selected, EqProcessor::low).getCurrentValueAsText() + "  to  " + processor.parameter (selected, EqProcessor::high).getCurrentValueAsText();
+    const auto label = processor.parameter (scene.selected, EqProcessor::low).getCurrentValueAsText() + "  to  " + processor.parameter (scene.selected, EqProcessor::high).getCurrentValueAsText();
     const float wide = juce::GlyphArrangement::getStringWidth (Skin::font (12), label) + 20;
     const auto box = juce::Rectangle<float> (wide, 20).withCentre ({ (a + b) / 2, y });
     g.setColour (Skin::night);
@@ -559,16 +575,16 @@ void Graph::drawRange (juce::Graphics& g) const
     g.drawText (label, box, juce::Justification::centred);
 }
 
-void Graph::paint (juce::Graphics& g)
+void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
 {
     const auto w = (float) getWidth(), h = (float) getHeight();
-    if (backdrop.isNull()) drawBackdrop();
-    g.drawImage (backdrop, getLocalBounds().toFloat());
-    if (total.size() != (size_t) getWidth() / 2 + 2) measure();
+    if (backdrop.isNull() || std::abs (backdropSpan - span) > 0 || backdrop.getWidth() != juce::roundToInt (w * scale) || backdrop.getHeight() != juce::roundToInt (h * scale)) drawBackdrop (scale);
+    g.drawImage (backdrop, area);
+    if (total.empty()) return;
 
     // Spectrum
 
-    if (auto fill = trace (pre); ! fill.isEmpty() && processor.view ("before", 1) != 0)
+    if (auto fill = trace (pre); ! fill.isEmpty() && scene.before)
     {
         fill.lineTo (fill.getCurrentPosition().x, h + 4);
         fill.lineTo (0, h + 4);
@@ -576,7 +592,7 @@ void Graph::paint (juce::Graphics& g)
         g.setGradientFill (juce::ColourGradient (Colour (0xff8088c8).withAlpha (0.24f), 0, h * 0.25f, Colour (0xff8088c8).withAlpha (0.03f), 0, h, false));
         g.fillPath (fill);
     }
-    if (processor.view ("after", 1) != 0)
+    if (scene.after)
     {
         g.setColour (Colour (0xffb9c0f5).withAlpha (0.5f));
         g.strokePath (trace (post), juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
@@ -600,7 +616,7 @@ void Graph::paint (juce::Graphics& g)
         for (int i = 0; i < maxBands; ++i)
         {
             const auto& own = single[(size_t) i];
-            const bool strong = i == selected || i == hovered;
+            const bool strong = i == scene.selected || i == scene.hovered;
             if (own.empty() || strong != (pass == 1)) continue;
             const auto tint = Skin::glass (i);
             auto p = curve ([&] (size_t c) { return own[c]; });
@@ -609,7 +625,7 @@ void Graph::paint (juce::Graphics& g)
             p.lineTo (0, zero);
             p.closeSubPath();
             const auto b = processor.band (i);
-            const double tall = hasGain (b.shape) ? std::max (3.0, std::abs (b.gain + processor.liveGain (i))) : span;
+            const double tall = hasGain (b.shape) ? std::max (3.0, std::abs (b.gain + processor.liveGain (i))) : span.load();
             const float reach = (float) (tall / (2 * span)) * h;
             juce::ColourGradient light (tint.withAlpha (strong ? 0.62f : 0.36f), 0, zero - reach, tint.withAlpha (strong ? 0.62f : 0.36f), 0, zero + reach, false);
             light.addColour (0.5, tint.withAlpha (strong ? 0.10f : 0.04f));
@@ -655,9 +671,9 @@ void Graph::paint (juce::Graphics& g)
     for (int pass = 0; pass < 2; ++pass)
         for (int i = 0; i < maxBands; ++i)
         {
-            if (processor.value (i, EqProcessor::on) < 0.5f || (i == selected) != (pass == 1)) continue;
+            if (processor.value (i, EqProcessor::on) < 0.5f || (i == scene.selected) != (pass == 1)) continue;
             const auto at = handle (i);
-            const bool chosenOne = i == selected, over = i == hovered, lit = processor.value (i, EqProcessor::active) > 0.5f, joined = inGroup (i);
+            const bool chosenOne = i == scene.selected, over = i == scene.hovered, lit = processor.value (i, EqProcessor::active) > 0.5f, joined = scene.group[(size_t) i];
             const auto tint = lit ? Skin::glass (i) : Colour (0xff5b5f7c);
             const float r = chosenOne ? 13.0f : over ? 12.0f : 10.5f;
             if (chosenOne || over)
@@ -675,16 +691,16 @@ void Graph::paint (juce::Graphics& g)
             g.drawText (juce::String (i + 1), juce::Rectangle<float> (26, 16).withCentre (at), juce::Justification::centred);
         }
     drawRange (g);
-    if (! lasso.isEmpty())
+    if (! scene.lasso.isEmpty())
     {
         g.setColour (Skin::ivory.withAlpha (0.06f));
-        g.fillRect (lasso);
+        g.fillRect (scene.lasso);
         g.setColour (Skin::ivory.withAlpha (0.4f));
-        g.drawRect (lasso, 1);
+        g.drawRect (scene.lasso, 1);
     }
-    if (ghost >= 0 && dragged < 0 && lasso.isEmpty())
+    if (scene.ghost >= 0 && scene.dragged < 0 && scene.lasso.isEmpty())
     {
-        const auto at = onLine (ghost);
+        const auto at = onLine (scene.ghost);
         g.setGradientFill (juce::ColourGradient (Skin::ivory.withAlpha (0.35f), at.x, at.y, Skin::ivory.withAlpha (0.0f), at.x + 26, at.y, true));
         g.fillEllipse (juce::Rectangle<float> (52, 52).withCentre (at));
         g.setColour (Skin::night);
@@ -694,5 +710,5 @@ void Graph::paint (juce::Graphics& g)
         g.fillRect (juce::Rectangle<float> (7, 1.4f).withCentre (at));
         g.fillRect (juce::Rectangle<float> (1.4f, 7).withCentre (at));
     }
-    if (const int band = dragged >= 0 ? dragged : hovered; band >= 0 && processor.value (band, EqProcessor::on) > 0.5f) drawReadout (g, band);
+    if (const int band = scene.dragged >= 0 ? scene.dragged : scene.hovered; band >= 0 && processor.value (band, EqProcessor::on) > 0.5f) drawReadout (g, band);
 }

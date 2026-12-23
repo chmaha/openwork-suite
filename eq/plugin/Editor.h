@@ -6,7 +6,7 @@
 class Meter : public juce::Component
 {
 public:
-    void feed (float left, float right);
+    void feed (float left, float right, double passed);
     void paint (juce::Graphics&) override;
 
 private:
@@ -20,7 +20,7 @@ public:
     ~EqEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
-    void tick() { timerCallback(); }
+    void tick (double passed = 0.025) { timerCallback(); frame (passed); }
     Graph graph;
     Title title { { "EQ", JucePlugin_VersionString, "A dynamic and spectral equaliser" } };
 
@@ -29,6 +29,7 @@ private:
     struct Knob { juce::Slider slider; juce::Label label; std::unique_ptr<Tree::SliderAttachment> link; };
 
     void timerCallback() override;
+    void frame (double passed);
     void follow();
     void setUp (Knob&, const juce::String& name);
     void presetMenu();
@@ -50,9 +51,11 @@ private:
     Tool spectral { "Spectral" }, sloped { "Tilt" }, external { "Sidechain" }, listen { "Listen", Skin::Icon::listen }, remove { "Remove band", Skin::Icon::remove };
     std::unique_ptr<Tree::ButtonAttachment> bypassLink, invertLink, autoLink, spectralLink, slopedLink, powerLink;
     std::unique_ptr<juce::FileChooser> chooser;
-    juce::TooltipWindow tips { this, 600 };
+    juce::TooltipWindow tips { nullptr, 600 };
     juce::Label hint;
     Meter meter;
     juce::Rectangle<int> dock, badge;
     std::array<int, 2> dividers {};
+    double before = 0;
+    juce::VBlankAttachment screen { this, [this] (double now) { frame (before > 0 ? juce::jlimit (0.0, 0.25, now - before) : 0); before = now; } };
 };

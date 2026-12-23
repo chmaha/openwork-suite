@@ -2,20 +2,17 @@
 #include "Library.h"
 #include "Processor.h"
 #include "Title.h"
-#include <juce_opengl/juce_opengl.h>
+#include "Stage.h"
 
-class Display : public juce::Component, public juce::SettableTooltipClient, private juce::OpenGLRenderer
+class Display : public Stage, public juce::SettableTooltipClient
 {
 public:
     explicit Display (LimiterProcessor&);
-    ~Display() override { context.detach(); }
-    void choose (bool covered);
-    bool ownThread() const { return context.isAttached(); }
-    void refresh (double passed) { advance (passed, getWidth()); repaint(); }
+    ~Display() override { leave(); }
+    void follow();
     double position() const { return clock; }
     int marked() const { return pinned; }
     float across (int moment) const;
-    void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -24,11 +21,8 @@ public:
     static constexpr float bottom = -36;
 
 private:
-    void newOpenGLContextCreated() override { drawn = 0; }
-    void openGLContextClosing() override {}
-    void renderOpenGL() override;
-    void advance (double passed, int width);
-    void draw (juce::Graphics&, juce::Rectangle<float>);
+    void advance (double passed) override;
+    void draw (juce::Graphics&, juce::Rectangle<float>, float) override;
     bool near (float y) const { return std::abs (y - place (processor.value ("ceiling"))) < 9; }
     LimiterProcessor& processor;
     std::vector<Moment> shown;
@@ -36,13 +30,9 @@ private:
     std::atomic<double> clock { 0 };
     double hold = 0;
     std::atomic<bool> held { false };
-    std::atomic<int> drawn { 0 }, seconds { 10 }, pinned { -1 };
+    std::atomic<int> seconds { 10 }, pinned { -1 };
     std::atomic<float> aim { -14 };
     int total() const { return juce::jmin (seconds * Trace::perSecond, Trace::size - 2048); }
-    int waited = 0;
-    bool failed = false;
-    double last = 0;
-    juce::OpenGLContext context;
 };
 
 class Levels : public juce::Component

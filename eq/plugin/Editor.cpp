@@ -5,14 +5,14 @@ using juce::Colour;
 
 // Meter
 
-void Meter::feed (float left, float right)
+void Meter::feed (float left, float right, double passed)
 {
     const float now[] { left, right };
     for (size_t c = 0; c < 2; ++c)
     {
         const float db = juce::Decibels::gainToDecibels (now[c], -80.0f);
-        level[c] = juce::jmax (db, level[c] - 1.1f);
-        hold[c] = juce::jmax (db, hold[c] - 0.25f);
+        level[c] = juce::jmax (db, level[c] - (float) (44 * passed));
+        hold[c] = juce::jmax (db, hold[c] - (float) (10 * passed));
     }
     repaint();
 }
@@ -105,8 +105,6 @@ EqEditor::EqEditor (EqProcessor& p) : AudioProcessorEditor (p), graph (p), proce
     hint.setColour (juce::Label::textColourId, Skin::muted);
     hint.setJustificationType (juce::Justification::centred);
     for (auto* c : std::initializer_list<juce::Component*> { &hint, &meter, &graph }) addAndMakeVisible (*c);
-    analyser.toFront (false);
-    span.toFront (false);
     title.attach (*this);
     graph.changed = [this] { follow(); };
     shape.onChange = [this] { if (graph.chosen() >= 0) follow(); };
@@ -115,7 +113,7 @@ EqEditor::EqEditor (EqProcessor& p) : AudioProcessorEditor (p), graph (p), proce
     setResizeLimits (980, 560, 2800, 1800);
     setSize (1180, 740);
     timerCallback();
-    startTimerHz (40);
+    startTimerHz (20);
 }
 
 EqEditor::~EqEditor()
@@ -223,10 +221,10 @@ void EqEditor::sideMenu()
 void EqEditor::timerCallback()
 {
     if (const int b = graph.chosen(); b >= 0) external.setToggleState (processor.value (b, P::external) > 0.5f || processor.value (b, P::ranged) > 0.5f || processor.hear == b, juce::dontSendNotification);
-    graph.refresh();
-    meter.feed (processor.peak (2), processor.peak (3));
-    const auto title = presets.name() + (presets.edited() ? "  (edited)" : "");
-    if (preset.getButtonText() != title) preset.setButtonText (title);
+    graph.follow();
+    graph.cover (title.about.isVisible());
+    const auto name = presets.name() + (presets.edited() ? "  (edited)" : "");
+    if (preset.getButtonText() != name) preset.setButtonText (name);
     const int tall = processor.view ("span", 0);
     span.setButtonText (tall == 0 ? juce::String ("Auto") : juce::String (tall) + " dB");
     analyser.setButtonText (graph.frozen ? "Frozen" : "Analyser");
@@ -235,6 +233,12 @@ void EqEditor::timerCallback()
     undo.setEnabled (processor.undo.canUndo());
     redo.setEnabled (processor.undo.canRedo());
     resolution.setEnabled (processor.linearPhase());
+}
+
+void EqEditor::frame (double passed)
+{
+    graph.refresh (passed);
+    meter.feed (processor.peak (2), processor.peak (3), passed);
 }
 
 void EqEditor::follow()
@@ -319,6 +323,8 @@ void EqEditor::paint (juce::Graphics& g)
     g.fillRect (0, 0, getWidth(), 54);
     g.setGradientFill (juce::ColourGradient (Colour (0xff191b2c), 0, (float) dock.getY(), Colour (0xff10121d), 0, (float) dock.getBottom(), false));
     g.fillRect (dock);
+    g.setColour (Skin::night);
+    g.fillRect (0, graph.getBottom(), getWidth(), dock.getY() - graph.getBottom());
     g.setColour (Skin::rim.withAlpha (0.8f));
     g.fillRect (0, 53, getWidth(), 1);
     g.fillRect (dock.withHeight (1));
@@ -360,9 +366,10 @@ void EqEditor::resized()
     preset.setBounds (centre.reduced (4, 0));
 
     dock = area.removeFromBottom (164);
+    auto strip = area.removeFromBottom (38).reduced (18, 5);
     graph.setBounds (area);
-    analyser.setBounds (area.getX() + 12, area.getY() + 10, 84, 28);
-    span.setBounds (area.getRight() - 70, area.getY() + 10, 60, 28);
+    analyser.setBounds (strip.removeFromLeft (84));
+    span.setBounds (strip.removeFromRight (60));
     auto d = dock.reduced (18, 16);
     auto end = d.removeFromRight (206);
     meter.setBounds (end.removeFromRight (15).reduced (0, 4));

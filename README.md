@@ -12,8 +12,9 @@ Openwork is an original design built on published research. It is not affiliated
 |---|---|
 | Openwork EQ | Early version: 24 bands, ten shapes, slopes from 6 dB/oct to brickwall, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, presets, A / B, analyser |
 | Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target, dither with noise shaping, unity gain, hear what is removed, presets, A / B |
-| Compressor | Planned next |
-| De-Esser, Gate, Multiband | Planned |
+| Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with filters, ducking to the beat or MIDI notes, mid or side, three colours, oversampling, parallel mix, loudness match, presets, A / B |
+| De-Esser | Planned next |
+| Gate, Multiband | Planned |
 | Saturator, Delay, Filter | Planned |
 | Reverb | Planned, last |
 
@@ -60,6 +61,22 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - Pick a loudness target under the meters. **Match** sets Gain from what has been heard so far to reach it. When the limiter is working hard, play the part again and press it once more to get closer.
 - The pale line across the display is the short-term loudness. The dashed line is your target. The time button shows from 5 seconds to 5 minutes.
 - Click a peak on the display to read how loud it was and how far it was turned down.
+
+## Using the compressor
+
+![Openwork Compressor](docs/img/openwork-compressor.png)
+
+The left graph shows how loud each level comes out. The dot is the sound right now. The display beside it shows the input, the output and the change in volume over time.
+
+- Drag the round handle to set the **Threshold** and the other one to set the **Ratio**. The mouse wheel changes the **Knee**.
+- **Style** sets how it reacts, from Clean to Pump. **Lift** turns up what is below the threshold instead, and **Two-way** does both.
+- **Auto release** lets go quickly after single hits and slowly after long loud parts.
+- **Follow level** moves the threshold with the overall level, so quiet and loud recordings are treated alike.
+- The **Sidechain** page sets what the compressor listens to: this track, the sidechain input, the host's beat or MIDI notes. Its filters change only what it listens to, not the sound.
+- **Depth** scales the volume changes. **Mix** blends in the untouched sound.
+- **Colour** adds harmonics. Use it with oversampling, which also helps very fast settings.
+- **Match** sets Output so that the result is as loud as the input, judged from what has been heard so far. Click the meters to restart the reading.
+- There is no latency until you use **Lookahead** or oversampling.
 
 ## Build
 

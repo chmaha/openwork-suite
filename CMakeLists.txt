@@ -37,10 +37,10 @@ juce_add_plugin(OpenworkEQ
   FORMATS VST3
   VST3_CATEGORIES Fx EQ
   COPY_PLUGIN_AFTER_BUILD ${OPENWORK_COPY_AFTER_BUILD})
-target_sources(OpenworkEQ PRIVATE eq/plugin/Processor.cpp eq/plugin/Presets.cpp shared/interface/Skin.cpp shared/interface/Title.cpp eq/plugin/Graph.cpp eq/plugin/Editor.cpp)
+target_sources(OpenworkEQ PRIVATE eq/plugin/Processor.cpp eq/plugin/Presets.cpp shared/interface/Skin.cpp shared/interface/Title.cpp shared/interface/Stage.cpp eq/plugin/Graph.cpp eq/plugin/Editor.cpp)
 target_include_directories(OpenworkEQ PUBLIC shared/interface eq/plugin)
 target_compile_definitions(OpenworkEQ PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(OpenworkEQ PRIVATE OpenworkFonts juce::juce_audio_processors juce::juce_dsp PUBLIC openwork_eq_dsp juce::juce_recommended_config_flags)
+target_link_libraries(OpenworkEQ PRIVATE OpenworkFonts juce::juce_audio_processors juce::juce_dsp juce::juce_opengl PUBLIC openwork_eq_dsp juce::juce_recommended_config_flags)
 clap_juce_extensions_plugin(TARGET OpenworkEQ CLAP_ID com.github.chmaha.openwork.eq CLAP_FEATURES audio-effect equalizer stereo)
 
 # Limiter
@@ -58,11 +58,33 @@ juce_add_plugin(OpenworkLimiter
   FORMATS VST3
   VST3_CATEGORIES Fx Dynamics Mastering
   COPY_PLUGIN_AFTER_BUILD ${OPENWORK_COPY_AFTER_BUILD})
-target_sources(OpenworkLimiter PRIVATE limiter/plugin/Processor.cpp limiter/plugin/Editor.cpp shared/interface/Library.cpp shared/interface/Skin.cpp shared/interface/Title.cpp)
+target_sources(OpenworkLimiter PRIVATE limiter/plugin/Processor.cpp limiter/plugin/Editor.cpp shared/interface/Library.cpp shared/interface/Skin.cpp shared/interface/Title.cpp shared/interface/Stage.cpp)
 target_include_directories(OpenworkLimiter PUBLIC shared/interface limiter/plugin)
 target_compile_definitions(OpenworkLimiter PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(OpenworkLimiter PRIVATE OpenworkFonts juce::juce_audio_processors juce::juce_opengl PUBLIC openwork_limiter_dsp juce::juce_recommended_config_flags)
 clap_juce_extensions_plugin(TARGET OpenworkLimiter CLAP_ID com.github.chmaha.openwork.limiter CLAP_FEATURES audio-effect limiter mastering stereo)
+
+# Compressor
+
+add_library(openwork_compressor_dsp STATIC compressor/dsp/Compressor.cpp)
+target_include_directories(openwork_compressor_dsp PUBLIC shared/dsp compressor/dsp)
+set_target_properties(openwork_compressor_dsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_options(openwork_compressor_dsp PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-O3 -Wall -Wextra>)
+juce_add_plugin(OpenworkCompressor
+  PRODUCT_NAME "Openwork Compressor"
+  COMPANY_NAME "chmaha"
+  BUNDLE_ID com.github.chmaha.openwork.compressor
+  PLUGIN_MANUFACTURER_CODE Chmh
+  PLUGIN_CODE OwCm
+  FORMATS VST3
+  VST3_CATEGORIES Fx Dynamics
+  NEEDS_MIDI_INPUT TRUE
+  COPY_PLUGIN_AFTER_BUILD ${OPENWORK_COPY_AFTER_BUILD})
+target_sources(OpenworkCompressor PRIVATE compressor/plugin/Processor.cpp compressor/plugin/Editor.cpp shared/interface/Library.cpp shared/interface/Skin.cpp shared/interface/Title.cpp shared/interface/Stage.cpp)
+target_include_directories(OpenworkCompressor PUBLIC shared/interface compressor/plugin)
+target_compile_definitions(OpenworkCompressor PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(OpenworkCompressor PRIVATE OpenworkFonts juce::juce_audio_processors juce::juce_opengl PUBLIC openwork_compressor_dsp juce::juce_recommended_config_flags)
+clap_juce_extensions_plugin(TARGET OpenworkCompressor CLAP_ID com.github.chmaha.openwork.compressor CLAP_FEATURES audio-effect compressor stereo)
 
 # Tests
 
@@ -74,7 +96,7 @@ foreach(name curves engine spectrum)
 endforeach()
 juce_add_console_app(eq_plugin PRODUCT_NAME "eq_plugin")
 target_sources(eq_plugin PRIVATE eq/tests/plugin.cpp)
-target_link_libraries(eq_plugin PRIVATE OpenworkEQ juce::juce_audio_processors juce::juce_dsp)
+target_link_libraries(eq_plugin PRIVATE OpenworkEQ juce::juce_audio_processors juce::juce_dsp juce::juce_opengl)
 target_include_directories(eq_plugin PRIVATE eq/plugin $<TARGET_PROPERTY:OpenworkEQ,INCLUDE_DIRECTORIES>)
 target_compile_definitions(eq_plugin PRIVATE $<FILTER:$<TARGET_PROPERTY:OpenworkEQ,COMPILE_DEFINITIONS>,EXCLUDE,^JUCE_STANDALONE_APPLICATION>)
 add_test(NAME eq_plugin COMMAND eq_plugin)
@@ -87,4 +109,13 @@ target_link_libraries(limiter_plugin PRIVATE OpenworkLimiter juce::juce_audio_pr
 target_include_directories(limiter_plugin PRIVATE $<TARGET_PROPERTY:OpenworkLimiter,INCLUDE_DIRECTORIES>)
 target_compile_definitions(limiter_plugin PRIVATE $<FILTER:$<TARGET_PROPERTY:OpenworkLimiter,COMPILE_DEFINITIONS>,EXCLUDE,^JUCE_STANDALONE_APPLICATION>)
 add_test(NAME limiter_plugin COMMAND limiter_plugin)
-set_tests_properties(eq_engine eq_spectrum limiter_engine PROPERTIES RUN_SERIAL ON)
+add_executable(compressor_engine compressor/tests/engine.cpp)
+target_link_libraries(compressor_engine PRIVATE openwork_compressor_dsp)
+add_test(NAME compressor_engine COMMAND compressor_engine)
+juce_add_console_app(compressor_plugin PRODUCT_NAME "compressor_plugin")
+target_sources(compressor_plugin PRIVATE compressor/tests/plugin.cpp)
+target_link_libraries(compressor_plugin PRIVATE OpenworkCompressor juce::juce_audio_processors juce::juce_opengl)
+target_include_directories(compressor_plugin PRIVATE $<TARGET_PROPERTY:OpenworkCompressor,INCLUDE_DIRECTORIES>)
+target_compile_definitions(compressor_plugin PRIVATE $<FILTER:$<TARGET_PROPERTY:OpenworkCompressor,COMPILE_DEFINITIONS>,EXCLUDE,^JUCE_STANDALONE_APPLICATION>)
+add_test(NAME compressor_plugin COMMAND compressor_plugin)
+set_tests_properties(eq_engine eq_spectrum limiter_engine compressor_engine PROPERTIES RUN_SERIAL ON)
