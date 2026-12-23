@@ -6,7 +6,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
 {
     Controls c;
     const juce::StringArray notes { "1/32", "1/16", "1/8", "1/4", "1/2" };
-    c.choice ("style", "Style", { "Clean", "Vintage" });
+    c.choice ("style", "Style", { "Clean", "Vintage", "Plate" });
     c.number ("decay", "Decay", Controls::even (0.2f, 20), 2.6f, 2, "s");
     c.number ("distance", "Distance", { 0, 100 }, 58, 0, "%");
     c.number ("predelay", "Predelay", Controls::curved (0, 500, 60), 18, 1, "ms");

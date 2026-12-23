@@ -7,7 +7,7 @@ namespace openwork::reverb
 {
 namespace
 {
-constexpr double loudness = 0.98, vintageLoudness = 0.66;
+constexpr double loudness = 0.98, vintageLoudness = 0.66, plateLoudness = 0.392;
 
 double gain (double db) { return std::pow (10, db / 20); }
 double decibels (double x) { return 20 * std::log10 (std::abs (x) + 1e-12); }
@@ -41,7 +41,7 @@ double Shape::seconds (double hz) const
     const double high = hz * hz / (hz * hz + 1.6e7);
     double power = 1;
     for (int i = 0; i < count; ++i) power *= eq::analoguePower (designs[(size_t) i], 2 * std::numbers::pi * hz / rate);
-    const double own = style == Style::vintage ? 1.12 / (1 + std::pow (hz / 7500, 1.7)) / (1 + 0.12 * hz * hz / (hz * hz + 1.6e5)) : 1 / (1 + std::pow (hz / 16000, 1.6));
+    const double own = style == Style::plate ? (0.87 + 0.30 / (1 + hz * hz / 8.1e5)) / (1 + hz * hz / 5.76e8) : style == Style::vintage ? 1.12 / (1 + std::pow (hz / 7500, 1.7)) / (1 + 0.12 * hz * hz / (hz * hz + 1.6e5)) : 1 / (1 + std::pow (hz / 16000, 1.6));
     return std::clamp (decay * std::sqrt (power) * std::exp2 (0.4 * bright * high) * own, shortest, longestDecay);
 }
 
@@ -56,6 +56,7 @@ void Reverb::prepare (double r)
     tanks[0].prepare (rate, 20261223);
     tanks[1].prepare (rate, 41017);
     drift.prepare (rate, 7100423);
+    sheet.prepare (rate);
     int size = 64;
     while (size < (int) (rate * 2.1) + 64) size *= 2;
     mask = size - 1;
@@ -68,6 +69,7 @@ void Reverb::reset()
 {
     for (auto& t : tanks) t.reset();
     drift.reset();
+    sheet.reset();
     parts = {};
     for (auto& l : line) std::fill (l.begin(), l.end(), 0.0);
     early.reset();
@@ -103,6 +105,13 @@ void Reverb::plan (bool now)
         b.near = 1.6 - 1.4 * near;
         b.level = vintageLoudness * std::pow (middle / 2, 0.4) * std::sqrt (1 - std::pow (10, -6 * 0.088 / middle));
         drift.balance (b, now);
+    }
+    else if (active.style == Style::plate)
+    {
+        b.spread[0] = 1.5 - near;
+        b.near = 1.5 - 1.4 * near;
+        b.level = plateLoudness * std::pow (middle / 2, 0.45) * std::sqrt (1 - std::pow (10, -6 * 0.17 / middle));
+        sheet.balance (b, now);
     }
     else for (auto& t : tanks)
     {
@@ -141,8 +150,9 @@ void Reverb::tones (bool)
     low.q = 0.5;
     top.on = true;
     top.shape = eq::Shape::highShelf;
-    top.frequency = active.style == Style::vintage ? 5200 : 7500;
-    top.gain = active.style == Style::vintage ? -14 : -9;
+    constexpr std::array<std::array<double, 2>, styles> tops { { { 7500, -9 }, { 5200, -14 }, { 14500, -24 } } };
+    top.frequency = tops[(size_t) active.style][0];
+    top.gain = tops[(size_t) active.style][1];
     top.q = 0.5;
     tone.setBand (bands, high);
     tone.setBand (bands + 1, low);
@@ -199,6 +209,7 @@ void Reverb::process (double* left, double* right, int count, float* tail)
             if (parts[0].running)
                 for (auto& t : tanks) t.step (m * (0.05 + m * (0.1 + 0.6 * m)), (0.7 + 4.5 * m * m) * chunk / rate, settings.freeze);
             if (parts[1].running) drift.step (0.0022 * m * (0.15 + 0.85 * m), (0.8 + 0.5 * m) * chunk / rate, settings.freeze);
+            if (parts[2].running) sheet.step (0.001 * m * (0.3 + 0.7 * m), 1, settings.freeze);
         }
         const int n = std::min (countdown, count - done);
         block (left + done, right + done, n, tail != nullptr ? tail + done : nullptr);
@@ -210,6 +221,7 @@ void Reverb::process (double* left, double* right, int count, float* tail)
 void Reverb::absorb (bool now)
 {
     if (active.style == Style::vintage) drift.absorb (decay, middle, now);
+    else if (active.style == Style::plate) sheet.absorb (decay, middle, now);
     else for (auto& t : tanks) t.absorb (decay, middle, now);
 }
 
@@ -223,7 +235,8 @@ void Reverb::rest()
         if (p.running && (Style) s != playing && p.gain < 1e-4) { p.running = false; p.wiped = 0; }
         if (p.running || p.wiped >= (size_t) lines) continue;
         if (s == 0) for (auto& t : tanks) t.wipe (p.wiped);
-        else if (p.wiped < Drift::strands) drift.wipe (p.wiped);
+        else if (s == 1 && p.wiped < Drift::strands) drift.wipe (p.wiped);
+        else if (s == 2 && p.wiped < Sheet::strands) sheet.wipe (p.wiped);
         ++p.wiped;
     }
 }
@@ -297,7 +310,8 @@ void Reverb::block (double* left, double* right, int count, float* tail)
         }
         else
         {
-            drift.process (l.data(), r.data(), tL.data(), tR.data(), count);
+            if (p == 1) drift.process (l.data(), r.data(), tL.data(), tR.data(), count);
+            else sheet.process (l.data(), r.data(), tL.data(), tR.data(), count);
             eL.fill (0);
             eR.fill (0);
         }

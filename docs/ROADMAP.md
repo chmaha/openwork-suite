@@ -112,13 +112,12 @@ Postponed:
 
 ## Openwork Reverb
 
-First version, with the Clean and Vintage styles. Still to do:
+First version, with the Clean, Vintage and Plate styles. Still to do:
 
-- Plate: dense at once, high notes arriving first. Its own start with the tail of Clean, or a network of its own, decided by listening
 - Surround
 - More factory presets, set by ear and measurement
 - Very deep narrow cuts in the decay curve do not go quite as deep as drawn
-- Less processor use: about 7 % of one core at 48 kHz now
+- Less processor use for Clean: about 8 % of one core at 48 kHz now, against 2 % for Vintage and Plate
 - Tone points for left, right, mid or side only
 - Impulse responses
 

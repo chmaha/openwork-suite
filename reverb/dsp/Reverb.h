@@ -2,6 +2,7 @@
 #include "Drift.h"
 #include "Early.h"
 #include "Engine.h"
+#include "Sheet.h"
 #include "Tank.h"
 
 namespace openwork::reverb
@@ -9,8 +10,8 @@ namespace openwork::reverb
 inline constexpr int bands = 6;
 inline constexpr double shortest = 0.05, longestDecay = 60;
 
-enum class Style { clean, vintage };
-inline constexpr size_t styles = 2;
+enum class Style { clean, vintage, plate };
+inline constexpr size_t styles = 3;
 
 struct Settings
 {
@@ -59,6 +60,7 @@ private:
     Decay decay;
     std::array<Tank, 2> tanks;
     Drift drift;
+    Sheet sheet;
     struct Part { double feed = 0, gain = 0; bool running = false; size_t wiped = (size_t) lines; };
     std::array<Part, styles> parts;
     Style playing = Style::clean;

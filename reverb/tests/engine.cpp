@@ -74,12 +74,12 @@ int main()
     std::vector<std::future<double>> waiting;
     std::vector<double> rates { 44100, 48000, 96000, 192000 };
     for (double rate : rates)
-        for (int kind = 0; kind < 6; ++kind)
+        for (int kind = 0; kind < 9; ++kind)
             waiting.push_back (std::async (std::launch::async, [rate, kind]
             {
-                auto s = wet (kind > 3 ? Style::vintage : Style::clean);
-                s.decay = kind == 3 ? 0.8 : 2;
-                if (kind == 1 || kind == 5) s.times[0] = { .on = true, .shape = eq::Shape::bell, .frequency = 1000, .gain = -9, .q = 0.6 };
+                auto s = wet (kind > 5 ? Style::plate : kind > 3 ? Style::vintage : Style::clean);
+                s.decay = kind == 3 || kind == 8 ? 0.8 : 2;
+                if (kind == 1 || kind == 5 || kind == 7) s.times[0] = { .on = true, .shape = eq::Shape::bell, .frequency = 1000, .gain = -9, .q = 0.6 };
                 if (kind == 2) { s.times[0] = { .on = true, .shape = eq::Shape::lowShelf, .frequency = 250, .gain = 5, .q = 0.7 }; s.times[1] = { .on = true, .shape = eq::Shape::highShelf, .frequency = 3000, .gain = -8, .q = 0.7 }; }
                 Shape shape;
                 shape.set (s, rate);
@@ -100,7 +100,7 @@ int main()
     // Exactness
 
     auto s = wet();
-    for (auto style : { Style::clean, Style::vintage })
+    for (auto style : { Style::clean, Style::vintage, Style::plate })
     {
     s = wet (style);
     s.movement = 0.4;
@@ -127,7 +127,7 @@ int main()
 
     // Freeze
 
-    for (auto style : { Style::clean, Style::vintage })
+    for (auto style : { Style::clean, Style::vintage, Style::plate })
     {
         s = wet (style);
         s.decay = 1;
@@ -156,7 +156,7 @@ int main()
         }
         return top;
     };
-    for (auto style : { Style::clean, Style::vintage })
+    for (auto style : { Style::clean, Style::vintage, Style::plate })
     {
         s.style = style;
         const auto swept = run (s, tone, 48000, 480, [] (Settings& q, size_t at)
@@ -172,7 +172,7 @@ int main()
     auto steady = tone;
     for (auto& c : steady) for (size_t i = 0; i < c.size(); ++i) c[i] = 0.2 * std::sin (2 * std::numbers::pi * 220 * (double) i / 48000) * std::min (1.0, (double) i / 4800);
     s.decay = 1;
-    const auto turned = run (s, steady, 48000, 480, [] (Settings& q, size_t at) { q.style = at / 48000 % 2 == 0 ? Style::clean : Style::vintage; });
+    const auto turned = run (s, steady, 48000, 480, [] (Settings& q, size_t at) { q.style = (Style) (at / 48000 % 3); });
     check ("changing the style makes no clicks, dB against the sound", db (high (turned[0], 40000, 280000) / size (turned[0], 100000, 280000)), -45);
     double quiet = 1e9;
     for (size_t i = 48000; i + 2400 < 288000; i += 2400) quiet = std::min (quiet, size (turned[0], i, i + 2400));
@@ -182,7 +182,7 @@ int main()
     {
         if (g.uniform() > 0.2) return;
         const auto pick = [&] (double low, double high) { return low + (high - low) * g.uniform(); };
-        if (g.uniform() > 0.8) q.style = g.uniform() > 0.5 ? Style::vintage : Style::clean;
+        if (g.uniform() > 0.8) q.style = (Style) std::min (2, (int) (3 * g.uniform()));
         q.decay = 0.2 * std::pow (100, g.uniform());
         q.distance = g.uniform(); q.brightness = pick (-1, 1); q.body = pick (-1, 1); q.movement = g.uniform(); q.width = pick (0, 1.2);
         q.predelay = pick (0, 500); q.ducking = pick (0, 48); q.gate = g.uniform() > 0.5; q.freeze = g.uniform() > 0.8;
@@ -222,9 +222,26 @@ int main()
     const auto density = [] (const std::vector<double>& x) { const double e = size (x, 2400, 3360); int over = 0; for (size_t i = 2400; i < 3360; ++i) over += std::abs (x[i]) > e; return over / 960.0 / 0.3173; };
     check ("Vintage starts coarser than Clean, echo density against it", density (coarse[0]) / density (tail[0]), 0.75);
     const auto strength = [] (Style style, double decay) { auto q = wet (style); q.decay = decay; const auto x = run (q, noise (3, 0.1)); return size (x[0], 72000, 144000); };
-    for (double t : { 0.5, 2.5, 8.0 }) check ("the styles are about equally loud, dB apart", std::abs (db (strength (Style::vintage, t) / strength (Style::clean, t))), 2.5);
+    for (auto style : { Style::vintage, Style::plate })
+        for (double t : { 0.5, 2.5, 8.0 }) check ("the styles are about equally loud, dB apart", std::abs (db (strength (style, t) / strength (Style::clean, t))), 2.5);
+    const auto metal = run (wet (Style::plate), click (0.5));
+    const auto arrival = [&] (double hz)
+    {
+        const double g = std::tan (std::numbers::pi * hz / 48000);
+        std::array<SvfState, 2> f;
+        std::vector<double> sum;
+        for (size_t i = 0; i < 3840; ++i)
+        {
+            double v = metal[0][i];
+            for (auto& q : f) v = q.tick (v, { g, 0.5, 0, 0.5, 0 });
+            sum.push_back (v * v + (sum.empty() ? 0 : sum.back()));
+        }
+        return (double) std::distance (sum.begin(), std::lower_bound (sum.begin(), sum.end(), 0.1 * sum.back())) / 48;
+    };
+    check ("Plate lets high notes arrive first, 8 kHz less 500 Hz in ms", arrival (8000) - arrival (500), -4);
+    check ("Plate is dense at once, echo density short of Clean", 1 - density (metal[0]) / density (tail[0]), 0.1);
 
-    for (auto style : { Style::clean, Style::vintage })
+    for (auto style : { Style::clean, Style::vintage, Style::plate })
     {
         s = Settings();
         s.style = style;

@@ -114,13 +114,25 @@ int main (int argc, char** argv)
         juce::Image still (juce::Image::ARGB, c.getWidth(), c.getHeight(), true);
         juce::Graphics h (still);
         c.paint (h);
-        float brightest = 0;
-        for (int y = c.getHeight() - 40; y < c.getHeight(); ++y) brightest = juce::jmax (brightest, still.getPixelAt (310, y).getBrightness());
-        b.check ("silence draws no line along the bottom", brightest < 0.2f);
+        p.show ("tail", 0);
+        editor.tick();
+        juce::Image bare (juce::Image::ARGB, c.getWidth(), c.getHeight(), true);
+        juce::Graphics k (bare);
+        c.paint (k);
+        p.show ("tail", 1);
+        editor.tick();
+        float most = 0;
+        for (int x = 0; x < c.getWidth(); x += 2)
+            for (int y = 0; y < c.getHeight(); ++y) most = juce::jmax (most, std::abs (still.getPixelAt (x, y).getBrightness() - bare.getPixelAt (x, y).getBrightness()));
+        std::printf ("largest change from drawing silence: %.3f\n", most);
+        b.check ("silence draws nothing anywhere on the graph", most < 0.03f);
     }
     p.put ("style", 1);
     b.play (40, [&] (int i, int) { return i % 7 == 0 ? 0.2 : -0.03; });
     b.check ("Vintage is heard", b.play (20, [] (int, int) { return 0.0; }) > -60);
+    p.put ("style", 2);
+    b.play (40, [&] (int i, int) { return i % 7 == 0 ? 0.2 : -0.03; });
+    b.check ("Plate is heard", b.play (20, [] (int, int) { return 0.0; }) > -60);
     b.common (editor);
     b.drawing (c);
     if (argc > 4)
@@ -137,7 +149,7 @@ int main (int argc, char** argv)
             point (1, 2, 2, 9000, 3, 0.7f);
             c.choose (1);
         }
-        if (look == 5) p.put ("style", 1);
+        if (look == 5) p.put ("style", 2);
         if (look == 3) { c.mouseMove (press (c, c.handle (0))); c.mouseDown (press (c, c.handle (0), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier))); }
         if (look == 4) c.mouseMove (press (c, c.onLine (420)));
         if (argc > 6) editor.setSize (juce::String (argv[5]).getIntValue(), juce::String (argv[6]).getIntValue());

@@ -133,7 +133,7 @@ private:
     bool arrange (juce::Rectangle<int>) override;
     void follow() override;
     void moved (double passed) override { slim.feed (base, passed); }
-    juce::String note() override { return base.pick ("style") == 0 ? "Dense and smooth. A good place to start." : "Grainy, warm and drifting. Movement sets how much."; }
+    juce::String note() override { const int s = base.pick ("style"); return s == 0 ? "Dense and smooth. A good place to start." : s == 1 ? "Grainy, warm and drifting. Movement sets how much." : "Bright and dense at once. Good on voices and drums."; }
     void paint (juce::Graphics&) override;
     ReverbProcessor& processor;
     Tool decay { "Decay" }, tone { "Tone" }, remove { "Remove point" }, tail { "Show tail" }, shape { "Bell" }, slope { "12 dB/oct" };

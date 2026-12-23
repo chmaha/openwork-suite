@@ -65,8 +65,7 @@ void Drift::Bank::drift (Rows& rows, const std::array<float, strands>& from, con
             const float away = from[i] + move[i] * (float) (n + 1), whole = std::floor (away), t = away - whole;
             const int first = at + n - delay[i] - (int) whole;
             const auto x = [&] (int k) { return data[i][(size_t) ((first - k) & (size - 1))]; };
-            const float a = x (-1), b = x (0), c = x (1), d = x (2);
-            rows[i][(size_t) n] = t == 0 ? b : b * (1 - t) * (1 + t) * (2 - t) / 2 + c * t * (1 + t) * (2 - t) / 2 - a * t * (1 - t) * (2 - t) / 6 - d * t * (1 - t) * (1 + t) / 6;
+            rows[i][(size_t) n] = between (x (-1), x (0), x (1), x (2), t);
         }
 }
 

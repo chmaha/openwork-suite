@@ -728,7 +728,7 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
     static_cast<juce::Slider&> (control ("mix")).setColour (juce::Slider::rotarySliderFillColourId, Skin::ivory);
     decay.setColour (juce::TextButton::buttonOnColourId, Skin::glass (0));
     tone.setColour (juce::TextButton::buttonOnColourId, Skin::glass (1));
-    for (auto* t : { &tail, &clean, &vintage, &levelPage, &lock }) t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+    for (auto* t : { &tail, &clean, &vintage, &plate, &levelPage, &lock }) t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     decay.setTooltip ("Draw how long the reverb lasts at each frequency");
     tone.setTooltip ("Draw the tone of the reverb. The loudness is kept the same");
     tail.setTooltip ("Show the reverb as it fades, newest in front");
@@ -755,9 +755,8 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
     lock.onClick = [this] { base.show ("lockmix", 1 - base.view ("lockmix", 0)); follow(); };
     clean.setTooltip ("Dense and even");
     vintage.setTooltip ("Grainy, warm and always drifting");
-    for (auto* t : { &clean, &vintage }) t->onClick = [this, v = t == &clean ? 0 : 1] { base.undo.beginNewTransaction(); base.put ("style", (float) v); follow(); };
-    plate.setEnabled (false);
-    plate.setTooltip ("Not built yet");
+    for (auto* t : { &clean, &vintage, &plate }) t->onClick = [this, v = t == &clean ? 0 : t == &vintage ? 1 : 2] { base.undo.beginNewTransaction(); base.put ("style", (float) v); follow(); };
+    plate.setTooltip ("Bright and dense at once, with high notes arriving first, like a sheet of steel");
     const char* words[] { "", "Frequency", "Decay", "Q" };
     for (size_t i = 0; i < names.size(); ++i)
     {
@@ -840,6 +839,7 @@ void ReverbEditor::follow()
     curves.follow();
     clean.setToggleState (base.pick ("style") == 0, juce::dontSendNotification);
     vintage.setToggleState (base.pick ("style") == 1, juce::dontSendNotification);
+    plate.setToggleState (base.pick ("style") == 2, juce::dontSendNotification);
     const int g = curves.graph(), i = curves.chosen(), page = base.view ("page", 0);
     decay.setToggleState (g == 0, juce::dontSendNotification);
     tone.setToggleState (g == 1, juce::dontSendNotification);
