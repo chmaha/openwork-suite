@@ -20,7 +20,7 @@ public:
     void wipe (size_t line);
     void absorb (const Decay&, double middle, bool now);
     void balance (const Balance&, bool now);
-    void step (double depth, double turns, bool frozen);
+    void step (double depth, double turns, bool frozen, double drift = 0);
     void process (const float* own, const float* other, float* out, int count);
     static int longest (double rate);
     double meanPass() const { return passed; }
@@ -37,6 +37,7 @@ private:
         void prepare();
         void write (const Rows&, int count);
         void read (Rows&, int count) const;
+        void slide (Rows&, int count, size_t line, float from, float move) const;
         void advance (int count) { at = (at + count) & (size - 1); }
         void pass (Rows& rows, int count) { write (rows, count); read (rows, count); advance (count); }
         double mean() const;
@@ -51,6 +52,11 @@ private:
     Rotor<lines> feedRotor, loopRotor;
     std::array<Glide, taps> spread;
     Glide near, level, own, cross;
+    static constexpr size_t movers = 12;
+    Wander<movers> wander;
+    std::array<float, movers> offset {}, move {};
+    float still = 0;
+    bool drifting = false;
     float held = 0, heldMove = 0;
     alignas (32) std::array<float, lines> in {}, inCross {}, out {}, flip {};
 };

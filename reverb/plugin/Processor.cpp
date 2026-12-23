@@ -9,6 +9,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.choice ("style", "Style", { "Clean", "Vintage", "Plate" });
     c.number ("decay", "Decay", Controls::even (0.2f, 20), 2.6f, 2, "s");
     c.number ("distance", "Distance", { 0, 100 }, 58, 0, "%");
+    c.number ("build", "Build-up", { -100, 100 }, 0, 0, "%");
     c.number ("predelay", "Predelay", Controls::curved (0, 500, 60), 18, 1, "ms");
     c.flag ("sync", "Predelay Sync");
     c.choice ("beat", "Predelay Note", notes, 1);
@@ -82,6 +83,7 @@ reverb::Settings ReverbProcessor::settings() const
     s.style = (reverb::Style) pick ("style");
     s.decay = value ("decay");
     s.distance = value ("distance") / 100;
+    s.build = value ("build") / 100;
     s.predelay = Base::on ("sync") ? length ("beat") : value ("predelay");
     s.brightness = value ("brightness") / 100;
     s.body = value ("body") / 100;

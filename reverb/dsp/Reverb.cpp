@@ -12,10 +12,10 @@ constexpr double loudness = 0.98, vintageLoudness = 0.66, plateLoudness = 0.392;
 double gain (double db) { return std::pow (10, db / 20); }
 double decibels (double x) { return 20 * std::log10 (std::abs (x) + 1e-12); }
 
-std::array<double, taps> buildUp (double decay, double distance)
+std::array<double, taps> buildUp (double decay, double distance, double build)
 {
     constexpr std::array<std::array<double, taps>, 4> marks { { { 0.35, 0.45, 0.2, 0 }, { 0.1, 0.38, 0.4, 0.12 }, { 0, 0.15, 0.45, 0.4 }, { 0, 0, 0.25, 0.75 } } };
-    const double place = 3 * std::clamp (std::log (decay / 0.2) / std::log (50) + 0.1 + 0.6 * (distance - 0.5), 0.0, 1.0);
+    const double place = 3 * std::clamp (std::log (decay / 0.2) / std::log (50) + 0.1 + 0.6 * (distance - 0.5) + 0.6 * build, 0.0, 1.0);
     const auto i = (size_t) std::min ((int) place, 2);
     std::array<double, taps> w;
     for (size_t t = 0; t < taps; ++t) w[t] = std::sqrt (marks[i][t] + (place - (double) i) * (marks[i + 1][t] - marks[i][t]));
@@ -95,36 +95,38 @@ void Reverb::plan (bool now)
     const double near = std::clamp (active.distance, 0.0, 1.0), wide = active.width, swap = wide <= 0.7 ? 0.5 : std::max (0.0, 0.5 * (1 - (wide - 0.7) / 0.3));
     const double own = 1 / std::sqrt (1 + swap * swap), cross = swap * own;
     Balance b;
-    b.spread = buildUp (middle, near);
-    b.near = 0.9 - 0.6 * near;
+    const double build = std::clamp (active.build, -1.0, 1.0), soon = std::exp2 (-build), sooner = build < 0 ? soon : soon * soon, even = gain (build < 0 ? 2 * build : build);
+    b.spread = buildUp (middle, near, build);
+    b.near = (0.9 - 0.6 * near) * soon;
     b.own = own;
     b.cross = cross;
     if (active.style == Style::vintage)
     {
-        b.spread = { std::sqrt (1 - 0.8 * near), std::sqrt (0.8 * near), 0, 0 };
-        b.near = 1.6 - 1.4 * near;
-        b.level = vintageLoudness * std::pow (middle / 2, 0.4) * std::sqrt (1 - std::pow (10, -6 * 0.088 / middle));
+        const double late = std::clamp (0.8 * near + 0.5 * build, 0.0, 1.0);
+        b.spread = { std::sqrt (1 - late), std::sqrt (late), 0, 0 };
+        b.near = (1.6 - 1.4 * near) * sooner;
+        b.level = even * vintageLoudness * std::pow (middle / 2, 0.4) * std::sqrt (1 - std::pow (10, -6 * 0.088 / middle));
         drift.balance (b, now);
     }
     else if (active.style == Style::plate)
     {
-        b.spread[0] = 1.5 - near;
-        b.near = 1.5 - 1.4 * near;
-        b.level = plateLoudness * std::pow (middle / 2, 0.45) * std::sqrt (1 - std::pow (10, -6 * 0.17 / middle));
+        b.spread[0] = (1.5 - near) * sooner;
+        b.near = (1.5 - 1.4 * near) * sooner;
+        b.level = even * plateLoudness * std::pow (middle / 2, 0.45) * std::sqrt (1 - std::pow (10, -6 * 0.17 / middle));
         sheet.balance (b, now);
     }
     else for (auto& t : tanks)
     {
         const double pass = std::pow (10, -0.6 / middle);
-        b.level = loudness * std::pow (middle / 2, 0.25) * std::sqrt (1 - pass);
+        b.level = even * loudness * std::pow (middle / 2, 0.25) * std::sqrt (1 - pass);
         t.balance (b, now);
     }
-    const double tail = loudness * std::pow (middle / 2, 0.25);
+    const double tail = even * loudness * std::pow (middle / 2, 0.25);
     Early::Gains gains;
     for (int t = 0; t < Early::groups; ++t)
     {
         const double time = early.middle (t), kept = std::pow (10, -3 * time / middle), lean = std::pow (10, (0.5 - near) * (0.5 - time / 0.09) * 0.7);
-        const double level = tail * gain (-1 - 15 * near - 8 * near * near) * kept * lean;
+        const double level = tail * gain (-1 - 15 * near - 8 * near * near - 8 * build) * kept * lean;
         gains[0][(size_t) t] = level * own;
         gains[1][(size_t) t] = level * cross;
     }
@@ -207,7 +209,7 @@ void Reverb::process (double* left, double* right, int count, float* tail)
             }
             const double m = settings.movement;
             if (parts[0].running)
-                for (auto& t : tanks) t.step (m * (0.05 + m * (0.1 + 0.6 * m)), (0.7 + 4.5 * m * m) * chunk / rate, settings.freeze);
+                for (auto& t : tanks) t.step (m * (0.05 + m * (0.1 + 0.6 * m)), (0.7 + 4.5 * m * m) * chunk / rate, settings.freeze, 0.00025 * std::min (m, 0.3) + 0.0003 * m * m * m * m * m);
             if (parts[1].running) drift.step (0.0022 * m * (0.15 + 0.85 * m), (0.8 + 0.5 * m) * chunk / rate, settings.freeze);
             if (parts[2].running) sheet.step (0.001 * m * (0.3 + 0.7 * m), 1, settings.freeze);
         }

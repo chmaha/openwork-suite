@@ -78,6 +78,18 @@ void Tank::Bank::read (Rows& rows, int count) const
     }
 }
 
+void Tank::Bank::slide (Rows& rows, int count, size_t line, float from, float move) const
+{
+    const float* x = data.data() + stride * line;
+    for (int n = 0; n < count; ++n)
+    {
+        const float away = from + move * (float) (n + 1), whole = std::floor (away), t = away - whole;
+        const int first = at + n - delay[line] - (int) whole;
+        const auto get = [&] (int k) { return x[(first - k) & (size - 1)]; };
+        rows[line][(size_t) n] = between (get (-1), get (0), get (1), get (2), t);
+    }
+}
+
 double Tank::Bank::mean() const { return std::accumulate (delay.begin(), delay.end(), 0.0) / lines; }
 
 // Absorption
@@ -147,6 +159,7 @@ void Tank::prepare (double r, uint64_t seed)
         flip[i] = random.sign();
     }
     for (auto* rotor : { &feedRotor, &loopRotor }) rotor->wander.prepare (random, 0.6, 1.3);
+    wander.prepare (random, 0.5, 1.2);
     reset();
 }
 
@@ -159,6 +172,9 @@ void Tank::wipe (size_t line)
     if (line > 0) return;
     for (auto& f : filters) f.reset();
     held = heldMove = 0;
+    offset = {};
+    move = {};
+    still = 1;
     for (auto* rotor : { &feedRotor, &loopRotor }) rotor->reset();
 }
 
@@ -166,8 +182,15 @@ void Tank::reset() { for (size_t i = 0; i < lines; ++i) wipe (i); }
 
 // Sound
 
-void Tank::step (double depth, double turns, bool frozen)
+void Tank::step (double depth, double turns, bool frozen, double drift)
 {
+    drifting = drift > 0;
+    if (drifting)
+    {
+        still += ((frozen ? 0.0f : 1.0f) - still) * (float) (1 - std::exp (-chunk / (0.25 * rate)));
+        if (still < 1e-4f) still = 0;
+        for (size_t i = 0; i < movers; ++i) move[i] = ((float) (wander.next (i, turns) * drift * rate) * still - offset[i]) / chunk;
+    }
     for (auto* rotor : { &feedRotor, &loopRotor }) rotor->step (depth, turns);
     for (auto& f : filters) f.step();
     for (auto& t : spread) t.step();
@@ -215,6 +238,12 @@ OPENWORK_WIDE void Tank::process (const float* mine, const float* other, float* 
     feedRotor.turn (sent, count);
 
     loop.read (round, count);
+    if (drifting)
+        for (size_t i = 0; i < movers; ++i)
+        {
+            loop.slide (round, count, i, offset[i], move[i]);
+            offset[i] += move[i] * (float) count;
+        }
     alignas (32) Rows kept;
     if (holding) kept = round;
     filters[filtered].process (round, count);

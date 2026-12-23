@@ -184,13 +184,38 @@ int main()
         const auto pick = [&] (double low, double high) { return low + (high - low) * g.uniform(); };
         if (g.uniform() > 0.8) q.style = (Style) std::min (2, (int) (3 * g.uniform()));
         q.decay = 0.2 * std::pow (100, g.uniform());
-        q.distance = g.uniform(); q.brightness = pick (-1, 1); q.body = pick (-1, 1); q.movement = g.uniform(); q.width = pick (0, 1.2);
+        q.distance = g.uniform(); q.build = pick (-1, 1); q.brightness = pick (-1, 1); q.body = pick (-1, 1); q.movement = g.uniform(); q.width = pick (0, 1.2);
         q.predelay = pick (0, 500); q.ducking = pick (0, 48); q.gate = g.uniform() > 0.5; q.freeze = g.uniform() > 0.8;
         for (auto& p : q.times) p = { .on = g.uniform() > 0.4, .shape = g.uniform() > 0.5 ? eq::Shape::bell : eq::Shape::highShelf, .frequency = 30 * std::pow (500, g.uniform()), .gain = pick (-18, 6), .q = pick (0.1, 1.5) };
     });
     double top = 0;
     for (const auto& c : wild) for (double v : c) top = std::max (top, std::isfinite (v) ? std::abs (v) : 1e9);
     check ("random changes never blow up, highest peak dB", db (top), 12);
+
+    // Build-up
+
+    for (auto style : { Style::clean, Style::vintage, Style::plate })
+    {
+        const auto bloom = [&] (double build)
+        {
+            auto q = wet (style);
+            q.build = build;
+            const auto x = run (q, click (4));
+            double all = 0, sum = 0;
+            for (double v : x[0]) all += v * v;
+            size_t i = 0;
+            while (sum < 0.25 * all) { sum += x[0][i] * x[0][i]; ++i; }
+            return std::array<double, 3> { (double) i / 48, decayAt (x, 1000, 48000), size (x[0], 48000, 96000) };
+        };
+        const auto soon = bloom (-1), usual = bloom (0), slow = bloom (1);
+        check ("build-up moves a quarter of the sound later, ms from right to left", soon[0] - slow[0], -40);
+        check ("and both halves of the knob count, ms", std::max (soon[0] - usual[0], usual[0] - slow[0]), -3);
+        check ("and leaves the length alone, % off", 100 * std::max (std::abs (soon[1] / usual[1] - 1), std::abs (slow[1] / usual[1] - 1)), 3);
+        s = wet (style);
+        s.decay = 2;
+        const auto swung = run (s, steady, 48000, 480, [] (Settings& q, size_t at) { q.build = std::sin (6.0 * (double) at / 48000); });
+        check ("turning it makes no clicks, dB against the sound", db (high (swung[0], 40000, 280000) / size (swung[0], 100000, 280000)), -50);
+    }
 
     // Reactions
 

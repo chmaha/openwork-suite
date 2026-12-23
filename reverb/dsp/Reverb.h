@@ -16,7 +16,7 @@ inline constexpr size_t styles = 3;
 struct Settings
 {
     Style style = Style::clean;
-    double decay = 2.5, distance = 0.5, predelay = 0, brightness = 0, body = 0, movement = 0.3, width = 0.7;
+    double decay = 2.5, distance = 0.5, build = 0, predelay = 0, brightness = 0, body = 0, movement = 0.3, width = 0.7;
     double ducking = 0, hold = 250, mix = 0.3, wet = 0, dry = 0;
     bool gate = false, freeze = false;
     std::array<eq::Band, bands> times, tones;

@@ -712,7 +712,7 @@ void Slim::paint (juce::Graphics& g)
 ReverbEditor::ReverbEditor (ReverbProcessor& p)
     : Frame (p, "A dense, smooth reverb whose decay you can draw", reverbPresets(), { "Reverb", "Levels" },
              { { "decay", "Decay", "How long the reverb lasts. The curve in the graph shows it for every frequency", 0, 0 },
-               { "distance", "Distance", "Close: more of the first reflections. Far: the sound builds up slowly and sits further back", 2, 0 }, { "predelay", "Predelay", "Time before the reverb starts", 2, 0 }, { "sync", "Sync to tempo", "Set the predelay as a note length at the tempo of the song", 2, 0 }, { "beat", "Predelay note", "Predelay as a note length", 2, 0 },
+               { "distance", "Distance", "Close: more of the first reflections. Far: the sound builds up slowly and sits further back", 2, 0 }, { "build", "Build-up", "Left: the reverb is there at once. Right: it swells slowly. Its length stays the same", 2, 0 }, { "predelay", "Predelay", "Time before the reverb starts", 2, 0 }, { "sync", "Sync to tempo", "Set the predelay as a note length at the tempo of the song", 2, 0 }, { "beat", "Predelay note", "Predelay as a note length", 2, 0 },
                { "brightness", "Brightness", "Brighter and longer at the top, or darker", 1, 0 }, { "body", "Body", "Up: quiet parts of the reverb are lifted and warmed. Down: they fall away", 5, 0 }, { "movement", "Movement", "Slow changes inside the reverb that keep the tail alive. At zero it stands still", 4, 0 }, { "width", "Width", "0 % is mono. At 100 % each side only answers its own side", 6, 0 },
                { "freeze", "Freeze", "Hold the tail for as long as this is on. New sound is kept out", 6, 0 },
                { "ducking", "Ducking", "Turns the reverb down while the sound plays, so it opens up in the gaps", 3, 0 }, { "gate", "Auto gate", "Cuts the reverb off a set time after the sound stops", 3, 0 }, { "mix", "Mix", "Balance of the original sound and the reverb", 7, 0 },
@@ -766,7 +766,7 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
         addAndMakeVisible (names[i]);
     }
     for (auto* c : std::initializer_list<juce::Component*> { &decay, &tone, &remove, &tail, &shape, &slope, &clean, &vintage, &plate, &levelPage, &lock, &hertz, &amount, &q, &slim }) addAndMakeVisible (*c);
-    begin (1180, 740, 1120, 600);
+    begin (1260, 740, 1200, 600);
 }
 
 bool ReverbEditor::arrange (juce::Rectangle<int> area)
@@ -796,28 +796,29 @@ bool ReverbEditor::arrange (juce::Rectangle<int> area)
     int x = 18;
     for (auto* t : { &clean, &vintage, &plate }) { t->setBounds (x, top + 6 + 39 * (int) (t == &clean ? 0 : t == &vintage ? 1 : 2), 170, 32); }
     notes.setBounds (x - 4, top + 126, 182, 44);
-    const float room = (float) (getWidth() - 1180);
+    const float room = (float) (getWidth() - 1258);
     const auto spread = [room] (int at, float share) { return at + juce::roundToInt (room * share); };
     dividers.clear();
     const auto divide = [&] (int at) { dividers.push_back (at); };
     const auto knob = [&] (const char* id, int at) { set (id, { at, top, 80, 116 }); };
     set ("decay", { spread (206, 0.1f), top - 4, 136, 178 });
     divide (spread (354, 0.2f));
-    const int near = spread (366, 0.25f), sound = spread (538, 0.45f), duck = spread (886, 0.75f), blend = spread (1026, 0.9f);
+    const int near = spread (366, 0.25f), sound = spread (616, 0.45f), duck = spread (964, 0.75f), blend = spread (1104, 0.9f);
     knob ("distance", near);
-    knob ("predelay", near + 78);
-    set ("beat", { near + 80, top + 42, 76, 34 });
-    set ("sync", { near + 12, top + 134, 136, 32 });
-    divide (spread (530, 0.4f));
+    knob ("build", near + 78);
+    knob ("predelay", near + 156);
+    set ("beat", { near + 158, top + 42, 76, 34 });
+    set ("sync", { near + 51, top + 134, 136, 32 });
+    divide (spread (608, 0.4f));
     const int step = 84 + juce::roundToInt (room * 0.03f);
     int k = 0;
     for (const char* id : { "brightness", "body", "movement", "width" }) knob (id, sound + step * k++);
     control ("freeze").setBounds (sound + step * 2 - 108, top + 134, 100, 32);
     levelPage.setBounds (sound + step * 2 + 4, top + 134, 100, 32);
-    divide (spread (878, 0.68f));
+    divide (spread (956, 0.68f));
     knob ("ducking", duck + 24);
     set ("gate", { duck + 10, top + 134, 108, 32 });
-    divide (spread (1018, 0.85f));
+    divide (spread (1096, 0.85f));
     knob ("mix", blend + 4);
     lock.setBounds (blend - 2, top + 134, 92, 32);
     slim.setBounds (getWidth() - 36, top + 6, 17, 160);
