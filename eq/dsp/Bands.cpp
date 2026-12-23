@@ -1,6 +1,7 @@
 #include "Bands.h"
 #include "Prototypes.h"
 #include "Refine.h"
+#include <complex>
 
 namespace openwork::eq
 {
@@ -103,6 +104,7 @@ int halfShelf (std::array<Step, 3>& steps, int row, double gain)
 Design prototype (Shape shape, double order, double frequency, double gain, double q, double rate)
 {
     constexpr double pi = std::numbers::pi;
+    order = usableOrder (shape, order);
     Design d;
     d.w0 = 2 * pi * std::clamp (frequency, 1.0, rate * 0.499) / rate;
     const auto add = [&d] (const Analogue& a) { d.analogue[(size_t) d.count++] = a; };
