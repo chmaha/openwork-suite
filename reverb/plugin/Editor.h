@@ -1,5 +1,6 @@
 #pragma once
 #include "Frame.h"
+#include "Keys.h"
 #include "Processor.h"
 #include <mutex>
 
@@ -26,6 +27,10 @@ public:
     int add (juce::Point<float>);
     int addOnLine (float x);
     void flip();
+    void nextShape();
+    void nextSlope();
+    void selectRun (int band);
+    juce::Point<float> beside (int band) const { return handle (scene (processor.settings()), 1 - mode, band); }
     juce::Point<float> onLine (float x) const;
     void options (P::Field, juce::Component& under);
     void options (juce::PopupMenu&, P::Field);
@@ -38,12 +43,12 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     bool keyPressed (const juce::KeyPress&) override;
-    std::function<void()> changed;
+    std::function<void()> changed, typed;
 
 private:
     using Set = std::array<bool, P::bands>;
     struct Scene { openwork::reverb::Shape decay; std::array<openwork::eq::Design, 2 * P::bands> one; std::array<bool, 2 * P::bands> on, there; };
-    struct Look { int mode = 0, selected = -1, dragged = -1, hovered = -1; float ghost = -1; Set group {}; juce::Rectangle<float> lasso; bool tail = true; };
+    struct Look { int mode = 0, selected = -1, dragged = -1, hovered = -1; float ghost = -1; Set group {}; juce::Rectangle<float> lasso; bool tail = true, keys = false; int tuning = 440, far = -1; float farGhost = -1; };
     struct Layer { juce::Path line; double age = 0; };
     Scene scene (const openwork::reverb::Settings&) const;
     static double level (const openwork::eq::Design&, double hz, double rate);
@@ -57,7 +62,13 @@ private:
     juce::Point<float> handle (const Scene&, int graph, int band) const;
     bool used (int band) const { return processor.value (mode, band, P::on) > 0.5f; }
     bool hasGain (int band) const { return openwork::eq::hasGain (processor.band (mode, band).shape); }
-    int bandAt (juce::Point<float>) const;
+    int bandAt (juce::Point<float>, int graph) const;
+    float lineAt (juce::Point<float>, int graph) const;
+    float foot() const { return (float) getHeight() - 26; }
+    bool snaps() const { return processor.view ("keys", 0) != 0; }
+    double tuning() const { return processor.view ("tuning", 440); }
+    void begin (int band);
+    void scaleMenu();
     int make (int shape, double hz, double gain);
     void setGain (int band, double db);
     void grab (int band);
@@ -74,11 +85,12 @@ private:
     Analyser analyser { 20 };
 
     int mode = 0, selected = -1, hovered = -1, dragged = -1;
-    float ghost = -1;
-    bool tail = true;
-    Set group {};
+    float ghost = -1, farGhost = -1;
+    int far = -1, pending = -1, lock = 0;
+    bool tail = true, turning = false;
+    Set group {}, before {};
     std::array<float, P::bands> startX {}, startY {};
-    std::array<double, P::bands> startGain {};
+    std::array<double, P::bands> startGain {}, startQ {};
     juce::Point<float> origin;
     juce::Rectangle<float> lasso;
 
@@ -94,7 +106,7 @@ private:
     std::array<std::vector<double>, 2> sums;
     std::array<std::vector<double>, 2 * P::bands> single;
     juce::Image backdrop;
-    int backdropMode = -1, backdropSpan = 0;
+    int backdropMode = -1, backdropSpan = 0, backdropKeys = 0;
 };
 
 class ReverbEditor : public Frame
@@ -110,12 +122,22 @@ private:
     bool arrange (juce::Rectangle<int>) override;
     void follow() override;
     void moved (double passed) override { slim.feed (base, passed); }
-    juce::String note() override { const int s = base.pick ("style"); return s == 0 ? "Dense and smooth. A good place to start." : s == 1 ? "Grainy, warm and drifting. Movement sets how much." : "Bright and dense at once. Good on voices and drums."; }
+    juce::String note() override { if (const double r = base.value ("rate"); std::abs (r - 100) > 0.5) return "Lasts " + base.tree.getParameter ("rate")->getCurrentValueAsText() + " of Decay: " + juce::String (base.value ("decay") * r / 100, 2) + " s"; const int s = base.pick ("style"); return s == 0 ? "Dense and smooth. A good place to start." : s == 1 ? "Grainy, warm and drifting. Movement sets how much." : "Bright and dense at once. Good on voices and drums."; }
     void paint (juce::Graphics&) override;
     ReverbProcessor& processor;
-    Tool decay { "Decay" }, tone { "Tone" }, remove { "Remove point" }, tail { "Show tail" }, shape { "Bell" }, slope { "12 dB/oct" }, where { "Stereo" };
+    Tool decay { "Decay" }, tone { "Tone" }, remove { "Remove point" }, tail { "Show tail" }, keys { "Keys" }, shape { "Bell" }, slope { "12 dB/oct" }, where { "Stereo" };
     bool following = false;
-    Tool clean { "Clean" }, vintage { "Vintage" }, plate { "Plate" }, levelPage { "Levels" }, lock { "Lock mix" };
+    void hold (bool down);
+    struct Hold : juce::MouseListener
+    {
+        explicit Hold (ReverbEditor& e) : editor (e) {}
+        void mouseDown (const juce::MouseEvent&) override { editor.hold (true); }
+        void mouseUp (const juce::MouseEvent&) override { editor.hold (false); }
+        ReverbEditor& editor;
+    } holder { *this };
+    juce::uint32 pressed = 0;
+    bool wasFrozen = false;
+    Tool clean { "Clean" }, vintage { "Vintage" }, plate { "Plate" }, levelPage { "More" }, lock { "Lock mix" };
     std::array<juce::Label, 4> names;
     Value hertz, amount, q;
     std::vector<int> dividers;

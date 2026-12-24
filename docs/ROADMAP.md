@@ -143,14 +143,16 @@ First version, with the Clean, Vintage and Plate styles.
 
 Second pass: tone points for left, right, mid or side only, points that can be switched off, tone slopes up to 96 dB/oct, dotted and triplet notes, an input level and balance that leave the original sound alone, bass of the reverb kept in the middle below a chosen frequency, scales for the tone, and edits that apply to every selected point.
 
+Third pass: a notch in the decay curve, and up to three narrow points that go exactly as deep as drawn. A decay rate beside Decay that leaves the start alone. Movement goes on while frozen, by rotations that lose nothing: after 18 seconds the level is within 0.15 dB. Close settings are brighter. Ducking can work only at the frequencies of the original sound. Both curves can be edited without switching, points snap to notes, and a double-click asks for values.
+
+Compared with a leading reverb: its notch has the same depth and shape, and a sharp one is heard equally deep (0.71 s there, 0.72 s here, from about 2.5 s). Its movement knob does not change the early sound, so ours does not either.
+
 Still to do:
 
 - Surround
 - Go through the 300 presets by ear. They were designed and matched in loudness by measurement
-- Very deep narrow cuts in the decay curve do not go quite as deep as drawn
+- More than three narrow points at once: the others are drawn deeper than they sound
 - Less processor use for Clean: about 8 % of one core at 48 kHz now, against 2 % for Vintage and Plate
-- Making room for the original sound only at its own frequencies
-- A notch in the decay curve
 - Impulse responses
 
 ## Openwork Multiband

@@ -501,19 +501,8 @@ void Graph::zoom (double lower, double upper)
     to = lower * wide;
 }
 
-double Graph::nearestNote (double hz) const
-{
-    const double a = processor.view ("tuning", 440);
-    return a * std::exp2 (std::round (12 * std::log2 (hz / a)) / 12);
-}
-
-juce::String Graph::noteName (double hz) const
-{
-    static const char* const names[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-    const double at = 69 + 12 * std::log2 (hz / processor.view ("tuning", 440));
-    const int n = juce::roundToInt (at), cents = juce::roundToInt ((at - n) * 100);
-    return juce::String (names[((n % 12) + 12) % 12]) + juce::String ((int) std::floor (n / 12.0) - 1) + (cents == 0 ? juce::String() : (cents > 0 ? " +" : " ") + juce::String (cents));
-}
+double Graph::nearestNote (double hz) const { return ::keys::nearest (hz, processor.view ("tuning", 440)); }
+juce::String Graph::noteName (double hz) const { return ::keys::name (hz, processor.view ("tuning", 440)); }
 
 void Graph::scaleMenu()
 {

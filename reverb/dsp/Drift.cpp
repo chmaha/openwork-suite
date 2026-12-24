@@ -98,6 +98,7 @@ void Drift::prepare (double r, uint64_t seed)
     }
     wander.prepare (random, 0.45, 1.1);
     rotor.wander.prepare (random, 0.6, 1.3);
+    twist.prepare (random);
     reset();
 }
 
@@ -108,6 +109,7 @@ void Drift::wipe (size_t strand)
     if (strand > 0) return;
     filter.reset();
     rotor.reset();
+    twist.reset();
     held = heldMove = 0;
     still = 1;
     offset = {};
@@ -139,8 +141,9 @@ void Drift::balance (const Balance& b, bool now)
 
 // Sound
 
-void Drift::step (double depth, double turns, bool frozen)
+void Drift::step (double depth, double turns, bool frozen, double freely)
 {
+    twist.step (frozen ? freely : 0, rate);
     filter.step();
     rotor.step (std::min (0.5, 40 * depth), turns);
     still += ((frozen ? 0.0f : 1.0f) - still) * (float) (1 - std::exp (-chunk / (0.25 * rate)));
@@ -194,6 +197,7 @@ void Drift::process (const float* left, const float* right, float* toLeft, float
     if (holding)
         for (size_t i = 0; i < strands; ++i)
             for (int n = 0; n < count; ++n) round[i][(size_t) n] += hold[(size_t) n] * (kept[i][(size_t) n] - round[i][(size_t) n]);
+    if (twist.busy()) twist.turn (round, count);
     rotor.turn (round, count);
 
     const float loud = (float) std::sqrt (passed + near.now * near.now * (1 - passed));

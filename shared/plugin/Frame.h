@@ -75,8 +75,17 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void textWasEdited() override;
+    void editorShown (juce::TextEditor*) override;
+    std::function<void (bool back)> next;
 
 private:
+    struct Tab : juce::KeyListener
+    {
+        explicit Tab (Value& v) : value (v) {}
+        bool keyPressed (const juce::KeyPress&, juce::Component*) override;
+        Value& value;
+    };
+    Tab tab { *this };
     Base& base;
     juce::String id;
     float from = 0;

@@ -75,6 +75,9 @@ void Sheet::prepare (double r)
     constexpr std::array<size_t, 7> lines { one, one, second, two, one, second, two };
     for (size_t c = 0; c < 2; ++c)
         for (size_t i = 0; i < 7; ++i) tap[7 * c + i] = std::max (1, (int) (places[i] * all[lines[i] + (i < 4 ? 1 - c : c)].delay));
+    Random random { 60913 };
+    twist.prepare (random);
+    slow = (float) (1 - std::exp (-2 * std::numbers::pi * 8000 / rate));
     reset();
 }
 
@@ -83,6 +86,8 @@ void Sheet::wipe (size_t strand)
     std::fill (all[strand].data.begin(), all[strand].data.end(), 0.0f);
     if (strand > 0) return;
     filter.reset();
+    twist.reset();
+    dull = {};
     for (auto& b : bend) std::fill (b.state.begin(), b.state.end(), 0.0f);
     held = heldMove = 0;
     still = 1;
@@ -107,12 +112,14 @@ void Sheet::balance (const Balance& b, bool now)
     level.aim (b.level, now);
     own.aim (b.own, now);
     cross.aim (b.cross, now);
+    air.aim (b.air, now);
 }
 
 // Sound
 
-void Sheet::step (double depth, double speed, bool frozen)
+void Sheet::step (double depth, double speed, bool frozen, double freely)
 {
+    twist.step (frozen ? freely : 0, rate);
     filter.step();
     still += ((frozen ? 0.0f : 1.0f) - still) * (float) (1 - std::exp (-chunk / (0.25 * rate)));
     if (still < 1e-4f) still = 0;
@@ -122,7 +129,7 @@ void Sheet::step (double depth, double speed, bool frozen)
         phase[c] -= std::floor (phase[c]);
         move[c] = ((float) (depth * rate * std::sin (2 * std::numbers::pi * phase[c])) * still - offset[c]) / chunk;
     }
-    for (auto* v : { &near, &early, &level, &own, &cross }) v->step();
+    for (auto* v : { &near, &early, &level, &own, &cross, &air }) v->step();
     held = std::clamp (held, 0.0f, 1.0f);
     heldMove = (std::clamp (held + (frozen ? 1.0f : -1.0f) * (float) (chunk / (0.04 * rate)), 0.0f, 1.0f) - held) / chunk;
 }
@@ -156,19 +163,22 @@ void Sheet::process (const float* left, const float* right, float* toLeft, float
     const auto kept = ends;
     filter.process (ends, count);
 
+    if (holding)
+        for (size_t i = 0; i < 8; ++i)
+            for (int n = 0; n < count; ++n) ends[i][(size_t) n] += (held + heldMove * (float) (n + 1)) * (kept[i][(size_t) n] - ends[i][(size_t) n]);
+    if (twist.busy()) twist.turn (ends, count);
+
     for (int n = 0; n < count; ++n)
     {
         const auto t = (size_t) n;
         near.now += near.move;
         early.now += early.move;
         level.now += level.move;
+        air.now += air.move;
         held += heldMove;
         std::array<float, 2> x { in[0][t], in[1][t] };
         if (holding)
-        {
             for (auto& v : x) v *= 1 - held;
-            for (size_t i = 0; i < 8; ++i) ends[i][t] += held * (kept[i][t] - ends[i][t]);
-        }
         for (size_t c = 0; c < 2; ++c)
         {
             auto &p = all[c], &q = all[2 + c];
@@ -183,7 +193,9 @@ void Sheet::process (const float* left, const float* right, float* toLeft, float
         {
             const size_t o = 1 - c;
             const int* k = tap.data() + 7 * c;
-            return early.now * (all[one + o].back (k[0]) - all[second + c].back (k[5])) + all[one + o].back (k[1]) - all[second + o].back (k[2]) + all[two + o].back (k[3]) - all[one + c].back (k[4]) - all[two + c].back (k[6]) + near.now * x[c];
+            const float first = early.now * (all[one + o].back (k[0]) - all[second + c].back (k[5])) + near.now * x[c];
+            dull[c] += slow * (first - dull[c]);
+            return dull[c] + air.now * (first - dull[c]) + all[one + o].back (k[1]) - all[second + o].back (k[2]) + all[two + o].back (k[3]) - all[one + c].back (k[4]) - all[two + c].back (k[6]);
         };
         toLeft[n] = level.now * out (0);
         toRight[n] = level.now * out (1);

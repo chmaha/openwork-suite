@@ -160,6 +160,7 @@ void Tank::prepare (double r, uint64_t seed)
     }
     for (auto* rotor : { &feedRotor, &loopRotor }) rotor->wander.prepare (random, 0.6, 1.3);
     wander.prepare (random, 0.5, 1.2);
+    twist.prepare (random);
     reset();
 }
 
@@ -176,13 +177,14 @@ void Tank::wipe (size_t line)
     move = {};
     still = 1;
     for (auto* rotor : { &feedRotor, &loopRotor }) rotor->reset();
+    twist.reset();
 }
 
 void Tank::reset() { for (size_t i = 0; i < lines; ++i) wipe (i); }
 
 // Sound
 
-void Tank::step (double depth, double turns, bool frozen, double drift)
+void Tank::step (double depth, double turns, bool frozen, double drift, double freely)
 {
     drifting = drift > 0;
     if (drifting)
@@ -192,6 +194,7 @@ void Tank::step (double depth, double turns, bool frozen, double drift)
         for (size_t i = 0; i < movers; ++i) move[i] = ((float) (wander.next (i, turns) * drift * rate) * still - offset[i]) / chunk;
     }
     for (auto* rotor : { &feedRotor, &loopRotor }) rotor->step (depth, turns);
+    twist.step (frozen ? freely : 0, rate);
     for (auto& f : filters) f.step();
     for (auto& t : spread) t.step();
     for (auto* v : { &near, &level, &own, &cross }) v->step();
@@ -251,6 +254,7 @@ OPENWORK_WIDE void Tank::process (const float* mine, const float* other, float* 
     if (holding)
         for (size_t i = 0; i < lines; ++i)
             for (int n = 0; n < count; ++n) round[i][(size_t) n] += hold[(size_t) n] * (kept[i][(size_t) n] - round[i][(size_t) n]);
+    if (twist.busy()) twist.turn (round, count);
     loopRotor.turn (round, count);
 
     alignas (32) std::array<float, chunk> first {}, later {};

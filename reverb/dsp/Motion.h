@@ -101,4 +101,54 @@ struct Rotor
         }
     }
 };
+
+// Movement without any loss: a chain of rotations between the sound and one stored sample
+
+template <size_t lines>
+struct Twist
+{
+    static constexpr size_t turns = 2;
+    Wander<turns * lines> wander;
+    std::array<float, turns * lines> c {}, s {}, dc {}, ds {}, kept {};
+    double amount = 0;
+
+    bool busy() const { return amount > 0; }
+    void prepare (Random& random) { wander.prepare (random, 0.5, 1.1); reset(); }
+    void reset() { c.fill (1); s.fill (0); dc.fill (0); ds.fill (0); kept.fill (0); amount = 0; }
+
+    void step (double depth, double rate)
+    {
+        if (depth <= 0 && amount <= 0) return;
+        amount += (depth - amount) * (1 - std::exp (-chunk / (0.25 * rate)));
+        if (depth <= 0 && amount < 1e-3) { reset(); return; }
+        const double pace = (0.4 + 4 * amount * amount) * chunk / rate;
+        for (size_t i = 0; i < c.size(); ++i)
+        {
+            const double angle = std::numbers::pi * 0.95 * std::pow (std::min (amount, 1.0), 0.25) * (0.5 + 0.5 * wander.next (i, pace));
+            dc[i] = ((float) std::cos (angle) - c[i]) / chunk;
+            ds[i] = ((float) std::sin (angle) - s[i]) / chunk;
+        }
+    }
+
+    template <size_t rows> void turn (std::array<std::array<float, chunk>, rows>& x, int count)
+    {
+        for (size_t i = 0; i < c.size(); ++i)
+        {
+            auto& row = x[i % lines];
+            float hold = kept[i];
+            for (int n = 0; n < count; ++n)
+            {
+                float p = c[i] + dc[i] * (float) (n + 1), q = s[i] + ds[i] * (float) (n + 1);
+                const float even = 1.5f - 0.5f * (p * p + q * q), v = row[(size_t) n];
+                p *= even;
+                q *= even;
+                row[(size_t) n] = p * v + q * hold;
+                hold = q * v - p * hold;
+            }
+            kept[i] = hold;
+            c[i] += dc[i] * (float) count;
+            s[i] += ds[i] * (float) count;
+        }
+    }
+};
 }

@@ -47,6 +47,7 @@ std::vector<Image> images (size_t from, size_t to)
 void Early::prepare (double r)
 {
     rate = r;
+    slow = (float) (1 - std::exp (-2 * pi * 8000 / rate));
     for (size_t t = 0; t < groups; ++t)
     {
         times[t] = spanMs * (t + 0.5) / groups / 1000;
@@ -119,11 +120,14 @@ void Early::reset()
 {
     for (auto& p : past) std::fill (p.begin(), p.end(), 0.0f);
     dull = {};
+    low = {};
     at = 0;
 }
 
-void Early::aim (const Gains& g, bool jump)
+void Early::aim (const Gains& g, double bright, bool jump)
 {
+    airGoal = (float) bright;
+    if (jump) air = airGoal;
     for (size_t s = 0; s < 2; ++s)
         for (size_t t = 0; t < groups; ++t)
         {
@@ -173,7 +177,16 @@ OPENWORK_WIDE void Early::process (const float* left, const float* right, float*
             }
             dull[to][t] = y;
         }
+        float hold = low[to];
+        const float open = (airGoal - air) * 0.12f / 32;
+        for (int n = 0; n < count; ++n)
+        {
+            hold += slow * (dest[to][n] - hold);
+            dest[to][n] = hold + (air + open * (float) (n + 1)) * (dest[to][n] - hold);
+        }
+        low[to] = hold;
     }
+    air += (airGoal - air) * 0.12f / 32 * (float) count;
     for (size_t s = 0; s < 2; ++s)
         for (size_t t = 0; t < groups; ++t) now[s][t] += move[s][t] * (float) count;
     at = (at + count) & mask;

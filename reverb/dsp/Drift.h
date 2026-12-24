@@ -16,7 +16,7 @@ public:
     void wipe (size_t strand);
     void absorb (const Decay&, double middle, bool now);
     void balance (const Balance&, bool now);
-    void step (double depth, double turns, bool frozen);
+    void step (double depth, double turns, bool frozen, double freely);
     void process (const float* left, const float* right, float* outLeft, float* outRight, int count);
 
 private:
@@ -41,6 +41,7 @@ private:
     std::array<std::array<float, strands>, 2> fade {};
     Wander<strands> wander;
     Rotor<strands> rotor;
+    Twist<strands> twist;
     std::array<float, strands> offset {}, move {};
     std::array<Glide, 2> blend;
     Glide near, level, own, cross;

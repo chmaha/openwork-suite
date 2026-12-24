@@ -15,7 +15,7 @@ public:
     void wipe (size_t strand);
     void absorb (const Decay&, double middle, bool now);
     void balance (const Balance&, bool now);
-    void step (double depth, double speed, bool frozen);
+    void step (double depth, double speed, bool frozen, double freely);
     void process (const float* left, const float* right, float* outLeft, float* outRight, int count);
 
 private:
@@ -44,7 +44,10 @@ private:
     std::array<float, 4> fade {};
     std::array<double, 2> phase {};
     std::array<float, 2> offset {}, move {};
-    Glide near, early, level, own, cross;
+    Glide near, early, level, own, cross, air;
+    Twist<8> twist;
+    std::array<float, 2> dull {};
+    float slow = 0.6f;
     float held = 0, heldMove = 0, still = 1;
 };
 }

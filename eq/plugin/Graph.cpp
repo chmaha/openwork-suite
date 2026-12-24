@@ -450,27 +450,8 @@ void Graph::drawBackdrop (float scale)
 
 void Graph::drawKeys (juce::Graphics& g, bool base) const
 {
-    const double a = processor.view ("tuning", 440);
     const float top = foot();
-    const auto edge = [&] (double note) { return toX (a * std::exp2 ((note - 69) / 12)); };
-    if (base)
-    {
-        g.setColour (Skin::night);
-        g.fillRect (0.0f, top, (float) getWidth(), 26.0f);
-        g.setFont (Skin::font (10.5f));
-        for (int n = (int) std::floor (69 + 12 * std::log2 (from / a)); n <= (int) std::ceil (69 + 12 * std::log2 (to / a)); ++n)
-        {
-            const float x = edge (n - 0.5), end = edge (n + 0.5);
-            const int step = ((n % 12) + 12) % 12;
-            const bool black = step == 1 || step == 3 || step == 6 || step == 8 || step == 10;
-            g.setColour (black ? Colour (0xff1c1e30) : Colour (0xff9a9fc4).withAlpha (step == 0 ? 0.75f : 0.5f));
-            g.fillRoundedRectangle (juce::Rectangle<float> (x + 0.5f, top + 2, std::max (1.0f, end - x - 1), black ? 8.0f : 12.0f), 1.5f);
-            if (step != 0 || edge (n + 12) - edge (n) < 40) continue;
-            g.setColour (Skin::ivory);
-            g.drawText ("C" + juce::String (n / 12 - 1), juce::Rectangle<float> (24, 11).withCentre ({ (x + end) / 2, top + 20 }), juce::Justification::centred, false);
-        }
-        return;
-    }
+    if (base) return ::keys::draw (g, top, (float) getWidth(), from, to, processor.view ("tuning", 440), [this] (double hz) { return toX (hz); });
     for (int i = 0; i < maxBands; ++i)
         if (used (i))
         {

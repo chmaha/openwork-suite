@@ -1,6 +1,7 @@
 #pragma once
 #include "Drift.h"
 #include "Early.h"
+#include "Room.h"
 #include "Engine.h"
 #include "Sheet.h"
 #include "Tank.h"
@@ -20,7 +21,7 @@ struct Settings
 {
     Style style = Style::clean;
     double decay = 2.5, distance = 0.5, build = 0, predelay = 0, brightness = 0, body = 0, movement = 0.3, width = 0.7;
-    double ducking = 0, hold = 250, mix = 0.3, wet = 0, dry = 0, feed = 0, lean = 0, centre = 0;
+    double ducking = 0, hold = 250, mix = 0.3, wet = 0, dry = 0, feed = 0, lean = 0, centre = 0, pace = 1, focus = 0;
     bool gate = false, freeze = false;
     std::array<eq::Band, bands> times, tones;
     bool operator== (const Settings&) const = default;
@@ -31,12 +32,14 @@ class Shape
 public:
     void set (const Settings&, double rate);
     double seconds (double hz) const;
+    int narrow (std::array<Narrow, sharpest>&) const;
 
 private:
     Style style = Style::clean;
     double decay = 2.5, bright = 0, rate = 48000;
     int count = 0;
     std::array<eq::Design, bands> designs;
+    std::array<Narrow, bands> points;
 };
 
 class Reverb
@@ -47,6 +50,7 @@ public:
     void set (const Settings&);
     void process (double* left, double* right, int count, float* tail = nullptr);
     double ducked() const { return duck; }
+    static eq::Band shaped (eq::Band);
 
 private:
     void plan (bool now);
@@ -76,6 +80,7 @@ private:
     double dryNow = 1, wetNow = 0, sideNow = 1, matchNow = 1, matchGoal = 1, bodyNow = 0, centred = 0, centreNow = 100;
     std::array<double, 2> feedNow { 1, 1 };
     std::array<SvfState, 2> bass;
+    Room room;
     double feed (int side) const;
 };
 }

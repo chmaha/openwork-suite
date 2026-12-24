@@ -364,6 +364,20 @@ void Value::mouseUp (const juce::MouseEvent& e)
     dragging = false;
 }
 
+void Value::editorShown (juce::TextEditor* e) { if (next) e->addKeyListener (&tab); }
+
+bool Value::Tab::keyPressed (const juce::KeyPress& k, juce::Component*)
+{
+    if (k.getKeyCode() != juce::KeyPress::tabKey) return false;
+    juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<Value> (&value), back = k.getModifiers().isShiftDown()]
+    {
+        if (safe == nullptr) return;
+        safe->hideEditor (false);
+        safe->next (back);
+    });
+    return true;
+}
+
 void Value::textWasEdited()
 {
     if (id.isEmpty() || ! getText().containsAnyOf ("0123456789")) return;

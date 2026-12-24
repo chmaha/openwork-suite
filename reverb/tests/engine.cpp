@@ -258,6 +258,101 @@ int main()
         check ("turning it makes no clicks, dB against the sound", db (high (swung[0], 40000, 280000) / size (swung[0], 100000, 280000)), -50);
     }
 
+    // Notch, narrow points, decay rate, movement while frozen, ducking by frequency
+
+    {
+        const auto sharp = [&] (Settings q, double hz)
+        {
+            const auto x = run (q, click (4));
+            std::vector<double> power (x[0].size());
+            for (const auto& c : x)
+            {
+                const double g = std::tan (std::numbers::pi * hz / 48000);
+                std::array<SvfState, 3> f;
+                for (size_t i = 0; i < c.size(); ++i)
+                {
+                    double v = c[i];
+                    for (auto& state : f) v = state.tick (v, { g, 0.1, 0, 0.1, 0 });
+                    power[i] += v * v;
+                }
+            }
+            double a = 0, b = 0;
+            for (size_t i = power.size() - 1; i-- > 0;) power[i] += power[i + 1];
+            for (size_t i = 0; i < power.size(); ++i)
+            {
+                const double level = 10 * std::log10 (power[i] / power[0] + 1e-30);
+                if (level > -5) a = (double) i;
+                if (level > -30) b = (double) i;
+            }
+            return 60 * (b - a) / 25 / 48000;
+        };
+        for (auto style : { Style::clean, Style::vintage, Style::plate })
+        {
+            auto q = wet (style);
+            q.decay = 2.5;
+            Shape plain;
+            plain.set (q, 48000);
+            q.times[0] = { .on = true, .shape = eq::Shape::notch, .frequency = 1300, .q = 1 };
+            Shape shape;
+            shape.set (q, 48000);
+            check ("the notch goes down to a fifth, % off", 100 * std::abs (shape.seconds (1300) / plain.seconds (1300) / 0.2 - 1), 0.5);
+            check ("and is heard that way between two fixed poles, % off", 100 * std::abs (sharp (q, 1300) / shape.seconds (1300) - 1), style == Style::plate ? 30 : 20);
+            check ("while 5 kHz stays, % off", 100 * std::abs (sharp (q, 5000) / shape.seconds (5000) - 1), 15);
+
+            q = wet (style);
+            q.pace = 2;
+            const auto x = run (q, click (8));
+            q.pace = 1;
+            const auto y = run (q, click (8));
+            Shape twice;
+            q.pace = 2;
+            twice.set (q, 48000);
+            check ("Decay rate is followed, % off", 100 * std::abs (decayAt (x, 1000, 48000) / twice.seconds (1000) - 1), 10);
+            check ("and leaves the start alone, dB", std::abs (db (size (x[0], 0, 3840) / size (y[0], 0, 3840))), 1.6);
+
+            q = wet (style);
+            q.movement = 1;
+            auto played = noise (22, 0.1);
+            for (auto& c : played) std::fill (c.begin() + 96000, c.end(), 0.0);
+            const auto ice = run (q, played, 48000, 480, [] (Settings& t, size_t at) { t.freeze = at >= 72000; });
+            check ("movement goes on while frozen and loses nothing in 18 s, dB", std::abs (db (size (ice[0], 960000, 1050000) / size (ice[0], 100000, 190000))), 0.5);
+            const auto closed = run ([&] { auto t = q; t.times[0] = { .on = true, .shape = eq::Shape::bell, .frequency = 900, .gain = 6, .q = 6 }; return t; }(), steady, 48000, 480, [] (Settings& t, size_t at) { t.times[0].frequency = 900 + 600 * std::sin ((double) at / 9000); });
+            check ("dragging a narrow point makes no clicks, dB against the sound", db (high (closed[0], 40000, 280000) / size (closed[0], 100000, 280000)), -50);
+        }
+        Sound low;
+        for (auto& c : low) for (int i = 0; i < 144000; ++i) c.push_back (0.25 * std::sin (2 * std::numbers::pi * 200 * i / 48000));
+        auto q = wet();
+        q.decay = 6;
+        const auto both = [&] (double focus, double deep)
+        {
+            auto t = q;
+            t.ducking = deep;
+            t.focus = focus;
+            auto x = low;
+            Random g { 5 };
+            for (auto& c : x) for (int i = 0; i < 48000; ++i) c[(size_t) i] += 0.2 * (2 * g.uniform() - 1);
+            const auto y = run (t, x);
+            const auto part = [&] (double hz)
+            {
+                std::array<SvfState, 3> f;
+                const double w = std::tan (std::numbers::pi * hz / 48000);
+                double sum = 0;
+                for (size_t i = 0; i < y[0].size(); ++i)
+                {
+                    double v = y[0][i];
+                    for (auto& state : f) v = state.tick (v, { w, 0.4, 0, 0.4, 0 });
+                    if (i > 80000) sum += v * v;
+                }
+                return 10 * std::log10 (sum);
+            };
+            return std::array<double, 2> { part (200), part (4000) };
+        };
+        const auto open = both (1, 0), only = both (1, 24), all = both (0, 24);
+        check ("focused ducking clears the frequencies of the sound, dB", only[0] - open[0], -12);
+        check ("and leaves the rest alone, dB lost", open[1] - only[1], 1);
+        check ("which plain ducking does not, dB", all[1] - open[1], -12);
+    }
+
     // Reactions
 
     s = wet();

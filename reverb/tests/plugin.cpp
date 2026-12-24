@@ -150,9 +150,22 @@ int main (int argc, char** argv)
         const float hz = p.value (graph, 0, P::frequency);
         const auto from = c.handle (0);
         c.mouseDown (press (c, from));
-        c.mouseDrag (press (c, from.translated (90, 30), alt));
+        c.mouseDrag (press (c, from.translated (9, 30), alt));
         c.mouseUp (press (c, from));
         b.check ("Alt keeps the frequency", std::abs (p.value (graph, 0, P::frequency) / hz - 1) < 0.001f && c.handle (0).y > from.y + 25);
+        const auto flat = c.handle (0);
+        c.mouseDown (press (c, flat, alt));
+        c.mouseDrag (press (c, flat.translated (60, 20), alt));
+        c.mouseUp (press (c, flat.translated (60, 20), alt));
+        b.check ("or the gain, if you start sideways", std::abs (c.handle (0).x - flat.x - 60) < 2 && std::abs (c.handle (0).y - flat.y) < 2);
+        const auto ctrl = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier);
+        const float wide = p.value (graph, 0, P::q);
+        const auto still = c.handle (0);
+        c.mouseDown (press (c, still, ctrl));
+        c.mouseDrag (press (c, still.translated (0, -45), ctrl));
+        c.mouseUp (press (c, still.translated (0, -45), ctrl));
+        b.check ("Ctrl-drag changes the width only", std::abs (p.value (graph, 0, P::q) / wide - 2) < 0.02f && std::abs (c.handle (0).x - still.x) < 1);
+        p.put (graph, 0, P::q, wide);
         const auto here = c.handle (0);
         c.mouseDown (press (c, here, alt));
         c.mouseUp (press (c, here, alt));
@@ -178,15 +191,81 @@ int main (int argc, char** argv)
         const auto one = c.handle (0), two = c.handle (1);
         pull (c, one, one.translated (-40, 0));
         b.check ("a group moves together", std::abs (c.handle (0).x - one.x + 40) < 2 && std::abs (c.handle (1).x - two.x + 40) < 2);
+        {
+            const float first = (float) p.band (graph, 0).gain, second = (float) p.band (graph, 1).gain;
+            c.choose (0);
+            c.mouseDown (press (c, c.handle (1), shift));
+            c.mouseUp (press (c, c.handle (1), shift));
+            b.check ("Shift-click selects a run", c.inGroup (0) && c.inGroup (1));
+            pull (c, c.handle (0), c.handle (0).translated (0, 25));
+            const float now = (float) p.band (graph, 0).gain;
+            b.check ("gains of a group keep their proportion", std::abs (first) > 0.5f && std::abs (now - first) > 0.5f && std::abs (p.band (graph, 1).gain - second * now / first) < 0.15f);
+            c.mouseDown (press (c, c.handle (1), ctrl));
+            c.mouseUp (press (c, c.handle (1), ctrl));
+            b.check ("Ctrl-click takes one out", c.inGroup (0) && ! c.inGroup (1));
+            c.mouseDown (press (c, c.handle (1), ctrl));
+            c.mouseUp (press (c, c.handle (1), ctrl));
+            const int had = c.bandCount();
+            c.mouseDown (press (c, { 640, 60 }, ctrl));
+            c.mouseUp (press (c, { 640, 60 }, ctrl));
+            b.check ("Ctrl-click on the background adds one and keeps the others", c.bandCount() == had + 1 && c.inGroup (0) && c.inGroup (1) && c.inGroup (2));
+            c.remove (2);
+            c.choose (0);
+            c.mouseDown (press (c, c.handle (1), ctrl));
+            c.mouseUp (press (c, c.handle (1), ctrl));
+        }
         c.copy();
         c.paste();
         b.check ("copies are pasted", c.bandCount() == 4 && c.inGroup (2) && c.inGroup (3) && ! c.inGroup (0));
         c.mouseDown (press (c, { 60, 20 }));
         c.mouseUp (press (c, { 60, 20 }));
         b.check ("clicking elsewhere lets go", c.chosen() == -1 && c.bandCount() == 4);
+        bool asked = false;
+        const auto usual = std::exchange (c.typed, [&] { asked = true; });
         c.mouseDoubleClick (press (c, c.handle (1)));
-        b.check ("double-click resets a point", std::abs (p.band (graph, 1).gain) < 0.01 || std::abs (p.band (graph, 0).gain) < 0.01 || std::abs (p.band (graph, 3).gain) < 0.01);
+        c.typed = usual;
+        b.check ("double-click asks for values", asked && c.chosen() >= 0);
         clear();
+        const auto far = c.onLine (700);
+        p.show ("graph", 1 - graph);
+        editor.tick();
+        clear();
+        c.add ({ 500, 150 });
+        const auto there = c.handle (0);
+        p.show ("graph", graph);
+        editor.tick();
+        pull (c, there, there.translated (60, 40));
+        b.check ("a point of the other curve can be dragged at once", c.graph() == 1 - graph && c.handle (0).getDistanceFrom (there.translated (60, 40)) < 2);
+        clear();
+        p.show ("graph", graph);
+        editor.tick();
+        juce::ignoreUnused (far);
+        p.show ("keys", 1);
+        editor.tick();
+        c.add ({ 500, 150 });
+        pull (c, c.handle (0), c.handle (0).translated (77, 10));
+        const double note = 12 * std::log2 (p.value (graph, 0, P::frequency) / 440);
+        b.check ("points snap to notes with Keys on", std::abs (note - std::round (note)) < 0.02);
+        p.show ("keys", 0);
+        clear();
+    }
+    {
+        p.show ("graph", 0);
+        editor.tick();
+        c.selectAll();
+        c.removeGroup();
+        c.add ({ 600, (float) c.getHeight() - 60 });
+        openwork::reverb::Shape made;
+        made.set (p.settings(), 48000);
+        b.check ("double-click near the bottom of the decay makes a notch", p.band (0, 0).shape == openwork::eq::Shape::notch && std::abs (made.seconds (p.value (0, 0, P::frequency)) / (made.seconds (20) + 1e-9) - 0.2) < 0.03);
+        const auto& s = p.settings();
+        p.put ("rate", 200);
+        openwork::reverb::Shape longer2;
+        longer2.set (p.settings(), 48000);
+        b.check ("Decay rate doubles the time", std::abs (longer2.seconds (100) / made.seconds (100) - 2) < 0.01 && s.pace == 1);
+        p.put ("rate", 100);
+        c.selectAll();
+        c.removeGroup();
     }
     b.fresh();
     b.check ("it opens as a hall of 2.6 seconds", std::abs (p.value ("decay") - 2.6f) < 0.01f && editor.library.name() == "Large Hall");
@@ -259,6 +338,14 @@ int main (int argc, char** argv)
             c.choose (1);
         }
         if (look == 5) p.put ("style", 2);
+        if (look == 6)
+        {
+            p.show ("page", 1);
+            p.show ("keys", 1);
+            p.put ("rate", 150);
+            p.put ("focus", 100);
+            point (0, 3, 3, 880, 100, 2);
+        }
         if (look == 3) { c.mouseMove (press (c, c.handle (0))); c.mouseDown (press (c, c.handle (0), juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier))); }
         if (look == 4) c.mouseMove (press (c, c.onLine (420)));
         if (argc > 6) editor.setSize (juce::String (argv[5]).getIntValue(), juce::String (argv[6]).getIntValue());

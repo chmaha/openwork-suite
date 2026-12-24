@@ -9,6 +9,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     const juce::StringArray notes { "1/32", "1/16", "1/8", "1/4", "1/2", "1/32 D", "1/16 D", "1/8 D", "1/4 D", "1/2 D", "1/32 T", "1/16 T", "1/8 T", "1/4 T", "1/2 T" };
     c.choice ("style", "Style", { "Clean", "Vintage", "Plate" });
     c.number ("decay", "Decay", Controls::even (0.2f, 20), 2.6f, 2, "s");
+    c.number ("rate", "Decay Rate", Controls::even (25, 400), 100, 0, "%");
     c.number ("distance", "Distance", { 0, 100 }, 58, 0, "%");
     c.number ("build", "Build-up", { -100, 100 }, 0, 0, "%");
     c.number ("predelay", "Predelay", Controls::curved (0, 500, 60), 18, 1, "ms");
@@ -20,6 +21,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("width", "Width", { 0, 120 }, 70, 0, "%");
     c.flag ("freeze", "Freeze");
     c.number ("ducking", "Ducking", { 0, 48 }, 0, 1, "dB");
+    c.number ("focus", "Ducking Focus", { 0, 100 }, 0, 0, "%");
     c.flag ("gate", "Auto Gate");
     c.number ("hold", "Gate Time", Controls::curved (0, 1000, 250), 250, 0, "ms");
     c.flag ("gatesync", "Gate Sync");
@@ -37,11 +39,11 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
             const bool time = g == 0;
             const bool bass = time && b == 0;
             c.flag (id (ReverbProcessor::on), name + "On", bass);
-            c.choice (id (ReverbProcessor::shape), name + "Shape", time ? juce::StringArray { "Bell", "Low shelf", "High shelf" } : juce::StringArray { "Bell", "Low shelf", "High shelf", "Low cut", "High cut", "Notch" }, bass ? 1 : 0);
+            c.choice (id (ReverbProcessor::shape), name + "Shape", time ? juce::StringArray { "Bell", "Low shelf", "High shelf", "Notch" } : juce::StringArray { "Bell", "Low shelf", "High shelf", "Low cut", "High cut", "Notch" }, bass ? 1 : 0);
             c.number (id (ReverbProcessor::frequency), name + "Frequency", Controls::even (20, 20000), bass ? 200 : 1000, 1, "Hz");
             if (time) c.number (id (ReverbProcessor::amount), name + "Decay", Controls::even (12.5f, 400), bass ? 118 : 100, 0, "%");
             else c.number (id (ReverbProcessor::amount), name + "Gain", { -30, 30 }, 0, 1, "dB");
-            c.number (id (ReverbProcessor::q), name + "Q", Controls::even (0.1f, time ? 2.0f : 18.0f), 0.71f, 2, "");
+            c.number (id (ReverbProcessor::q), name + "Q", Controls::even (0.1f, time ? 10.0f : 18.0f), 0.71f, 2, "");
             c.flag (id (ReverbProcessor::off), name + "Bypassed");
             if (! time) c.choice (id (ReverbProcessor::slope), name + "Slope", { "6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct", "72 dB/oct", "96 dB/oct" }, 1);
             if (! time) c.choice (id (ReverbProcessor::place), name + "Works On", { "Stereo", "Left", "Right", "Mid", "Side" });
@@ -66,8 +68,9 @@ ReverbProcessor::ReverbProcessor() : Base ("Reverb", layout(), reverbPresets(), 
         }
 }
 
-eq::Shape ReverbProcessor::shapeOf (int, int i)
+eq::Shape ReverbProcessor::shapeOf (int g, int i)
 {
+    if (g == time && i == 3) return eq::Shape::notch;
     constexpr eq::Shape shapes[] { eq::Shape::bell, eq::Shape::lowShelf, eq::Shape::highShelf, eq::Shape::lowCut, eq::Shape::highCut, eq::Shape::notch };
     return shapes[juce::jlimit (0, 5, i)];
 }
@@ -92,6 +95,8 @@ reverb::Settings ReverbProcessor::settings() const
     const auto length = [this] (const char* note) { return 60000 / tempo.load() * beats[(size_t) pick (note)]; };
     s.style = (reverb::Style) pick ("style");
     s.decay = value ("decay");
+    s.pace = value ("rate") / 100;
+    s.focus = value ("focus") / 100;
     s.distance = value ("distance") / 100;
     s.build = value ("build") / 100;
     s.predelay = Base::on ("sync") ? length ("beat") : value ("predelay");

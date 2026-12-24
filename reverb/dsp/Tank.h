@@ -13,7 +13,7 @@ using Rows = std::array<std::array<float, chunk>, lines>;
 struct Balance
 {
     std::array<double, taps> spread { 0, 0.4, 0.7, 0.6 };
-    double near = 1, level = 1, own = 0.9, cross = 0.44;
+    double near = 1, level = 1, own = 0.9, cross = 0.44, air = 1;
 };
 
 class Tank
@@ -24,7 +24,7 @@ public:
     void wipe (size_t line);
     void absorb (const Decay&, double middle, bool now);
     void balance (const Balance&, bool now);
-    void step (double depth, double turns, bool frozen, double drift = 0);
+    void step (double depth, double turns, bool frozen, double drift, double freely);
     void process (const float* own, const float* other, float* out, int count);
     static int longest (double rate);
     double meanPass() const { return passed; }
@@ -59,6 +59,7 @@ private:
     static constexpr size_t movers = 12;
     Wander<movers> wander;
     std::array<float, movers> offset {}, move {};
+    Twist<lines> twist;
     float still = 0;
     bool drifting = false;
     float held = 0, heldMove = 0;

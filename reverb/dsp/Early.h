@@ -12,7 +12,7 @@ public:
     using Gains = std::array<std::array<double, groups>, 2>;
     void prepare (double rate);
     void reset();
-    void aim (const Gains&, bool now);
+    void aim (const Gains&, double air, bool now);
     void process (const float* left, const float* right, float* outLeft, float* outRight, int count);
     double middle (int group) const { return times[(size_t) group]; }
 
@@ -26,6 +26,8 @@ private:
     std::array<std::array<float, groups>, 2> now {}, goal {};
     std::array<std::array<float, groups>, 2> dull {};
     std::array<float, groups> pole {};
+    std::array<float, 2> low {};
+    float air = 1, airGoal = 1, slow = 0.6f;
     int mask = 0, at = 0;
 };
 }
