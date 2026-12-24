@@ -30,7 +30,7 @@ private:
 struct Zone
 {
     float low = 0, high = 0, least = 0, most = 0, peak = 0, middle = 0;
-    bool any = false, mine = false, alike = false;
+    bool any = false, mine = false, alike = false, usual = false;
 };
 Zone zone (MeterProcessor&, const Shelf&);
 

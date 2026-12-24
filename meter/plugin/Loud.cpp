@@ -83,7 +83,7 @@ void Map::paint (juce::Graphics& g)
         g.setColour (violet.withAlpha (0.2f + 0.6f * (float) (i - end + count) / (float) juce::jmax (1, count)));
         if (p.dynamics > left && p.dynamics < right && p.loudness > low && p.loudness < high) g.fillEllipse (juce::Rectangle<float> (6, 6).withCentre ({ x (p.dynamics), y (p.loudness) }));
     }
-    if (processor.view ("goal", 1) == MeterProcessor::mine)
+    if (processor.view ("goal", MeterProcessor::usual) == MeterProcessor::mine)
         for (size_t i = 0; i < shelf.records.size(); ++i)
         {
             const juce::Point<float> at (x (shelf.records[i].dynamics), y (shelf.records[i].loudness));
@@ -189,7 +189,7 @@ juce::String Numbers::verdict() const
     if (z.any)
     {
         const float off = d.loud.whole < z.low ? d.loud.whole - z.low : d.loud.whole > z.high ? d.loud.whole - z.high : 0, from = d.loud.whole - z.middle;
-        say.add (off == 0 ? juce::String ("Loudness meets the goal.") : z.mine ? "Loudness is " + juce::String (std::abs (off), 1) + " LU " + (off < 0 ? "below" : "above") + " your recordings." : "Loudness is " + juce::String (std::abs (from), 1) + " LU " + (from < 0 ? "below" : "above") + " the goal.");
+        say.add (z.usual ? (off == 0 ? juce::String ("Loudness is usual for this music.") : "It is " + juce::String (std::abs (off), 1) + " LU " + (off < 0 ? "quieter" : "louder") + " than usual for this music.") : off == 0 ? juce::String ("Loudness meets the goal.") : z.mine ? "Loudness is " + juce::String (std::abs (off), 1) + " LU " + (off < 0 ? "below" : "above") + " your recordings." : "Loudness is " + juce::String (std::abs (from), 1) + " LU " + (from < 0 ? "below" : "above") + " the goal.");
     }
     if (const float lively = d.overall(); lively > 0)
     {
@@ -234,8 +234,8 @@ void Numbers::paint (juce::Graphics& g)
     {
         const float off = l.whole - z.middle;
         g.setColour (tint);
-        g.setFont (Skin::font (17, Skin::medium));
-        g.drawText ((off > 0.05f ? "+" : "") + number (off) + " LU", unit.removeFromTop (24), juce::Justification::right);
+        g.setFont (Skin::font (z.usual ? 13.5f : 17.0f, Skin::medium));
+        g.drawText (z.usual ? number (z.low) + " to " + number (z.high) : (off > 0.05f ? "+" : "") + number (off) + " LU", unit.removeFromTop (24), juce::Justification::right);
     }
     area.removeFromTop (6);
     const auto words = area.removeFromBottom (44);
@@ -282,7 +282,8 @@ void Numbers::paint (juce::Graphics& g)
     if (z.any)
     {
         g.setColour (Skin::ivory);
-        g.fillRect (bars.getX() + 52, y (z.middle) - 0.75f, 66.0f, 1.5f);
+        if (z.usual) for (float v : { z.low, z.high }) g.fillRect (bars.getX() + 52, y (v) - 0.75f, 66.0f, 1.5f);
+        else g.fillRect (bars.getX() + 52, y (z.middle) - 0.75f, 66.0f, 1.5f);
     }
 
     // Other numbers

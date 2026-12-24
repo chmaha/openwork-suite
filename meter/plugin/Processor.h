@@ -19,7 +19,7 @@ struct Record
 class MeterProcessor : public Base
 {
 public:
-    static constexpr int own = (int) goals.size(), mine = own + 1;
+    static constexpr int own = (int) goals.size(), mine = own + 1, usual = mine + 1;
     MeterProcessor();
     ~MeterProcessor() override;
     juce::AudioProcessorEditor* createEditor() override;

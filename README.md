@@ -11,7 +11,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Plugin | State |
 |---|---|
 | Openwork EQ | Early version: 24 bands, ten shapes, any slope from flat to brickwall, up to 30 kHz, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, pan, a smart panel that matches a target and finds resonances, presets, A / B, analyser |
-| Openwork Limiter | Early version: seven styles, true peak, separate linking for peaks and recovery, loudness meters with a target and loudness range, a view of the whole session, a compact window, a smart gain that forecasts loudness and dynamics, a clipper before the limiter for the whole sound, for bass and highs apart or for the bass only, dither with three noise shaping curves, steady bass, sidechain input, oversampling, unity gain, hear what is removed, presets, A / B |
+| Openwork Limiter | Early version: eight styles, true peak, separate linking for peaks and recovery, loudness meters with a target and loudness range, a view of the whole session, a compact window, a smart gain that forecasts loudness and dynamics, a clipper before the limiter for the whole sound, for bass and highs apart or for the bass only, dither with three noise shaping curves, steady bass, sidechain input, oversampling, unity gain, hear what is removed, presets, A / B |
 | Openwork Compressor | Early version: sixteen styles, including upward, two-way, feedback and three-band, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with six free filter bands, ducking to the beat or MIDI notes, mid, side or both apart, three colours, oversampling up to 16 times, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, a mode for whispered and shouted voices alike, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side or both apart, each side choosing what it hears, sidechain input with low cut and high cut, MIDI notes that hold it open, dry and gated level with balances, hear the sidechain or what is removed, presets, A / B |
@@ -107,8 +107,8 @@ Turn **Range** away from zero to make a band move by up to that amount when the 
 
 Turn up **Gain** until the sound is as loud as you want. The output never passes the **Ceiling**, which you can also drag on the display.
 
-- **Style** sets how the volume recovers after a peak, from Loud to Gentle.
-- **Lookahead** starts each dip a little before the peak. Longer is cleaner, shorter is louder. The latency stays at 6 ms at 48 kHz wherever you set it.
+- **Style** sets how the volume recovers after a peak, from Clear to Gentle. Bold, Full, Glue and Gentle look further ahead and add more delay.
+- **Lookahead** starts each dip a little before the peak. Longer is cleaner, shorter is louder. It never changes the delay: 6 to 8 ms at 48 kHz, or 56 to 58 ms in the four styles that look further ahead.
 - **Attack** and **Release** shape the slow recovery that takes over when the sound stays loud.
 - **Link peaks** and **Link recovery** set how closely left and right move together.
 - **Unity gain** takes the added gain back off, so you can judge the sound without the extra loudness. Turn it off before you export.
@@ -117,7 +117,7 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - **Sidechain** also turns the sound down when the sidechain input passes the ceiling. The output still never passes the ceiling.
 - **Oversampling** allows a shorter lookahead. The limiter is clean without it, so most material needs none.
 - **Smart** listens to your loudest part and tries every Gain on it. You see how loud and how lively each would come out. Pick a goal, or add recordings you like, and press **Set Gain**. Nothing changes before that.
-- **Bands** takes each peak mostly from the range that causes it, so a bass drum pulls down the cymbals much less. It helps most on music with strong bass peaks and costs a little loudness. Drag the edges, and use **Hear** to listen to one range. It is off at first. On, it adds 24 ms of delay.
+- **Clipper** flattens the tops of the highest peaks before the limiter, so it has less to turn down. It works on the whole sound, on bass and highs apart, or on the bass only. It always adds some distortion.
 - **Dither** is for exporting to a lower bit depth. Use it as the last step. **Shaping** moves its noise to where the ear hears it least.
 - The meters show peaks for left and right, then momentary (M), short-term (S) and integrated (I) loudness. Click the bars to change the scale, to read distances from the target, or to restart whenever playback starts.
 - **Loudness range** tells how far quiet and loud parts lie apart. **Measuring** means that the integrated value may still move. **Pause** holds the long readings.
@@ -134,8 +134,8 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 
 Put it last on your main output and play the whole piece. It never changes the sound.
 
-- The large number is the loudness of everything heard so far. Choose a **Goal** and it turns green when you meet it. The line of text below says what is still off.
-- **M**, **S** and **I** are momentary, short-term and integrated loudness. **Dynamics** is how far the highest peak stands above the loudness of the whole piece. Livelier music has a higher number. It settles as the piece plays, and one single high peak can raise it. **Music** sets the usual range for a type of music.
+- The large number is the loudness of everything heard so far. The **Goal** starts at the loudness usual for the type of **Music** you pick. Choose another goal, such as streaming or your own number, to override it. The number turns green when you meet it. The line of text below says what is still off.
+- **M**, **S** and **I** are momentary, short-term and integrated loudness. **Dynamics** is how far the highest peak stands above the loudness of the whole piece. Livelier music has a higher number. It settles as the piece plays, and one single high peak can raise it. **Music** sets the usual range for a type of music. The usual loudness is that of released recordings, which is often louder than streaming services play.
 - The map shows how loud and how lively the music is. The ring is everything so far, the dots show how it got there. **History** shows loudness over time instead.
 - Drop up to eight recordings you like on the window, and they become the goal and the target.
 - **Balance** compares the average spectrum with the usual range for a kind of music. Being outside is not a fault, only unusual.

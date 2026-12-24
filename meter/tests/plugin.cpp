@@ -56,6 +56,7 @@ int main (int argc, char** argv)
     editor.tick();
     b.check ("the loudness page comes first", editor.map.isVisible() && editor.numbers.isVisible() && ! editor.tone.isVisible());
     picture ("loud.png");
+    b.check ("the music sets the loudness goal at first", zone (p, editor.shelf).usual && editor.numbers.verdict().contains ("usual for this music"));
     p.show ("goal", 3);
     b.check ("a goal is judged in words", editor.numbers.verdict().contains ("the goal"));
     std::printf ("     %s\n", editor.numbers.verdict().toRawUTF8());
@@ -68,11 +69,15 @@ int main (int argc, char** argv)
         p.show ("target", (int) i);
         const auto each = zone (p, editor.shelf);
         same = same && juce::String (openwork::eq::styles[i].name).startsWith (i > 11 && i < 17 ? openwork::eq::styles[i].name : s.name) && each.least == s.least && each.most == s.most && each.low == z.low;
+        p.show ("goal", MeterProcessor::usual);
+        const auto own = zone (p, editor.shelf);
+        p.show ("goal", 3);
+        same = same && own.usual && own.low == s.low && own.high == s.high && s.high >= s.low + 2 && s.low >= -24 && s.high <= -7;
         sound = sound && s.least >= 8 && s.most >= s.least + 3 && s.most <= 23;
     }
     const auto spanOf = [] (int i) { return openwork::meter::spans[(size_t) openwork::meter::broad (i)]; };
     b.check ("jazz is denser than classical and livelier than pop", spanOf (8).most <= spanOf (11).least && spanOf (8).least > spanOf (1).most);
-    b.check ("every type of music sets its own dynamics and leaves loudness alone", same && sound);
+    b.check ("every type of music sets its dynamics and loudness, and a chosen goal wins", same && sound);
     const auto names = [&] { juce::StringArray all; auto m = editor.musicMenu(); for (juce::PopupMenu::MenuItemIterator i (m); i.next();) all.add (i.getItem().text); return all; };
     const auto few = names();
     p.show ("page", 1);
@@ -147,7 +152,7 @@ int main (int argc, char** argv)
     editor.tick();
     b.check ("  and the map comes back", editor.map.isVisible());
     editor.shelf.remove (0);
-    b.check ("removing the last recording returns to a common goal", p.view ("goal", 0) == 1 && p.view ("target", 5) == 0);
+    b.check ("removing the last recording returns to a common goal", p.view ("goal", 0) == MeterProcessor::usual && p.view ("target", 5) == 0);
     file.deleteFile();
     broken.deleteFile();
 
