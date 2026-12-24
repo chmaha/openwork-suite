@@ -10,8 +10,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("gain", "Gain", { 0, 30 }, 0, 1, "dB");
     c.choice ("style", "Style", names);
     c.number ("look", "Lookahead", Controls::curved (0, 5, 1), 0.25f, 2, "ms");
-    c.number ("attack", "Attack", Controls::curved (0, 10000, 300), 275, 1, "ms");
-    c.number ("release", "Release", Controls::curved (1, 10000, 400), 400, 1, "ms");
+    c.number ("attack", "Attack", Controls::curved (0, 2000, 40), 36, 1, "ms");
+    c.number ("release", "Release", Controls::curved (1, 5000, 230), 227, 1, "ms");
     c.number ("fast", "Link Peaks", { 0, 100 }, 75, 0, "%");
     c.number ("slow", "Link Recovery", { 0, 100 }, 100, 0, "%");
     c.number ("ceiling", "Ceiling", { -30, 0 }, -1, 2, "dB");
@@ -38,11 +38,11 @@ static std::vector<Preset> factory()
 {
     return { { "Default", {} },
              { "Streaming master", { { "gain", 4 }, { "ceiling", -1 }, { "style", 0 }, { "look", 1 } } },
-             { "Loud master", { { "gain", 8 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.3f }, { "attack", 400 }, { "release", 250 }, { "steady", 0 } } },
+             { "Loud master", { { "gain", 8 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.3f }, { "attack", 100 }, { "release", 130 }, { "steady", 0 } } },
              { "Loud, clear highs", { { "gain", 7 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.5f }, { "clip", 1 }, { "clipat", 3 }, { "clipwhere", 1 } } },
              { "Safety net", { { "ceiling", -1 }, { "style", 5 }, { "look", 3 } } },
-             { "Drum bus", { { "gain", 5 }, { "ceiling", -0.5f }, { "style", 2 }, { "attack", 600 }, { "release", 120 } } },
-             { "Mix glue", { { "gain", 3 }, { "ceiling", -1 }, { "style", 4 }, { "look", 3 }, { "attack", 100 }, { "release", 300 } } },
+             { "Drum bus", { { "gain", 5 }, { "ceiling", -0.5f }, { "style", 2 }, { "attack", 200 }, { "release", 60 } } },
+             { "Mix glue", { { "gain", 3 }, { "ceiling", -1 }, { "style", 4 }, { "look", 3 }, { "attack", 15 }, { "release", 170 } } },
              { "Soft and clean", { { "gain", 3 }, { "ceiling", -1 }, { "style", 3 }, { "look", 4 } } },
              { "16-bit delivery", { { "gain", 3 }, { "ceiling", -1 }, { "bits", 5 }, { "shape", 2 } } } };
 }

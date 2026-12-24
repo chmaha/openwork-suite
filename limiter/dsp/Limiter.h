@@ -17,7 +17,7 @@ struct Style
 
 struct Settings
 {
-    double gain = 0, ceiling = 0, look = 0.2, attack = 275, release = 400;
+    double gain = 0, ceiling = 0, look = 0.2, attack = 36, release = 227;
     double linkFast = 0.75, linkSlow = 1;
     bool steady = false, automatic = false, truePeak = true, removed = false, unity = false;
     bool clip = false;
@@ -29,7 +29,7 @@ struct Settings
 struct NamedStyle { const char* name; const char* purpose; Style style; };
 
 inline constexpr std::array<NamedStyle, 6> styles {{
-    { "Clear", "Lets go at once after each peak. Good on most music", { 0.3, 0.8, 0 } },
+    { "Clear", "Lets go at once after each peak. Good on most music", { 0, 1, 0 } },
     { "Loud", "The loudest and the most distorted", { 0, 0.1, 0 } },
     { "Punch", "Keeps drums forward and leaves little pumping", { 1, 0.3, 0 } },
     { "Smooth", "Low distortion with a gentle recovery", { 20, 1, 5 } },
@@ -40,7 +40,8 @@ class Limiter
 {
 public:
     static constexpr int channels = 2;
-    static constexpr double below = 0.966, usualCrest = 6, leastCrest = 2, mostCrest = 24;
+    static constexpr double bell = 4.1, usualCrest = 6, leastCrest = 2, mostCrest = 24;
+    static void shape (std::vector<double>& to, int length, int repeats);
     void prepare (double rate, int factor = 1);
     void reset();
     void set (const Settings&);
@@ -58,17 +59,19 @@ private:
     {
         Peaks peaks;
         Highest highest, recent;
-        std::array<Box, 3> smooth;
-        std::vector<double> line, needs, beside, earlier;
+        std::vector<double> line, needs, raw, beside, earlier, held;
         double fast = 0, slow = 0, gain = 1;
+        int quiet = 0;
     };
 
     void arrange();
+    double smoothed (const Channel&) const;
     double tick (double* const* audio, const double* const* key, int count, int n);
     std::array<Channel, channels> channel;
     std::array<double, channels> lowest { 1, 1 };
+    std::vector<double> kernel;
     Settings settings;
-    double rate = 48000, up = 0, down = 0, quick = 0, crest = 0, tallest = 0, average = 0, level = 1, target = 1, glide = 0, ceiling = 1, top = 1;
-    int factor = 1, reach = 240, window = 0, span = 0, head = 0, spot = 0, repeat = 1, turn = 0;
+    double rate = 48000, up = 0, down = 0, quick = 0, crest = 0, tallest = 0, average = 0, level = 1, target = 1, glide = 0, ceiling = 1;
+    int factor = 1, reach = 240, window = 0, taps = 0, hold = 0, wait = 0, head = 0, spot = 0, at = 0, repeat = 1, turn = 0;
 };
 }

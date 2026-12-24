@@ -21,7 +21,7 @@ int main (int argc, char** argv)
     check ("numbers are short", tidy (p));
     const auto set = [] (LimiterProcessor& to, const char* id, float v) { auto* q = to.tree.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
     p.prepareToPlay (48000, 512);
-    check ("latency is reported", p.getLatencySamples() == 288);
+    check ("latency is reported", p.getLatencySamples() == 384);
     juce::Random random (3);
     juce::AudioBuffer<float> buffer (2, 512);
     juce::MidiBuffer midi;
@@ -105,7 +105,7 @@ int main (int argc, char** argv)
         p.processBlock (buffer, midi);
     }
     float off = 0;
-    for (int i = 0; i < 512; ++i) off = juce::jmax (off, std::abs (buffer.getSample (0, i) - in[(size_t) (1536 + i - 288)]));
+    for (int i = 0; i < 512; ++i) off = juce::jmax (off, std::abs (buffer.getSample (0, i) - in[(size_t) (1536 + i - 384)]));
     check ("bypass passes the input unchanged, only delayed", off == 0);
     set (p, "bypass", 0);
 

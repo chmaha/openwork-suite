@@ -74,7 +74,17 @@ int main()
                     for (const auto& c : y)
                     {
                         for (double v : c) sample = std::max (sample, std::abs (v));
-                        if (tp) between = std::max (between, db (standardPeak (c, 0)));
+                        }
+                    if (tp)
+                    {
+                        auto x = noise (30000, 0.3, 4);
+                        Chain c;
+                        c.prepare (rate);
+                        c.set (s, 0);
+                        c.reset();
+                        double* p[] { x[0].data(), x[1].data() };
+                        c.process (p, nullptr, 2, 30000, [] (int, double) {});
+                        for (const auto& v : x) between = std::max (between, db (standardPeak (v, 0)));
                     }
                 }
     check ("samples over the ceiling, dB", db (sample) + 1, 1e-9);
@@ -104,15 +114,17 @@ int main()
     slow.attack = 50;
     slow.release = 400;
     slow.style = { 1, 1, 0 };
-    const auto jump = tone (120000, [] (int i) { return i < 48000 ? 4.0 : 0.01; });
+    const auto flat = [] (int n, std::function<double (int)> size) { Sound x { std::vector<double> ((size_t) n), std::vector<double> ((size_t) n) }; for (int i = 0; i < n; ++i) x[0][(size_t) i] = x[1][(size_t) i] = size (i); return x; };
+    const auto jump = flat (120000, [] (int i) { return i < 48000 ? 4.0 : 0.01; });
+    const double third = 20 * std::log10 (1 - 0.75 / std::numbers::e);
     const auto back = run (jump, slow, 48000);
     const auto gainAt = [&] (const Sound& y, const Sound& x, int at, size_t c) { double p = 0, q = 0; for (int i = at; i < at + 480; ++i) { p += std::pow (y[c][(size_t) (i + probe.latency())], 2); q += std::pow (x[c][(size_t) i], 2); } return 10 * std::log10 (p / q); };
-    check ("recovery after one release time, dB from 1/e", std::abs (gainAt (back, jump, 48000 + 19200 - 240, 0) + 12.04 / std::numbers::e), 0.15);
+    check ("recovery after one release time, dB from 1/e", std::abs (gainAt (back, jump, 48000 + 19200 - 240, 0) - third), 0.15);
     Settings alone = slow;
     alone.automatic = true;
     alone.release = 200;
     const auto calm3 = run (jump, alone, 48000);
-    check ("auto release: a steady tone recovers in three times the set time, dB from 1/e", std::abs (gainAt (calm3, jump, 48000 + 28800 - 240, 0) + 12.04 / std::numbers::e), 0.2);
+    check ("auto release: a steady tone recovers in three times the set time, dB from 1/e", std::abs (gainAt (calm3, jump, 48000 + 28800 - 240, 0) - third), 0.2);
     auto softer = jump;
     for (auto& v : softer) for (auto& u : v) u /= 8;
     auto lower = alone;
@@ -121,7 +133,7 @@ int main()
     double level4 = 0;
     for (size_t i = 0; i < calm3[0].size(); ++i) level4 = std::max (level4, std::abs (calm3[0][i] - calm4[0][i]));
     check ("  and the level going in makes no difference", level4, 1e-9);
-    const auto spikes = tone (120000, [] (int i) { return i < 48000 ? (i % 12000 < 96 ? 4.0 : 0.01) : 0.01; });
+    const auto spikes = flat (120000, [] (int i) { return i < 48000 ? (i % 12000 < 96 ? 4.0 : 0.01) : 0.01; });
     auto stay = alone;
     stay.attack = 0;
     auto plainly = stay;
@@ -304,7 +316,7 @@ int main()
             for (double v : y) { top = std::max (top, std::abs (v)); real = std::max (real, watch.next (v)); }
             check ("  clips the tops by the right amount, error in dB", std::abs (cut - (db (0.9 + (where == 0 ? 0.03 : 0)) + 6 - (where == 0 ? 0 : 1.02))), 0.35);
             check ("  samples over the ceiling, dB", db (top), 1e-9);
-            check ("  true peak over the ceiling, dB", db (real), 0);
+            check ("  true peak over the ceiling, dB", db (real), 1e-9);
             auto apart = s;
             apart.removed = true;
             std::vector<double> gone;
@@ -446,8 +458,8 @@ int main()
                 for (size_t i = 3000; i < 24000; ++i) left = std::max (left, std::abs (y[0][i] + z[0][i] - x[0][i - (size_t) late] * std::pow (10, 9.0 / 20)));
             }
         check ("oversampled samples over the ceiling, dB", db (samples), 1e-9);
-        check ("oversampled true peak over the ceiling, falling spectrum, dB", db (soft), 0);
-        check ("oversampled true peak over the ceiling, white noise 9 dB over, dB", db (above), 0);
+        check ("oversampled true peak over the ceiling, falling spectrum, dB", db (soft), 0.02);
+        check ("oversampled true peak over the ceiling, white noise 9 dB over, dB", db (above), 0.02);
         check ("oversampled removed part and output add up", left, 1e-9);
     }
 

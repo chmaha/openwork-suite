@@ -537,7 +537,7 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p)
                { "fast", "Link peaks", "How far a peak on one side also turns down the other", 5, 0 },
                { "slow", "Link recovery", "How closely the two sides recover together", 5, 0 },
                { "ceiling", "Ceiling", "The level the output never passes", 3, 0 },
-               { "true", "True peak", "Also keeps peaks between samples under the ceiling. Limits 0.3 dB lower to do so", 3, 0 }, { "unity", "Unity gain", "Takes the gain back off, so loudness does not sway your judgement. Turn off before export", 0, 0 },
+               { "true", "True peak", "Also keeps peaks between samples under the ceiling", 3, 0 }, { "unity", "Unity gain", "Takes the gain back off, so loudness does not sway your judgement. Turn off before export", 0, 0 },
                { "removed", "Removed", "Hear only what the limiter takes away", 2, 0 }, { "offset", "DC filter", "Removes a constant offset below 4 Hz", 4, 0 },
                { "bits", "Dither", "Adds a trace of noise when exporting to a lower bit depth. Use it last", 4, 0 }, { "shape", "Shaping", "Moves dither noise to where the ear is least sensitive. Strong moves the most, but adds the most noise in all. Works at 44.1 and 48 kHz", 5, 0 },
                { "steady", "Steady bass", "Holds the volume still on deep notes, so bass stays clean. A little quieter", 3, 0 },

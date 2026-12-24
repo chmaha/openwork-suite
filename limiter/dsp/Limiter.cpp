@@ -10,15 +10,17 @@ void Limiter::prepare (double r, int f)
     reach = (int) std::ceil (0.005 * rate);
     glide = 1 - std::exp (-1 / (0.02 * rate));
     repeat = std::max (1, (int) (0.014 * rate));
+    kernel.assign ((size_t) (reach + factor), 0);
     for (auto& c : channel)
     {
         c.line.assign ((size_t) (reach + Peaks::delay + 1), 0);
         c.beside.assign (c.line.size(), 0);
         c.earlier.assign ((size_t) repeat, 0);
         c.recent.prepare (repeat);
-        c.needs.assign ((size_t) (reach + 1), 0);
+        c.needs.assign ((size_t) (3 * reach + 2), 0);
+        c.raw.assign (c.needs.size(), 0);
+        c.held.assign (2 * kernel.size(), 0);
         c.highest.prepare (2 * reach + (int) (0.05 * rate));
-        for (auto& b : c.smooth) b.prepare (reach + 1);
     }
     window = 0;
     arrange();
@@ -29,19 +31,17 @@ void Limiter::reset()
 {
     for (auto& c : channel)
     {
-        std::fill (c.line.begin(), c.line.end(), 0);
-        std::fill (c.needs.begin(), c.needs.end(), 0);
-        std::fill (c.beside.begin(), c.beside.end(), 0);
-        std::fill (c.earlier.begin(), c.earlier.end(), 0);
+        for (auto* all : { &c.line, &c.needs, &c.raw, &c.beside, &c.earlier, &c.held }) std::fill (all->begin(), all->end(), 0);
         c.recent.reset();
         c.peaks.reset();
         c.highest.reset();
         c.fast = c.slow = 0;
         c.gain = 1;
+        c.quiet = 0;
     }
     window = 0;
     arrange();
-    head = spot = turn = 0;
+    head = spot = turn = at = 0;
     tallest = average = 0;
     level = target;
 }
@@ -61,21 +61,53 @@ void Limiter::arrange()
     crest = part (200);
     target = std::pow (10, settings.gain / 20);
     ceiling = std::pow (10, settings.ceiling / 20);
-    top = ceiling * (settings.truePeak ? below : 1);
-    const int wanted = std::clamp ((int) std::round (settings.look * rate / 1000), std::max (settings.truePeak ? 12 * factor : 4, (int) (0.0001 * rate)), reach - 4 * factor - 1);
-    if (wanted == window) return;
+    const int wanted = std::clamp ((int) std::ceil (settings.look * rate / 1000 - 1e-6), std::max (1, (int) ((settings.truePeak ? 0.0001 : 0.00005) * rate)), reach - factor);
+    const int holds = wanted + (factor > 1 ? 1 : 0);
+    if (wanted == window && holds == hold) return;
     window = wanted;
-    const int a = std::max (1, window / 2), b = std::max (1, (window - a) * 2 / 3), c = std::max (1, window - a - b);
-    span = a + b + c - 3;
-    for (auto& ch : channel) { ch.smooth[0].reset (a, ch.gain); ch.smooth[1].reset (b, ch.gain); ch.smooth[2].reset (c, ch.gain); }
+    hold = holds;
+    taps = window + factor - 1;
+    wait = reach - (hold + taps - 2) / 2;
+    shape (kernel, window, factor);
+    for (auto& c : channel) std::fill (c.held.begin(), c.held.end(), 1 - c.gain);
+    for (auto& c : channel) c.quiet = 0;
+}
+
+void Limiter::shape (std::vector<double>& to, int length, int repeats)
+{
+    const auto bessel = [] (double x) { double sum = 1, term = 1; for (int k = 1; k < 30; ++k) { term *= x * x / (4.0 * k * k); sum += term; } return sum; };
+    std::fill (to.begin(), to.end(), 0);
+    double sum = 0;
+    for (int i = 0; i < length; ++i)
+    {
+        const double w = 2.0 * (i + 1) / (length + 1) - 1, v = bessel (bell * std::sqrt (1 - w * w));
+        for (int k = 0; k < repeats; ++k) to[(size_t) (i + k)] += v;
+        sum += v * repeats;
+    }
+    for (auto& v : to) v /= sum;
+}
+
+double Limiter::smoothed (const Channel& c) const
+{
+    if (c.quiet >= taps) return 0;
+    const double* x = c.held.data() + at + (int) kernel.size() - taps;
+    const double* k = kernel.data();
+    std::array<double, 8> sums {};
+    int i = 0;
+    for (; i + 8 <= taps; i += 8)
+        for (int j = 0; j < 8; ++j) sums[(size_t) j] += x[i + j] * k[i + j];
+    double sum = 0;
+    for (; i < taps; ++i) sum += x[i] * k[i];
+    for (double v : sums) sum += v;
+    return sum;
 }
 
 double Limiter::tick (double* const* audio, const double* const* key, int count, int n)
 {
-    const int size = reach + Peaks::delay + 1, guard = settings.truePeak ? 4 * factor : 1, hold = span + 1 + 2 * guard + (int) (settings.style.hold * rate / 1000), wait = reach - span - guard;
+    const int size = reach + Peaks::delay + 1, room = 3 * reach + 2, longer = hold + (int) (settings.style.hold * rate / 1000);
     level += (target - level) * glide;
-    std::array<double, channels> need {};
-    double most = 0, slowest = 0, least = 1, power = 0;
+    std::array<double, channels> peak {};
+    double most = 0, power = 0;
     for (int c = 0; c < count; ++c)
     {
         auto& ch = channel[(size_t) c];
@@ -84,41 +116,49 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
         power = std::max (power, x * x);
         ch.beside[(size_t) head] = key != nullptr ? std::abs (key[c][n] * level) : 0;
         const auto then = (size_t) ((head - Peaks::delay + size) % size);
-        const double between = settings.truePeak ? ch.peaks.next (x) : 0, exact = std::max (std::abs (ch.line[then]), ch.beside[then]);
-        const double peak = settings.truePeak ? std::max (between, exact) : exact;
-        ch.needs[(size_t) spot] = peak > top ? 20 * std::log10 (peak / top) : 0;
-        need[(size_t) c] = ch.needs[(size_t) ((spot - wait + reach + 1) % (reach + 1))];
-        most = std::max (most, need[(size_t) c]);
+        const double exact = std::max (std::abs (ch.line[then]), ch.beside[then]);
+        peak[(size_t) c] = (settings.truePeak ? std::max (ch.peaks.next (x), exact) : exact) / ceiling;
+        most = std::max (most, peak[(size_t) c]);
     }
     average += (power - average) * crest;
     tallest = std::max (power, tallest + (power - tallest) * crest);
     const double recover = ! settings.automatic ? down : std::min (1.0, 1000 / (std::max (0.01, settings.release) * rate) * std::clamp (average > 1e-20 ? tallest / average : usualCrest, leastCrest, mostCrest) / usualCrest);
+    const auto away = [] (double p) { return p > 1 ? 1 - 1 / p : 0; };
+    const bool due = factor == 1 || n == (reach + Peaks::delay) % factor;
+    const auto oldest = (size_t) ((head + 1) % size);
+    double least = 1;
     for (int c = 0; c < count; ++c)
     {
         auto& ch = channel[(size_t) c];
-        const double linked = std::max (need[(size_t) c], settings.linkFast * most);
-        double held = ch.highest.next (linked, hold);
+        const double own = peak[(size_t) c];
+        ch.needs[(size_t) spot] = away (own + (most - own) * settings.linkFast);
+        ch.raw[(size_t) spot] = away (own + (most - own) * settings.linkSlow);
+        const double linked = ch.needs[(size_t) ((spot - wait + room) % room)];
+        double held = ch.highest.next (linked, longer), sustained = ch.raw[(size_t) ((spot - wait - hold + 1 + room) % room)];
         const double now = ch.recent.next (linked, repeat), before = std::exchange (ch.earlier[(size_t) turn], now);
-        if (settings.steady) held = std::max (held, std::min (now, before));
-        ch.slow += (settings.style.share * held - ch.slow) * (settings.style.share * held > ch.slow ? up : recover);
-        slowest = std::max (slowest, ch.slow);
+        if (settings.steady) { held = std::max (held, std::min (now, before)); sustained = std::max (sustained, std::min (now, before)); }
+        sustained *= settings.style.share;
+        ch.slow += (sustained - ch.slow) * (sustained > ch.slow ? up : recover);
+        if (ch.slow < 1e-12) ch.slow = 0;
         ch.fast = held > ch.fast ? held : ch.fast + (held - ch.fast) * quick;
+        if (ch.fast < 1e-12) ch.fast = 0;
+        const double taken = std::max (ch.fast, ch.slow);
+        ch.quiet = taken > 0 ? 0 : std::min (ch.quiet + 1, taps);
+        ch.held[(size_t) at] = ch.held[(size_t) at + kernel.size()] = taken;
     }
-    for (int c = 0; c < count; ++c)
+    at = (at + 1) % (int) kernel.size();
+    for (int c = 0; due && c < count; ++c)
     {
         auto& ch = channel[(size_t) c];
-        double gain = std::pow (10, -std::max ({ ch.fast, ch.slow, settings.linkSlow * slowest }) / 20);
-        for (auto& b : ch.smooth) gain = b.next (gain);
-        ch.gain = gain;
-        least = std::min (least, gain);
-        lowest[(size_t) c] = std::min (lowest[(size_t) c], gain);
-        const double y = ch.line[(size_t) ((head + 1) % size)] * gain;
-        const double kept = std::clamp (y, -ceiling, ceiling);
-        audio[c][n] = (settings.removed ? ch.line[(size_t) ((head + 1) % size)] - kept : kept) / (settings.unity ? level : 1);
+        ch.gain = 1 - smoothed (ch);
+        least = std::min (least, ch.gain);
+        lowest[(size_t) c] = std::min (lowest[(size_t) c], ch.gain);
+        const double x = ch.line[oldest], kept = std::clamp (x * ch.gain, -ceiling, ceiling);
+        audio[c][n] = (settings.removed ? x - kept : kept) / (settings.unity ? level : 1);
     }
     turn = (turn + 1) % repeat;
     head = (head + 1) % size;
-    spot = (spot + 1) % (reach + 1);
+    spot = (spot + 1) % room;
     return least < 1 ? -20 * std::log10 (least) : 0;
 }
 }
