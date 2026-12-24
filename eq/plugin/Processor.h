@@ -23,9 +23,13 @@ public:
     bool mono() const { return getMainBusNumOutputChannels() == 1; }
     bool usesSpectra() const;
     static juce::String slopeText (double slope);
-    bool soloed() const override { return listen >= 0 || hear >= 0; }
+    bool soloed() const override { return listen >= 0 || hear >= 0 || probe > 0 || onlyChange; }
+    void attempt (int band, const openwork::eq::Band*);
+    bool attempting (int band) const { return trials[(size_t) band].on.load (std::memory_order_relaxed) && value (band, on) < 0.5f; }
     juce::AudioProcessorEditor* createEditor() override;
     std::atomic<int> listen { -1 }, hear { -1 };
+    std::atomic<float> probe { 0 };
+    std::atomic<bool> onlyChange { false };
 
 private:
     void begin (double rate, int block) override;
@@ -50,6 +54,9 @@ private:
     std::array<openwork::eq::Band, openwork::eq::maxBands> bands;
     std::array<std::array<juce::RangedAudioParameter*, fields>, openwork::eq::maxBands> handles {};
     std::array<std::array<std::atomic<float>*, fields>, openwork::eq::maxBands> values {};
+    struct Trial { std::atomic<bool> on { false }, automatic { false }; std::atomic<int> shape { 0 }; std::atomic<float> order { 2 }, frequency { 1000 }, gain { 0 }, q { 0.7f }, range { 0 }; };
+    std::array<Trial, openwork::eq::maxBands> trials;
+    juce::SmoothedValue<double> change;
     int mode = 0, wanted = 0;
     double modeFade = 1, compensation = 1;
     bool spectralRan = false;

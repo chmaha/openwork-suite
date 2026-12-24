@@ -92,9 +92,13 @@ public:
             for (size_t a = 0; a < count; ++a)
             {
                 if (slope[a].empty()) { normal[a][a] = 1; continue; }
-                for (size_t b = 0; b < count; ++b)
+                for (size_t b = a; b < count; ++b)
                     if (! slope[b].empty())
-                        for (size_t i = 0; i < points; ++i) normal[a][b] += slope[a][i] * slope[b][i];
+                    {
+                        double sum = 0;
+                        for (size_t i = 0; i < points; ++i) sum += slope[a][i] * slope[b][i];
+                        normal[a][b] = normal[b][a] = sum;
+                    }
                 for (size_t i = 0; i < points; ++i) normal[a][count] += slope[a][i] * goal.weight[i] * r[i];
             }
             bool better = false;
@@ -147,7 +151,7 @@ private:
     {
         const bool bell = b.shape == Shape::bell;
         b.frequency = std::clamp (b.frequency, std::max (10.0, goal.hz.front()), std::min (30000.0, goal.hz.back()));
-        b.gain = isCut (b.shape) ? 0 : std::clamp (b.gain, -30.0, 30.0);
+        b.gain = isCut (b.shape) ? 0 : std::clamp (b.gain, -goal.tallest, goal.tallest);
         b.q = std::clamp (b.q, bell ? 0.18 : 0.5, bell ? 12.0 : isCut (b.shape) ? 1.0 : 0.9);
         b.on = true;
         return b;
@@ -226,7 +230,7 @@ std::vector<Band> guesses (const Goal& g, const Line& rest)
             shelf.gain = edge;
             out.push_back (shelf);
         }
-        if (r[from (0)] > -7) continue;
+        if (! g.cuts || r[from (0)] > -7) continue;
         size_t k = 0;
         while (k < n - 1 && r[from (k)] < -3) ++k;
         for (double order : { 1.0, 2.0, 4.0, 8.0 })

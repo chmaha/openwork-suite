@@ -10,7 +10,7 @@ Openwork is an original design built on published research. It is not affiliated
 
 | Plugin | State |
 |---|---|
-| Openwork EQ | Early version: 24 bands, ten shapes, any slope from flat to brickwall, up to 30 kHz, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, pan, presets, A / B, analyser |
+| Openwork EQ | Early version: 24 bands, ten shapes, any slope from flat to brickwall, up to 30 kHz, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, pan, a smart panel that matches a target and finds resonances, presets, A / B, analyser |
 | Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target, dither with noise shaping, unity gain, hear what is removed, presets, A / B |
 | Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with filters, ducking to the beat or MIDI notes, mid or side, three colours, oversampling, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
@@ -72,6 +72,18 @@ Point at a band to see its controls beside it. Drag its values, or double-click 
 **Keys** shows a piano along the bottom. Bands then snap to notes while you drag, unless you hold Shift. Click a key to move the selected band there.
 
 When bands work on left, right, mid or side only, the graph shows a separate line for each, and a new band joins the line you click.
+
+**Smart** listens to your sound and suggests bands. You hear every suggestion before you keep it, and your own bands are left alone.
+
+1. **Listen** while a typical part plays, and stop when you like. The ring turns green when more listening would change little. What it heard is kept with the session.
+2. Choose a **target**: a kind of music, speech, one or more recordings of your own (WAV, AIFF, FLAC, Ogg or MP3, also dropped on the window), the sidechain, a saved target, pink noise or a tilted line.
+3. Choose what to do:
+   - **Match** moves the sound towards the target. The shaded area shows how much recordings differ, and **Only what stands out** corrects only what lies outside it. **Amount** sets how much, and below zero it does the opposite. Drag the two edges on the graph to choose the range. **Moving bands** act only while they are needed.
+   - **Resonances** lists steady, narrow peaks. Hear each one, then cut it or leave it. It tells you when a peak looks like a held note.
+   - **Cuts** suggests a low and a high cut where your sound ends.
+4. **Keep** turns the suggestions into normal bands. One undo removes them.
+
+**Hear only the change** plays what the EQ adds or takes away.
 
 **Analyser** has a menu for speed, range, resolution, the sidechain's spectrum, and a freeze that keeps the highest level.
 

@@ -178,9 +178,38 @@ double EqProcessor::spectralGain (double hz) const
     return spectra.shown (low) + f * (spectra.shown (low + 1) - spectra.shown (low));
 }
 
+void EqProcessor::attempt (int i, const Band* b)
+{
+    auto& t = trials[(size_t) i];
+    if (b != nullptr)
+    {
+        t.shape = (int) b->shape;
+        t.order = (float) b->order;
+        t.frequency = (float) b->frequency;
+        t.gain = (float) b->gain;
+        t.q = (float) b->q;
+        t.range = (float) b->range;
+        t.automatic = b->automatic;
+    }
+    t.on = b != nullptr;
+}
+
 Band EqProcessor::band (int i) const
 {
     Band b;
+    if (attempting (i))
+    {
+        const auto& t = trials[(size_t) i];
+        b.on = true;
+        b.shape = (Shape) t.shape.load();
+        b.order = t.order;
+        b.frequency = t.frequency;
+        b.gain = t.gain;
+        b.q = t.q;
+        b.range = t.range;
+        b.automatic = t.automatic;
+        return b;
+    }
     b.on = value (i, on) > 0.5f && value (i, active) > 0.5f;
     b.shape = (Shape) (int) value (i, shape);
     b.place = (Place) (int) value (i, place);
@@ -232,6 +261,8 @@ void EqProcessor::begin (double rate, int)
     spectralRan = false;
     for (int i = 0; i < maxBands; ++i) bands[(size_t) i] = band (i);
     compensation = autoGain (bands, rate);
+    change.reset (rate, 0.02);
+    change.setCurrentAndTargetValue (onlyChange ? 1 : 0);
     const auto gains = gainsOut();
     for (size_t i = 0; i < 3; ++i)
     {
@@ -290,6 +321,14 @@ void EqProcessor::work (const Block& b)
         if (useSpectra) spectra.process (l, r, n, sl, sr, false);
         linear.process (l, r, n, [this] (int i) { return engine.liveGain (i); }, useSpectra ? &spectra : nullptr);
     }
+    change.setTargetValue (onlyChange ? 1 : 0);
+    if (change.isSmoothing() || onlyChange)
+        for (int i = 0; i < n; ++i)
+        {
+            const double part = change.getNextValue();
+            l[i] -= part * b.dry[0][i];
+            r[i] -= part * b.dry[b.channels - 1][i];
+        }
     character.process (l, r, n, pick ("character"));
     for (int i = 0; i < n; ++i)
     {
@@ -310,6 +349,8 @@ float EqProcessor::finish (const Block& b)
         const auto shape = s.shape == Shape::lowShelf || s.shape == Shape::lowCut ? Shape::highCut : s.shape == Shape::highShelf || s.shape == Shape::highCut ? Shape::lowCut : Shape::bandPass;
         ear = openwork::SvfCoefficients::from (design (shape, 2, s.frequency, 0, shape == Shape::bandPass ? std::max (0.5, s.q) : 0.7071, speed).digital[0]);
     }
+    const float sought = probe.load (std::memory_order_relaxed);
+    if (sought > 0) ear = openwork::SvfCoefficients::from (design (Shape::bandPass, 2, sought, 0, 9, speed).digital[0]);
     if (overheard >= 0) keyhole = senseFilters (bands[(size_t) overheard], speed);
     const double fade = (wanted == mode ? 1 : -1) / (0.008 * speed);
     for (int i = 0; i < b.count; ++i)
@@ -320,7 +361,7 @@ float EqProcessor::finish (const Block& b)
             const auto k = (size_t) c;
             auto& x = b.audio[c][i];
             x *= modeFade;
-            if (solo >= 0) x = listenState[k].tick (b.dry[c][i], ear);
+            if (solo >= 0 || sought > 0) x = listenState[k].tick (b.dry[c][i], ear);
             if (overheard < 0) continue;
             const auto& s = bands[(size_t) overheard];
             x = hearState[k][0].tick (s.external ? b.side[c][i] : b.dry[c][i], keyhole[0]);

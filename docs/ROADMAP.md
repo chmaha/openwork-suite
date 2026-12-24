@@ -31,12 +31,14 @@ Character: the second harmonic of Warm is within 0.1 dB from 100 Hz to 7 kHz bel
 
 Linear phase is as accurate as the reference or better at Low, Medium and High, with the same delay or less. Auto gain agrees to within 0.2 dB.
 
+Smart panel: on a test sound with two known errors, a mastering equaliser we compared with came within 0.51 dB on average using seven filters. Our fitting came within 0.32 dB with two bands. That is one artificial sound. Resonances are placed within 0.5 % in our test. Eleven recordings from organ to pop gave no false resonances, but the limits were chosen with those same recordings. The built-in styles differ too little from each other below 100 Hz, because the data behind them is coarse there. Country, blues, organ, harpsichord, lute and solo strings are missing: too few artists or composers.
+
 ### Left for the next round
 
 - Surround
 - Spectral mode: finer detail in the bass, and a version without delay
 - Spectrum of another track behind your own, to spot clashes
-- Matching the tone of a reference track
+- Smart panel: matching stereo width, learning on several tracks at once, and more listening tests on real music
 - Factory presets tuned by ear
 - Checks with independent plugin validators and in more hosts
 

@@ -575,6 +575,51 @@ std::vector<float> Graph::smoothed (const std::vector<float>& s)
     return out;
 }
 
+std::vector<int> Graph::adopt (const std::vector<Band>& bands)
+{
+    std::vector<int> made;
+    state::begin (processor.tree);
+    const float scale = (float) std::max (0.1, processor.gainScale());
+    for (const auto& b : bands)
+    {
+        const int i = vacant();
+        if (i < 0) break;
+        for (int f = 0; f < P::fields; ++f)
+        {
+            auto& p = processor.parameter (i, (P::Field) f);
+            if (f != P::on && std::abs (p.getValue() - p.getDefaultValue()) > 0) p.setValueNotifyingHost (p.getDefaultValue());
+        }
+        set (i, P::shape, (float) b.shape);
+        set (i, P::frequency, (float) b.frequency);
+        set (i, P::gain, (float) b.gain / scale);
+        set (i, P::q, (float) b.q);
+        set (i, P::slope, (float) b.order * 6);
+        if (std::abs (b.range) > 0) set (i, P::range, (float) b.range / scale);
+        set (i, P::on, 1);
+        made.push_back (i);
+    }
+    return made;
+}
+
+bool Graph::grabSmart (juce::Point<float> at)
+{
+    if (smart.low > 0)
+        for (bool low : { true, false })
+            if (boundSpot (low).getDistanceFrom (at) < 16)
+            {
+                drag = Drag::bound;
+                edge = low ? 0 : 1;
+                return true;
+            }
+    for (int i = 0; i < (int) smart.marks.size(); ++i)
+        if (markSpot (i).getDistanceFrom (at) < 13)
+        {
+            if (marked) marked (i);
+            return true;
+        }
+    return false;
+}
+
 void Graph::settle()
 {
     const auto drawn = smoothed (std::exchange (stroke, {}));
@@ -617,21 +662,12 @@ void Graph::settle()
     }
     const auto bands = fit (goal);
     if (bands.empty()) return;
-    state::begin (processor.tree);
     Group made {};
     int lead = -1;
-    for (const auto& b : bands)
+    for (int k : adopt (bands))
     {
-        const int i = vacant();
-        if (i < 0) break;
-        set (i, P::shape, (float) b.shape);
-        set (i, P::frequency, (float) b.frequency);
-        set (i, P::gain, (float) (b.gain / std::max (0.1, processor.gainScale())));
-        set (i, P::q, (float) b.q);
-        set (i, P::slope, (float) b.order * 6);
-        set (i, P::on, 1);
-        made[(size_t) i] = true;
-        if (lead < 0) lead = i;
+        made[(size_t) k] = true;
+        if (lead < 0) lead = k;
     }
     sketching = false;
     born = made;
@@ -705,6 +741,7 @@ void Graph::mouseDown (const juce::MouseEvent& e)
     lifted = 0;
     grip.press (e);
     const auto& m = e.mods;
+    if (! m.isPopupMenu() && smart.on && grabSmart (e.position)) return;
     if (m.isPopupMenu())
     {
         if (e.position.y >= foot() && hovered < 0) return scaleMenu();
@@ -789,6 +826,11 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
 {
     if (drag == Drag::none || (! e.mouseWasDraggedSinceMouseDown() && drag != Drag::solo)) return;
     const auto& m = e.mods;
+    if (drag == Drag::bound)
+    {
+        if (boundMoved) boundMoved (edge == 0, toHz (e.position.x));
+        return;
+    }
     if (drag == Drag::pending)
     {
         if (! inGroup (target)) choose (target);

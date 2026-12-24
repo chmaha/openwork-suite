@@ -19,7 +19,7 @@ EqEditor::EqEditor (EqProcessor& p)
                { "character", "Character", "Subtle rounds off peaks above full scale. Warm adds second harmonics, most in the bass", 0, 0 },
                { "auto", "Auto gain", "Balances the output level against the drawn curve", 3, 0 }, { "invert", "Invert phase", "Invert phase", 2, 0 },
                { "mode", "Phase", "", 0, 0 }, { "resolution", "Resolution", "For linear phase and spectral bands. Higher settings are more exact in the bass and add more latency", 0, 0 } }, false, false),
-      graph (p), processor (p)
+      graph (p), helper (p, graph, skin), processor (p)
 {
     add (graph);
     levels.setVisible (false);
@@ -41,7 +41,7 @@ EqEditor::EqEditor (EqProcessor& p)
     static_cast<juce::Slider&> (control ("pan")).updateText();
     static_cast<Tool&> (control ("invert")).setButtonText (juce::String::fromUTF8 ("\xc3\x98"));
     for (auto* b : { &external, &listen, &remove, &earlier, &later }) addChildComponent (*b);
-    for (auto* b : { &analyser, &height, &sketch, &keys }) addAndMakeVisible (*b);
+    for (auto* b : { &analyser, &height, &sketch, &keys, &smart }) addAndMakeVisible (*b);
     for (auto* b : { &listen, &remove, &earlier, &later }) b->setTooltip (b->getName());
     listen.setClickingTogglesState (true);
     external.setTooltip ("What the band listens to");
@@ -56,14 +56,17 @@ EqEditor::EqEditor (EqProcessor& p)
     sketch.onClick = [this] { graph.sketching = ! graph.sketching; follow(); };
     keys.onClick = [this] { processor.show ("keys", processor.view ("keys", 0) == 0); follow(); };
     height.onClick = [this] { heightMenu(); };
+    smart.setTooltip ("Listens to your sound and suggests bands: match a target, find resonances, trim the ends");
+    smart.onClick = [this] { help (! helper.isVisible()); };
     listen.onClick = [this] { processor.listen = listen.getToggleState() ? graph.chosen() : -1; };
-    for (auto* t : { &sketch, &keys }) t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+    for (auto* t : { &sketch, &keys, &smart }) t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     hint.setText ("Click the line and drag to shape the sound, or double-click anywhere", juce::dontSendNotification);
     hint.setFont (Skin::font (17, Skin::light));
     hint.setColour (juce::Label::textColourId, Skin::muted);
     hint.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (hint);
     addAndMakeVisible (slim);
+    addChildComponent (helper);
     graph.changed = [this] { follow(); };
     begin (1180, 740, 1040, 580);
 }
@@ -125,7 +128,27 @@ void EqEditor::sideMenu()
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (external));
 }
 
-void EqEditor::moved (double passed) { slim.feed (base, passed); }
+void EqEditor::moved (double passed)
+{
+    slim.feed (base, passed);
+    helper.advance();
+}
+
+void EqEditor::help (bool on)
+{
+    if (on) helper.open();
+    else helper.leave();
+    helper.toFront (false);
+    follow();
+}
+
+bool EqEditor::isInterestedInFileDrag (const juce::StringArray& files) { return std::any_of (files.begin(), files.end(), [] (const juce::String& f) { return Helper::readable (f); }); }
+
+void EqEditor::filesDropped (const juce::StringArray& files, int, int)
+{
+    help (true);
+    helper.drop (files);
+}
 
 void EqEditor::follow()
 {
@@ -164,6 +187,7 @@ void EqEditor::follow()
     for (auto* t : { &external, &listen, &remove, &earlier, &later }) t->setVisible (any);
     hint.setVisible (! any);
     sketch.setToggleState (graph.sketching, juce::dontSendNotification);
+    smart.setToggleState (helper.isVisible(), juce::dontSendNotification);
     keys.setToggleState (processor.view ("keys", 0) != 0, juce::dontSendNotification);
     analyser.setButtonText (graph.frozen ? "Frozen" : "Analyser");
     const int tall = processor.view ("span", 0);
@@ -218,8 +242,9 @@ bool EqEditor::arrange (juce::Rectangle<int> area)
     strip = area.removeFromBottom (38).reduced (18, 5);
     graph.setBounds (area);
     auto row = strip;
-    for (auto [b, wide] : { std::pair { &analyser, 84 }, std::pair { &sketch, 72 }, std::pair { &keys, 60 } }) { b->setBounds (row.removeFromLeft (wide)); row.removeFromLeft (6); }
+    for (auto [b, wide] : { std::pair { &analyser, 84 }, std::pair { &sketch, 72 }, std::pair { &keys, 60 }, std::pair { &smart, 66 } }) { b->setBounds (row.removeFromLeft (wide)); row.removeFromLeft (6); }
     height.setBounds (row.removeFromRight (60));
+    helper.setBounds (dock);
     auto d = dock.reduced (18, 16);
     auto end = d.removeFromRight (252);
     slim.setBounds (end.removeFromRight (Slim::wide).expanded (0, 6).translated (8, 0));

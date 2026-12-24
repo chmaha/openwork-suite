@@ -1,5 +1,6 @@
 #include "Bench.h"
 #include "Editor.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -742,6 +743,143 @@ int main (int argc, char** argv)
         band (4, { { P::shape, 2 }, { P::frequency, 9000 }, { P::gain, 4 }, { P::place, argc > 3 ? 3.0f : 0.0f } });
         if (argc > 3) p.show ("keys", 1);
         graph.choose (-1);
+    }
+
+    // The smart panel
+
+    {
+        std::vector<float> kept;
+        for (auto* q : p.getParameters()) kept.push_back (q->getValue());
+        for (auto* q : p.getParameters()) q->setValueNotifyingHost (q->getDefaultValue());
+        for (int i = 0; i < 60; ++i) { play (2); editor.tick(); }
+        const auto count = [&] { int n = 0; for (int i = 0; i < openwork::eq::maxBands; ++i) n += p.value (i, P::on) > 0.5f ? 1 : 0; return n; };
+        auto& h = editor.helper;
+        std::array<double, 12> pole {}, state {};
+        std::array<openwork::SvfState, 2> memory;
+        double wobble = 0;
+        juce::int64 clock = 0;
+        const auto low = openwork::SvfCoefficients::from (openwork::eq::design (openwork::eq::Shape::bell, 2, 250, 14, 0.8, 48000).digital[0]);
+        const auto thin = openwork::SvfCoefficients::from (openwork::eq::design (openwork::eq::Shape::bell, 2, 1800, 14, 22, 48000).digital[0]);
+        for (int i = 0; i < 12; ++i) pole[(size_t) i] = std::exp (-2 * juce::MathConstants<double>::pi * 8 * std::exp2 (i) / 48000);
+        double heardIn = 0, heardOut = 0;
+        const auto music = [&] (int blocks)
+        {
+            for (int k2 = 0; k2 < blocks; ++k2)
+            {
+                double in = 0;
+                for (int i = 0; i < 512; ++i, ++clock)
+                {
+                    const double x = random.nextDouble() - 0.5;
+                    double sum = 0;
+                    for (size_t n = 0; n < 12; ++n) sum += state[n] = pole[n] * state[n] + (1 - pole[n]) * std::pow (2.0, (double) (11 - n) * 0.5) * x;
+                    wobble = memory[1].tick (memory[0].tick (sum, low), thin) * 0.25 + 0.02 * std::sin (2 * juce::MathConstants<double>::pi * 330 * (double) (clock % 4800000) / 48000);
+                    in += wobble * wobble;
+                    buffer.setSample (0, i, (float) wobble);
+                    buffer.setSample (1, i, (float) wobble);
+                }
+                p.processBlock (buffer, midi);
+                heardIn = in;
+                heardOut = 0;
+                for (int i = 0; i < 512; ++i) heardOut += std::pow (buffer.getSample (0, i), 2);
+                if (k2 % 3 == 0) editor.tick();
+            }
+        };
+        editor.help (true);
+        check ("the smart panel opens, and offers nothing yet", h.isVisible() && h.trial().empty());
+        h.choose ("Pink noise");
+        h.listenNow (true);
+        music (2400);
+        h.listenNow (false);
+        check ("it has listened", h.heard());
+        const auto trial = h.trial();
+        for (const auto& b : trial) std::printf ("     offered: %.0f Hz, %+.1f dB, Q %.2f\n", b.frequency, b.gain, b.q);
+        check ("match offers a cut where the sound is too strong", std::any_of (trial.begin(), trial.end(), [] (const auto& b) { return std::abs (std::log2 (b.frequency / 250)) < 0.4 && b.gain < -7; }));
+        check ("a trial is audible before anything is kept", count() == 0 && p.attempting (openwork::eq::maxBands - 1) && p.band (openwork::eq::maxBands - 1).on);
+        h.amount (50);
+        check ("half the amount, about half the cut", ! h.trial().empty() && h.trial()[0].gain > -9 && h.trial()[0].gain < -3);
+        h.amount (100);
+        const auto low2 = graph.boundSpot (true);
+        graph.mouseDown (event (low2, low2, 1));
+        graph.mouseDrag (event (low2.translated (300, 0), low2, 1));
+        graph.mouseUp (event (low2.translated (300, 0), low2, 1));
+        editor.tick();
+        check ("dragging the edge past the bump leaves it alone", std::none_of (h.trial().begin(), h.trial().end(), [] (const auto& b) { return b.frequency < 300; }) && count() == 0);
+        graph.mouseDown (event (graph.boundSpot (true), graph.boundSpot (true), 1));
+        graph.mouseDrag (event (low2, graph.boundSpot (true), 1));
+        graph.mouseUp (event (low2, graph.boundSpot (true), 1));
+        if (argc > 2)
+        {
+            const auto shot = [&] (const juce::String& name) { const auto f = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[1])).getSiblingFile (name); f.deleteFile(); juce::FileOutputStream out (f); juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds()), out); };
+            h.choose ("Any music");
+            music (120);
+            shot ("smart-match.png");
+            h.turnTo (Helper::resonances);
+            for (int i = 0; i < h.ringCount(); ++i) if (std::abs (h.ringAt (i) - 1800) < 40) h.judge (i, 1);
+            music (30);
+            shot ("smart-rings.png");
+            for (int i = 0; i < h.ringCount(); ++i) h.judge (i, 0);
+            h.turnTo (Helper::cuts);
+            editor.tick();
+            shot ("smart-cuts.png");
+            h.turnTo (Helper::match);
+            h.choose ("Pink noise");
+        }
+        p.onlyChange = true;
+        h.leave();
+        editor.help (true);
+        p.onlyChange = true;
+        for (int i = 0; i < openwork::eq::maxBands; ++i) p.attempt (i, nullptr);
+        music (20);
+        check ("hearing only the change is silent when nothing changes", heardOut < heardIn * 1e-8);
+        p.onlyChange = false;
+        h.amount (100);
+        const auto offered = h.trial().size();
+        h.keep();
+        check ("keep turns them into normal bands", offered > 0 && count() == (int) offered);
+        for (const auto& b : h.trial()) std::printf ("     still offered: %.0f Hz, %+.1f dB\n", b.frequency, b.gain);
+        check ("after that little is left to correct", std::all_of (h.trial().begin(), h.trial().end(), [] (const auto& b) { return std::abs (b.gain) < 1.6; }));
+        p.tree.copyState();
+        p.undo.undo();
+        editor.tick();
+        check ("one undo removes them", count() == 0);
+
+        h.turnTo (Helper::resonances);
+        int at2 = -1;
+        for (int i = 0; i < h.ringCount(); ++i) { std::printf ("     found: %.0f Hz\n", h.ringAt (i)); if (std::abs (h.ringAt (i) - 1800) < 40) at2 = i; }
+        check ("the resonance is found", at2 >= 0 && h.trial().empty());
+        h.judge (at2, 1);
+        check ("a cut that works only while it rings", h.trial().size() == 1 && h.trial()[0].range < -4 && std::abs (h.trial()[0].gain) < 0.01);
+        h.judge (at2, 2);
+        check ("leaving it removes the cut", h.trial().empty());
+
+        juce::MemoryBlock session;
+        p.getStateInformation (session);
+        EqProcessor again;
+        again.setStateInformation (session.getData(), (int) session.getSize());
+        again.prepareToPlay (48000, 512);
+        const std::unique_ptr<juce::AudioProcessorEditor> other (again.createEditor());
+        auto& second = dynamic_cast<EqEditor&> (*other);
+        second.help (true);
+        check ("what it heard is kept with the session", second.helper.heard() && second.helper.ringCount() == h.ringCount() && second.helper.trial().size() > 0 && second.helper.target() == "Pink noise");
+
+        const auto wav = juce::File::createTempFile (".wav");
+        {
+            juce::WavAudioFormat format;
+            std::unique_ptr<juce::OutputStream> stream (wav.createOutputStream());
+            const auto writer = format.createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (48000).withNumChannels (2).withBitsPerSample (24));
+            for (int i = 0; i < 1200; ++i) { music (1); writer->writeFromAudioSampleBuffer (buffer, 0, 512); }
+        }
+        h.turnTo (Helper::match);
+        h.drop ({ wav.getFullPathName() });
+        for (int i = 0; i < 300 && h.reading(); ++i) { juce::Thread::sleep (20); editor.tick(); }
+        check ("a dropped recording becomes the target", ! h.reading() && h.target() == wav.getFileNameWithoutExtension());
+        wav.deleteFile();
+        h.cancel();
+        check ("cancel forgets everything", ! h.heard() && h.trial().empty() && ! p.attempting (openwork::eq::maxBands - 1));
+        editor.help (false);
+        int next = 0;
+        for (auto* q : p.getParameters()) q->setValueNotifyingHost (kept[(size_t) next++]);
+        editor.tick();
     }
 
     if (argc > 1)

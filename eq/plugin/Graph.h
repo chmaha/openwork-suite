@@ -5,6 +5,17 @@
 #include <mutex>
 #include <juce_dsp/juce_dsp.h>
 
+struct Overlay
+{
+    struct Mark { double hz = 0; float level = 0; int state = 0; bool note = false; };
+    bool on = false, heardAny = false, band = false;
+    std::array<float, 169> heard {}, level {}, spread {};
+    double low = 0, high = 0, lowCut = 0, highCut = 0;
+    bool lowOn = false, highOn = false;
+    std::vector<Mark> marks;
+    int pick = -1;
+};
+
 class Graph : public Stage, private juce::AudioProcessorParameter::Listener
 {
 public:
@@ -51,6 +62,12 @@ public:
     juce::Point<float> onLine (float x) const;
     int chosen() const { return selected; }
     std::function<void()> changed;
+    void overlay (Overlay o) { smart = std::move (o); show(); }
+    juce::Point<float> markSpot (int i) const { return { toX (smart.marks[(size_t) i].hz), toHeard (smart.marks[(size_t) i].level) - 18 }; }
+    juce::Point<float> boundSpot (bool low) const { return { toX (low ? smart.low : smart.high), (float) getHeight() * 0.86f }; }
+    std::function<void (bool, double)> boundMoved;
+    std::function<void (int)> marked;
+    std::vector<int> adopt (const std::vector<openwork::eq::Band>&);
 
 private:
     using Spectrum = std::vector<float>;
@@ -63,7 +80,7 @@ private:
     double toDb (float y) const { return (0.5 - y / getHeight()) * 2 * span; }
     double rate() const { return processor.getSampleRate() > 0 ? processor.getSampleRate() : 48000; }
     int bandAt (juce::Point<float>) const;
-    enum class Drag { none, pending, dots, q, range, edge, value, solo, lasso, scale, sketch };
+    enum class Drag { none, bound, pending, dots, q, range, edge, value, solo, lasso, scale, sketch };
     struct Entry { Part part = Part::none; juce::String text; bool fresh = true; };
     static float along (EqProcessor::Field, float from, float to, float own);
     int vacant (int from = 0) const;
@@ -127,6 +144,9 @@ private:
     void drawBackdrop (float scale);
     int edgeAt (juce::Point<float>) const;
     void drawRange (juce::Graphics&) const;
+    void drawSmart (juce::Graphics&, bool behind) const;
+    float toHeard (double db) const { return (float) (getHeight() * (0.5 - db / 56)); }
+    bool grabSmart (juce::Point<float>);
     void drawPanel (juce::Graphics&) const;
 
     EqProcessor& processor;
@@ -149,7 +169,9 @@ private:
         openwork::eq::Place line = openwork::eq::Place::stereo;
         std::vector<float> stroke;
         Group born {};
+        Overlay smart {};
     };
+    Overlay smart;
     mutable std::mutex guard;
     Scene shared, scene;
     int selected = -1, dragged = -1, hovered = -1, edge = -1;

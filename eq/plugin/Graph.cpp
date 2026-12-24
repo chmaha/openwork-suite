@@ -1,6 +1,8 @@
 #include "Graph.h"
+#include "Listen.h"
 
 using namespace openwork::eq;
+using openwork::Listen;
 using juce::Colour;
 
 Graph::Graph (EqProcessor& p) : processor (p), single ((size_t) maxBands)
@@ -243,7 +245,7 @@ void Graph::show()
     {
         const std::lock_guard lock (guard);
         if (panel >= 0 && drag != Drag::value && drag != Drag::solo && entry.part == Part::none) panelAt = handle (panel);
-        shared = { selected, dragged, hovered, ghost, group, lasso, processor.view ("beside", 1) != 0 ? panel : -1, panelAt, part, entry, processor.listen, frozen, processor.view ("before", 1) != 0, processor.view ("after", 1) != 0, processor.view ("speed", 1), processor.view ("range", 90), processor.view ("tilt", 45), processor.view ("span", 0), processor.view ("bins", 13), processor.view ("outside", 0) != 0, keys(), processor.view ("grab", 1) != 0, processor.view ("preview", 1) != 0, sketching, drag != Drag::none, pointer, peak, line, stroke, born };
+        shared = { selected, dragged, hovered, ghost, group, lasso, processor.view ("beside", 1) != 0 ? panel : -1, panelAt, part, entry, processor.listen, frozen, processor.view ("before", 1) != 0, processor.view ("after", 1) != 0, processor.view ("speed", 1), processor.view ("range", 90), processor.view ("tilt", 45), processor.view ("span", 0), processor.view ("bins", 13), processor.view ("outside", 0) != 0, keys(), processor.view ("grab", 1) != 0, processor.view ("preview", 1) != 0, sketching, drag != Drag::none, pointer, peak, line, stroke, born, smart };
     }
     if (! ownThread()) repaint();
 }
@@ -597,6 +599,109 @@ void Graph::drawRange (juce::Graphics& g) const
     g.drawText (label, box, juce::Justification::centred);
 }
 
+// The smart panel's curves
+
+void Graph::drawSmart (juce::Graphics& g, bool behind) const
+{
+    const auto& s = scene.smart;
+    const auto w = (float) getWidth(), h = foot();
+    const auto trace2 = [&] (auto&& at, bool back, juce::Path& p)
+    {
+        for (int k = 0; k < Listen::points; ++k)
+        {
+            const int i = back ? Listen::points - 1 - k : k;
+            const juce::Point<float> spot (toX (Listen::hertz (i)), toHeard (at ((size_t) i)));
+            if (k == 0 && ! back) p.startNewSubPath (spot);
+            else p.lineTo (spot);
+        }
+    };
+    if (behind)
+    {
+        if (s.band)
+        {
+            juce::Path wide, middle, dashed;
+            trace2 ([&] (size_t i) { return s.level[i] + s.spread[i]; }, false, wide);
+            trace2 ([&] (size_t i) { return s.level[i] - s.spread[i]; }, true, wide);
+            wide.closeSubPath();
+            trace2 ([&] (size_t i) { return s.level[i]; }, false, middle);
+            g.setColour (Skin::glass (4).withAlpha (0.15f));
+            g.fillPath (wide);
+            const float dash[] { 5, 5 };
+            juce::PathStrokeType (1.3f).createDashedStroke (dashed, middle, dash, 2);
+            g.setColour (Skin::glass (4).withAlpha (0.8f));
+            g.fillPath (dashed);
+        }
+        if (s.heardAny)
+        {
+            juce::Path p;
+            trace2 ([&] (size_t i) { return s.heard[i]; }, false, p);
+            g.setColour (Skin::glass (6).withAlpha (0.95f));
+            g.strokePath (p, juce::PathStrokeType (1.7f, juce::PathStrokeType::curved));
+        }
+        return;
+    }
+    if (s.low > 0)
+        for (bool low : { true, false })
+        {
+            const float x = toX (low ? s.low : s.high);
+            g.setColour (Skin::night.withAlpha (0.55f));
+            g.fillRect (low ? juce::Rectangle<float> (0, 0, x, h) : juce::Rectangle<float> (x, 0, w - x, h));
+            g.setColour (Skin::ivory.withAlpha (0.35f));
+            g.fillRect (x - 0.5f, 0.0f, 1.0f, h);
+            g.setColour (Skin::ivory);
+            g.fillRoundedRectangle (juce::Rectangle<float> (6, 24).withCentre ({ x, (float) getHeight() * 0.86f }), 3);
+        }
+    const auto gem = [&] (juce::Point<float> at, Colour c, bool full, const juce::String& text)
+    {
+        const auto shape = Skin::lozenge (at, 10);
+        g.setColour (full ? c : Skin::night);
+        g.fillPath (shape);
+        g.setColour (full ? Skin::night : c);
+        g.strokePath (shape, juce::PathStrokeType (1.6f));
+        g.setColour (full ? Skin::night : c);
+        g.setFont (Skin::font (11, Skin::bold));
+        g.drawText (text, juce::Rectangle<float> (24, 14).withCentre (at), juce::Justification::centred);
+    };
+    for (int i = 0; i < (int) s.marks.size(); ++i)
+    {
+        const auto& m = s.marks[(size_t) i];
+        const juce::Point<float> at (toX (m.hz), toHeard (m.level) - 18);
+        if (i == s.pick)
+        {
+            g.setColour (Skin::glass (0).withAlpha (0.1f));
+            g.fillRect (at.x - 14, 0.0f, 28.0f, h);
+            g.setColour (Skin::ivory);
+            g.setFont (Skin::font (12, Skin::bold));
+            g.drawText (juce::String (juce::roundToInt (m.hz)) + " Hz", juce::Rectangle<float> (80, 16).withCentre (at.translated (0, -19)), juce::Justification::centred);
+        }
+        gem (at, m.state == 1 ? Skin::glass (3) : m.state == 2 || m.note ? Skin::muted : Skin::glass (0), m.state == 1, juce::String (i + 1));
+    }
+    for (bool low : { true, false })
+        if (const double hz = low ? s.lowCut : s.highCut; hz > 0)
+        {
+            const bool lit = low ? s.lowOn : s.highOn;
+            const auto c = lit ? Skin::glass (5) : Skin::muted;
+            const float x = toX (hz), dash[] { 4, 4 };
+            g.setColour (c);
+            g.drawDashedLine ({ x, 0, x, h }, dash, 2, 1);
+            gem ({ x, toY (0) }, c, lit, low ? "L" : "H");
+        }
+    float x = 60;
+    g.setFont (Skin::font (12));
+    const auto legend = [&] (Colour c, const juce::String& text)
+    {
+        g.setColour (c);
+        g.fillRect (x, 19.0f, 16.0f, 2.5f);
+        g.setColour (Skin::muted);
+        const float wide = juce::GlyphArrangement::getStringWidth (Skin::font (12), text);
+        g.drawText (text, juce::Rectangle<float> (x + 22, 11, wide + 6, 18), juce::Justification::centredLeft);
+        x += wide + 46;
+    };
+    if (s.heardAny) legend (Skin::glass (6), "Your sound");
+    if (s.band) legend (Skin::glass (4), "Target and its usual range");
+    legend (Skin::ivory, "What the EQ does");
+}
+
 void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
 {
     const auto w = (float) getWidth(), h = (float) getHeight();
@@ -626,6 +731,8 @@ void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
         g.setColour (Skin::glass (0).withAlpha (0.55f));
         g.strokePath (trace (side), juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
     }
+
+    if (scene.smart.on) drawSmart (g, true);
 
     // Glass
 
@@ -757,6 +864,7 @@ void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
                 g.drawText (letters[where], juce::Rectangle<float> (14, 12).withCentre ({ at.x + r + 5, at.y + r - 1 }), juce::Justification::centred);
             }
         }
+    if (scene.smart.on) drawSmart (g, false);
     drawRange (g);
     if (scene.keys) drawKeys (g, false);
     drawInk (g);
