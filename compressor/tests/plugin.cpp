@@ -136,6 +136,33 @@ int main (int argc, char** argv)
     check ("switching between A and B can be undone", other && p.side() == 0 && std::abs (p.value ("ratio") - 3) < 0.01f);
     const auto text = [&] (const char* id, const char* t) { auto* q = p.tree.getParameter (id); return q->convertFrom0to1 (q->getValueForText (t)); };
     check ("typed text is understood", std::abs (text ("s1_hz", "1k") - 1000) < 1 && std::abs (text ("s1_hz", "1.5 kHz") - 1500) < 2 && std::abs (text ("release", "2 s") - 2000) < 3 && std::abs (text ("release", "300 ms") - 300) < 1);
+    const auto written = [&] (const char* id, float v) { auto* q = p.tree.getParameter (id); return q->getText (q->convertTo0to1 (v), 64); };
+    check ("the ends of ratio, dry and link below have words", written ("ratio", 100) == "Inf:1" && written ("ratio", 4) == "4.00:1" && written ("dry", -36) == "Off" && written ("linkbelow", 20) == "Off" && std::abs (text ("ratio", "inf:1") - 100) < 0.01f && std::abs (text ("dry", "off") + 36) < 0.01f);
+    fresh();
+    set (p, "knee", 0);
+    set (p, "ratio", 100);
+    check ("the top ratio is a true ceiling", std::abs (play (200, 1) + 18) < 0.05f);
+    fresh();
+    set (p, "mix", 0);
+    set (p, "dry", 0);
+    check ("dry is added on top of mix", std::abs (play (100, 0.1f) + 13.98f) < 0.05f);
+    bool steady = true;
+    for (int style = 0; style < (int) openwork::compressor::styles.size(); ++style)
+        for (int over = 0; over < 5; ++over)
+        {
+            fresh();
+            set (p, "style", (float) style);
+            set (p, "over", (float) over);
+            set (p, "relief", (float) (style % 4));
+            set (p, "autoattack", 1);
+            set (p, "pauses", 1);
+            set (p, "inertia", style % 2 ? 100.0f : -100.0f);
+            const float level = play (20, 0.7f);
+            steady = steady && std::isfinite (level) && level < 6;
+            editor.tick();
+        }
+    check ("every style runs at every rate with all helpers on", steady);
+    fresh();
     const auto names = editor.library.factory();
     bool loaded = true;
     for (int i = 0; i < names.size(); ++i)

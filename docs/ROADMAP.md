@@ -67,15 +67,17 @@ Postponed:
 
 Early version. No delay until lookahead or oversampling is used.
 
-Threshold, ratio, range and auto gain match the leading compressor we compared. The knee follows the published formula, and the reference differs from it slightly. On steady tones Clean, Open, Punch and Master keep the volume perfectly even, as good as the cleanest style of the reference or better. On two tones at the fastest settings its cleanest style is far cleaner than ours. On drums and mixes the results depend on how deep each one goes, so we did not rank them. The styles are our own and are not copies of any other compressor's.
+Threshold, ratio, range and auto gain match the leading compressor we compared. The knee follows the published formula, and the reference differs from it slightly. On steady tones Clean, Open, Punch and Master keep the volume perfectly even, as good as the cleanest style of the reference or better. On five pairs of tones at the fastest settings, everything Master adds stays about 100 dB below the tones or lower. The cleanest style of the reference stayed between 31 and 113 dB below, though the two may not have been compressing by the same amount. On drums and mixes the results depend on how deep each one goes, so we did not rank them. The styles are our own and are not copies of any other compressor's.
 
 Second pass, sidechain: six free filter bands on a graph, each on stereo, mid or side, down to 3 dB per octave. The middle can turn down the sides or the other way round, or both are compressed at once, the sides by how wide the sound is. The link can be tight in the bass only, and the beat can run at half to double speed. Where the reference mixes both sides before it listens, ours hears everything unless Difference is turned down. Width is measured over about 20 ms, so the sides cannot react faster than that when mid and sides are apart.
 
+Second pass, sound: four new styles (Feedback, Valve, Two-speed, Three-band), auto attack, attack shape, inertia, holding the reduction in sudden pauses, a ratio up to infinity, a soft end to Range, 16x oversampling, a separate dry level, balances for the input, wet and output levels, colour that grows with the reduction, and a part of the sound that can be spared. Weak spots: Master holds for at least 60 ms, so very short release times come out longer. Clean, Open, Punch and Three-band still react to the fast beating between two close low tones, as the reference's Clean does. The new styles have not been compared with other compressors.
+
 Postponed:
 
+- Times of its own for the second stage of the recovery
 - Selecting several sidechain bands at once, and copying them between instances
 - A gradual change from linked stereo to mid or side only. Today it is a switch
-- Left and right or mid and side balance for the input, wet and output levels
 - Surround
 - Factory presets and styles tuned by ear
 - Checks with independent plugin validators and in more hosts

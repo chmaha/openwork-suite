@@ -60,8 +60,8 @@ void Display::mouseDrag (const juce::MouseEvent& e)
     const auto s = processor.settings();
     const double t = s.threshold + (s.follow ? offset() : 0), out = juce::jmap ((double) e.position.y, (double) getHeight(), 0.0, (double) bottom, (double) top);
     if (t > -1) return;
-    const double share = juce::jlimit (0.0, 0.99, out / t / juce::jmax (0.1, s.depth));
-    set ("ratio", (float) (1 / (1 - share)));
+    const double share = juce::jlimit (0.0, 0.999, out / t / juce::jmax (0.1, s.depth));
+    set ("ratio", (float) juce::jmin (100.0, 1 / (1 - share)));
 }
 
 void Display::mouseUp (const juce::MouseEvent&)
@@ -229,7 +229,7 @@ void Display::drawCurve (juce::Graphics& g, juce::Rectangle<float> area)
 // Editor
 
 CompressorEditor::CompressorEditor (CompressorProcessor& p)
-    : Frame (p, "A compressor for tracks, buses and mastering", { "Compress", "Sidechain", "Colour and mix" },
+    : Frame (p, "A compressor for tracks, buses and mastering", { "Compress", "Sidechain", "Timing", "Colour", "Levels" },
              { { "style", "Style", "How it reacts", 4, 0 },
                { "threshold", "Threshold", "Sound above this level is turned down", 0, 0 },
                { "ratio", "Ratio", "How strongly. At 4:1, 4 dB over the threshold comes out as 1 dB", 2, 0 },
@@ -255,17 +255,31 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
                { "speed", "Beat speed", "Runs the beat slower or faster, for dotted notes (67 %) and triplets (150 %)", 2, 1 },
                { "shift", "Beat shift", "Moves the ducking earlier or later", 2, 1 },
                { "length", "Beat length", "How long each hit lasts", 2, 1 },
-               { "colour", "Colour", "Adds harmonics", 4, 2 },
-               { "over", "Oversampling", "Runs at a higher rate to keep fast settings and Colour clean. Uses more of the processor", 4, 2 },
-               { "first", "Colour first", "Puts Colour before the compression", 2, 2, Item::left },
-               { "drive", "Drive", "How hard the colour is driven. Its volume is made up", 2, 2 },
-               { "input", "Input", "Level going in", 3, 2 },
-               { "depth", "Depth", "Scales the volume changes. 50 % halves them, 200 % doubles them", 0, 2 },
-               { "makeup", "Makeup", "Level of the compressed sound, before Mix", 0, 2 },
-               { "mix", "Mix", "Blends in the untouched sound", 5, 2 },
-               { "output", "Output", "Level going out", 3, 2 },
-               { "autogain", "Auto gain", "Makes up for the lost level from the threshold and ratio", 0, 2 },
-               { "removed", "Removed", "Hear only what the compressor takes away", 2, 2 } }),
+               { "autoattack", "Auto attack", "Grips sooner on sudden hits and later on steady sound. Attack sets the usual time", 4, 2 },
+               { "attackshape", "Attack shape", "Straight in starts at once. Rounded lets the first moment through and then catches up", 4, 2 },
+               { "inertia", "Inertia", "To the right, deep reductions move faster and light ones slower. To the left it is the other way round", 2, 2 },
+               { "pauses", "Hold in pauses", "Keeps the reduction when the sound suddenly stops, so noise does not come up and the next note starts evenly", 5, 2 },
+               { "margin", "Peak margin", "Two-speed only: how far above the threshold short peaks have to rise before they count", 0, 2 },
+               { "steady", "Steady release", "Two-speed only: recovery after steady loud sound. Release sets the recovery after short peaks", 4, 2 },
+               { "colour", "Colour", "Adds harmonics", 4, 3 },
+               { "over", "Oversampling", "Runs at a higher rate to keep fast settings and Colour clean. Uses more of the processor", 4, 3 },
+               { "first", "Colour first", "Puts Colour before the compression", 2, 3 },
+               { "grows", "Colour grows", "Adds more colour the more the sound is turned down", 2, 3 },
+               { "drive", "Drive", "How hard the colour is driven. Its volume is made up", 2, 3 },
+               { "relief", "Spares", "Turns this part of the sound down less than the rest. Not used while mid and sides are treated differently", 5, 3 },
+               { "reliefhz", "Spare frequency", "Where the spared part lies", 5, 3 },
+               { "reliefshare", "Spare amount", "How much of the reduction is given back there", 5, 3 },
+               { "input", "Input", "Level going in", 3, 4 },
+               { "inputbalance", "Input balance", "Turns down the left or right side on the way in", 3, 4 },
+               { "depth", "Depth", "Scales the volume changes. 50 % halves them, 200 % doubles them", 0, 4 },
+               { "makeup", "Makeup", "Level of the compressed sound, before Mix", 0, 4 },
+               { "wetbalance", "Mid or sides", "Turns down the middle or the sides of the compressed sound", 6, 4 },
+               { "mix", "Mix", "Blends in the untouched sound", 5, 4 },
+               { "dry", "Dry", "Adds the untouched sound on top, whatever Mix says", 5, 4 },
+               { "output", "Output", "Level going out", 3, 4 },
+               { "outputbalance", "Output balance", "Turns down the left or right side on the way out", 3, 4 },
+               { "autogain", "Auto gain", "Makes up for the lost level from the threshold and ratio", 0, 4 },
+               { "removed", "Removed", "Hear only what the compressor takes away", 2, 4 } }),
       display (p), ear (p), processor (p), values { Value (p), Value (p), Value (p) }
 {
     bind (CompressorProcessor::prefix (0));
@@ -321,11 +335,18 @@ void CompressorEditor::follow()
     const bool hears = processor.hears(), listens = base.view ("page", 0) == 1;
     for (const char* id : { "follow", "listen" }) enable (id, hears);
     for (const char* id : { "beat", "speed", "shift", "length" }) enable (id, source == P::beat);
+    const auto& style = styles[(size_t) juce::jlimit (0, (int) styles.size() - 1, base.pick ("style"))].style;
+    const bool stereo = target == Target::stereo || style.split, colours = base.pick ("colour") > 0, spares = stereo && base.pick ("relief") > 0;
+    enable ("target", ! style.split);
+    for (const char* id : { "margin", "steady" }) enable (id, style.dual);
+    enable ("attackshape", ! style.loop);
+    enable ("relief", stereo);
+    for (const char* id : { "reliefhz", "reliefshare" }) enable (id, spares);
     enable ("link", target == Target::stereo);
     enable ("linkbelow", target == Target::stereo && base.value ("link") < 99.5f);
     enable ("difference", target == Target::stereo && hears);
     enable ("width", target == Target::apart && hears);
-    for (const char* id : { "drive", "first" }) enable (id, base.pick ("colour") > 0);
+    for (const char* id : { "drive", "first", "grows" }) enable (id, colours);
     overlay.setToggleState (processor.overlaid(), juce::dontSendNotification);
     overlay.setVisible (! listens);
     display.setVisible (! listens);

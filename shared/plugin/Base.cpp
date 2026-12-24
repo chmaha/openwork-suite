@@ -14,9 +14,20 @@ juce::String Controls::write (float v, int places, const juce::String& unit)
     return fixed (v, unit == "ms" && v >= 10 ? 0 : places) + (unit.isEmpty() ? "" : " " + unit);
 }
 
-void Controls::number (const juce::String& id, const juce::String& name, Range range, float start, int places, const juce::String& unit)
+void Controls::number (const juce::String& id, const juce::String& name, Range range, float start, int places, const juce::String& unit, const juce::String& lowest, const juce::String& highest)
 {
-    all.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, name, range, start, juce::AudioParameterFloatAttributes().withStringFromValueFunction ([places, unit] (float v, int) { return write (v, places, unit); }).withValueFromStringFunction ([unit, range] (const juce::String& t) { return typed (t, unit, range); })));
+    const float edge = 0.0005f;
+    const auto text = [=] (float v, int)
+    {
+        const float at = range.convertTo0to1 (juce::jlimit (range.start, range.end, v));
+        return lowest.isNotEmpty() && at < edge ? lowest : highest.isNotEmpty() && at > 1 - edge ? highest : write (v, places, unit);
+    };
+    const auto number = [=] (const juce::String& t)
+    {
+        const auto word = t.trim();
+        return lowest.isNotEmpty() && word.equalsIgnoreCase (lowest) ? range.start : highest.isNotEmpty() && word.equalsIgnoreCase (highest) ? range.end : typed (t, unit, range);
+    };
+    all.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, name, range, start, juce::AudioParameterFloatAttributes().withStringFromValueFunction (text).withValueFromStringFunction (number)));
 }
 
 void Controls::flag (const juce::String& id, const juce::String& name, bool start) { all.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { id, 1 }, name, start)); }

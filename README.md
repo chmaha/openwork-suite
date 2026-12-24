@@ -12,7 +12,7 @@ Openwork is an original design built on published research. It is not affiliated
 |---|---|
 | Openwork EQ | Early version: 24 bands, ten shapes, any slope from flat to brickwall, up to 30 kHz, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, pan, a smart panel that matches a target and finds resonances, presets, A / B, analyser |
 | Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target and loudness range, a view of the whole session, a compact window, a smart gain that forecasts loudness and dynamics, a clipper before the limiter for the whole sound, for bass and highs apart or for the bass only, dither with three noise shaping curves, steady bass, sidechain input, oversampling, unity gain, hear what is removed, presets, A / B |
-| Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with six free filter bands, ducking to the beat or MIDI notes, mid, side or both apart, three colours, oversampling, parallel mix, loudness match, presets, A / B |
+| Openwork Compressor | Early version: sixteen styles, including upward, two-way, feedback and three-band, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with six free filter bands, ducking to the beat or MIDI notes, mid, side or both apart, three colours, oversampling up to 16 times, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side, sidechain input with low cut and high cut, dry level, hear the sidechain or what is removed, presets, A / B |
 | Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, the fading tail on display, 300 presets, A / B |
@@ -189,14 +189,16 @@ Double-click the graph to add a band. Sound outside the bands is left alone, so 
 The left graph shows how loud each level comes out. The dot is the sound right now. The display beside it shows the input, the output and the change in volume over time. **Overlay** lays the graph over that display, which then fills the whole width.
 
 - Drag the round handle to set the **Threshold** and the other one to set the **Ratio**. The mouse wheel changes the **Knee**.
-- **Style** sets how it reacts, from Clean to Pump. **Lift** turns up what is below the threshold instead, and **Two-way** does both.
+- **Style** sets how it reacts, from Clean to Pump. **Master** is the cleanest. **Lift** turns up what is below the threshold instead, and **Two-way** does both. **Feedback** and **Valve** listen to their own output, like many classic units. **Two-speed** treats short peaks and steady sound separately. **Three-band** lifts and holds down lows, middle and highs on their own.
 - **Auto release** lets go quickly after single hits and slowly after long loud parts.
 - **Follow level** moves the threshold with the overall level, so quiet and loud recordings are treated alike.
 - The **Sidechain** page sets what the compressor listens to: this track, the sidechain input, the host's beat or MIDI notes. The graph there changes only what it listens to, not the sound: double-click to add a band, drag it, turn the wheel for its Q and right-click for shape and slope. Up to six bands, each on stereo, mid or side.
 - **Works on** can also let the middle turn down the sides or the other way round. With **Mid and sides apart** both are compressed at once, the sides by how wide the sound is.
-- **Depth** scales the volume changes. **Mix** blends in the untouched sound.
-- **Colour** adds harmonics. Use it with oversampling, which also helps very fast settings.
+- The **Timing** page has **Auto attack**, which grips sooner on sudden hits, **Hold in pauses**, which keeps noise from coming up when the sound stops, and **Inertia**, which makes deep reductions faster than light ones or the other way round.
+- **Depth** scales the volume changes. **Mix** blends in the untouched sound, and **Dry** adds it on top.
+- **Colour** adds harmonics, more of them on loud parts with **Colour grows**. Use it with oversampling, which also helps very fast settings.
 - **Match** sets Output so that the result is as loud as the input, judged from what has been heard so far. Click the meters to restart the reading.
+- The menu **Spares nothing** on the Colour page lets the lows, the highs or the area around a pitch be turned down less than the rest.
 - There is no latency until you use **Lookahead** or oversampling.
 
 ## Using the de-esser

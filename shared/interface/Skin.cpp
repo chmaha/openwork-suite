@@ -154,7 +154,7 @@ void Skin::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, floa
         g.setColour (colour.withMultipliedAlpha (fade));
         g.strokePath (p, juce::PathStrokeType (width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     };
-    const float zero = s.getMinimum() < 0 && s.getMaximum() > 0 ? (float) s.valueToProportionOfLength (0) : 0.0f;
+    const float zero = s.getMinimum() < 0 && s.getMaximum() > 0 && s.getTextFromValue (s.getMinimum()) != "Off" ? (float) s.valueToProportionOfLength (0) : 0.0f;
     arc (0, 1, raised.brighter (0.12f), 5.5f * u);
     if (s.isEnabled())
     {

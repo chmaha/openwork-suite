@@ -21,12 +21,44 @@ double knee (double over, double width)
     return x * x / (2 * width);
 }
 
+namespace
+{
+constexpr double endless = 99.9;
+double cap (double v, double limit, double width) { return v - knee (v - limit, std::min (width, limit)); }
+
+double around (const Settings& s, double level, double threshold)
+{
+    const double width = std::max (s.knee, s.style.knee), v = (std::min (s.ratio, endless) - 1) * knee (level - threshold, width);
+    const double held = s.style.most > 0 ? s.style.most * std::tanh (v / s.style.most) : v;
+    return cap (held, s.range, width);
+}
+
+double settle (const Settings& s, double level, double threshold, double kept, double pace)
+{
+    const auto miss = [&] (double r) { return r - pace * kept - (1 - pace) * around (s, level - r, threshold); };
+    double a = kept, fa = miss (a);
+    if (std::abs (fa) < 1e-9) return a;
+    double b = std::max (0.0, a - fa), fb = miss (b);
+    for (int i = 0; i < 40 && std::abs (fb) > 1e-7 && a != b; ++i)
+    {
+        const double c = fa * fb < 0 ? (a * fb - b * fa) / (fb - fa) : std::max (0.0, b - fb), fc = miss (c);
+        if (fc * fb < 0) { a = b; fa = fb; }
+        else if (fa * fb < 0) fa *= 0.5;
+        else { a = b; fa = fb; }
+        b = c;
+        fb = fc;
+    }
+    return b;
+}
+}
+
 double target (const Settings& s, double level, double threshold)
 {
-    const double slope = 1 - 1 / s.ratio, width = std::max (s.knee, s.style.knee);
+    if (s.style.loop) return settle (s, level, threshold, 0, 0);
+    const double slope = s.ratio > endless ? 1 : 1 - 1 / s.ratio, width = std::max (s.knee, s.style.knee);
     double sum = 0;
-    if (s.style.press > 0) sum += std::min (s.range, s.style.press * slope * knee (level - threshold - s.style.rise * width / 2, width));
-    if (s.style.lift > 0) sum -= std::min (s.range, s.style.lift * slope * knee (threshold - level, width)) * std::clamp ((level + 80) / 20, 0.0, 1.0);
+    if (s.style.press > 0) sum += cap (s.style.press * slope * knee (level - threshold - s.style.rise * width / 2, width), s.range, width);
+    if (s.style.lift > 0) sum -= cap (s.style.lift * slope * knee (threshold - level, width), s.range, width) * std::clamp ((level + 80) / 20, 0.0, 1.0);
     return sum;
 }
 
@@ -34,14 +66,38 @@ double automaticGain (const Settings& s) { return std::max (0.0, target (s, 0, s
 
 // Timing
 
-double Envelope::next (double wanted, const Speeds& s)
+static void push (Envelope::Speeds& s, double reduction)
 {
-    if (wanted >= fast)
+    if (s.inertia == 0) return;
+    const double pace = std::exp2 (std::clamp (s.inertia * (std::abs (reduction) - 6) / 4, -3.0, 3.0));
+    for (double* p : { &s.attack, &s.release, &s.slow })
+        if (*p > 0) *p = std::pow (*p, pace);
+    s.fall *= pace;
+}
+
+double Envelope::keep (double v, int hold)
+{
+    if (hold <= 0) return v;
+    newest = std::max (newest, v);
+    const double highest = std::max (older, newest);
+    if (++passed > hold / slots)
     {
-        fast = wanted;
-        wait = s.hold;
+        passed = 0;
+        recent[(size_t) slot] = newest;
+        slot = (slot + 1) % slots;
+        newest = nothing;
+        older = *std::max_element (recent.begin(), recent.end());
     }
-    else if (wait > 0) --wait;
+    return highest;
+}
+
+double Envelope::next (double wanted, Speeds s, bool frozen)
+{
+    if (frozen && wanted < fast) return s.poles < 2 ? first : second;
+    push (s, first);
+    wanted = keep (wanted, s.hold);
+    if (s.present) return fast = first = wanted + (first - wanted) * (wanted >= first ? s.attack : s.release);
+    if (wanted >= fast) fast = wanted;
     else fast = s.line ? std::max (wanted, fast - s.fall) : wanted + (fast - wanted) * s.release;
     double top = fast;
     if (s.share > 0)
@@ -54,26 +110,38 @@ double Envelope::next (double wanted, const Speeds& s)
     return second = first + (second - first) * s.attack;
 }
 
+double Envelope::loop (const Settings& settings, double level, double threshold, Speeds s, bool frozen)
+{
+    push (s, first);
+    const bool falls = around (settings, level - first, threshold) <= first;
+    if (frozen && falls) return first;
+    level = keep (level, s.hold);
+    const bool rises = around (settings, level - first, threshold) > first;
+    slow = first > slow ? first + (slow - first) * s.charge : first + (slow - first) * s.slow;
+    const double lasting = s.share > 0 && first > 0.01 ? std::clamp (slow / first, 0.0, 1.0) : 0;
+    return first = settle (settings, level, threshold, first, rises ? s.attack : s.release + lasting * (s.slow - s.release));
+}
+
 // Compressor
 
 void Compressor::prepare (double sampleRate)
 {
     rate = sampleRate;
     int size = 1;
-    while (size < 8 * ((int) std::ceil (rooms.back() * rate / 1000) + 1)) size *= 2;
+    while (size < 16 * ((int) std::ceil (rooms.back() * rate / 1000) + 1)) size *= 2;
     for (size_t c = 0; c < 2; ++c)
     {
         line[c].assign ((size_t) size, 0);
-        keys[c].assign ((size_t) size, 0);
-        keys[c + 2].assign ((size_t) size, 0);
+        for (size_t k : { c, c + 2, c + 4 }) keys[k].assign ((size_t) size, 0);
     }
     bands.prepare (rate);
+    turn = Quadrature::factors (30 / rate);
     arrange (now.oversample);
 }
 
 void Compressor::arrange (int oversample)
 {
-    stages = std::clamp (oversample, 0, 3);
+    stages = std::clamp (oversample, 0, 4);
     factor = 1 << stages;
     inner = rate * factor;
     int size = 1;
@@ -89,6 +157,8 @@ void Compressor::arrange (int oversample)
 void Compressor::set (const Settings& s)
 {
     now = s;
+    if (s.style.split) now.target = Target::stereo;
+    if (s.attackShape > 0) now.style.poles = s.attackShape;
     if (line[0].empty()) return;
     if (now.oversample != stages) arrange (now.oversample);
     else update();
@@ -98,10 +168,14 @@ void Compressor::update()
 {
     const auto& s = now;
     const auto& y = s.style;
-    const double whole = s.autoRelease ? s.release * 0.5 : s.release, held = std::min (y.still, 0.6 * whole), release = whole - held;
+    const double whole = s.autoRelease ? s.release * 0.5 : s.release, held = std::max (y.least, std::min (y.still, 0.6 * whole)), release = std::max (0.4 * whole, whole - held);
+    const double calm = s.pauses ? 25 : 0;
     const double share = s.autoRelease ? std::max (0.6, y.share) : y.share, slow = s.autoRelease ? std::max (8.0, y.slow) : y.slow, charge = s.autoRelease ? std::max (2.0, y.charge) : y.charge;
-    speeds = { pole (s.attack, inner, y.poles > 1 ? 3.88972 : std::numbers::ln10), pole (release, inner), pole (release * slow, inner), pole (release * charge, inner), share, 20 / (std::max (1.0, release) * inner / 1000), (int) ((s.hold + held) * inner / 1000), y.poles, y.line && ! s.autoRelease };
-    average = y.average > 0 ? 1 - pole (y.average, inner, 1) : 0;
+    speeds = { pole (s.attack, inner, y.poles > 1 ? 3.88972 : std::numbers::ln10), pole (release, inner), pole (release * slow, inner), pole (release * charge, inner), share, 20 / (std::max (1.0, release) * inner / 1000), (int) ((s.hold + held + calm) * inner / 1000), y.poles, y.line && ! s.autoRelease, s.inertia };
+    steady = { pole (150 + 3 * s.attack, inner), pole (s.steady, inner), 0, 0, 0, 0, (int) ((s.hold + y.still + calm) * inner / 1000), 1, false, s.inertia, true };
+    average = y.average > 0 ? 1 - pole (y.average, rate, 1) : 0;
+    crestPace = 1 - pole (200, rate, 1);
+    pausePace = 1 - pole (3, rate, 1);
     if (const int wanted = room (s.look); wanted != spot)
     {
         before = spot;
@@ -110,10 +184,31 @@ void Compressor::update()
     }
     ahead = std::max (0, delays[(size_t) spot] - (int) std::round (s.look * inner / 1000));
     for (int i = 0; i < sideBands; ++i) bands.setBand (i, s.bands[(size_t) i]);
-    lows = s.target == Target::stereo && s.link < 1 && s.linkBelow > 0;
+    lows = s.target == Target::stereo && ! y.split && s.link < 1 && s.linkBelow > 0;
     below = Cook::highCut (std::max (s.linkBelow, 1.0), 0.70710678, rate);
     widthPace = 1 - std::exp (-1000 / (20 * inner));
     drift = 1 - std::exp (-1 / (3.0 * rate));
+    constexpr double cuts[] { 150, 2500 };
+    for (size_t i = 0; i < 2; ++i)
+    {
+        edges[2 * i] = Cook::highCut (cuts[i], 0.70710678, inner);
+        edges[2 * i + 1] = Cook::lowCut (cuts[i], 0.70710678, inner);
+    }
+    reliefWarp = std::tan (std::numbers::pi * std::min (0.45, s.reliefHz / inner));
+    const auto lean = [] (double balance, double* pair, double level)
+    {
+        pair[0] = level * (1 - std::max (0.0, balance));
+        pair[1] = level * (1 + std::min (0.0, balance));
+    };
+    lean (s.inputBalance, aim.input, gain (s.input));
+    lean (s.outputBalance, aim.output, gain (s.output));
+    double wet[2];
+    lean (s.wetBalance, wet, gain (s.makeup + (s.autoGain ? automaticGain (s) : 0)));
+    aim.middle = wet[0];
+    aim.sides = wet[1];
+    aim.dry = s.dry > -36 ? gain (s.dry) : 0;
+    aim.mix = s.mix;
+    aim.depth = s.depth;
 }
 
 void Compressor::reset()
@@ -121,89 +216,170 @@ void Compressor::reset()
     for (auto& v : line) std::fill_n (v.begin(), (size_t) mask + 1, 0.0);
     for (auto& v : keys) std::fill_n (v.begin(), (size_t) mask + 1, 0.0);
     bands.reset();
-    for (auto& e : envelopes) e.reset();
+    for (auto* all : { &envelopes, &steadies, &partly[0], &partly[1], &partly[2] })
+        for (auto& e : *all) e.reset();
     for (auto& t : tones) t.reset();
-    sections = {};
+    lowSections = {};
+    audioParts = keyParts = {};
+    reliefState = {};
+    quadrature = {};
     audioSteps = {};
     keySteps = {};
     square = {};
     spread = {};
-    heard = warm = 0;
+    heard = warm = recent = tallest = usual = 0;
+    frozen = false;
     head = 0;
     fade = 1;
-    input = gain (now.input);
-    wet = gain (now.makeup + (now.autoGain ? automaticGain (now) : 0));
-    output = gain (now.output);
-    mix = now.mix;
-    depth = now.depth;
+    glide = aim;
 }
 
-void Compressor::tick (double* io, const double* key, int channels, Seen& seen)
+std::array<double, 3> Compressor::Parts::next (double x, const std::array<Cook, 4>& e, bool level)
 {
-    const auto k = (size_t) (head & mask);
-    for (int c = 0; c < channels; ++c)
+    const auto twice = [&] (double v, size_t at, size_t filter) { return state[at + 1].next (state[at].next (v, e[filter]), e[filter]); };
+    const double low = twice (x, 0, 0), rest = twice (x, 2, 1);
+    const double middle = twice (rest, 4, 2), high = twice (rest, 6, 3);
+    return { level ? low : twice (low, 8, 2) + twice (low, 10, 3), middle, high };
+}
+
+void Compressor::relieve (double* pair, double reduction)
+{
+    const double a = std::exp (std::max (0.0, reduction) * now.reliefShare * toLinear / 2), g = now.relief == 1 ? reliefWarp / std::sqrt (a) : now.relief == 3 ? reliefWarp * std::sqrt (a) : reliefWarp;
+    const double k = now.relief == 2 ? 1 / (0.9 * a) : 1.41421356, z = 1 / (1 + g * (g + k));
+    for (size_t c = 0; c < 2; ++c)
     {
-        line[(size_t) c][k] = io[c];
-        keys[(size_t) c][k] = key[c];
-        if (lows) keys[(size_t) c + 2][k] = key[c + 2];
+        auto& s = reliefState[c];
+        const double x = pair[c], v3 = x - s[1], v1 = z * (s[0] + g * v3), v2 = s[1] + g * v1;
+        s = { 2 * v1 - s[0], 2 * v2 - s[1] };
+        if (now.relief == 1) pair[c] = x + k * (a - 1) * v1 + (a * a - 1) * v2;
+        else if (now.relief == 2) pair[c] = x + k * (a * a - 1) * v1;
+        else pair[c] = a * a * x + k * (1 - a) * a * v1 + (1 - a * a) * v2;
     }
-    const bool coded = channels == 2 && now.target != Target::stereo, apart = coded && now.target == Target::apart, linkLows = lows && channels == 2;
-    const double threshold = effectiveThreshold();
-    double wanted[2] {}, most = -1000;
-    const auto loud = [&] (size_t i)
+}
+
+void Compressor::tick (double* io, const double* sense, int channels, Seen& seen)
+{
+    const auto k = (size_t) (head & mask), at = (size_t) ((head - ahead) & mask);
+    const bool two = channels == 2, linkLows = lows && two, coded = two && now.target != Target::stereo, apart = coded && now.target == Target::apart;
+    const auto& style = now.style;
+    for (size_t c = 0; c < (size_t) channels; ++c)
     {
-        double v = std::abs (keys[i][(size_t) ((head - ahead) & mask)]);
-        if (average > 0)
-        {
-            square[i] += average * (v * v - square[i]);
-            v = std::sqrt (2 * square[i]);
-        }
-        return level (v);
-    };
-    if (apart)
-    {
-        for (size_t i = 0; i < 2; ++i)
-        {
-            const double v = keys[i][(size_t) ((head - ahead) & mask)];
-            spread[i] += widthPace * (v * v - spread[i]);
-        }
-        seen.level = std::max (seen.level, loud (0));
-        wanted[0] = target (now, seen.level, threshold);
-        const double side = level (std::sqrt (spread[1])), width = std::clamp (side - level (std::sqrt (spread[0])), -100.0, 24.0);
-        seen.width = std::max (seen.width, width);
-        wanted[1] = now.filtered ? target (now, width, now.widthThreshold) * std::clamp ((side + 80) / 20, 0.0, 1.0) : wanted[0];
+        line[c][k] = io[c];
+        keys[c][k] = sense[c];
+        if (linkLows) keys[c + 2][k] = sense[c + 2];
+        if (style.dual) keys[c + 4][k] = sense[c + 4];
     }
-    else
-        for (int c = 0; c < channels; ++c)
-        {
-            const double db = loud ((size_t) c);
-            seen.level = std::max (seen.level, db);
-            wanted[c] = target (now, db, threshold);
-        }
-    if (linkLows)
-    {
-        const double other[2] { target (now, loud (3), threshold), target (now, loud (2), threshold) };
-        for (int c = 0; c < 2; ++c) wanted[c] = std::max (wanted[c], other[c]);
-    }
-    for (int c = 0; c < channels; ++c) most = std::max (most, wanted[c]);
-    double delayed[2] {}, reduced[2] {};
+    double delayed[2] {}, pair[2] {}, reduced[2] {};
     fade = std::min (1.0, fade + blend * 0.5);
-    for (int c = 0; c < channels; ++c)
+    for (size_t c = 0; c < (size_t) channels; ++c)
     {
-        const auto& l = line[(size_t) c];
-        delayed[c] = l[(size_t) ((head - delays[(size_t) spot]) & mask)];
-        if (fade < 1) delayed[c] = l[(size_t) ((head - delays[(size_t) before]) & mask)] * (1 - fade) + delayed[c] * fade;
-        const double r = envelopes[(size_t) c].next (apart ? wanted[c] : coded ? most : wanted[c] + now.link * (most - wanted[c]), speeds) * depth;
-        reduced[c] = std::clamp (r, -60.0, 120.0);
-        if (apart && c == 1) { if (std::abs (reduced[1]) > std::abs (seen.side)) seen.side = reduced[1]; }
-        else if (std::abs (reduced[c]) > std::abs (seen.down)) seen.down = reduced[c];
+        delayed[c] = line[c][(size_t) ((head - delays[(size_t) spot]) & mask)];
+        if (fade < 1) delayed[c] = line[c][(size_t) ((head - delays[(size_t) before]) & mask)] * (1 - fade) + delayed[c] * fade;
     }
     ++head;
-    double pair[2] { delayed[0], channels > 1 ? delayed[1] : 0 };
-    const int kind = now.colour;
-    const double push = kind == Tone::none ? 1 : gain (now.drive - 6);
-    if (kind != Tone::none && now.colourFirst)
-        for (int c = 0; c < channels; ++c) pair[c] = tones[(size_t) c].next (pair[c], kind, push);
+
+    const double threshold = effectiveThreshold();
+    const auto linked = [&] (double* v)
+    {
+        if (! two || apart) return;
+        const double most = std::max (v[0], v[1]), share = coded ? 1 : now.link;
+        for (int c = 0; c < 2; ++c) v[c] += share * (most - v[c]);
+    };
+    const auto loud = [&] (size_t i) { return level (std::abs (keys[i][at])); };
+    if (style.split)
+    {
+        std::array<std::array<double, 3>, 2> parts {};
+        double wanted[3][2] {};
+        for (size_t c = 0; c < (size_t) channels; ++c)
+        {
+            const auto heardParts = keyParts[c].next (keys[c][at], edges, true);
+            parts[c] = audioParts[c].next (delayed[c], edges, false);
+            for (size_t b = 0; b < 3; ++b)
+            {
+                const double db = level (std::abs (heardParts[b]));
+                seen.level = std::max (seen.level, db);
+                wanted[b][c] = openwork::compressor::target (now, db, threshold);
+            }
+            delayed[c] = parts[c][0] + parts[c][1] + parts[c][2];
+        }
+        for (size_t b = 0; b < 3; ++b)
+        {
+            linked (wanted[b]);
+            for (size_t c = 0; c < (size_t) channels; ++c)
+            {
+                const double r = std::clamp (partly[b][c].next (wanted[b][c], speeds, frozen) * glide.depth, -60.0, 120.0);
+                pair[c] += parts[c][b] * gain (-r);
+                if (std::abs (r) > std::abs (reduced[c])) reduced[c] = r;
+            }
+        }
+    }
+    else
+    {
+        double db[2] { -140, -140 }, floor[2] { threshold, threshold }, soften = 1;
+        for (size_t c = 0; c < (size_t) channels; ++c)
+        {
+            db[c] = loud (c);
+            if (style.dual) seen.level = std::max (seen.level, loud (c + 4));
+            else if (! apart || c == 0) seen.level = std::max (seen.level, db[c]);
+        }
+        if (apart)
+        {
+            for (size_t c = 0; c < 2; ++c) spread[c] += widthPace * (keys[c][at] * keys[c][at] - spread[c]);
+            const double side = level (std::sqrt (spread[1])), width = std::clamp (side - level (std::sqrt (spread[0])), -100.0, 24.0);
+            seen.width = std::max (seen.width, width);
+            if (now.filtered)
+            {
+                db[1] = width;
+                floor[1] = now.widthThreshold;
+                soften = std::clamp ((side + 80) / 20, 0.0, 1.0);
+            }
+        }
+        if (style.loop)
+        {
+            if (linkLows)
+            {
+                const double other[2] { std::max (db[0], loud (3)), std::max (db[1], loud (2)) };
+                for (int c = 0; c < 2; ++c) db[c] = other[c];
+            }
+            linked (db);
+            for (size_t c = 0; c < (size_t) channels; ++c) reduced[c] = envelopes[c].loop (now, c == 1 && soften < 1 ? floor[c] + (db[c] - floor[c]) * soften : db[c], floor[c], speeds, frozen);
+        }
+        else
+        {
+            const auto path = [&] (const double* levels, double extra, std::array<Envelope, 2>& all, const Envelope::Speeds& pace)
+            {
+                double wanted[2] {};
+                for (int c = 0; c < channels; ++c) wanted[c] = openwork::compressor::target (now, levels[c], floor[c] + extra);
+                wanted[1] *= soften;
+                if (linkLows && extra == 0)
+                {
+                    const double other[2] { openwork::compressor::target (now, loud (3), threshold), openwork::compressor::target (now, loud (2), threshold) };
+                    for (int c = 0; c < 2; ++c) wanted[c] = std::max (wanted[c], other[c]);
+                }
+                linked (wanted);
+                for (size_t c = 0; c < (size_t) channels; ++c)
+                    if (const double r = all[c].next (wanted[c], pace, frozen); &all == &envelopes || r > reduced[c]) reduced[c] = r;
+            };
+            path (db, style.dual ? now.margin : 0, envelopes, speeds);
+            if (style.dual)
+            {
+                double calm[2] { loud (4), two ? loud (5) : -140 };
+                if (apart && now.filtered) calm[1] = db[1];
+                path (calm, 0, steadies, steady);
+            }
+        }
+        for (double& r : reduced) r = std::clamp (r * glide.depth, -60.0, 120.0);
+        for (int c = 0; c < 2; ++c) pair[c] = delayed[c];
+    }
+    for (int c = 0; c < channels; ++c)
+        if (auto& shown = apart && c == 1 ? seen.side : seen.down; std::abs (reduced[c]) > std::abs (shown)) shown = reduced[c];
+
+    const auto colour = [&]
+    {
+        if (now.colour == Tone::none) return;
+        for (size_t c = 0; c < (size_t) channels; ++c) pair[c] = tones[c].next (pair[c], now.colour, gain (now.drive - 6 + (now.colourGrows ? std::clamp (reduced[c], 0.0, 24.0) : 0)));
+    };
+    if (now.colourFirst) colour();
     if (coded)
     {
         const double m = (pair[0] + pair[1]) / 2, s = (pair[0] - pair[1]) / 2;
@@ -212,21 +388,21 @@ void Compressor::tick (double* io, const double* key, int channels, Seen& seen)
         pair[1] = a - b;
     }
     else
-        for (int c = 0; c < channels; ++c) pair[c] *= gain (-reduced[c]);
-    if (kind != Tone::none && ! now.colourFirst)
-        for (int c = 0; c < channels; ++c) pair[c] = tones[(size_t) c].next (pair[c], kind, push);
-    double raised[2] { pair[0] * wet, pair[1] * wet };
-    if (coded)
     {
-        const double m = (pair[0] + pair[1]) / 2, s = (pair[0] - pair[1]) / 2, a = movesMid (now.target) ? m * wet : m, b = movesSide (now.target) ? s * wet : s;
+        if (! style.split)
+            for (int c = 0; c < channels; ++c) pair[c] *= gain (-reduced[c]);
+        if (now.relief > 0) relieve (pair, std::max (reduced[0], reduced[1]));
+    }
+    if (! now.colourFirst) colour();
+    double raised[2] { pair[0] * glide.middle, pair[1] * glide.middle };
+    if (two && (coded || glide.middle != glide.sides))
+    {
+        const double m = (pair[0] + pair[1]) / 2, s = (pair[0] - pair[1]) / 2, a = ! coded || movesMid (now.target) ? m * glide.middle : m, b = ! coded || movesSide (now.target) ? s * glide.sides : s;
         raised[0] = a + b;
         raised[1] = a - b;
     }
     for (int c = 0; c < channels; ++c)
-    {
-        const double out = now.removed ? delayed[c] - pair[c] : delayed[c] + mix * (raised[c] - delayed[c]);
-        io[c] = out * output;
-    }
+        io[c] = (now.removed ? delayed[c] - pair[c] : delayed[c] + glide.mix * (raised[c] - delayed[c]) + glide.dry * delayed[c]) * glide.output[c];
 }
 
 void Compressor::hear (const double* const* side, int channels, int count)
@@ -253,72 +429,96 @@ void Compressor::hear (const double* const* side, int channels, int count)
     }
 }
 
-void Compressor::sample (double* in, double* key, int channels, Seen& seen)
+void Compressor::Steps::up (double x, int stages, double* v)
 {
-    input += blend * factor * (gain (now.input) - input);
-    wet += blend * factor * (gain (now.makeup + (now.autoGain ? automaticGain (now) : 0)) - wet);
-    output += blend * factor * (gain (now.output) - output);
-    mix += blend * factor * (now.mix - mix);
-    depth += blend * factor * (now.depth - depth);
-    double power = 0;
-    const bool apart = channels == 2 && now.target == Target::apart && now.filtered, linkLows = lows && channels == 2;
-    seen.key = channels < 2 || apart ? key[0] : (key[0] + key[1]) / 2;
-    for (int c = 0; c < channels; ++c)
+    v[0] = x;
+    const auto spread = [v] (auto& filter, int count)
     {
-        const auto i = (size_t) c;
-        in[c] *= input;
+        double from[8];
+        std::copy_n (v, count, from);
+        for (int i = 0; i < count; ++i)
+        {
+            const auto two = filter.up (from[i]);
+            v[2 * i] = two[0];
+            v[2 * i + 1] = two[1];
+        }
+    };
+    if (stages > 0) spread (a, 1);
+    if (stages > 1) spread (c, 2);
+    if (stages > 2) spread (e, 4);
+    if (stages > 3) spread (g, 8);
+}
+
+double Compressor::Steps::down (double* v, int stages)
+{
+    const auto fold = [v] (auto& filter, int count) { for (int i = 0; i < count; ++i) v[i] = filter.down (v[2 * i], v[2 * i + 1]); };
+    if (stages > 3) fold (h, 8);
+    if (stages > 2) fold (f, 4);
+    if (stages > 1) fold (d, 2);
+    if (stages > 0) fold (b, 1);
+    return v[0];
+}
+
+void Compressor::sample (double* in, const double* key, int channels, Seen& seen)
+{
+    auto* moving = reinterpret_cast<double*> (&glide);
+    const auto* goal = reinterpret_cast<const double*> (&aim);
+    for (int i = 0; i < glides; ++i) moving[i] = std::abs (goal[i] - moving[i]) < 1e-9 ? goal[i] : moving[i] + blend * factor * (goal[i] - moving[i]);
+    const bool two = channels == 2, apart = two && now.target == Target::apart && now.filtered, linkLows = lows && two, dual = now.style.dual;
+    seen.key = ! two || apart ? key[0] : (key[0] + key[1]) / 2;
+    double power = 0, sense[6] {};
+    const auto smooth = [&] (size_t i, double x)
+    {
+        square[i] += average * (quadrature[i].power (x, turn) - square[i]);
+        return std::sqrt (std::max (0.0, square[i]));
+    };
+    for (size_t c = 0; c < (size_t) channels; ++c)
+    {
+        in[c] *= glide.input[c];
         seen.in = std::max (seen.in, std::abs (in[c]));
-        if (linkLows) key[c + 2] = sections[i][0].next (key[c], below);
-        if (! apart || c == 0) power += key[c] * key[c] / (apart ? 1 : channels);
+        const double x = key[c], low = linkLows ? lowSections[c].next (x, below) : 0;
+        const bool averaged = average > 0;
+        sense[c] = averaged && ! dual ? smooth (c, x) : x;
+        if (linkLows) sense[c + 2] = averaged ? smooth (c + 2, low) : low;
+        if (dual) sense[c + 4] = smooth (c, x);
+        if (! apart || c == 0) power += x * x / (apart ? 1 : channels);
     }
-    if (now.follow && power > 1e-10)
+    if (power > 1e-10)
     {
         const double weight = power > heard * 0.01 ? 1 : 0.1;
         warm += weight;
         heard += weight * std::max (drift, 1 / std::max (1.0, warm)) * (power - heard);
     }
-    if (stages == 0) tick (in, key, channels, seen);
-    else
+    if (now.pauses)
     {
-        double a[2][8] {}, b[4][8] {};
-        const auto up = [this] (double* v, Steps* s, double x)
-        {
-            const auto two = s->a.up (x);
-            if (stages == 1) { v[0] = two[0]; v[1] = two[1]; return; }
-            for (int i = 0; i < 2; ++i)
-            {
-                const auto four = s->c.up (two[(size_t) i]);
-                if (stages == 2) { v[2 * i] = four[0]; v[2 * i + 1] = four[1]; continue; }
-                for (int j = 0; j < 2; ++j)
-                {
-                    const auto eight = s->e.up (four[(size_t) j]);
-                    v[4 * i + 2 * j] = eight[0];
-                    v[4 * i + 2 * j + 1] = eight[1];
-                }
-            }
-        };
-        for (int c = 0; c < channels; ++c)
-        {
-            up (a[c], &audioSteps[(size_t) c], in[c]);
-            up (b[c], &keySteps[(size_t) c], key[c]);
-            if (linkLows) up (b[c + 2], &keySteps[(size_t) c + 2], key[c + 2]);
-        }
-        for (int i = 0; i < factor; ++i)
-        {
-            double x[2] { a[0][i], channels > 1 ? a[1][i] : 0 };
-            const double y[4] { b[0][i], b[1][i], b[2][i], b[3][i] };
-            tick (x, y, channels, seen);
-            for (int c = 0; c < channels; ++c) a[c][i] = x[c];
-        }
-        for (int c = 0; c < channels; ++c)
-        {
-            auto& s = audioSteps[(size_t) c];
-            if (stages == 3) for (int i = 0; i < 4; ++i) a[c][i] = s.f.down (a[c][2 * i], a[c][2 * i + 1]);
-            if (stages >= 2) for (int i = 0; i < 2; ++i) a[c][i] = s.d.down (a[c][2 * i], a[c][2 * i + 1]);
-            in[c] = s.b.down (a[c][0], a[c][1]);
-        }
+        double whole = quadrature[4].power (key[0], turn);
+        if (two && ! apart) whole = (whole + quadrature[5].power (key[1], turn)) / 2;
+        recent += pausePace * (whole / 2 - recent);
     }
+    frozen = now.pauses && recent < heard * 0.0005;
+    if (now.autoAttack)
+    {
+        usual += crestPace * (power - usual);
+        tallest = std::max (power, tallest + (power - tallest) * crestPace);
+        const double crest = usual > 1e-20 ? std::clamp (tallest / usual, 2.0, 24.0) : usualCrest;
+        speeds.attack = pole (now.attack * usualCrest / crest, inner, now.style.poles > 1 ? 3.88972 : std::numbers::ln10);
+    }
+    double a[2][16] {}, b[6][16] {};
+    for (size_t c = 0; c < (size_t) channels; ++c)
+    {
+        audioSteps[c].up (in[c], stages, a[c]);
+        for (size_t i : { c, c + 2, c + 4 })
+            if (i < 2 || (i < 4 ? linkLows : dual)) keySteps[i].up (sense[i], stages, b[i]);
+    }
+    for (int i = 0; i < factor; ++i)
+    {
+        double x[2] { a[0][i], a[1][i] };
+        const double y[6] { b[0][i], b[1][i], b[2][i], b[3][i], b[4][i], b[5][i] };
+        tick (x, y, channels, seen);
+        for (int c = 0; c < channels; ++c) a[c][i] = x[c];
+    }
+    for (size_t c = 0; c < (size_t) channels; ++c) in[c] = audioSteps[c].down (a[c], stages);
     if (now.listen)
-        for (int c = 0; c < channels; ++c) in[c] = (apart ? (c == 0 ? key[0] + key[1] : key[0] - key[1]) : key[c]) * output;
+        for (int c = 0; c < channels; ++c) in[c] = (apart ? (c == 0 ? key[0] + key[1] : key[0] - key[1]) : key[c]) * glide.output[c];
 }
 }

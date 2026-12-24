@@ -1,6 +1,7 @@
 #pragma once
 #include "Engine.h"
 #include "Halfband.h"
+#include "Quadrature.h"
 #include "Tone.h"
 #include <algorithm>
 #include <array>
@@ -17,12 +18,15 @@ struct Style
     double share = 0, slow = 1, charge = 1;
     int poles = 1;
     bool line = false;
-    double lift = 0, press = 1, still = 0;
+    double lift = 0, press = 1, still = 0, least = 0;
+    bool loop = false;
+    double most = 0;
+    bool dual = false, split = false;
 };
 
 struct NamedStyle { const char* name; const char* purpose; Style style; };
 
-inline constexpr std::array<NamedStyle, 12> styles { {
+inline constexpr std::array<NamedStyle, 16> styles { {
     { "Clean", "Exact and neutral. A good place to start.", { 0, 0, 0, 0, 1, 1, 1, false, 0, 1, 6 } },
     { "Open", "Recovers quickly from single hits, slower after long loud parts.", { 0, 0, 0, 0.45, 4, 1.2, 1, false, 0, 1, 5 } },
     { "Smooth", "Follows the average level. Gentle on vocals and pads.", { 10, 6, 0, 0.3, 3, 1, 1, false, 0, 1, 6 } },
@@ -31,10 +35,14 @@ inline constexpr std::array<NamedStyle, 12> styles { {
     { "Opto", "Half the recovery is quick, the rest takes its time.", { 5, 10, 0.5, 0.5, 8, 1, 2, false, 0, 1, 6 } },
     { "Tube", "The ratio grows as the sound gets louder.", { 8, 24, 1, 0.25, 3, 2, 1, false, 0, 1, 6 } },
     { "Vocal", "A very wide knee that evens out a performance.", { 4, 36, 0, 0.35, 3, 1.5, 1, false, 0, 1, 6 } },
-    { "Master", "Slow to let go, so the mix does not pump.", { 2, 12, 0, 0.7, 5, 2, 2, false, 0, 1, 12 } },
+    { "Master", "Holds still between beats, so the mix does not pump or distort.", { 10, 12, 0, 0.7, 5, 2, 2, false, 0, 1, 12, 60 } },
     { "Pump", "Recovers in a straight line, for an audible bounce.", { 0, 0, 0, 0, 1, 1, 1, true, 0, 1, 0 } },
     { "Lift", "Turns up what is below the threshold and leaves peaks alone.", { 10, 6, 0, 0, 1, 1, 1, false, 1, 0, 4 } },
-    { "Two-way", "Lifts quiet parts and holds down loud ones.", { 5, 6, 0, 0, 1, 1, 1, false, 0.5, 1, 4 } } } };
+    { "Two-way", "Lifts quiet parts and holds down loud ones.", { 5, 6, 0, 0, 1, 1, 1, false, 0.5, 1, 4 } },
+    { "Feedback", "Listens to its own output, like many classic units. Grips softly and lets go in its own time.", { .average = 1.5, .knee = 4, .slow = 4, .charge = 2, .still = 6, .loop = true } },
+    { "Valve", "Listens to its own output with a very wide knee, and never takes more than 20 dB.", { .average = 8, .knee = 30, .slow = 5, .charge = 2, .still = 6, .loop = true, .most = 20 } },
+    { "Two-speed", "One detector for short peaks, one for the steady level. Each lets go at its own speed.", { .average = 15, .still = 6, .dual = true } },
+    { "Three-band", "Splits the sound in three, lifts what is quiet and holds down what is loud in each part.", { .knee = 6, .lift = 0.5, .still = 6, .split = true } } } };
 
 enum class Target { stereo, mid, side, midToSide, sideToMid, apart };
 inline bool hearsMid (Target t) { return t == Target::mid || t == Target::midToSide; }
@@ -52,6 +60,11 @@ struct Settings
     std::array<eq::Band, sideBands> bands;
     int colour = 0, oversample = 0;
     double drive = 0;
+    double dry = -100, inputBalance = 0, outputBalance = 0, wetBalance = 0;
+    double margin = 5, steady = 300, inertia = 0;
+    bool autoAttack = false, pauses = false, colourGrows = false;
+    int attackShape = 0, relief = 0;
+    double reliefHz = 120, reliefShare = 0;
     Target target = Target::stereo;
     Style style;
 };
@@ -63,13 +76,19 @@ double automaticGain (const Settings&);
 class Envelope
 {
 public:
-    void reset() { fast = slow = first = second = 0; wait = 0; }
-    struct Speeds { double attack, release, slow, charge, share, fall; int hold, poles; bool line; };
-    double next (double wanted, const Speeds&);
+    void reset() { fast = slow = first = second = 0; clear(); }
+    struct Speeds { double attack, release, slow, charge, share, fall; int hold, poles; bool line; double inertia; bool present = false; };
+    double next (double wanted, Speeds, bool frozen);
+    double loop (const Settings&, double level, double threshold, Speeds, bool frozen);
 
 private:
-    double fast = 0, slow = 0, first = 0, second = 0;
-    int wait = 0;
+    static constexpr int slots = 32;
+    static constexpr double nothing = -1e9;
+    void clear() { recent.fill (nothing); older = newest = nothing; passed = slot = 0; }
+    double keep (double, int hold);
+    double fast = 0, slow = 0, first = 0, second = 0, older = nothing, newest = nothing;
+    std::array<double, slots> recent = [] { std::array<double, slots> a; a.fill (nothing); return a; }();
+    int passed = 0, slot = 0;
 };
 
 class Compressor
@@ -81,7 +100,8 @@ public:
     void set (const Settings&);
     void reset();
     int latency() const { return delays[(size_t) spot] / factor + filtering[(size_t) stages]; }
-    static constexpr std::array<int, 4> filtering { 0, 3, 4, 5 };
+    static constexpr std::array<int, 5> filtering { 0, 3, 4, 5, 5 };
+    static constexpr double usualCrest = 6;
     double programme() const { return heard > 0 ? 10 * std::log10 (heard) + 3.01 : -100; }
     double effectiveThreshold() const { return now.threshold + (now.follow && heard > 0 ? std::max (-70.0, programme()) + reference : 0); }
     static constexpr double reference = 18;
@@ -96,7 +116,7 @@ public:
             hear (from, channels, part);
             for (int n = 0; n < part; ++n)
             {
-                double in[2], key[4] { heardKey[0][(size_t) n], heardKey[1][(size_t) n] };
+                double in[2], key[2] { heardKey[0][(size_t) n], heardKey[1][(size_t) n] };
                 for (int c = 0; c < channels; ++c) in[c] = audio[c][at + n];
                 Seen seen;
                 seen.raw = raw[(size_t) n];
@@ -113,36 +133,54 @@ private:
     void hear (const double* const* side, int channels, int count);
     void arrange (int oversample);
     void update();
-    void sample (double* in, double* key, int channels, Seen&);
-    void tick (double* io, const double* key, int channels, Seen&);
+    void sample (double* in, const double* key, int channels, Seen&);
+    void tick (double* io, const double* sense, int channels, Seen&);
+    void relieve (double* pair, double reduction);
+
+    struct Glide { double input[2] { 1, 1 }, output[2] { 1, 1 }, middle = 1, sides = 1, dry = 0, mix = 1, depth = 1; };
+    static constexpr int glides = sizeof (Glide) / sizeof (double);
+    struct Parts
+    {
+        std::array<Section, 12> state;
+        std::array<double, 3> next (double, const std::array<Cook, 4>&, bool level);
+    };
 
     Settings now;
-    Envelope::Speeds speeds {};
-    double rate = 48000, inner = 48000, heard = 0, warm = 0;
-    double widthPace = 1;
-    bool lows = false;
+    Envelope::Speeds speeds {}, steady {};
+    double rate = 48000, inner = 48000, heard = 0, warm = 0, recent = 0;
+    double widthPace = 1, crestPace = 0, pausePace = 0, tallest = 0, usual = 0;
+    bool lows = false, frozen = false;
     int factor = 1, stages = 0, spot = 0, before = 0, mask = 0, head = 0, ahead = 0;
     double fade = 1, blend = 0, drift = 0, average = 0;
-    double input = 1, wet = 1, output = 1, mix = 1, depth = 1;
+    Glide aim, glide;
     std::array<double, 4> square {};
     std::array<double, 2> spread {};
     std::array<std::array<double, chunk>, 2> heardKey {};
     std::array<double, chunk> raw {};
     std::array<int, 4> delays {};
     std::array<std::vector<double>, 2> line;
-    std::array<std::vector<double>, 4> keys;
-    std::array<Envelope, 2> envelopes;
+    std::array<std::vector<double>, 6> keys;
+    std::array<Envelope, 2> envelopes, steadies;
+    std::array<std::array<Envelope, 2>, 3> partly;
     std::array<Tone, 2> tones;
+    std::array<Parts, 2> audioParts, keyParts;
+    std::array<Cook, 4> edges;
+    std::array<std::array<double, 2>, 2> reliefState {};
+    double reliefWarp = 0;
+    Quadrature::Factors turn {};
+    std::array<Quadrature, 6> quadrature;
     eq::Engine bands;
-    std::array<std::array<Section, 1>, 2> sections;
+    std::array<Section, 2> lowSections;
     Cook below;
     struct Steps
     {
         Halfband<8> a { 0.05 }, b { 0.05 };
         Halfband<4> c { 0.15 }, d { 0.15 };
-        Halfband<3> e { 0.2 }, f { 0.2 };
+        Halfband<3> e { 0.2 }, f { 0.2 }, g { 0.22 }, h { 0.22 };
+        void up (double x, int stages, double* out);
+        double down (double* in, int stages);
     };
     std::array<Steps, 2> audioSteps;
-    std::array<Steps, 4> keySteps;
+    std::array<Steps, 6> keySteps;
 };
 }

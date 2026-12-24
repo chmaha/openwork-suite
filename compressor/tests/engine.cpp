@@ -5,6 +5,7 @@
 #include <functional>
 #include <numbers>
 #include <random>
+#include <string_view>
 #include <utility>
 
 using namespace openwork::compressor;
@@ -65,7 +66,7 @@ int main()
         for (double l : { -50.0, -31.0, -20.0, -10.0, 0.0 })
         {
             const auto y = run (flat ({ { 0.3, l } }), plain (-30, ratio));
-            worst = std::max (worst, std::abs (db (y[0].back()) - (l - std::max (0.0, l + 30) * (1 - 1 / ratio))));
+            worst = std::max (worst, std::abs (db (y[0].back()) - (l - std::max (0.0, l + 30) * (ratio >= 100 ? 1 : 1 - 1 / ratio))));
         }
     check ("steady levels follow threshold and ratio, dB", worst, 0.001);
     auto s = plain (-30, 4);
@@ -127,7 +128,7 @@ int main()
 
     int wrong = 0;
     for (double look : { 0.0, 0.5, 3.0, 20.0 })
-        for (int steps : { 0, 1, 2, 3 })
+        for (int steps : { 0, 1, 2, 3, 4 })
         {
             s = plain (-20, 4);
             s.look = look;
@@ -187,6 +188,13 @@ int main()
     s.target = Target::side;
     run (wide, s);
     check ("side only: loud sides do, dB from 10.5", std::abs (down.back() - 10.5), 0.1);
+
+    Sound pop0;
+    {
+        std::mt19937 chance (3);
+        std::normal_distribution<double> hiss (0, 0.1);
+        for (int i = 0; i < 48000; ++i) { const double v = hiss (chance); pop0[0].push_back (v); pop0[1].push_back (v); }
+    }
 
     // Sidechain
 
@@ -259,7 +267,7 @@ int main()
         b.gain = amount;
         const double expected = 10 * std::log10 (openwork::eq::digitalPower (openwork::eq::design (shape, order, hz, amount, b.q, 48000), 2 * std::numbers::pi * 1000 / 48000));
         run (flat ({ { 0.5, -20 } }, 48000, 1000), s);
-        worst = std::max (worst, std::abs (down.back() / 0.99 - (30 + expected)));
+        worst = std::max (worst, std::abs (down.back() - (30 + expected)));
     }
     check ("sidechain bands change what is heard by their own curve, dB", worst, 0.1);
     s = plain (-20, 4);
@@ -272,6 +280,146 @@ int main()
     check ("a band on the sides only changes the sides, dB", down.back(), 0.01);
     run (flat ({ { 0.5, -6 } }, 48000, 1000), s);
     check ("and leaves the middle, dB from 10.5", std::abs (down.back() - 10.5), 0.1);
+
+    // Styles that listen to their own output, two speeds, three parts
+
+    const auto named = [] (const char* name) { for (const auto& n : styles) if (std::string_view (n.name) == name) return n.style; return Style {}; };
+    worst = 0;
+    double most = 0;
+    for (const char* name : { "Feedback", "Valve" })
+        for (double ratio : { 2.0, 4.0, 20.0 })
+            for (double l : { -40.0, -20.0, -10.0, 0.0 })
+            {
+                s = plain (-30, ratio);
+                s.style = named (name);
+                run (flat ({ { 1.2, l } }, 48000, 1000), s);
+                worst = std::max (worst, std::abs (down.back() - target (s, l, -30)));
+                if (name[0] == 'V') most = std::max (most, down.back());
+                else if (l > -21 && ratio < 10) worst = std::max (worst, std::abs (down.back() - (l + 30) * (1 - 1 / ratio)));
+            }
+    check ("feedback styles settle on their curve, dB", worst, 0.05);
+    check ("Valve never takes more than 20 dB", most, 20);
+    s = plain (-30, 4);
+    s.style = named ("Two-speed");
+    s.release = 50;
+    s.steady = 1000;
+    const auto left = [&] (double seconds)
+    {
+        run (flat ({ { 0.5, -60 }, { seconds, -6 }, { 1, -60 } }, 48000, 1000), s);
+        const size_t end = (size_t) (48000 * (0.5 + seconds));
+        return std::pair { down[end - 1], down[end + 9600] };
+    };
+    const auto [hit, afterHit] = left (0.004);
+    const auto [stay, afterStay] = left (1.5);
+    std::printf ("     two-speed: %.1f dB on a 4 ms hit, %.1f left after 200 ms. %.1f dB on a long tone, %.1f left\n", hit, afterHit, stay, afterStay);
+    check ("two-speed: a short hit is mostly forgotten after 200 ms, part left", afterHit / hit, 0.25);
+    check ("two-speed: a long tone is not, part gone", 1 - afterStay / stay, 0.5);
+    s = plain (0, 1);
+    s.style = named ("Three-band");
+    worst = 0;
+    for (double hz : { 40.0, 150.0, 600.0, 2500.0, 12000.0 })
+    {
+        const auto z = flat ({ { 0.5, -10 } }, 48000, hz);
+        y = run (z, s);
+        worst = std::max (worst, std::abs (db (tone (y[0], 14400, 9600, hz, 48000) / tone (z[0], 14400, 9600, hz, 48000))));
+    }
+    check ("three-band: at rest the parts add up flat, dB", worst, 0.05);
+    s = plain (-30, 4);
+    s.style = named ("Three-band");
+    auto low = flat ({ { 1, -6 } }, 48000, 60);
+    for (size_t i = 0; i < low[0].size(); ++i) for (auto& c : low) c[i] += 0.0316 * std::sin (2 * std::numbers::pi * 6000 * (double) i / 48000);
+    y = run (low, s);
+    const double bassDown = db (tone (y[0], 24000, 19200, 60, 48000) / tone (low[0], 24000, 19200, 60, 48000)), topDown = db (tone (y[0], 24000, 19200, 6000, 48000) / tone (low[0], 24000, 19200, 6000, 48000));
+    std::printf ("     three-band: loud bass %.1f dB, quiet treble %.1f dB\n", bassDown, topDown);
+    check ("three-band: loud bass goes down, treble stays", bassDown < -15 && std::abs (topDown) < 0.6 ? 0 : 1, 0);
+
+    // Stillness
+
+    const auto rest = [&] (const char* name, double f1, double f2)
+    {
+        Sound z;
+        for (int i = 0; i < 48000 * 3; ++i) { const double w = 2 * std::numbers::pi * i / 48000, v = 0.4 * std::sin (w * f1) + 0.1 * std::sin (w * f2); z[0].push_back (v); z[1].push_back (v); }
+        s = plain (-24, 4);
+        s.attack = 0.005;
+        s.release = 10;
+        s.style = named (name);
+        y = run (z, s);
+        double low2 = 1e9, high2 = -1e9;
+        for (size_t i = 96000; i < down.size(); ++i) { low2 = std::min (low2, down[i]); high2 = std::max (high2, down[i]); }
+        return high2 - low2;
+    };
+    for (const char* name : { "Clean", "Smooth", "Glue", "Valve", "Master" })
+        std::printf ("     %-8s moves %.4f dB on 50 + 3000 Hz, %.4f on 37 + 3011\n", name, rest (name, 50, 3000), rest (name, 37, 3011));
+    check ("Master holds still on two tones at the fastest settings, dB", std::max (rest ("Master", 50, 3000), rest ("Master", 37, 3011)), 0.02);
+
+    // Timing helpers
+
+    s = plain (-20, 4);
+    s.pauses = true;
+    run (flat ({ { 2, -6 }, { 1, -80 } }, 48000, 1000), s);
+    const double kept = down.back() / down[95000];
+    s.pauses = false;
+    run (flat ({ { 2, -6 }, { 1, -80 } }, 48000, 1000), s);
+    check ("hold in pauses keeps the reduction, part lost", 1 - kept, 0.25);
+    check ("without it the reduction is gone, dB", down.back(), 0.01);
+    const auto grip = [&] (bool automatic, bool spiky)
+    {
+        s = plain (-20, 4);
+        s.attack = 30;
+        s.autoAttack = automatic;
+        Sound z;
+        for (int i = 0; i < 96000; ++i) { const double v = spiky ? (i % 12000 < 480 ? std::sin (i * 0.4) * (i > 48000 ? 0.9 : 0.05) : 0) : std::sin (i * 0.4) * (i > 48000 ? 0.9 : 0.05); z[0].push_back (v); z[1].push_back (v); }
+        run (z, s);
+        return down[48000 + 470];
+    };
+    std::printf ("     10 ms into a hit: %.1f dB fixed, %.1f auto\n", grip (false, true), grip (true, true));
+    check ("auto attack grips short hits sooner", grip (true, true) > grip (false, true) * 1.2 ? 0 : 1, 0);
+    const auto recovered = [&] (double inertia, double loud) { s = plain (-30, 100); s.inertia = inertia; run (flat ({ { 0.5, loud }, { 0.5, -60 } }), s); return down[24000 + 3600] / down[23999]; };
+    check ("inertia: deep reductions let go sooner, small ones later", recovered (1, -10) < recovered (0, -10) && recovered (1, -28) > recovered (0, -28) ? 0 : 1, 0);
+
+    const auto early = [&] (int shape) { s = plain (-20, 4); s.attack = 30; s.attackShape = shape; run (flat ({ { 0.5, -60 }, { 0.5, -6 } }), s); return down[24000 + 144] / down.back(); };
+    check ("rounded attack lets more of the first 3 ms through", early (2) < early (1) * 0.6 && std::abs (early (0) - early (1)) < 1e-9 ? 0 : 1, 0);
+
+    // Levels
+
+    s = plain (0, 1);
+    s.mix = 0;
+    s.dry = -6;
+    y = run (pop0, s);
+    worst = 0;
+    for (size_t i = 0; i < y[0].size(); ++i) worst = std::max (worst, std::abs (y[0][i] - pop0[0][i] * (1 + std::pow (10, -0.3))));
+    check ("dry comes on top", worst, 1e-9);
+    s = plain (0, 1);
+    s.inputBalance = -0.5;
+    s.outputBalance = 1;
+    y = run (pop0, s);
+    check ("balance turns the far side down only", std::max (std::abs (y[0][30000]), std::abs (y[1][30000] - 0.5 * pop0[1][30000])), 1e-9);
+    s = plain (0, 1);
+    s.wetBalance = -1;
+    y = run (opposite, s);
+    check ("compressed sound balanced to the middle drops the sides", std::abs (y[0][30000]), 1e-9);
+    s = plain (-40, 100);
+    s.knee = 12;
+    s.range = 10;
+    double bend = 0;
+    for (double l = -40; l < 0; l += 0.01) bend = std::max (bend, std::abs (target (s, l + 0.02, -40) - 2 * target (s, l + 0.01, -40) + target (s, l, -40)));
+    check ("range ends without a corner, and at its value", std::max (bend * 1000, std::abs (target (s, 0, -40) - 10)), 0.1);
+
+    // Relief
+
+    for (int kind : { 1, 2, 3 })
+    {
+        s = plain (-30, 100);
+        s.relief = kind;
+        s.reliefHz = kind == 1 ? 150 : kind == 2 ? 1000 : 2000;
+        s.reliefShare = 0.5;
+        s.release = 1000;
+        const double inside = kind == 1 ? 20 : kind == 2 ? 1000 : 16000, outside = kind == 1 ? 6000 : 50;
+        const auto change = [&] (double hz) { const auto z = flat ({ { 1, -18 } }, 48000, hz); y = run (z, s); return db (tone (y[0], 24000, 19200, hz, 48000) / tone (z[0], 24000, 19200, hz, 48000)); };
+        const double in = change (inside), whole = down.back(), out = change (outside);
+        std::printf ("     relief %d: %.2f dB inside, %.2f outside\n", kind, in, out);
+        check ("relief halves the reduction there and nowhere else", std::max (std::abs (in + whole / 2), std::abs (out + 12)), 0.35);
+    }
 
     // Level following
 

@@ -31,7 +31,7 @@ struct Controls
     static Range curved (float low, float high, float middle);
     static Range even (float low, float high);
     static juce::String write (float v, int places, const juce::String& unit);
-    void number (const juce::String& id, const juce::String& name, Range, float start, int places, const juce::String& unit);
+    void number (const juce::String& id, const juce::String& name, Range, float start, int places, const juce::String& unit, const juce::String& lowest = {}, const juce::String& highest = {});
     void flag (const juce::String& id, const juce::String& name, bool on = false);
     void choice (const juce::String& id, const juce::String& name, juce::StringArray items, int start = 0);
     void common();
