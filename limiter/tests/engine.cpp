@@ -113,7 +113,7 @@ int main()
     slow.truePeak = false;
     slow.attack = 50;
     slow.release = 400;
-    slow.style = { 1, 1, 0 };
+    slow.style = { 1, 1, 1, false, 0, 1, 1, 1 };
     const auto flat = [] (int n, std::function<double (int)> size) { Sound x { std::vector<double> ((size_t) n), std::vector<double> ((size_t) n) }; for (int i = 0; i < n; ++i) x[0][(size_t) i] = x[1][(size_t) i] = size (i); return x; };
     const auto jump = flat (120000, [] (int i) { return i < 48000 ? 4.0 : 0.01; });
     const double third = 20 * std::log10 (1 - 0.75 / std::numbers::e);
@@ -392,10 +392,10 @@ int main()
             {
                 firm.style = style.style;
                 const auto y = run (tone (hz, 0.9, 48000, 144000), firm, 48000);
-                dirt = std::max (dirt, harmonics (y[0], hz, 48000, 48000, 48000));
+                dirt = std::max (dirt, harmonics (y[0], hz, 48000, 96000, 48000));
                 over = std::max (over, standardPeak (y[0], 0));
             }
-        check ("steady bass: harmonics of 40, 60 and 100 Hz, dB", dirt, -80);
+        check ("steady bass: harmonics of 40, 60 and 100 Hz, dB", dirt, -110);
         check ("steady bass: true peak over the ceiling, dB", db (over), 0.05);
 
         const auto chain = [] (Sound x, const Sound* key, const Settings& s, double rate, int doublings, int& late)

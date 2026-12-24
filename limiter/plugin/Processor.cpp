@@ -40,10 +40,10 @@ static std::vector<Preset> factory()
              { "Streaming master", { { "gain", 4 }, { "ceiling", -1 }, { "style", 0 }, { "look", 1 } } },
              { "Loud master", { { "gain", 8 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.3f }, { "attack", 100 }, { "release", 130 }, { "steady", 0 } } },
              { "Loud, clear highs", { { "gain", 7 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.5f }, { "clip", 1 }, { "clipat", 3 }, { "clipwhere", 1 } } },
-             { "Safety net", { { "ceiling", -1 }, { "style", 5 }, { "look", 3 } } },
-             { "Drum bus", { { "gain", 5 }, { "ceiling", -0.5f }, { "style", 2 }, { "attack", 200 }, { "release", 60 } } },
-             { "Mix glue", { { "gain", 3 }, { "ceiling", -1 }, { "style", 4 }, { "look", 3 }, { "attack", 15 }, { "release", 170 } } },
-             { "Soft and clean", { { "gain", 3 }, { "ceiling", -1 }, { "style", 3 }, { "look", 4 } } },
+             { "Safety net", { { "ceiling", -1 }, { "style", 6 }, { "look", 3 } } },
+             { "Drum bus", { { "gain", 5 }, { "ceiling", -0.5f }, { "style", 1 }, { "attack", 36 }, { "release", 150 } } },
+             { "Mix glue", { { "gain", 3 }, { "ceiling", -1 }, { "style", 5 }, { "look", 3 }, { "attack", 15 }, { "release", 170 } } },
+             { "Soft and clean", { { "gain", 3 }, { "ceiling", -1 }, { "style", 4 }, { "look", 4 } } },
              { "16-bit delivery", { { "gain", 3 }, { "ceiling", -1 }, { "bits", 5 }, { "shape", 2 } } } };
 }
 

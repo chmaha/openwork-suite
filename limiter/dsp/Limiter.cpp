@@ -21,6 +21,7 @@ void Limiter::prepare (double r, int f)
         c.raw.assign (c.needs.size(), 0);
         c.held.assign (2 * kernel.size(), 0);
         c.highest.prepare (2 * reach + (int) (0.05 * rate));
+        c.whole.prepare (2 * reach);
     }
     window = 0;
     arrange();
@@ -35,7 +36,8 @@ void Limiter::reset()
         c.recent.reset();
         c.peaks.reset();
         c.highest.reset();
-        c.fast = c.slow = 0;
+        c.whole.reset();
+        c.fast = c.slow = c.extra = 0;
         c.gain = 1;
         c.quiet = 0;
     }
@@ -55,9 +57,11 @@ void Limiter::set (const Settings& s)
 void Limiter::arrange()
 {
     const auto part = [this] (double ms) { return ms <= 0 ? 1.0 : 1 - std::exp (-1000 / (ms * rate)); };
-    up = part (settings.attack);
-    down = part (settings.release);
+    up = part (settings.attack * settings.style.attack);
+    down = part (settings.release * settings.style.release);
     quick = part (settings.style.fall);
+    extraUp = part (settings.style.extraAttack);
+    extraDown = part (settings.style.extraRelease);
     crest = part (200);
     target = std::pow (10, settings.gain / 20);
     ceiling = std::pow (10, settings.ceiling / 20);
@@ -122,7 +126,7 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
     }
     average += (power - average) * crest;
     tallest = std::max (power, tallest + (power - tallest) * crest);
-    const double recover = ! settings.automatic ? down : std::min (1.0, 1000 / (std::max (0.01, settings.release) * rate) * std::clamp (average > 1e-20 ? tallest / average : usualCrest, leastCrest, mostCrest) / usualCrest);
+    const double recover = ! settings.automatic ? down : std::min (1.0, 1000 / (std::max (0.01, settings.release * settings.style.release) * rate) * std::clamp (average > 1e-20 ? tallest / average : usualCrest, leastCrest, mostCrest) / usualCrest);
     const auto away = [] (double p) { return p > 1 ? 1 - 1 / p : 0; };
     const bool due = factor == 1 || n == (reach + Peaks::delay) % factor;
     const auto oldest = (size_t) ((head + 1) % size);
@@ -134,15 +138,18 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
         ch.needs[(size_t) spot] = away (own + (most - own) * settings.linkFast);
         ch.raw[(size_t) spot] = away (own + (most - own) * settings.linkSlow);
         const double linked = ch.needs[(size_t) ((spot - wait + room) % room)];
-        double held = ch.highest.next (linked, longer), sustained = ch.raw[(size_t) ((spot - wait - hold + 1 + room) % room)];
+        double held = ch.highest.next (linked, longer), sustained = settings.style.held ? ch.whole.next (ch.raw[(size_t) ((spot - wait + room) % room)], hold) : ch.raw[(size_t) ((spot - wait - hold + 1 + room) % room)];
         const double now = ch.recent.next (linked, repeat), before = std::exchange (ch.earlier[(size_t) turn], now);
         if (settings.steady) { held = std::max (held, std::min (now, before)); sustained = std::max (sustained, std::min (now, before)); }
+        const double brief = settings.style.extra * sustained;
         sustained *= settings.style.share;
         ch.slow += (sustained - ch.slow) * (sustained > ch.slow ? up : recover);
+        ch.extra += (brief - ch.extra) * (brief > ch.extra ? extraUp : extraDown);
         if (ch.slow < 1e-12) ch.slow = 0;
+        if (ch.extra < 1e-12) ch.extra = 0;
         ch.fast = held > ch.fast ? held : ch.fast + (held - ch.fast) * quick;
         if (ch.fast < 1e-12) ch.fast = 0;
-        const double taken = std::max (ch.fast, ch.slow);
+        const double taken = std::max (ch.fast, std::min (1.0, ch.slow + ch.extra));
         ch.quiet = taken > 0 ? 0 : std::min (ch.quiet + 1, taps);
         ch.held[(size_t) at] = ch.held[(size_t) at + kernel.size()] = taken;
     }

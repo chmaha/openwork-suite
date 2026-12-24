@@ -12,7 +12,9 @@ namespace openwork::limiter
 {
 struct Style
 {
-    double fall, share, hold;
+    double attack = 1, release = 1, share = 1;
+    bool held = false;
+    double extra = 0, extraAttack = 1, extraRelease = 1, fall = 0, hold = 0;
 };
 
 struct Settings
@@ -23,18 +25,19 @@ struct Settings
     bool clip = false;
     int clipWhere = 0;
     double clipAt = 3, clipSoft = 0, clipEdge = 150;
-    Style style { 2, 1, 0 };
+    Style style {};
 };
 
 struct NamedStyle { const char* name; const char* purpose; Style style; };
 
-inline constexpr std::array<NamedStyle, 6> styles {{
-    { "Clear", "Lets go at once after each peak. Good on most music", { 0, 1, 0 } },
-    { "Loud", "The loudest and the most distorted", { 0, 0.1, 0 } },
-    { "Punch", "Keeps drums forward and leaves little pumping", { 1, 0.3, 0 } },
-    { "Smooth", "Low distortion with a gentle recovery", { 20, 1, 5 } },
-    { "Glue", "Moves with the music and ties a mix together", { 60, 1, 10 } },
-    { "Gentle", "The cleanest and the quietest", { 150, 1, 20 } } }};
+inline constexpr std::array<NamedStyle, 7> styles {{
+    { "Clear", "Lets go at once after each peak. Good on most music", {} },
+    { "Punch", "Keeps drums forward, with a quick and a slow recovery", { 5.75, 3.39, 1, true, 0.76, 6.4, 15.8 } },
+    { "Lively", "Reacts and recovers fast, for loud and rhythmic music", { 0.286, 0.507 } },
+    { "Even", "Takes over a little later and recovers steadily", { 1.61, 1.665, 1, true } },
+    { "Smooth", "Low distortion with a gentle recovery", { 1, 1, 1, false, 0, 1, 1, 20, 5 } },
+    { "Glue", "Moves with the music and ties a mix together", { 1, 1, 1, false, 0, 1, 1, 60, 10 } },
+    { "Gentle", "The cleanest and the quietest", { 1, 1, 1, false, 0, 1, 1, 150, 20 } } }};
 
 class Limiter
 {
@@ -58,9 +61,9 @@ private:
     struct Channel
     {
         Peaks peaks;
-        Highest highest, recent;
+        Highest highest, whole, recent;
         std::vector<double> line, needs, raw, beside, earlier, held;
-        double fast = 0, slow = 0, gain = 1;
+        double fast = 0, slow = 0, extra = 0, gain = 1;
         int quiet = 0;
     };
 
@@ -71,7 +74,7 @@ private:
     std::array<double, channels> lowest { 1, 1 };
     std::vector<double> kernel;
     Settings settings;
-    double rate = 48000, up = 0, down = 0, quick = 0, crest = 0, tallest = 0, average = 0, level = 1, target = 1, glide = 0, ceiling = 1;
+    double rate = 48000, up = 0, down = 0, quick = 0, extraUp = 0, extraDown = 0, crest = 0, tallest = 0, average = 0, level = 1, target = 1, glide = 0, ceiling = 1;
     int factor = 1, reach = 240, window = 0, taps = 0, hold = 0, wait = 0, head = 0, spot = 0, at = 0, repeat = 1, turn = 0;
 };
 }
