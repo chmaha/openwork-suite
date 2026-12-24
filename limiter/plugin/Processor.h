@@ -1,5 +1,6 @@
 #pragma once
 #include "Base.h"
+#include "Catch.h"
 #include "Dither.h"
 #include "Stages.h"
 
@@ -15,12 +16,8 @@ public:
     bool canMatch() const override { return loudnessNow() > -70 && ! on ("bypass") && ! on ("removed") && heard() < 0; }
     void match() override;
     juce::AudioProcessorEditor* createEditor() override;
-    void capture (bool on);
-    bool capturing() const { return taking; }
-    double captured() const { return (double) juce::jmin (kept.load(), (long long) roomFor()) / speed; }
-    std::vector<float> take();
+    Catch caught;
     double rate() const { return speed; }
-    static constexpr int longestCapture = 60;
     float taken (int block) { return stripped[(size_t) block].exchange (0, std::memory_order_relaxed); }
     Tap before, after;
     bool canCompare() const { return ! on ("removed") && heard() < 0 && ! on ("bypass"); }
@@ -38,13 +35,6 @@ private:
     std::array<std::atomic<float>, openwork::limiter::Settings::ranges> ranged {};
     std::vector<float> waiting = std::vector<float> (32768);
     size_t passed = 0;
-    size_t roomFor() const { return ring.size() / 2; }
-    void record (const Block&);
-    std::vector<float> ring;
-    juce::SpinLock ringLock;
-    double ringRate = 0;
-    std::atomic<long long> kept { 0 };
-    std::atomic<bool> taking { false };
     void begin (double rate, int block) override;
     int update() override;
     void work (const Block&) override;

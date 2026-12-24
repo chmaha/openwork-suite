@@ -306,7 +306,7 @@ int main (int argc, char** argv)
         a.listen (true);
         clock = 0;
         send (1500);
-        const double heard = p.captured();
+        const double heard = p.caught.seconds();
         a.listen (false);
         settle();
         const auto& all = a.results();

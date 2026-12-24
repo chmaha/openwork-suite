@@ -23,6 +23,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.choice ("attackshape", "Attack Shape", { "Attack as the style", "Attack straight in", "Attack rounded" });
     c.flag ("pauses", "Hold in Pauses");
     c.number ("inertia", "Inertia", { -100, 100 }, 0, 0, "%");
+    c.flag ("ride", "Ride Level");
+    c.number ("ridemost", "Ride At Most", { 1, 12 }, 4, 1, "dB");
     c.number ("margin", "Peak Margin", { 0, 24 }, 5, 1, "dB");
     c.number ("steady", "Steady Release", Controls::even (10, 5000), 300, 1, "ms");
     c.number ("look", "Lookahead", Controls::curved (0, 20, 3), 0, 2, "ms");
@@ -215,6 +217,9 @@ Settings CompressorProcessor::settings() const
     s.attackShape = pick ("attackshape");
     s.pauses = on ("pauses");
     s.inertia = value ("inertia") / 100;
+    s.ride = on ("ride");
+    s.rideMost = value ("ridemost");
+    s.rideKey = pick ("source") == own;
     s.margin = value ("margin");
     s.steady = value ("steady");
     s.colourGrows = on ("grows");
@@ -229,12 +234,14 @@ void CompressorProcessor::begin (double rate, int block)
     for (auto& v : key) v.assign ((size_t) block, 0);
     compressor.set (settings());
     compressor.prepare (rate);
+    caught.prepare (rate);
     held = {};
     loudest = 0;
 }
 
 void CompressorProcessor::work (const Block& b)
 {
+    caught.add (b.audio, b.channels, b.count);
     constexpr double beats[] { 4, 2, 1, 0.5, 0.25 };
     const int source = pick ("source");
     const double each = beats[juce::jlimit (0, 4, pick ("beat"))] * 100 / value ("speed"), from = b.clock.beat / each - value ("shift") / 100, step = b.clock.step / each, length = value ("length") / 100;

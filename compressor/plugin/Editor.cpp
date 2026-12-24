@@ -315,6 +315,8 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
                { "attackshape", "Attack shape", "Straight in starts at once. Rounded lets the first moment through and then catches up", 4, 2 },
                { "inertia", "Inertia", "To the right, deep reductions move faster and light ones slower. To the left it is the other way round", 2, 2 },
                { "pauses", "Hold in pauses", "Keeps the reduction when the sound suddenly stops, so noise does not come up and the next note starts evenly", 5, 2 },
+               { "ride", "Ride level", "Slowly evens out the level before the compressor, by up to the dB beside it. Differences under 1 dB are left alone", 0, 2, Item::left },
+               { "ridemost", "Ride at most", "The most the level may be moved before the compressor", 0, 2 },
                { "margin", "Peak margin", "Two-speed only: how far above the threshold short peaks have to rise before they count", 0, 2 },
                { "steady", "Steady release", "Two-speed only: recovery after steady loud sound. Release sets the recovery after short peaks", 4, 2 },
                { "colour", "Colour", "Adds harmonics", 4, 3 },
@@ -357,6 +359,13 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
     overlay.setTooltip ("Show the curve on top of the moving display, which then fills the whole width");
     overlay.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     overlay.onClick = [this] { base.show ("overlay", processor.overlaid() ? 0 : 1); follow(); };
+    wise.setTooltip ("Listens to your loudest part and proposes threshold, ratio, knee, attack and release");
+    wise.setColour (juce::TextButton::buttonOnColourId, Skin::glass (3));
+    wise.onClick = [this] { help (! helping()); };
+    addAndMakeVisible (wise);
+    smart = std::make_unique<Smart> (p, skin);
+    smart->done = [this] { help (false); };
+    addChildComponent (*smart);
     showsAll = true;
     slim = { 1040, 340 };
     addAndMakeVisible (overlay);
@@ -367,7 +376,10 @@ void CompressorEditor::place (juce::Rectangle<int> area)
 {
     strip.removeFromRight (6);
     overlay.setBounds (strip.removeFromRight (84));
+    strip.removeFromRight (6);
+    wise.setBounds (strip.removeFromRight (72));
     display.setBounds (area);
+    smart->setBounds (getLocalBounds().withTop (area.getY()).withBottom (area.getBottom()));
     auto row = area.removeFromBottom (44).reduced (14, 7);
     ear.setBounds (area);
     hint.setBounds (row);
@@ -382,14 +394,37 @@ void CompressorEditor::place (juce::Rectangle<int> area)
     set ("*active", row.removeFromRight (42));
 }
 
+void CompressorEditor::help (bool on)
+{
+    if (on == helping()) return;
+    wise.setToggleState (on, juce::dontSendNotification);
+    on ? smart->open() : smart->leave();
+    smart->setVisible (on);
+    if (on) smart->toFront (false);
+    follow();
+}
+
+bool CompressorEditor::isInterestedInFileDrag (const juce::StringArray& files) { return files.size() == 1 && Smart::readable (files[0]); }
+
+void CompressorEditor::filesDropped (const juce::StringArray& files, int, int)
+{
+    if (compact()) return;
+    help (true);
+    smart->read (juce::File (files[0]));
+}
+
 void CompressorEditor::follow()
 {
     if (following) return;
     const juce::ScopedValueSetter<bool> once (following, true);
     using P = CompressorProcessor;
     display.follow();
-    const int source = base.pick ("source");
     const bool small = compact();
+    if (small && helping()) help (false);
+    if (smart->isVisible()) smart->advance();
+    wise.setVisible (! small);
+    enable ("ridemost", base.on ("ride"));
+    const int source = base.pick ("source");
     const auto target = (Target) base.pick ("target");
     const bool hears = processor.hears(), listens = base.view ("page", 0) == 1;
     for (const char* id : { "follow", "listen" }) enable (id, hears);
@@ -408,12 +443,12 @@ void CompressorEditor::follow()
     for (const char* id : { "drive", "first", "grows" }) enable (id, colours);
     overlay.setToggleState (processor.overlaid(), juce::dontSendNotification);
     overlay.setVisible (! listens && ! small);
-    display.setVisible (! listens && ! small);
-    ear.setVisible (listens && ! small);
+    display.setVisible (! listens && ! small && ! helping());
+    ear.setVisible (listens && ! small && ! helping());
     span.setVisible (! small);
     ear.follow();
     const int i = ear.chosen();
-    const bool any = listens && ! small && i >= 0;
+    const bool any = listens && ! small && ! helping() && i >= 0;
     if (any && i != shown)
     {
         shown = i;
@@ -422,7 +457,7 @@ void CompressorEditor::follow()
     for (const char* id : { "*place", "*active" }) show (id, any);
     for (auto* c : std::initializer_list<juce::Component*> { &shape, &slope, &remove, &title }) c->setVisible (any);
     for (auto& v : values) v.setVisible (any);
-    hint.setVisible (listens && ! small && ! any);
+    hint.setVisible (listens && ! small && ! helping() && ! any);
     if (! any) return;
     title.setText ("Band " + juce::String (i + 1), juce::dontSendNotification);
     title.setColour (juce::Label::textColourId, Skin::glass (i));

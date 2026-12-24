@@ -263,6 +263,7 @@ void Compressor::reset()
     keySteps = {};
     square = {};
     spread = {};
+    lifted = near = far = known = 0;
     heard = warm = recent = tallest = usual = 0;
     frozen = false;
     head = 0;
@@ -441,16 +442,45 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
         io[c] = (now.removed ? delayed[c] - pair[c] : delayed[c] + glide.mix * (raised[c] - delayed[c]) + glide.dry * delayed[c]) * glide.output[c];
 }
 
+void Compressor::carry (const double* const* audio, int channels, int at, int count)
+{
+    const double start = gain (lifted);
+    if (now.ride)
+    {
+        double power = 0;
+        for (int c = 0; c < channels; ++c)
+            for (int i = at; i < at + count; ++i) power += audio[c][i] * audio[c][i];
+        power /= channels * count;
+        const auto pace = [&] (double seconds) { return 1 - std::exp (-count / (seconds * rate)); };
+        if (power > 1e-9)
+        {
+            known += count / rate;
+            near += std::max (pace (0.4), std::min (1.0, count / (rate * known))) * (power - near);
+        }
+        if (power > 1e-9 && near > far * 0.01)
+        {
+            far += std::max (pace (12), std::min (1.0, count / (rate * known))) * (near - far);
+            const double apart = 10 * std::log10 (far / near), goal = std::clamp (apart - std::clamp (apart, -rest, rest), -now.rideMost, now.rideMost);
+            lifted += pace (0.5) * (goal - lifted);
+        }
+    }
+    else if (lifted != 0) lifted = std::abs (lifted) < 1e-4 ? 0 : lifted * std::exp (-count / (0.05 * rate));
+    const double step = (gain (lifted) - start) / count;
+    for (int i = 0; i < count; ++i) lift[(size_t) i] = start + step * (i + 1);
+}
+
 void Compressor::hear (const double* const* side, int channels, int count)
 {
     const double drive = gain (now.side);
+    const bool carried = now.rideKey;
     const bool wide = channels == 2, difference = wide && (now.target == Target::side || now.target == Target::sideToMid);
     auto &l = heardKey[0], &r = heardKey[1];
     for (int n = 0; n < count; ++n)
     {
         const auto i = (size_t) n;
-        l[i] = side[0][n] * drive;
-        r[i] = wide ? side[1][n] * drive : 0;
+        const double d = carried ? drive * lift[i] : drive;
+        l[i] = side[0][n] * d;
+        r[i] = wide ? side[1][n] * d : 0;
         raw[i] = ! wide ? l[i] : (difference ? l[i] - r[i] : l[i] + r[i]) / 2;
     }
     if (! now.filtered) return;

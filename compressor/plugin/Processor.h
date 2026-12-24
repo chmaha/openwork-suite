@@ -1,5 +1,6 @@
 #pragma once
 #include "Base.h"
+#include "Catch.h"
 #include "Compressor.h"
 
 class CompressorProcessor : public Base
@@ -28,6 +29,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     std::atomic<float> heard { -100 }, threshold { -18 }, width { -100 }, sideDown { 0 }, recovery { 0 };
     Tap keyBefore, keyAfter;
+    Catch caught;
 
 private:
     void begin (double rate, int block) override;

@@ -2,6 +2,7 @@
 #include "Ear.h"
 #include "Frame.h"
 #include "Processor.h"
+#include "Smart.h"
 
 class Display : public Stage, public juce::SettableTooltipClient
 {
@@ -47,13 +48,18 @@ private:
     std::atomic<int> curve { 0 };
 };
 
-class CompressorEditor : public Frame
+class CompressorEditor : public Frame, public juce::FileDragAndDropTarget
 {
 public:
     explicit CompressorEditor (CompressorProcessor&);
     ~CompressorEditor() override { end(); }
     Display display;
     Ear ear;
+    Smart& helper() { return *smart; }
+    bool helping() const { return wise.getToggleState(); }
+    void help (bool);
+    bool isInterestedInFileDrag (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray&, int, int) override;
 
 private:
     void place (juce::Rectangle<int>) override;
@@ -63,7 +69,8 @@ private:
     bool touched (int page) const override;
     void take (Frame& f) override { ear.choose (static_cast<CompressorEditor&> (f).ear.chosen()); }
     CompressorProcessor& processor;
-    Tool overlay { "Overlay" }, shape { "Bell" }, slope { "12 dB/oct" }, remove { "Remove" };
+    std::unique_ptr<Smart> smart;
+    Tool wise { "Smart" }, overlay { "Overlay" }, shape { "Bell" }, slope { "12 dB/oct" }, remove { "Remove" };
     std::array<Value, 3> values;
     juce::Label title, hint;
     int shown = -1;

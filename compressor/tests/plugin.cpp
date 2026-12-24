@@ -1,5 +1,6 @@
 #include "Bench.h"
 #include "Editor.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -288,6 +289,108 @@ int main (int argc, char** argv)
     editor.setCompact (false);
     editor.tick();
     fresh();
+
+    {
+        auto& a = editor.helper();
+        const auto settle = [&] { for (int k = 0; k < 3000; ++k) { juce::Thread::sleep (10); editor.tick(); if (k > 12 && ! a.working()) break; } };
+        const auto music = [] (int i) { return 0.05f * std::sin ((float) i * 0.13f) + 0.5f * std::exp (-(float) (i % 24000) / 5000) * std::sin ((float) i * 0.012f); };
+        const auto send = [&] (int blocks)
+        {
+            for (int k = 0; k < blocks; ++k)
+            {
+                for (int i = 0; i < 512; ++i, ++clock)
+                    for (int c = 0; c < 2; ++c) buffer.setSample (c, i, music (clock));
+                p.processBlock (buffer, midi);
+            }
+        };
+        fresh();
+        set (p, "threshold", -7);
+        editor.help (true);
+        check ("the smart page takes the place of the graph", ! d.isVisible() && a.isVisible() && ! a.result().ready);
+        a.listen (true);
+        send (100);
+        a.listen (false);
+        settle();
+        check ("one second is not enough to judge", ! a.result().ready && std::abs (p.value ("threshold") + 7) < 0.01f);
+        a.listen (true);
+        clock = 0;
+        send (1100);
+        a.listen (false);
+        settle();
+        const float first = p.value ("threshold");
+        check ("the knobs follow the proposal", a.result().ready && first < -7.5f && std::abs (a.result().reached - 3) < 0.2 && std::abs (p.value ("ratio") - (float) a.result().ratio) < 0.02f);
+        a.aim (6, 0.8);
+        settle();
+        check ("asking for more moves them on", p.value ("threshold") < first && std::abs (a.result().reached - 6) < 0.2);
+        const float asked = p.value ("threshold");
+        a.compare (true);
+        check ("Compare brings the earlier settings back", std::abs (p.value ("threshold") + 7) < 0.02f);
+        settle();
+        a.compare (false);
+        check ("and the new ones again", std::abs (p.value ("threshold") - asked) < 0.02f && ! a.byHand());
+        set (p, "ratio", 9);
+        settle();
+        check ("a knob turned by hand is noticed and measured", a.byHand() && a.result().reached > 6.2);
+        a.home();
+        settle();
+        check ("the proposal comes back", ! a.byHand() && std::abs (a.result().reached - 6) < 0.2 && p.value ("ratio") < 8);
+        set (p, "attack", 90);
+        editor.tick();
+        a.listen (true);
+        send (600);
+        a.listen (false);
+        a.aim (6, 0.8);
+        settle();
+        check ("listening again starts from the proposal", ! a.byHand() && p.value ("attack") < 50 && std::abs (a.result().reached - 6) < 0.2);
+        a.rideAt (true, 5);
+        settle();
+        check ("riding is part of it", p.on ("ride") && p.value ("ridemost") == 5);
+        editor.help (false);
+        check ("closing brings the earlier settings back", d.isVisible() && std::abs (p.value ("threshold") + 7) < 0.02f && ! p.on ("ride"));
+        editor.help (true);
+        settle();
+        a.keep();
+        check ("Use these keeps them", ! editor.helping() && p.value ("threshold") < -8 && p.on ("ride"));
+        set (p, "style", 10);
+        editor.help (true);
+        settle();
+        check ("no proposal for a style that turns quiet parts up", p.value ("style") == 10 && ! a.working());
+        set (p, "style", 0);
+        const auto broken = juce::File::createTempFile (".wav");
+        broken.replaceWithText ("not music");
+        const auto before = a.result().threshold;
+        a.read (broken);
+        settle();
+        check ("a broken file changes nothing", std::abs (a.result().threshold - before) < 0.3);
+        broken.deleteFile();
+        if (argc > 2)
+        {
+            juce::MemoryBlock song;
+            juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]).loadFileAsData (song);
+            const auto* from = static_cast<const float*> (song.getData());
+            fresh();
+            a.listen (true);
+            for (int again = 0; again < 3; ++again)
+            for (size_t at = 0; at + 1024 <= song.getSize() / sizeof (float); at += 1024)
+            {
+                for (int i = 0; i < 512; ++i)
+                    for (int c = 0; c < 2; ++c) buffer.setSample (c, i, from[at + (size_t) (2 * i + c)]);
+                p.processBlock (buffer, midi);
+            }
+            a.listen (false);
+            a.rideAt (false, 4);
+            a.aim (3, 0.35);
+            settle();
+            juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile ("smart.png"));
+            file.deleteFile();
+            juce::FileOutputStream out (file);
+            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f), out);
+        }
+        a.keep();
+        editor.help (false);
+        fresh();
+        editor.tick();
+    }
 
     juce::Image canvas (juce::Image::ARGB, d.getWidth(), d.getHeight(), true);
     const double began = juce::Time::getMillisecondCounterHiRes();

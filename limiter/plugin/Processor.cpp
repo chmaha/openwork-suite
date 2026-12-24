@@ -165,46 +165,9 @@ void LimiterProcessor::match()
     restartMeters();
 }
 
-void LimiterProcessor::capture (bool on)
-{
-    if (on)
-    {
-        std::vector<float> fresh ((size_t) (speed * longestCapture) * 2, 0.0f);
-        const juce::SpinLock::ScopedLockType lock (ringLock);
-        ring.swap (fresh);
-        kept = 0;
-    }
-    taking = on;
-}
-
-std::vector<float> LimiterProcessor::take()
-{
-    const juce::SpinLock::ScopedLockType lock (ringLock);
-    const auto room = roomFor();
-    const auto total = (size_t) kept.load();
-    if (room == 0) return {};
-    std::vector<float> out (2 * std::min (room, total));
-    const size_t from = total > room ? total % room : 0;
-    for (size_t i = 0; i < out.size() / 2; ++i)
-        for (size_t c = 0; c < 2; ++c) out[2 * i + c] = ring[2 * ((from + i) % room) + c];
-    return out;
-}
-
-void LimiterProcessor::record (const Block& b)
-{
-    if (! taking.load (std::memory_order_relaxed)) return;
-    const juce::SpinLock::ScopedTryLockType lock (ringLock);
-    if (! lock.isLocked() || ring.empty()) return;
-    const auto room = (long long) roomFor();
-    auto at = kept.load (std::memory_order_relaxed);
-    for (int i = 0; i < b.count; ++i, ++at)
-        for (int c = 0; c < 2; ++c) ring[(size_t) (2 * (at % room) + c)] = (float) b.audio[juce::jmin (c, b.channels - 1)][i];
-    kept = at;
-}
-
 void LimiterProcessor::begin (double rate, int)
 {
-    if (std::exchange (ringRate, rate) != rate) { taking = false; kept = 0; }
+    caught.prepare (rate);
     limiter.prepare (rate);
     limiter.set (settings(), pick ("over"));
     limiter.reset();
@@ -243,7 +206,7 @@ void LimiterProcessor::work (const Block& b)
             b.audio[c][i] = x + block * (lastOut[k] - x);
         }
     }
-    record (b);
+    caught.add (b.audio, b.channels, b.count);
     for (int i = 0; i < b.count; ++i) waiting[(passed + (size_t) i) % waiting.size()] = (float) b.audio[0][i];
     limiter.process (b.audio, on ("trigger") ? b.side : nullptr, b.channels, b.count, [&] (int i, double down) { b.level[i] = down; });
     for (int c = 0; c < 2; ++c)

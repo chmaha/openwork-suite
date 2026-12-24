@@ -135,7 +135,7 @@ juce::Slider::SliderLayout Skin::getSliderLayout (juce::Slider& s)
 {
     auto area = s.getLocalBounds();
     juce::Slider::SliderLayout l;
-    l.textBoxBounds = area.removeFromBottom (22);
+    if (s.getTextBoxPosition() != juce::Slider::NoTextBox) l.textBoxBounds = area.removeFromBottom (22);
     l.sliderBounds = area;
     return l;
 }

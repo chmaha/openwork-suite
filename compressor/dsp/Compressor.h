@@ -65,6 +65,8 @@ struct Settings
     bool autoAttack = false, pauses = false, colourGrows = false;
     int attackShape = 0, relief = 0;
     double reliefHz = 120, reliefShare = 0;
+    bool ride = false, rideKey = true;
+    double rideMost = 4;
     Target target = Target::stereo;
     Style style;
 };
@@ -108,6 +110,8 @@ public:
     double recovery() const;
     double effectiveThreshold() const { return now.threshold + (now.follow && heard > 0 ? std::max (-70.0, programme()) + reference : 0); }
     static constexpr double reference = 18;
+    static constexpr double rest = 1;
+    double ridden() const { return lifted; }
 
     template <typename Watch>
     void process (double* const* audio, const double* const* side, int channels, int count, Watch&& watch)
@@ -115,13 +119,15 @@ public:
         for (int at = 0; at < count; at += chunk)
         {
             const int part = std::min (chunk, count - at);
+            carry (audio, channels, at, part);
             const double* from[] { side[0] + at, channels > 1 ? side[1] + at : nullptr };
             hear (from, channels, part);
             for (int n = 0; n < part; ++n)
             {
                 double in[2], key[2] { heardKey[0][(size_t) n], heardKey[1][(size_t) n] };
-                for (int c = 0; c < channels; ++c) in[c] = audio[c][at + n];
+                for (int c = 0; c < channels; ++c) in[c] = audio[c][at + n] * lift[(size_t) n];
                 Seen seen;
+                seen.lift = lift[(size_t) n];
                 seen.raw = raw[(size_t) n];
                 sample (in, key, channels, seen);
                 for (int c = 0; c < channels; ++c) audio[c][at + n] = in[c];
@@ -129,10 +135,11 @@ public:
             }
         }
     }
-    struct Seen { double down = 0, level = -1000, in = 0, raw = 0, key = 0, width = -100, side = 0; };
+    struct Seen { double down = 0, level = -1000, in = 0, raw = 0, key = 0, width = -100, side = 0, lift = 1; };
 
 private:
     static constexpr int chunk = 64;
+    void carry (const double* const* audio, int channels, int at, int count);
     void hear (const double* const* side, int channels, int count);
     void arrange (int oversample);
     void update();
@@ -159,7 +166,8 @@ private:
     std::array<double, 4> square {};
     std::array<double, 2> spread {};
     std::array<std::array<double, chunk>, 2> heardKey {};
-    std::array<double, chunk> raw {};
+    std::array<double, chunk> raw {}, lift {};
+    double lifted = 0, near = 0, far = 0, known = 0;
     std::array<int, 4> delays {};
     std::array<std::vector<double>, 2> line;
     std::array<std::vector<double>, 6> keys;

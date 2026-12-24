@@ -83,6 +83,8 @@ Second pass, sound: four new styles (Feedback, Valve, Two-speed, Three-band), au
 
 Second pass, display: scales from 12 to 90 dB, the whole session at a glance, a bar for the reduction, loudness right now, a clip light, the total change including makeup, how long the recovery will take from here, what sets the compressor off when that is not the track itself, and a compact window without the graph. A dot on a page button marks settings that differ from the start. The recovery shown agrees with what happens to within 10 % for sound that stops, not for styles that lift quiet sound.
 
+Third pass, started: a Smart page. It hears the loudest part, or opens a recording, and you say how many dB to take off and how alive it should stay. It then runs the compressor over the sound until the loudest 5 % lose that much, usually in under a second. On a test sound it was within 0.05 dB for six different wishes. It does not guess the instrument. A slow level control before the compressor evens out passages by up to a set amount and leaves differences under 1 dB alone.
+
 Postponed:
 
 - Times of its own for the second stage of the recovery

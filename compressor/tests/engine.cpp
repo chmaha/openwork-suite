@@ -1,4 +1,5 @@
 #include "Compressor.h"
+#include "Suggest.h"
 #include <chrono>
 #include <complex>
 #include <cstdio>
@@ -536,6 +537,67 @@ int main()
         for (double q : { 2000.0, 8000.0, 13000.0, 18000.0, 23000.0 }) folded = std::max (folded, tone (y[0], 9600, 19200, q, 48000) / f);
         std::printf ("     fast settings on 5 kHz, %dx: folded %.1f dB\n", 1 << steps, db (folded));
         if (steps > 0) check ("oversampling keeps folded distortion down, dB", db (folded), -60);
+    }
+
+    // Riding the level and suggesting settings
+
+    {
+        const int part = 48000 * 6;
+        Sound steps;
+        for (auto& c : steps)
+            for (int k = 0; k < 6; ++k)
+                for (int i = 0; i < part; ++i) c.push_back (std::pow (10, (k % 2 ? -30.0 : -24.0) / 20) * std::sin (2 * std::numbers::pi * 440 * i / 48000));
+        s = plain (0, 1);
+        s.ride = true;
+        s.rideMost = 6;
+        const auto level = [&] (const Sound& y, int k) { return db (tone (y[0], (size_t) (part * (k + 1) - 9600), 9600, 440, 48000)); };
+        auto y = run (steps, s);
+        const double apart = level (y, 4) - level (y, 5);
+        std::printf ("     6 dB apart before riding, %.2f dB after\n", apart);
+        check ("riding evens out the level", apart, 3);
+        check ("but keeps the order", -apart, 0);
+        s.rideMost = 1;
+        y = run (steps, s);
+        check ("riding stays within its limit, dB", std::max (std::abs (level (y, 4) + 24), std::abs (level (y, 5) + 30)), 1.001);
+        s.ride = false;
+        y = run (steps, s);
+        double off = 0;
+        for (size_t i = 0; i < y[0].size(); ++i) off = std::max (off, std::abs (y[0][i] - steps[0][i]));
+        check ("riding switched off changes nothing", off, 1e-12);
+
+        std::mt19937 dice (4);
+        std::normal_distribution<double> bell (0, 1);
+        std::vector<float> song;
+        for (int i = 0; i < 48000 * 20; ++i)
+        {
+            const double beat = std::exp (-(double) (i % 24000) / 5000), v = 0.05 * bell (dice) + 0.5 * beat * std::sin (i * 0.01);
+            for (int c = 0; c < 2; ++c) song.push_back ((float) v);
+        }
+        const std::atomic<int> turn { 1 };
+        const double spiky = crest (song, 48000);
+        Proposal earlier;
+        double worst = 0, order = 0;
+        for (double way : { 0.0, 0.5, 1.0 })
+            for (double amount : { 2.0, 6.0 })
+            {
+                Wish w;
+                w.way = way;
+                w.amount = amount;
+                s = plain (0, 1);
+                const auto began = std::chrono::steady_clock::now();
+                const auto p = suggest (song, 48000, s, w, spiky, true, turn, 1);
+                std::printf ("     %.0f dB, way %.1f: threshold %.1f, %.1f:1, attack %.1f, release %.0f, takes off %.2f dB, busy %.0f %%, %.2f s\n", amount, way, p.threshold, p.ratio, p.attack, p.release, p.reached, p.busy * 100, std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count());
+                worst = std::max (worst, std::abs (p.reached - amount));
+                if (amount == 6) order = std::max (order, p.threshold - earlier.threshold);
+                float sum = 0;
+                for (float v : p.before) sum += v;
+                worst = std::max (worst, std::abs (sum - 1.0) * 10);
+                earlier = p;
+            }
+        check ("the proposal takes off what was asked for, dB", worst, 0.15);
+        check ("asking for more lowers the threshold", order, 0);
+        const auto p = suggest (song, 48000, s, {}, spiky, true, turn, 2);
+        check ("a newer wish stops the older one", p.ready ? 1 : 0, 0);
     }
 
     // Speed

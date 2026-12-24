@@ -22,7 +22,7 @@ Advisor::Advisor (LimiterProcessor& p, Skin& skin) : processor (p)
     ear.setTooltip ("Play the loudest part while this is on. A minute is plenty");
     more.setTooltip ("Add or remove recordings to compare with. You can also drop files on the window");
     apply.setTooltip ("Sets Gain to the marked value. Undo takes it back");
-    ear.onClick = [this] { listen (! processor.capturing()); };
+    ear.onClick = [this] { listen (! processor.caught.listening()); };
     more.onClick = [this] { menu(); };
     apply.onClick = [this] { keep(); };
     recall();
@@ -33,7 +33,7 @@ Advisor::~Advisor()
 {
     quit = true;
     ++turn;
-    processor.capture (false);
+    processor.caught.listen (false);
     pool.removeAllJobs (true, 10000);
     setLookAndFeel (nullptr);
 }
@@ -43,7 +43,7 @@ Advisor::~Advisor()
 void Advisor::listen (bool on)
 {
     message = {};
-    processor.capture (on);
+    processor.caught.listen (on);
     if (on)
     {
         ++turn;
@@ -53,7 +53,7 @@ void Advisor::listen (bool on)
         repaint();
         return;
     }
-    auto taken = std::make_shared<std::vector<float>> (processor.take());
+    auto taken = std::make_shared<std::vector<float>> (processor.caught.take());
     float top = 0;
     for (float v : *taken) top = juce::jmax (top, std::abs (v));
     rate = processor.rate();
@@ -87,14 +87,14 @@ void Advisor::begin()
 
 void Advisor::advance()
 {
-    if (processor.capturing())
+    if (processor.caught.listening())
     {
-        ear.setButtonText ("Stop, " + juce::String ((int) processor.captured()) + " s");
-        if (processor.captured() >= LimiterProcessor::longestCapture) listen (false);
+        ear.setButtonText ("Stop, " + juce::String ((int) processor.caught.seconds()) + " s");
+        if (processor.caught.seconds() >= Catch::longest) listen (false);
         repaint();
     }
     else ear.setButtonText (sound != nullptr ? "Listen again" : "Listen");
-    ear.setToggleState (processor.capturing(), juce::dontSendNotification);
+    ear.setToggleState (processor.caught.listening(), juce::dontSendNotification);
     collect();
     auto s = processor.settings();
     juce::String stages;
@@ -344,7 +344,7 @@ void Advisor::paint (juce::Graphics& g)
 
     const bool ready = ! curve.empty() && waiting == 0;
     juce::String text = message;
-    if (text.isEmpty() && ! ready) text = processor.capturing() ? "Listening. Play the loudest part." : waiting > 0 ? "Trying every Gain: " + juce::String ((int) curve.size() - waiting) + " of " + juce::String (curve.size()) : pending > 0 ? "Reading your recordings" : "Press Listen, then play the loudest part.";
+    if (text.isEmpty() && ! ready) text = processor.caught.listening() ? "Listening. Play the loudest part." : waiting > 0 ? "Trying every Gain: " + juce::String ((int) curve.size() - waiting) + " of " + juce::String (curve.size()) : pending > 0 ? "Reading your recordings" : "Press Listen, then play the loudest part.";
     if (ready)
     {
         juce::Path a, b;

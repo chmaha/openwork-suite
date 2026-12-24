@@ -210,6 +210,8 @@ The left graph shows how loud each level comes out. The dot is the sound right n
 - **Depth** scales the volume changes. **Mix** blends in the untouched sound, and **Dry** adds it on top.
 - **Colour** adds harmonics, more of them on loud parts with **Colour grows**. Use it with oversampling, which also helps very fast settings.
 - **Match** sets Output so that the result is as loud as the input, judged from what has been heard so far. Click the meters to restart the reading.
+- **Smart** proposes settings. Press Listen and play the loudest part, or open a recording. Then say how much the loudest parts should lose and whether to leave it alive or even it out. The knobs move along. **Compare** brings your earlier settings back for a moment, **Use these** keeps the new ones, and closing Smart without it goes back.
+- **Ride level** on the Timing page slowly evens out the level before the compressor.
 - Right-click the display for its scale and to lay the curve on top or hide it. The time button also has the whole session. The line under the big number shows the total change with makeup, and how long the compressor needs to let go. The window button has a compact window without the graph.
 - The menu **Spares nothing** on the Colour page lets the lows, the highs or the area around a pitch be turned down less than the rest.
 - There is no latency until you use **Lookahead** or oversampling.
