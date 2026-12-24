@@ -116,6 +116,7 @@ int main()
         for (int i = 0; i < Dynamics::levels; ++i) all += d->countAt (i);
         check ("  every tenth of a second is on the map once", std::abs (all - 271), 0);
         check ("  and in its dynamics once", [&] { int sum = 0; for (int i = 0; i < Dynamics::bins; ++i) sum += d->count (i); return std::abs (sum - 271) + std::abs (d->written() - 271); }(), 0);
+        check ("  and as a dot at its loudness and dynamics", std::abs (d->at (100).loudness + 23) + std::abs (d->at (100).dynamics), 0.11);
         d->reset();
         for (size_t i = 0; i < x.size(); ++i) x[i] *= i % 480000 < 240000 ? 1 : 0.3162;
         d->process (p, 2, (int) x.size());

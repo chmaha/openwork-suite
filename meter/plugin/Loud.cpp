@@ -57,7 +57,7 @@ void Map::paint (juce::Graphics& g)
         g.drawText ("Goal", r.withTrimmedLeft (8).translated (0, -18).withHeight (16), juce::Justification::left);
     }
 
-    // How often each loudness and each dynamics occurred
+    // How often each loudness and each dynamics occurred, and single moments of three seconds
 
     const auto violet = Skin::glass (4);
     int most = 1;
@@ -76,6 +76,13 @@ void Map::paint (juce::Graphics& g)
     for (size_t i = 0; i < often.size(); ++i)
         if (const float tall = 56 * (float) often[i] / (float) peak; tall > 0)
             g.fillRect (x (left + slot * (float) i) + 0.75f, area.getBottom() - tall, area.getWidth() / (float) often.size() - 1.5f, tall);
+    const int end = d.written(), count = juce::jmin (end, 1800);
+    for (int i = end - count; i < end; i += 3)
+    {
+        const auto p = d.at (i);
+        g.setColour (violet.withAlpha (0.2f + 0.6f * (float) (i - end + count) / (float) juce::jmax (1, count)));
+        if (p.dynamics > left && p.dynamics < right && p.loudness > low && p.loudness < high) g.fillEllipse (juce::Rectangle<float> (6, 6).withCentre ({ x (p.dynamics), y (p.loudness) }));
+    }
     if (processor.view ("goal", 1) == MeterProcessor::mine)
         for (size_t i = 0; i < shelf.records.size(); ++i)
         {

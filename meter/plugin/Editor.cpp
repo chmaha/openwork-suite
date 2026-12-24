@@ -186,7 +186,7 @@ MeterEditor::MeterEditor (MeterProcessor& p)
     goal.onClick = [this] { goalMenu(); };
     aim.onClick = [this] { targetMenu(); };
     for (int i = 0; i < 3; ++i) ways[i].onClick = [&p, i] { p.show ("way", i); };
-    map.setTooltip ("Left to right is how lively the music is, bottom to top how loud. The ring is everything so far, the bars show how often each loudness and each dynamics occurred, over three seconds at a time");
+    map.setTooltip ("Left to right is how lively the music is, bottom to top how loud. The ring is everything so far, each dot is a moment of three seconds from the last three minutes, and the bars show how often each value occurred");
     bare = true;
     slim = { 400, 560 };
     begin (1220, 720, 960, 600);
