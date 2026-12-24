@@ -17,13 +17,12 @@ struct Style
 
 struct Settings
 {
-    static constexpr int bands = 4;
-    double share = 0;
-    std::array<double, bands - 1> edges { 150, 1200, 6000 };
-    int solo = -1;
     double gain = 0, ceiling = 0, look = 0.2, attack = 275, release = 400;
     double linkFast = 0.75, linkSlow = 1;
-    bool steady = false, truePeak = true, removed = false, unity = false;
+    bool steady = false, automatic = false, truePeak = true, removed = false, unity = false;
+    bool clip = false;
+    int clipWhere = 0;
+    double clipAt = 3, clipSoft = 0, clipEdge = 150;
     Style style { 2, 1, 0 };
 };
 
@@ -41,10 +40,12 @@ class Limiter
 {
 public:
     static constexpr int channels = 2;
-    void prepare (double rate);
+    static constexpr double below = 0.966, usualCrest = 6, leastCrest = 2, mostCrest = 24;
+    void prepare (double rate, int factor = 1);
     void reset();
     void set (const Settings&);
     double cut (int c) { return -20 * std::log10 (std::exchange (lowest[(size_t) c], 1.0)); }
+    double gain (int c) const { return channel[(size_t) c].gain; }
     int latency() const { return reach + Peaks::delay; }
     void process (double* const* audio, int count, int samples) { process (audio, nullptr, count, samples, [] (int, double) {}); }
     template <typename Watch> void process (double* const* audio, const double* const* key, int count, int samples, Watch&& watch)
@@ -67,7 +68,7 @@ private:
     std::array<Channel, channels> channel;
     std::array<double, channels> lowest { 1, 1 };
     Settings settings;
-    double rate = 48000, up = 0, down = 0, quick = 0, level = 1, target = 1, glide = 0, ceiling = 1, top = 1;
-    int reach = 240, window = 0, span = 0, head = 0, spot = 0, repeat = 1, turn = 0;
+    double rate = 48000, up = 0, down = 0, quick = 0, crest = 0, tallest = 0, average = 0, level = 1, target = 1, glide = 0, ceiling = 1, top = 1;
+    int factor = 1, reach = 240, window = 0, span = 0, head = 0, spot = 0, repeat = 1, turn = 0;
 };
 }

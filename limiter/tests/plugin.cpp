@@ -1,6 +1,6 @@
 #include "Bench.h"
 #include "Advisor.h"
-#include "Splitter.h"
+#include "Shaver.h"
 #include "Editor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cmath>
@@ -369,67 +369,48 @@ int main (int argc, char** argv)
 
     {
         const int plain = p.getLatencySamples();
-        editor.divide (true);
-        auto& s = editor.divider();
+        editor.shave (true);
+        auto& s = editor.shaver();
         for (int k = 0; k < 20; ++k) { p.processBlock (buffer, midi); editor.tick(); }
-        check ("the Bands view opens beside the meters and is off", s.isVisible() && ! d.isVisible() && editor.meters.isVisible() && p.getLatencySamples() == plain);
-        set (p, "share", 60);
-        buffer.clear();
-        p.processBlock (buffer, midi);
-        p.refreshLatency();
-        editor.tick();
-        check ("turning it on reports the longer delay", p.getLatencySamples() > plain + 1000);
-        const auto at = [&] (float x) { const juce::Point<float> to (x, (float) s.getHeight() / 2); const auto now = juce::Time::getCurrentTime(); return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), to, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &s, &s, now, to, now, 1, true); };
-        const float x = s.across (150);
-        s.mouseDown (at (x));
-        s.mouseDrag (at (s.across (300)));
-        s.mouseUp (at (s.across (300)));
-        check ("an edge follows the mouse", std::abs (p.value ("low") - 300) < 8);
-        s.mouseDoubleClick (at (s.across (p.value ("low"))));
-        check ("  and a double click puts it back", std::abs (p.value ("low") - 150) < 1);
-        float whole = 0, only = 0;
-        for (int pass = 0; pass < 2; ++pass)
+        check ("the Clipper view opens beside the meters and is off", s.isVisible() && ! d.isVisible() && editor.meters.isVisible() && p.getLatencySamples() == plain && ! p.settings().clip);
+        const float was = p.value ("gain");
+        set (p, "gain", 9);
+        s.power.setToggleState (true, juce::sendNotificationSync);
+        const auto play = [&]
         {
-            s.hear (pass == 0 ? -1 : 0);
-            for (int k = 0; k < 120; ++k)
+            for (int k = 0; k < 60; ++k)
             {
-                for (int i = 0; i < 512; ++i, ++clock) for (int c = 0; c < 2; ++c) buffer.setSample (c, i, 0.8f * std::sin ((float) (clock % 48000) * 2 * juce::MathConstants<float>::pi * 3000 / 48000));
+                for (int i = 0; i < 512; ++i, ++clock) for (int c = 0; c < 2; ++c) buffer.setSample (c, i, 0.9f * std::sin ((float) (clock % 48000) * 2 * juce::MathConstants<float>::pi * 60 / 48000));
                 p.processBlock (buffer, midi);
-                if (k == 60) { editor.tick(); }
+                if (k < 59) editor.tick();
             }
-            (pass == 0 ? whole : only) = buffer.getMagnitude (0, 512);
-        }
-        check ("Hear plays one range alone", whole > 0.5f && only < 0.001f);
+        };
+        play();
+        p.refreshLatency();
+        check ("its switch turns it on and reports the delay", p.settings().clip && p.getLatencySamples() == plain + 96);
+        check ("  and it says how much it clips", std::abs (p.clipped() - (juce::Decibels::gainToDecibels (0.9f) + p.value ("gain") - p.value ("ceiling") - p.value ("clipat"))) < 0.1f);
+        editor.tick();
         if (argc > 1)
         {
-            s.hear (-1);
-            std::ifstream in (argv[2], std::ios::binary);
-            in.seekg (2 * 4 * 48000 * 8);
-            std::vector<float> song (2 * 48000 * 4);
-            in.read ((char*) song.data(), (std::streamsize) (song.size() * 4));
-            const float was = p.value ("gain");
-            set (p, "gain", 6);
-            float most = 0.01f;
-            for (float v : song) most = juce::jmax (most, std::abs (v));
-            for (auto& v : song) v /= most;
-            for (size_t from = 0; from + 1024 <= song.size(); from += 1024)
-            {
-                for (int i = 0; i < 512; ++i) for (int c = 0; c < 2; ++c) buffer.setSample (c, i, song[from + (size_t) (2 * i + c)]);
-                p.processBlock (buffer, midi);
-                editor.tick();
-            }
-            set (p, "gain", was);
-            juce::File shot (juce::File::getCurrentWorkingDirectory().getChildFile ("bands.png"));
+            play();
+            editor.tick();
+            juce::File shot (juce::File::getCurrentWorkingDirectory().getChildFile ("clipper.png"));
             shot.deleteFile();
             juce::FileOutputStream out (shot);
             juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f), out);
         }
-        s.hear (2);
-        editor.divide (false);
-        check ("closing the view ends Hear and keeps the bands on", p.solo == -1 && p.value ("share") > 50 && d.isVisible());
-        set (p, "share", 0);
+        s.choose (2);
+        play();
+        p.refreshLatency();
+        check ("  bass only is one click away", p.settings().clipWhere == 2 && p.getLatencySamples() > plain + 300);
+        s.choose (0);
+        editor.shave (false);
+        check ("closing the view keeps the clipper on", p.settings().clip && d.isVisible());
+        set (p, "clip", 0);
+        set (p, "gain", was);
         buffer.clear();
-        p.processBlock (buffer, midi);
+        for (int k = 0; k < 20; ++k) p.processBlock (buffer, midi);
+        p.refreshLatency();
     }
 
     juce::MemoryBlock state;

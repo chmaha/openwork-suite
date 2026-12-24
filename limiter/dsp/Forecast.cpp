@@ -1,5 +1,5 @@
 #include "Forecast.h"
-#include "Bands.h"
+#include "Clipper.h"
 #include "Dynamics.h"
 #include <memory>
 
@@ -10,7 +10,6 @@ Outcome forecast (const std::vector<float>& sound, double rate, Settings s, doub
     constexpr int block = 512;
     s.gain = gain;
     s.unity = s.removed = false;
-    s.solo = -1;
     const auto limiter = std::make_unique<Master>();
     const auto meter = std::make_unique<Dynamics>();
     limiter->prepare (rate);

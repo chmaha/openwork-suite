@@ -40,7 +40,7 @@ int main (int argc, char** argv)
     b.check ("the sound passes unchanged, without delay", play (2400) && p.getLatencySamples() == 0);
     p.digest();
     const auto heard = p.picture();
-    b.check ("it measures with the window closed and faster than real time", heard.ready && std::abs (heard.seconds - 25.6) < 1.5 && p.dynamics.middle > 3);
+    b.check ("it measures with the window closed and faster than real time", heard.ready && std::abs (heard.seconds - 25.6) < 1.5 && p.dynamics.overall() > 3);
 
     std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
     auto& editor = dynamic_cast<MeterEditor&> (*window);
@@ -61,6 +61,30 @@ int main (int argc, char** argv)
     std::printf ("     %s\n", editor.numbers.verdict().toRawUTF8());
     const auto z = zone (p, editor.shelf);
     b.check ("the goal zone fits the standard", std::abs (z.low + 23.5f) < 0.01f && std::abs (z.high + 22.5f) < 0.01f && z.peak == -1);
+    bool same = true, sound = true;
+    for (size_t i = 0; i < openwork::eq::styles.size(); ++i)
+    {
+        const auto& s = openwork::meter::spans[(size_t) openwork::meter::broad ((int) i)];
+        p.show ("target", (int) i);
+        const auto each = zone (p, editor.shelf);
+        same = same && juce::String (openwork::eq::styles[i].name).startsWith (i > 11 && i < 17 ? openwork::eq::styles[i].name : s.name) && each.least == s.least && each.most == s.most && each.low == z.low;
+        sound = sound && s.least >= 8 && s.most >= s.least + 3 && s.most <= 23;
+    }
+    const auto spanOf = [] (int i) { return openwork::meter::spans[(size_t) openwork::meter::broad (i)]; };
+    b.check ("jazz is denser than classical and livelier than pop", spanOf (8).most <= spanOf (11).least && spanOf (8).least > spanOf (1).most);
+    b.check ("every type of music sets its own dynamics and leaves loudness alone", same && sound);
+    const auto names = [&] { juce::StringArray all; auto m = editor.musicMenu(); for (juce::PopupMenu::MenuItemIterator i (m); i.next();) all.add (i.getItem().text); return all; };
+    const auto few = names();
+    p.show ("page", 1);
+    const auto many = names();
+    p.show ("page", 0);
+    b.check ("one Classical for loudness, each ensemble for balance", few.contains ("Classical") && ! few.contains ("Piano") && few.contains ("Speech") && many.contains ("Classical") && many.contains ("Piano") && many.contains ("Orchestra"));
+    p.show ("target", 8);
+    picture ("jazz.png");
+    p.show ("goal", 0);
+    b.check ("dynamics are judged without a loudness goal", ! zone (p, editor.shelf).any && editor.numbers.verdict().contains ("this music"));
+    p.show ("goal", 3);
+    p.show ("target", 0);
     p.show ("history", 1);
     picture ("history.png");
     p.show ("history", 0);
@@ -96,15 +120,15 @@ int main (int argc, char** argv)
     broken.replaceWithText ("not music");
     editor.shelf.add ({ file.getFullPathName(), broken.getFullPathName() });
     for (int k = 0; k < 1500 && editor.shelf.working(); ++k) { juce::Thread::sleep (10); editor.tick(); }
-    b.check ("a recording becomes goal and target, a broken file does not", editor.shelf.records.size() == 1 && zone (p, editor.shelf).lively && editor.tone.targetName().contains ("1") && editor.shelf.message.isNotEmpty());
+    b.check ("a recording becomes goal and target, a broken file does not", editor.shelf.records.size() == 1 && zone (p, editor.shelf).mine && zone (p, editor.shelf).alike && editor.tone.targetName().contains ("1") && editor.shelf.message.isNotEmpty());
     song.clear();
     clock = 0;
     play (1860);
     p.digest();
     editor.tick();
     const auto& r = editor.shelf.records[0];
-    std::printf ("     recording %.2f LUFS, %.2f dB; playing twice as loud %.2f, %.2f\n", r.loudness, r.dynamics, p.dynamics.loud.whole.load(), p.dynamics.middle.load());
-    b.check ("the same music twice as loud: 6 dB louder, dynamics and balance alike", std::abs (p.dynamics.loud.whole - r.loudness - 6.02f) < 0.1f && std::abs (p.dynamics.middle - r.dynamics) < 0.15f && std::abs (editor.tone.apart (0)) < 0.2f && std::abs (editor.tone.apart (1)) < 0.2f);
+    std::printf ("     recording %.2f LUFS, %.2f dB; playing twice as loud %.2f, %.2f\n", r.loudness, r.dynamics, p.dynamics.loud.whole.load(), p.dynamics.overall());
+    b.check ("the same music twice as loud: 6 dB louder, dynamics and balance alike", std::abs (p.dynamics.loud.whole - r.loudness - 6.02f) < 0.1f && std::abs (p.dynamics.overall() - r.dynamics) < 0.15f && std::abs (editor.tone.apart (0)) < 0.2f && std::abs (editor.tone.apart (1)) < 0.2f);
     juce::MemoryBlock state;
     p.getStateInformation (state);
     {

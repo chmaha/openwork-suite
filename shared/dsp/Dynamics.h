@@ -54,6 +54,12 @@ public:
         }
     }
 
+    float overall() const
+    {
+        const float peak = top.load (std::memory_order_relaxed), whole = loud.whole;
+        return written() > 0 && peak > 0 && whole > -70 ? 20 * std::log10 (peak) - whole : -1;
+    }
+
     int written() const { return trailed.load (std::memory_order_acquire); }
     Point at (int i) const { const auto& p = trail[(size_t) (i % kept)]; return { p[0].load (std::memory_order_relaxed), p[1].load (std::memory_order_relaxed) }; }
     int countAt (int level) const { return heard[(size_t) level].load (std::memory_order_relaxed); }
@@ -73,8 +79,8 @@ private:
         recent = value;
         if (loud.paused || loud.recent < loud.whole - 20) return;
         const int spot = trailed.load (std::memory_order_relaxed);
-        trail[(size_t) (spot % kept)][0].store (loud.recent, std::memory_order_relaxed);
-        trail[(size_t) (spot % kept)][1].store (value, std::memory_order_relaxed);
+        trail[(size_t) (spot % kept)][0].store (loud.whole, std::memory_order_relaxed);
+        trail[(size_t) (spot % kept)][1].store (20 * std::log10 (top.load() + 1e-9f) - loud.whole, std::memory_order_relaxed);
         trailed.store (spot + 1, std::memory_order_release);
         heard[(size_t) std::clamp ((int) ((loud.recent + 60) * 2), 0, levels - 1)].fetch_add (1, std::memory_order_relaxed);
         counts[(size_t) std::clamp ((int) (value * 20), 0, bins - 1)].fetch_add (1, std::memory_order_relaxed);

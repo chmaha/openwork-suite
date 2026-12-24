@@ -6,15 +6,15 @@ namespace openwork::limiter
 class Resample
 {
 public:
-    static constexpr int half = 20;
-    void prepare (int factor, int pad);
+    static constexpr int half = Peaks::delay;
+    void prepare (int factor);
     void reset();
     void up (double x, double* to);
     double down (const double* from);
 
 private:
     std::vector<double> filter, low, high;
-    int factor = 2, pad = 0, atLow = 0, atHigh = 0;
+    int factor = 2, atLow = 0, atHigh = 0;
 };
 
 class Chain
@@ -35,17 +35,18 @@ public:
 private:
     struct Stage
     {
-        Limiter inner, guard;
+        Limiter inner;
         std::array<Resample, channels> sound, beside;
         std::array<std::vector<double>, channels> line;
-        int factor = 2, latency = 0;
+        int factor = 2, latency = 0, pick = 0;
     };
 
     double tick (double* const* audio, const double* const* key, int count, int n);
     Limiter plain;
     std::array<Stage, most> stages;
+    std::array<Peaks, channels> peaks;
     Settings settings;
-    double level = 1, target = 1, glide = 0;
+    double level = 1, target = 1, glide = 0, ceiling = 1;
     int over = 0, head = 0;
 };
 }

@@ -18,8 +18,8 @@ void Map::paint (juce::Graphics& g)
     g.fillAll (Skin::night);
     if (processor.view ("history", 0) != 0) return history (g);
     const auto& d = processor.dynamics;
-    const auto area = getLocalBounds().toFloat().withTrimmedLeft (112).withTrimmedRight (24).withTrimmedTop (24).withTrimmedBottom (92);
-    constexpr float left = 3, right = 23, low = -36, high = -4;
+    const auto area = getLocalBounds().toFloat().withTrimmedLeft (112).withTrimmedRight (24).withTrimmedTop (24).withTrimmedBottom (52);
+    constexpr float left = 3, right = 27, low = -36, high = -4;
     const auto x = [&] (float v) { return juce::jmap (juce::jlimit (left, right, v), left, right, area.getX(), area.getRight()); };
     const auto y = [&] (float v) { return juce::jmap (juce::jlimit (low, high, v), low, high, area.getBottom(), area.getY()); };
     g.setFont (Skin::font (12));
@@ -30,21 +30,23 @@ void Map::paint (juce::Graphics& g)
         g.setColour (Skin::muted);
         g.drawText (juce::String (juce::roundToInt (v)), juce::Rectangle<float> (6, y (v) - 8, 30, 16), juce::Justification::centredRight);
     }
-    for (float v = 4; v <= 22; v += 2)
+    for (float v = 4; v <= 26; v += 2)
     {
         g.setColour (Skin::rim.withAlpha (0.45f));
         g.fillRect (x (v), area.getY(), 1.0f, area.getHeight());
         g.setColour (Skin::muted);
-        g.drawText (juce::String (juce::roundToInt (v)), juce::Rectangle<float> (x (v) - 16, area.getBottom() + 50, 32, 16), juce::Justification::centred);
+        g.drawText (juce::String (juce::roundToInt (v)), juce::Rectangle<float> (x (v) - 16, area.getBottom() + 10, 32, 16), juce::Justification::centred);
     }
     g.setColour (Skin::muted);
     g.drawText ("LUFS", juce::Rectangle<float> (8, 2, 60, 16), juce::Justification::left);
-    g.drawText ("Dynamics, dB", juce::Rectangle<float> (area.getX(), area.getBottom() + 70, area.getWidth(), 16), juce::Justification::centred);
+    g.drawText ("Dynamics: highest peak over the loudness of the whole piece, dB", juce::Rectangle<float> (area.getX(), area.getBottom() + 30, area.getWidth(), 16), juce::Justification::centred);
     g.setColour (Skin::faint);
-    g.drawText ("denser", juce::Rectangle<float> (area.getX(), area.getBottom() + 70, 80, 16), juce::Justification::left);
-    g.drawText ("livelier", juce::Rectangle<float> (area.getRight() - 80, area.getBottom() + 70, 80, 16), juce::Justification::right);
+    g.drawText ("denser", juce::Rectangle<float> (area.getX(), area.getBottom() + 30, 80, 16), juce::Justification::left);
+    g.drawText ("livelier", juce::Rectangle<float> (area.getRight() - 80, area.getBottom() + 30, 80, 16), juce::Justification::right);
 
     const auto z = zone (processor, shelf);
+    g.setColour (Skin::glass (3).withAlpha (0.05f));
+    g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x (z.least), area.getY(), x (z.most), area.getBottom()));
     if (z.any)
     {
         const auto r = juce::Rectangle<float>::leftTopRightBottom (x (z.least), y (z.high), x (z.most), y (z.low));
@@ -55,7 +57,7 @@ void Map::paint (juce::Graphics& g)
         g.drawText ("Goal", r.withTrimmedLeft (8).translated (0, -18).withHeight (16), juce::Justification::left);
     }
 
-    // How often each value occurred
+    // How often each loudness occurred, and the way the ring has come
 
     const auto violet = Skin::glass (4);
     int most = 1;
@@ -66,16 +68,6 @@ void Map::paint (juce::Graphics& g)
         const float v = openwork::Dynamics::loudnessOf (i), wide = 56 * (float) d.countAt (i) / (float) most;
         if (wide > 0 && v > low && v < high) g.fillRect (area.getX() - 10 - wide, y (v) - 2, wide, juce::jmax (2.0f, area.getHeight() / 64 - 1.5f));
     }
-    std::array<int, openwork::Dynamics::bins / 5> tall {};
-    int top = 1;
-    for (size_t i = 0; i < tall.size(); ++i)
-    {
-        for (int k = 0; k < 5; ++k) tall[i] += d.count ((int) i * 5 + k);
-        top = juce::jmax (top, tall[i]);
-    }
-    for (size_t i = 0; i < tall.size(); ++i)
-        if (const float v = ((float) i + 0.5f) / 4; tall[i] > 0 && v > left && v < right) g.fillRect (x (v) - 2.5f, area.getBottom() + 8, juce::jmax (2.0f, area.getWidth() / 80 - 1.5f), 38 * (float) tall[i] / (float) top);
-
     const int end = d.written(), count = juce::jmin (end, 1800);
     for (int i = end - count; i < end; i += 3)
     {
@@ -92,9 +84,9 @@ void Map::paint (juce::Graphics& g)
             g.fillRect (juce::Rectangle<float> (2, 14).withCentre (at));
             g.drawText (juce::String (i + 1), juce::Rectangle<float> (at.x + 7, at.y - 17, 20, 15), juce::Justification::left);
         }
-    if (d.middle > 0 && d.loud.whole > -70)
+    if (const float lively = d.overall(); lively > 0)
     {
-        const juce::Point<float> at (x (d.middle), y (d.loud.whole));
+        const juce::Point<float> at (x (lively), y (d.loud.whole));
         g.setColour (Skin::night.withAlpha (0.7f));
         g.drawEllipse (juce::Rectangle<float> (26, 26).withCentre (at), 7);
         g.setColour (Skin::ivory);
@@ -189,14 +181,14 @@ juce::String Numbers::verdict() const
     if (z.any)
     {
         const float off = d.loud.whole < z.low ? d.loud.whole - z.low : d.loud.whole > z.high ? d.loud.whole - z.high : 0, from = d.loud.whole - z.middle;
-        say.add (off == 0 ? juce::String ("Loudness meets the goal.") : z.lively ? "Loudness is " + juce::String (std::abs (off), 1) + " LU " + (off < 0 ? "below" : "above") + " your recordings." : "Loudness is " + juce::String (std::abs (from), 1) + " LU " + (from < 0 ? "below" : "above") + " the goal.");
+        say.add (off == 0 ? juce::String ("Loudness meets the goal.") : z.mine ? "Loudness is " + juce::String (std::abs (off), 1) + " LU " + (off < 0 ? "below" : "above") + " your recordings." : "Loudness is " + juce::String (std::abs (from), 1) + " LU " + (from < 0 ? "below" : "above") + " the goal.");
     }
-    if (d.middle > 0)
+    if (const float lively = d.overall(); lively > 0)
     {
-        if (z.any && z.lively) say.add (d.middle < z.least ? "It is denser than your recordings." : d.middle > z.most ? "It is livelier than your recordings." : "Dynamics are like your recordings.");
-        else if (d.middle < 8) say.add ("It is very dense.");
+        const juce::String like = z.alike ? "your recordings" : "this music";
+        say.add (lively < z.least ? (z.alike ? "It is denser than " : "It is denser than usual for ") + like + "." : lively > z.most ? (z.alike ? "It is livelier than " : "It is livelier than usual for ") + like + "." : (z.alike ? "Dynamics are like " : "Dynamics suit ") + like + ".");
     }
-    if (const float top = processor.highestPeak(); top > (z.any && ! z.lively ? z.peak : 0) + 0.05f) say.add ("Peaks pass " + juce::String (juce::roundToInt (z.any && ! z.lively ? z.peak : 0)) + " dBTP.");
+    if (const float top = processor.highestPeak(); top > (z.any && ! z.mine ? z.peak : 0) + 0.05f) say.add ("Peaks pass " + juce::String (juce::roundToInt (z.any && ! z.mine ? z.peak : 0)) + " dBTP.");
     return say.joinIntoString (" ");
 }
 
@@ -230,7 +222,7 @@ void Numbers::paint (juce::Graphics& g)
     g.setColour (Skin::muted);
     g.setFont (Skin::font (17));
     g.drawText ("LUFS", unit.removeFromTop (22), juce::Justification::right);
-    if (z.any && heard && ! z.lively)
+    if (z.any && heard && ! z.mine)
     {
         const float off = l.whole - z.middle;
         g.setColour (tint);
@@ -287,14 +279,15 @@ void Numbers::paint (juce::Graphics& g)
 
     // Other numbers
 
-    const float peak = processor.highestPeak(), limit = z.any && ! z.lively ? z.peak : 0;
+    const float peak = processor.highestPeak(), limit = z.any && ! z.mine ? z.peak : 0;
+    const float lively = d.overall();
     const bool hot = peak > limit + 0.05f;
     struct Row { const char* name; juce::String text, side; juce::Colour tint; };
     const Row rows[] {
         { "Short term", number (l.recent), l.topRecent > -70 ? "max " + number (l.topRecent) : juce::String(), Skin::ivory },
         { "Momentary", number (l.momentary), l.topMomentary > -70 ? "max " + number (l.topMomentary) : juce::String(), Skin::ivory },
         { "Loudness range", l.seconds < 10 ? juce::String ("--") : juce::String (l.range.load(), 1), "LU", Skin::ivory },
-        { "Dynamics", d.middle > 0 ? juce::String (d.middle.load(), 1) : juce::String ("--"), "dB", Skin::ivory },
+        { "Dynamics", lively > 0 ? juce::String (lively, 1) : juce::String ("--"), juce::String (z.least, z.least == std::round (z.least) ? 0 : 1) + " to " + juce::String (z.most, z.most == std::round (z.most) ? 0 : 1) + " dB", lively <= 0 ? Skin::ivory : lively >= z.least && lively <= z.most ? Skin::glass (3) : lively < z.least ? Skin::glass (0) : Skin::ivory },
         { "True peak max", number (peak), "dBTP", hot ? Skin::glass (peak > 0.005f ? 2 : 0) : Skin::ivory } };
     const float each = area.getHeight() / 5;
     for (const auto& [name, text, side, colour] : rows)

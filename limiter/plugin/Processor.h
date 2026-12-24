@@ -1,7 +1,7 @@
 #pragma once
 #include "Base.h"
 #include "Dither.h"
-#include "Bands.h"
+#include "Clipper.h"
 
 class LimiterProcessor : public Base
 {
@@ -22,15 +22,12 @@ public:
     std::vector<float> take();
     double rate() const { return speed; }
     static constexpr int longestCapture = 60;
+    float clipped() { return shaved.exchange (0, std::memory_order_relaxed); }
     float cut (int c) { return cuts[(size_t) c].exchange (0, std::memory_order_relaxed); }
-
-    float cutOf (int band) { return shares[(size_t) band].exchange (0, std::memory_order_relaxed); }
-    static constexpr const char* edgeNames[] { "low", "middle", "high" };
-    std::atomic<int> solo { -1 };
 
 private:
     std::array<std::atomic<float>, 2> cuts {};
-    std::array<std::atomic<float>, openwork::limiter::Settings::bands + 1> shares {};
+    std::atomic<float> shaved { 0 };
     size_t roomFor() const { return ring.size() / 2; }
     void record (const Block&);
     std::vector<float> ring;

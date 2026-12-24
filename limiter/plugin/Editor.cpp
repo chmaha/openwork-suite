@@ -1,6 +1,6 @@
 #include "Editor.h"
 #include "Advisor.h"
-#include "Splitter.h"
+#include "Shaver.h"
 
 using juce::Colour;
 
@@ -533,15 +533,16 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p)
                { "look", "Lookahead", "How early the volume starts to dip before a peak. Longer is cleaner, shorter is louder", 4, 0 },
                { "attack", "Attack", "How long the sound must stay loud before the slow recovery takes over", 4, 0 },
                { "release", "Release", "How fast the slow recovery returns to full volume", 4, 0 },
+               { "auto", "Auto release", "Recovers sooner on spiky sound and later on steady sound. Release sets the time for typical music", 4, 0 },
                { "fast", "Link peaks", "How far a peak on one side also turns down the other", 5, 0 },
                { "slow", "Link recovery", "How closely the two sides recover together", 5, 0 },
                { "ceiling", "Ceiling", "The level the output never passes", 3, 0 },
-               { "true", "True peak", "Also keeps peaks between samples under the ceiling", 3, 0 }, { "unity", "Unity gain", "Takes the gain back off, so loudness does not sway your judgement. Turn off before export", 0, 0 },
+               { "true", "True peak", "Also keeps peaks between samples under the ceiling. Limits 0.3 dB lower to do so", 3, 0 }, { "unity", "Unity gain", "Takes the gain back off, so loudness does not sway your judgement. Turn off before export", 0, 0 },
                { "removed", "Removed", "Hear only what the limiter takes away", 2, 0 }, { "offset", "DC filter", "Removes a constant offset below 4 Hz", 4, 0 },
                { "bits", "Dither", "Adds a trace of noise when exporting to a lower bit depth. Use it last", 4, 0 }, { "shape", "Shaping", "Moves dither noise to where the ear is least sensitive. Strong moves the most, but adds the most noise in all. Works at 44.1 and 48 kHz", 5, 0 },
                { "steady", "Steady bass", "Holds the volume still on deep notes, so bass stays clean. A little quieter", 3, 0 },
                { "trigger", "Sidechain", "Also turns down when the sidechain input passes the ceiling", 5, 0 },
-               { "over", "Oversampling", "Runs at a higher rate, which allows a shorter lookahead. The limiter is clean without it, so the difference is small. Adds delay and uses more of the processor", 4, 0 } }),
+               { "over", "Oversampling", "Works out the limiting at a higher rate. Lowers distortion and peaks between samples when True peak is off, and changes little when it is on. Adds delay and uses more of the processor", 4, 0 } }),
       display (p), processor (p), meters (p), target (p)
 {
     add (display);
@@ -555,13 +556,13 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p)
     advisor = std::make_unique<Advisor> (p, skin);
     advisor->close.onClick = [this] { advise (false); };
     addChildComponent (*advisor);
-    addAndMakeVisible (bands);
-    bands.setTooltip ("Takes each peak mostly from the range that causes it, so a bass drum no longer pulls down the cymbals");
-    bands.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
-    bands.onClick = [this] { divide (! dividing()); };
-    splitter = std::make_unique<Splitter> (p, skin);
-    splitter->close.onClick = [this] { divide (false); };
-    addChildComponent (*splitter);
+    addAndMakeVisible (clipper);
+    clipper.setTooltip ("Flattens the tops of peaks before the limiter. Opens its settings");
+    clipper.setColour (juce::TextButton::buttonOnColourId, Skin::glass (0));
+    clipper.onClick = [this] { shave (! shaving()); };
+    cutter = std::make_unique<Shaver> (p, skin);
+    cutter->close.onClick = [this] { shave (false); };
+    addChildComponent (*cutter);
     span.toFront (false);
     showsAll = true;
     slim = { 760, 420 };
@@ -574,18 +575,18 @@ void LimiterEditor::moved (double passed) { meters.refresh (passed); }
 
 void LimiterEditor::advise (bool on)
 {
-    if (on && dividing()) divide (false);
+    if (on && shaving()) shave (false);
     smart.setToggleState (on, juce::dontSendNotification);
     advisor->setVisible (on);
     resized();
     if (on) advisor->toFront (false);
 }
 
-void LimiterEditor::divide (bool on)
+void LimiterEditor::shave (bool on)
 {
     if (on && advising()) advise (false);
-    bands.setToggleState (on, juce::dontSendNotification);
-    splitter->setVisible (on);
+    clipper.setToggleState (on, juce::dontSendNotification);
+    cutter->setVisible (on);
     resized();
 }
 
@@ -608,9 +609,8 @@ void LimiterEditor::follow()
     target.refresh();
     display.follow();
     if (advisor->isVisible()) advisor->advance();
-    if (splitter->isVisible()) splitter->advance();
-    const float share = processor.value ("share");
-    bands.setButtonText (share > 0 ? "Bands: " + juce::String (juce::roundToInt (share)) + " %" : juce::String ("Bands: off"));
+    if (cutter->isVisible()) cutter->advance();
+    clipper.setButtonText (processor.on ("clip") ? "Clipper: on" : "Clipper: off");
     enable ("shape", base.pick ("bits") > 0 && processor.canShape());
 }
 
@@ -620,9 +620,9 @@ bool LimiterEditor::arrange (juce::Rectangle<int> area)
 {
     const bool small = compact();
     if (small && advising()) return advise (false), true;
-    if (small && dividing()) return divide (false), true;
-    bands.setVisible (! small);
-    display.setVisible (! small && ! advising() && ! dividing());
+    if (small && shaving()) return shave (false), true;
+    clipper.setVisible (! small);
+    display.setVisible (! small && ! advising() && ! shaving());
     span.setVisible (! small);
     smart.setVisible (! small);
     notes.setVisible (! small);
@@ -631,7 +631,7 @@ bool LimiterEditor::arrange (juce::Rectangle<int> area)
     advisor->setBounds (area);
     meters.setBounds (area.removeFromRight (318));
     display.setBounds (area);
-    splitter->setBounds (area);
+    cutter->setBounds (area);
     target.setBounds (meters.getX() + 14, meters.getBottom() - 74, 290, 28);
     span.setBounds (meters.getRight() - 72, meters.getBottom() - 40, 58, 28);
     smart.setBounds (meters.getX() + 160, meters.getBottom() - 40, 80, 28);
@@ -652,7 +652,7 @@ bool LimiterEditor::arrange (juce::Rectangle<int> area)
             for (const char* id : ids) { set (id, row.removeFromLeft (w)); row.removeFromLeft (8); }
         };
         pair ({ "style", "true", "unity" });
-        pair ({ "steady", "trigger", "removed", "offset" });
+        pair ({ "auto", "steady", "trigger", "removed", "offset" });
         pair ({ "over", "bits", "shape" });
         return true;
     }
@@ -660,7 +660,9 @@ bool LimiterEditor::arrange (juce::Rectangle<int> area)
     auto left = d.removeFromLeft (170);
     set ("style", left.removeFromTop (34));
     left.removeFromTop (6);
-    bands.setBounds (left.removeFromBottom (30));
+    auto pair = left.removeFromBottom (30);
+    set ("auto", pair.removeFromLeft (82));
+    clipper.setBounds (pair.removeFromRight (82));
     left.removeFromBottom (4);
     notes.setBounds (left.expanded (4, 0));
     d.removeFromLeft (12);

@@ -89,10 +89,15 @@ int main()
         d->process (p, 2, (int) x.size());
         check ("a tone of -23 dBFS on both sides reads -23 LUFS, error", std::abs (d->loud.whole + 23), 0.05);
         check ("  its dynamics are 0 dB, error", std::abs (d->middle), 0.06);
+        check ("  and over the whole piece, error", std::abs (d->overall()), 0.06);
         int all = 0;
         for (int i = 0; i < Dynamics::levels; ++i) all += d->countAt (i);
         check ("  every tenth of a second is on the map once", std::abs (all - 271), 0);
         check ("  and in the trail", std::abs (d->written() - 271) + std::abs (d->at (100).loudness + 23), 0.05);
+        d->reset();
+        for (size_t i = 0; i < x.size(); ++i) x[i] *= i % 480000 < 240000 ? 1 : 0.3162;
+        d->process (p, 2, (int) x.size());
+        check ("  loud and quiet halves: peak over the loudness of the whole, error", std::abs (d->overall() - 2.6), 0.2);
         d->reset();
         check ("  a restart empties it", d->written() + d->countAt (74) + (d->loud.whole > -70), 0);
     }

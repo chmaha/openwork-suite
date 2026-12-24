@@ -1,5 +1,4 @@
-#include "Chain.h"
-#include "Bands.h"
+#include "Clipper.h"
 #include "Dither.h"
 #include "Dynamics.h"
 #include "Limiter.h"
@@ -109,6 +108,25 @@ int main()
     const auto back = run (jump, slow, 48000);
     const auto gainAt = [&] (const Sound& y, const Sound& x, int at, size_t c) { double p = 0, q = 0; for (int i = at; i < at + 480; ++i) { p += std::pow (y[c][(size_t) (i + probe.latency())], 2); q += std::pow (x[c][(size_t) i], 2); } return 10 * std::log10 (p / q); };
     check ("recovery after one release time, dB from 1/e", std::abs (gainAt (back, jump, 48000 + 19200 - 240, 0) + 12.04 / std::numbers::e), 0.15);
+    Settings alone = slow;
+    alone.automatic = true;
+    alone.release = 200;
+    const auto calm3 = run (jump, alone, 48000);
+    check ("auto release: a steady tone recovers in three times the set time, dB from 1/e", std::abs (gainAt (calm3, jump, 48000 + 28800 - 240, 0) + 12.04 / std::numbers::e), 0.2);
+    auto softer = jump;
+    for (auto& v : softer) for (auto& u : v) u /= 8;
+    auto lower = alone;
+    lower.gain = 20 * std::log10 (8.0);
+    const auto calm4 = run (softer, lower, 48000);
+    double level4 = 0;
+    for (size_t i = 0; i < calm3[0].size(); ++i) level4 = std::max (level4, std::abs (calm3[0][i] - calm4[0][i]));
+    check ("  and the level going in makes no difference", level4, 1e-9);
+    const auto spikes = tone (120000, [] (int i) { return i < 48000 ? (i % 12000 < 96 ? 4.0 : 0.01) : 0.01; });
+    auto stay = alone;
+    stay.attack = 0;
+    auto plainly = stay;
+    plainly.automatic = false;
+    check ("  spiky sound recovers sooner than the set time, gain ratio", gainAt (run (spikes, stay, 48000), spikes, 40000, 0) / gainAt (run (spikes, plainly, 48000), spikes, 40000, 0), 0.7);
     Sound uneven = tone (96000, [] (int) { return 2.0; });
     for (auto& v : uneven[1]) v *= 0.05;
     Settings apart = slow;
@@ -253,63 +271,89 @@ int main()
         check ("  a click of 0.6 on a tone of -20 LUFS reads about 15.6", std::abs (d.middle - 15.6), 0.6);
     }
 
-    // Bands
+    // Clipper
 
     {
         Settings s;
         s.gain = 9;
-        s.ceiling = -1;
-        std::vector<double> x (48000 * 4), y (x.size());
-        for (size_t i = 0; i < x.size(); ++i)
-        {
-            const double t = (double) i / 48000, beat = std::exp (-std::fmod (t, 0.5) * 12);
-            x[i] = 0.75 * beat * std::sin (2 * std::numbers::pi * 60 * t) + 0.08 * std::sin (2 * std::numbers::pi * 9000 * t);
-        }
-        const auto run = [&] (Settings now, double scale, std::vector<double>& to)
+        s.clip = true;
+        std::vector<double> x (48000 * 3), y;
+        const auto run = [&] (const Settings& now, double scale, std::vector<double>& to, int over = 0)
         {
             Master m;
             m.prepare (48000);
-            m.set (now, 0);
+            m.set (now, over);
             m.reset();
             to = x;
             for (auto& v : to) v *= scale;
             double* p[] { to.data() };
             m.process (p, nullptr, 1, (int) to.size(), [] (int, double) {});
-            return m.latency();
+            return std::pair (m.latency(), m.clipped());
         };
-        const auto highs = [&] (const std::vector<double>& v)
+        const auto level = [&] (const std::vector<double>& v, double hz) { std::complex<double> z = 0; for (int i = 0; i < 48000; ++i) z += v[(size_t) i + 72000] * std::polar (1.0, -2 * std::numbers::pi * hz * i / 48000); return std::abs (z) / 24000; };
+        const auto drum = [&] { for (size_t i = 0; i < x.size(); ++i) x[i] = 0.9 * std::sin (2 * std::numbers::pi * 60 * (double) i / 48000) + 0.03 * std::sin (2 * std::numbers::pi * 6000 * (double) i / 48000); };
+        check ("clipper: hard at the level, soft below it", std::abs (Clipper::shape (-5, 2, 0) + 2) + std::max (0.0, std::abs (Clipper::shape (9, 2, 0.4)) - 2) + std::abs (Clipper::shape (1.1, 2, 0.4) - 1.1), 0);
+        for (int where : { 0, 1, 2 })
         {
-            double least = 1e9, most = 0;
-            for (size_t at = 24000; at + 480 < v.size(); at += 480)
-            {
-                std::complex<double> z = 0;
-                for (size_t i = 0; i < 480; ++i) z += v[at + i] * std::polar (0.5 - 0.5 * std::cos (2 * std::numbers::pi * (double) i / 480), -2 * std::numbers::pi * 9000 * (double) i / 48000);
-                least = std::min (least, std::abs (z));
-                most = std::max (most, std::abs (z));
-            }
-            return db (most / least);
-        };
-        const int before = run (s, 1, y);
-        const double together = highs (y);
-        s.share = 1;
-        const int after = run (s, 1, y);
-        const double apart = highs (y);
-        check ("bands: a bass drum moves the highs, dB", apart, 1);
-        check ("  together they move by 3 dB or more", 3 - together, 0);
-        check ("  delay added, ms", std::abs ((after - before) / 48.0 - 24.33), 0.02);
-        openwork::Peaks watch;
-        double top = 0;
-        for (double v : y) top = std::max (top, watch.next (v));
-        check ("  true peak over the ceiling, dB", std::max (0.0, db (top) + 1), 0.05);
-        const int late = run (s, 0.1, y);
+            s.clipWhere = where;
+            s.removed = false;
+            drum();
+            const auto [late, cut] = run (s, 1, y);
+            openwork::Peaks watch;
+            double top = 0, real = 0;
+            for (double v : y) { top = std::max (top, std::abs (v)); real = std::max (real, watch.next (v)); }
+            check ("  clips the tops by the right amount, error in dB", std::abs (cut - (db (0.9 + (where == 0 ? 0.03 : 0)) + 6 - (where == 0 ? 0 : 1.02))), 0.35);
+            check ("  samples over the ceiling, dB", db (top), 1e-9);
+            check ("  true peak over the ceiling, dB", db (real), 0);
+            auto apart = s;
+            apart.removed = true;
+            std::vector<double> gone;
+            run (apart, 1, gone);
+            double worst = 0;
+            const double lift = std::pow (10, 9 / 20.0);
+            for (size_t i = (size_t) late + 4800; i < x.size(); ++i) worst = std::max (worst, std::abs (gone[i] + y[i] - lift * x[i - (size_t) late]));
+            check ("  removed part and output add up", worst, 1e-9);
+            run (s, 0.1, y);
+            worst = 0;
+            for (size_t i = (size_t) late + 4800; i < x.size(); ++i) worst = std::max (worst, std::abs (y[i] - 0.1 * lift * x[i - (size_t) late]));
+            check ("  quiet sound passes unchanged, dB", db (worst + 1e-30), -200);
+        }
+        s.clipWhere = 0;
+        s.removed = false;
+        s.clipAt = 0;
+        run (s, 1, y);
+        const double whole = level (y, 6000);
+        s.clipWhere = 1;
+        run (s, 1, y);
+        check ("  apart, a bass drum leaves the highs louder by 2 dB or more", 2 - db (level (y, 6000) / whole), 0);
+        std::mt19937 dice (9);
+        std::normal_distribution<double> d (0, 0.3);
+        for (size_t i = 0; i < x.size(); ++i) x[i] = d (dice) * (i / 6000 % 2 ? 1.5 : 0.3);
         double worst = 0;
-        for (size_t i = (size_t) late + 4800; i < x.size(); ++i) worst = std::max (worst, std::abs (y[i] - 0.1 * std::pow (10, 9 / 20.0) * x[i - (size_t) late]));
-        check ("  quiet sound passes unchanged, dB", db (worst + 1e-30), -200);
-        s.removed = true;
-        run (s, 0.1, y);
-        worst = 0;
-        for (size_t i = (size_t) late + 4800; i < y.size(); ++i) worst = std::max (worst, std::abs (y[i]));
-        check ("  and nothing is removed from it, dB", db (worst + 1e-30), -200);
+        for (int where : { 0, 1, 2 })
+            for (int over : { 0, 2 })
+            {
+                s.clipWhere = where;
+                run (s, 1, y, over);
+                for (double v : y) worst = std::max (worst, std::abs (v));
+            }
+        check ("  no sample of white noise passes the ceiling, dB", db (worst), 1e-9);
+        Master m;
+        m.prepare (48000);
+        s.clipWhere = 1;
+        m.set (s, 0);
+        m.reset();
+        double jump = 0, last = 0;
+        for (int i = 0; i < 96000; ++i)
+        {
+            if (i % 480 == 0) { s.clipEdge = 80 + (double) (i / 480 * 37 % 420); m.set (s, 0); }
+            double v = 0.9 * std::sin (2 * std::numbers::pi * 60 * i / 48000.0);
+            double* p[] { &v };
+            m.process (p, nullptr, 1, 1, [] (int, double) {});
+            if (i > 4800) jump = std::max (jump, std::abs (v - last));
+            last = v;
+        }
+        check ("  moving the bass edge makes no click", jump, 0.03);
     }
 
     // Steady bass and sidechain
@@ -360,6 +404,7 @@ int main()
         int late = 0;
         Settings duck;
         duck.style = styles[0].style;
+        duck.truePeak = false;
         for (int doublings : { 0, 2 })
         {
             const auto low = tone (1000, 0.05, 48000, 48000), key = tone (1000, 2, 48000, 48000);
@@ -381,7 +426,7 @@ int main()
                 for (size_t i = 8000; i < 29000; ++i) gap = std::max (gap, std::abs (y[0][i] - x[0][i - (size_t) late]));
                 check ("oversampling leaves quiet sound alone and reports its delay", gap, 1e-5);
             }
-        double above = 0, left = 0;
+        double above = 0, left = 0, samples = 0, soft = 0;
         for (const auto& style : styles)
             for (int doublings : { 1, 2, 3 })
             {
@@ -392,11 +437,17 @@ int main()
                 const auto x = noise (24000, 0.3, 31);
                 const auto y = chain (x, nullptr, s, 48000, doublings, late);
                 for (const auto& c : y) above = std::max (above, standardPeak (c, 0));
+                for (const auto& c : y) for (double v : c) samples = std::max (samples, std::abs (v));
+                auto dark = x;
+                for (auto& c : dark) for (size_t i = 1; i < c.size(); ++i) c[i] = 0.75 * c[i - 1] + 0.45 * c[i];
+                for (const auto& c : chain (dark, nullptr, s, 48000, doublings, late)) soft = std::max (soft, standardPeak (c, 0));
                 s.removed = true;
                 const auto z = chain (x, nullptr, s, 48000, doublings, late);
                 for (size_t i = 3000; i < 24000; ++i) left = std::max (left, std::abs (y[0][i] + z[0][i] - x[0][i - (size_t) late] * std::pow (10, 9.0 / 20)));
             }
-        check ("oversampled true peak over the ceiling, dB", db (above), 0.05);
+        check ("oversampled samples over the ceiling, dB", db (samples), 1e-9);
+        check ("oversampled true peak over the ceiling, falling spectrum, dB", db (soft), 0);
+        check ("oversampled true peak over the ceiling, white noise 9 dB over, dB", db (above), 0);
         check ("oversampled removed part and output add up", left, 1e-9);
     }
 

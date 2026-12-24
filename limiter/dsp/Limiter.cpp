@@ -3,8 +3,9 @@
 
 namespace openwork::limiter
 {
-void Limiter::prepare (double r)
+void Limiter::prepare (double r, int f)
 {
+    factor = f;
     rate = r;
     reach = (int) std::ceil (0.005 * rate);
     glide = 1 - std::exp (-1 / (0.02 * rate));
@@ -41,6 +42,7 @@ void Limiter::reset()
     window = 0;
     arrange();
     head = spot = turn = 0;
+    tallest = average = 0;
     level = target;
 }
 
@@ -56,10 +58,11 @@ void Limiter::arrange()
     up = part (settings.attack);
     down = part (settings.release);
     quick = part (settings.style.fall);
+    crest = part (200);
     target = std::pow (10, settings.gain / 20);
     ceiling = std::pow (10, settings.ceiling / 20);
-    top = ceiling * (settings.truePeak ? 0.998 : 1);
-    const int wanted = std::clamp ((int) std::round (settings.look * rate / 1000), std::max (settings.truePeak ? 12 : 4, (int) (0.0001 * rate)), reach - 5);
+    top = ceiling * (settings.truePeak ? below : 1);
+    const int wanted = std::clamp ((int) std::round (settings.look * rate / 1000), std::max (settings.truePeak ? 12 * factor : 4, (int) (0.0001 * rate)), reach - 4 * factor - 1);
     if (wanted == window) return;
     window = wanted;
     const int a = std::max (1, window / 2), b = std::max (1, (window - a) * 2 / 3), c = std::max (1, window - a - b);
@@ -69,15 +72,16 @@ void Limiter::arrange()
 
 double Limiter::tick (double* const* audio, const double* const* key, int count, int n)
 {
-    const int size = reach + Peaks::delay + 1, guard = settings.truePeak ? 4 : 1, hold = span + 1 + 2 * guard + (int) (settings.style.hold * rate / 1000), wait = reach - span - guard;
+    const int size = reach + Peaks::delay + 1, guard = settings.truePeak ? 4 * factor : 1, hold = span + 1 + 2 * guard + (int) (settings.style.hold * rate / 1000), wait = reach - span - guard;
     level += (target - level) * glide;
     std::array<double, channels> need {};
-    double most = 0, slowest = 0, least = 1;
+    double most = 0, slowest = 0, least = 1, power = 0;
     for (int c = 0; c < count; ++c)
     {
         auto& ch = channel[(size_t) c];
         const double x = audio[c][n] * level;
         ch.line[(size_t) head] = x;
+        power = std::max (power, x * x);
         ch.beside[(size_t) head] = key != nullptr ? std::abs (key[c][n] * level) : 0;
         const auto then = (size_t) ((head - Peaks::delay + size) % size);
         const double between = settings.truePeak ? ch.peaks.next (x) : 0, exact = std::max (std::abs (ch.line[then]), ch.beside[then]);
@@ -86,6 +90,9 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
         need[(size_t) c] = ch.needs[(size_t) ((spot - wait + reach + 1) % (reach + 1))];
         most = std::max (most, need[(size_t) c]);
     }
+    average += (power - average) * crest;
+    tallest = std::max (power, tallest + (power - tallest) * crest);
+    const double recover = ! settings.automatic ? down : std::min (1.0, 1000 / (std::max (0.01, settings.release) * rate) * std::clamp (average > 1e-20 ? tallest / average : usualCrest, leastCrest, mostCrest) / usualCrest);
     for (int c = 0; c < count; ++c)
     {
         auto& ch = channel[(size_t) c];
@@ -93,7 +100,7 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
         double held = ch.highest.next (linked, hold);
         const double now = ch.recent.next (linked, repeat), before = std::exchange (ch.earlier[(size_t) turn], now);
         if (settings.steady) held = std::max (held, std::min (now, before));
-        ch.slow += (settings.style.share * held - ch.slow) * (settings.style.share * held > ch.slow ? up : down);
+        ch.slow += (settings.style.share * held - ch.slow) * (settings.style.share * held > ch.slow ? up : recover);
         slowest = std::max (slowest, ch.slow);
         ch.fast = held > ch.fast ? held : ch.fast + (held - ch.fast) * quick;
     }

@@ -97,7 +97,7 @@ void Advisor::advance()
     ear.setToggleState (processor.capturing(), juce::dontSendNotification);
     collect();
     auto s = processor.settings();
-    const auto now = juce::String (s.ceiling, 3) + juce::String (s.look, 3) + "/" + juce::String (s.attack, 2) + "/" + juce::String (s.release, 2) + "/" + juce::String (s.linkFast, 3) + juce::String (s.linkSlow, 3) + (s.steady ? "s" : "") + (s.truePeak ? "t" : "") + juce::String (processor.pick ("style")) + "/" + juce::String (s.share, 2) + (s.share > 0 ? "/" + juce::String (s.edges[0]) + "/" + juce::String (s.edges[1]) + "/" + juce::String (s.edges[2]) : juce::String());
+    const auto now = juce::String (s.ceiling, 3) + juce::String (s.look, 3) + "/" + juce::String (s.attack, 2) + "/" + juce::String (s.release, 2) + "/" + juce::String (s.linkFast, 3) + juce::String (s.linkSlow, 3) + (s.steady ? "s" : "") + (s.truePeak ? "t" : "") + juce::String (processor.pick ("style")) + (s.clip ? "c" + juce::String (s.clipAt, 2) + "/" + juce::String (s.clipSoft, 3) + "/" + juce::String (s.clipWhere) + "/" + juce::String (s.clipEdge, 1) : juce::String());
     if (now != shape) { shape = now; quiet = 10; }
     else if (quiet > 0 && --quiet == 0 && sound != nullptr) begin();
     apply.setEnabled (sound != nullptr && waiting == 0 && ! curve.empty());

@@ -44,17 +44,20 @@ Smart panel: on a test sound with two known errors, a mastering equaliser we com
 
 ## Openwork Limiter
 
-Early version. It adds 6 ms of delay at 48 kHz, and 24 ms more with Bands on.
+Early version. It adds 6 ms of delay at 48 kHz. The clipper adds 2 ms more, or 10 ms when it treats the bass apart.
 
-On a standard loudness meter the true peak stays within 0.05 dB of the ceiling in all our tests. Meters that use another filter can read more on very bright sound, by up to about 1 dB on white noise and 0.3 dB on music. Limiters in general share this.
+No sample passed the ceiling in any test, with or without Oversampling. With True peak on, the true peak on a standard loudness meter also stayed under the ceiling on four recordings and on white noise, all driven 9 dB over. To get there the limiter aims 0.3 dB lower, which costs about 0.15 dB of loudness. Artificial signals can still pass the ceiling between samples, by up to 1.7 dB in our worst case, almost always with full level at the very top of the range. Oversampling lowers distortion and peaks between samples when True peak is off. With True peak on it changes little.
 
 At equal loudness the distortion is within about 1 dB of the leading limiter we compared, measured with an early version of the Clear style. The styles are our own and are not copies of any other limiter's.
+
+The clipper flattens the tops of peaks before the limiter. It has no attack or release, and sound below its level passes unchanged. On five recordings pushed 9 dB over, with the clip level at 3 dB, the most the limiter had to turn down fell from 9 dB to 3 or 4, and the result was 0.1 to 0.7 dB louder. Clipping always adds distortion. Clipping only the bass made almost no difference to the loudness of these recordings.
+
+Auto release adapts one setting to different sounds. On six recordings at the same loudness it moved the volume as much as a fixed release set to suit, not less.
 
 Postponed:
 
 - Separate limiting for the middle and the width
 - A style that brings out the start of each hit
-- A view of the spectrum behind the Bands
 - Noise shaping above 48 kHz
 - Surround
 - Factory presets and styles tuned by ear
@@ -150,7 +153,7 @@ Still to do:
 
 ## Openwork Meter
 
-First version. On six recordings, integrated loudness, loudness range and true peak agree with FFmpeg's meter to the 0.1 it shows. The usual ranges are the same as in the EQ.
+First version. On six recordings, integrated loudness, loudness range and true peak agree with FFmpeg's meter to the 0.1 it shows. The usual balance is the same as in the EQ. Music sets the type of music for both pages, with its usual dynamics. For popular types these are estimates. Dynamics compares the highest peak with the loudness of the whole piece. The smart gain of the limiter uses another measure, peaks against the last three seconds, so the two numbers differ.
 
 Postponed:
 

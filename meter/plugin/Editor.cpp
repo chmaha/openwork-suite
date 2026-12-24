@@ -7,7 +7,7 @@ using openwork::Listen;
 
 Shelf::Shelf (MeterProcessor& p) : processor (p)
 {
-    for (const auto& line : juce::StringArray::fromLines (processor.tree.state.getProperty ("view_recordings").toString()))
+    for (const auto& line : juce::StringArray::fromLines (processor.tree.state.getProperty ("view_shelf").toString()))
     {
         const auto fields = juce::StringArray::fromTokens (line, "|", "");
         const auto numbers = juce::StringArray::fromTokens (fields[2], ",", "");
@@ -16,6 +16,7 @@ Shelf::Shelf (MeterProcessor& p) : processor (p)
         for (int i = 0; i < Listen::points; ++i) r.curve[(size_t) i] = juce::jlimit (-300.0f, 100.0f, numbers[i].getFloatValue());
         if (records.size() < 8) records.push_back (r);
     }
+    if (records.empty() && processor.tree.state.getProperty ("view_recordings").toString().isNotEmpty()) message = "Dynamics is measured in a new way. Please add your recordings again.";
 }
 
 Shelf::~Shelf()
@@ -66,7 +67,7 @@ void Shelf::read (const juce::File& file)
                 ear.add (b.getReadPointer (0), b.getReadPointer (1), n);
             }
             r.loudness = meter->loud.whole;
-            r.dynamics = meter->middle;
+            r.dynamics = meter->overall();
             good = ear.ready() && r.dynamics > 0 && r.loudness > -70;
             if (good) r.curve = ear.curve();
         }
@@ -116,7 +117,7 @@ void Shelf::store()
         for (float v : r.curve) curve.add (juce::String (v, 2));
         all.add (juce::String (r.loudness, 2) + "|" + juce::String (r.dynamics, 2) + "|" + curve.joinIntoString (",") + "|" + r.name.removeCharacters ("|\r\n"));
     }
-    processor.tree.state.setProperty ("view_recordings", all.joinIntoString ("\n"), nullptr);
+    processor.tree.state.setProperty ("view_shelf", all.joinIntoString ("\n"), nullptr);
 }
 
 // Goals
@@ -124,23 +125,39 @@ void Shelf::store()
 Zone zone (MeterProcessor& p, const Shelf& shelf)
 {
     Zone z;
-    const int g = p.view ("goal", 1);
-    if (g == MeterProcessor::mine && ! shelf.records.empty())
+    const int g = p.view ("goal", 1), t = p.view ("target", 0);
+    const auto& records = shelf.records;
+    z.alike = t < 0 && ! records.empty();
+    if (z.alike)
     {
-        z = { 100, -100, 100, -100, 0, 0, true, true };
-        for (const auto& r : shelf.records)
-        {
-            z.low = juce::jmin (z.low, r.loudness - 1);
-            z.high = juce::jmax (z.high, r.loudness + 1);
-            z.least = juce::jmin (z.least, r.dynamics - 1);
-            z.most = juce::jmax (z.most, r.dynamics + 1);
-        }
+        const auto [a, b] = std::minmax_element (records.begin(), records.end(), [] (const auto& l, const auto& r) { return l.dynamics < r.dynamics; });
+        z.least = a->dynamics - 1;
+        z.most = b->dynamics + 1;
+    }
+    else
+    {
+        const auto& s = openwork::meter::spans[(size_t) openwork::meter::broad (t)];
+        z.least = s.least;
+        z.most = s.most;
+    }
+    if (g == MeterProcessor::mine && ! records.empty())
+    {
+        const auto [a, b] = std::minmax_element (records.begin(), records.end(), [] (const auto& l, const auto& r) { return l.loudness < r.loudness; });
+        z.any = z.mine = true;
+        z.low = a->loudness - 1;
+        z.high = b->loudness + 1;
         z.middle = (z.low + z.high) / 2;
         return z;
     }
     if (g <= 0 || g > MeterProcessor::own) return z;
-    const float at = g == MeterProcessor::own ? (float) p.view ("own", -140) / 10 : goals[(size_t) g].loudness, slack = g == MeterProcessor::own ? 1 : goals[(size_t) g].slack;
-    return { at - slack, at + slack, 8, 22, g == MeterProcessor::own ? -1 : goals[(size_t) g].peak, at, true, false };
+    const bool own = g == MeterProcessor::own;
+    const float slack = own ? 1 : goals[(size_t) g].slack;
+    z.any = true;
+    z.middle = own ? (float) p.view ("own", -140) / 10 : goals[(size_t) g].loudness;
+    z.low = z.middle - slack;
+    z.high = z.middle + slack;
+    z.peak = own ? -1 : goals[(size_t) g].peak;
+    return z;
 }
 
 // Editor
@@ -155,8 +172,8 @@ MeterEditor::MeterEditor (MeterProcessor& p)
     restart.setTooltip ("Forget what was heard and start again");
     pause.setTooltip ("Keep the numbers as they are while the music goes on");
     history.setTooltip ("Show how loudness moved since the last restart");
-    goal.setTooltip ("What you are aiming for. You can also drop recordings on the window");
-    aim.setTooltip ("The kind of music to compare with");
+    goal.setTooltip ("How loud it should be. You can also drop recordings on the window");
+    aim.setTooltip ("The type of music you are making. It sets the usual dynamics and the usual balance to compare with");
     mono.setTooltip ("Shows what is lost when both sides play through one speaker");
     restart.onClick = [&p] { p.restartMeters(); };
     pause.onClick = [&p] { p.pause (! p.paused()); };
@@ -165,7 +182,7 @@ MeterEditor::MeterEditor (MeterProcessor& p)
     goal.onClick = [this] { goalMenu(); };
     aim.onClick = [this] { targetMenu(); };
     for (int i = 0; i < 3; ++i) ways[i].onClick = [&p, i] { p.show ("way", i); };
-    map.setTooltip ("Left to right is how lively the music is, bottom to top how loud. The ring is everything so far, the dots are the last minutes");
+    map.setTooltip ("Left to right is how lively the music is, bottom to top how loud. The ring is everything so far, the dots show how it got there");
     bare = true;
     slim = { 400, 560 };
     begin (1220, 720, 960, 600);
@@ -192,7 +209,8 @@ void MeterEditor::follow()
     const int g = processor.view ("goal", 1);
     const auto z = zone (processor, shelf);
     goal.setButtonText (g == MeterProcessor::mine && ! shelf.records.empty() ? "Goal: my recordings (" + juce::String (shelf.records.size()) + ")" : ! z.any ? juce::String ("Goal: none") : "Goal: " + juce::String (g == MeterProcessor::own ? "own" : goals[(size_t) g].name) + ", " + juce::String (z.middle, z.middle == std::round (z.middle) ? 0 : 1) + " LUFS");
-    aim.setButtonText ("Target: " + tone.targetName());
+    const int music = processor.view ("target", 0);
+    aim.setButtonText ("Music: " + (balances() || (music < 0 && ! shelf.records.empty()) ? tone.targetName() : juce::String (openwork::meter::spans[(size_t) openwork::meter::broad (music)].name)));
     pause.setToggleState (processor.paused(), juce::dontSendNotification);
     history.setToggleState (processor.view ("history", 0) != 0, juce::dontSendNotification);
     mono.setToggleState (processor.view ("mono", 1) != 0, juce::dontSendNotification);
@@ -212,7 +230,7 @@ bool MeterEditor::arrange (juce::Rectangle<int> area)
     for (auto* p : pages) p->setVisible (! small);
     history.setVisible (! small && ! second);
     goal.setVisible (! second);
-    aim.setVisible (second);
+    aim.setVisible (! small);
     mono.setVisible (second);
     for (auto& w : ways) w.setVisible (second);
     auto row = dock.reduced (16, 11);
@@ -230,9 +248,10 @@ bool MeterEditor::arrange (juce::Rectangle<int> area)
         row.removeFromLeft (14);
         for (auto& w : ways) left (w, 78);
         left (mono, 92);
-        aim.setBounds (row.removeFromRight (juce::jmin (row.getWidth(), 300)));
     }
-    else goal.setBounds (small ? row : row.removeFromRight (juce::jmin (row.getWidth(), 300)));
+    if (! small) aim.setBounds (row.removeFromRight (juce::jmin (row.getWidth(), 220)));
+    if (! small) row.removeFromRight (6);
+    if (! second) goal.setBounds (small ? row : row.removeFromRight (juce::jmin (row.getWidth(), 270)));
     tone.setBounds (area);
     numbers.setBounds (small ? area : area.removeFromRight (400));
     map.setBounds (area);
@@ -274,13 +293,17 @@ void MeterEditor::goalMenu()
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (goal));
 }
 
-void MeterEditor::targetMenu()
+juce::PopupMenu MeterEditor::musicMenu()
 {
     juce::PopupMenu m;
     m.setLookAndFeel (&skin);
     const int now = processor.view ("target", 0);
+    const bool fine = balances();
     juce::String group;
-    for (int i = 0; i < (int) openwork::eq::styles.size(); ++i)
+    if (! fine)
+        for (int i = 0; i < (int) openwork::meter::spans.size(); ++i)
+            m.addItem (openwork::meter::spans[(size_t) i].name, true, now >= 0 && openwork::meter::broad (now) == i, [this, i] { processor.show ("target", openwork::meter::styleOf (i)); });
+    for (int i = 0; fine && i < (int) openwork::eq::styles.size(); ++i)
     {
         const auto& s = openwork::eq::styles[(size_t) i];
         if (std::exchange (group, s.group) != s.group) m.addSectionHeader (s.group);
@@ -289,8 +312,10 @@ void MeterEditor::targetMenu()
     m.addSectionHeader ("Yours");
     m.addItem ("My recordings", ! shelf.records.empty(), now == -1, [this] { processor.show ("target", -1); });
     filesMenu (m);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (aim));
+    return m;
 }
+
+void MeterEditor::targetMenu() { musicMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (aim)); }
 
 void MeterEditor::ask()
 {

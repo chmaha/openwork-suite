@@ -11,7 +11,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Plugin | State |
 |---|---|
 | Openwork EQ | Early version: 24 bands, ten shapes, any slope from flat to brickwall, up to 30 kHz, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, pan, a smart panel that matches a target and finds resonances, presets, A / B, analyser |
-| Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target and loudness range, a view of the whole session, a compact window, a smart gain that forecasts loudness and dynamics, limiting in bands, dither with three noise shaping curves, steady bass, sidechain input, oversampling, unity gain, hear what is removed, presets, A / B |
+| Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target and loudness range, a view of the whole session, a compact window, a smart gain that forecasts loudness and dynamics, a clipper before the limiter for the whole sound, for bass and highs apart or for the bass only, dither with three noise shaping curves, steady bass, sidechain input, oversampling, unity gain, hear what is removed, presets, A / B |
 | Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with filters, ducking to the beat or MIDI notes, mid or side, three colours, oversampling, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side, sidechain input with low cut and high cut, dry level, hear the sidechain or what is removed, presets, A / B |
@@ -135,8 +135,8 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 Put it last on your main output and play the whole piece. It never changes the sound.
 
 - The large number is the loudness of everything heard so far. Choose a **Goal** and it turns green when you meet it. The line of text below says what is still off.
-- **M**, **S** and **I** are momentary, short-term and integrated loudness. **Dynamics** is how far peaks usually stand above the short-term loudness. Livelier music has a higher number.
-- The map shows how loud and how lively the music is. The ring is everything so far, the dots are the last three minutes. **History** shows loudness over time instead.
+- **M**, **S** and **I** are momentary, short-term and integrated loudness. **Dynamics** is how far the highest peak stands above the loudness of the whole piece. Livelier music has a higher number. It settles as the piece plays, and one single high peak can raise it. **Music** sets the usual range for a type of music.
+- The map shows how loud and how lively the music is. The ring is everything so far, the dots show how it got there. **History** shows loudness over time instead.
 - Drop up to eight recordings you like on the window, and they become the goal and the target.
 - **Balance** compares the average spectrum with the usual range for a kind of music. Being outside is not a fault, only unusual.
 - **Width** is 0 % for mono and 50 % when both sides have nothing in common. **Correlation** below zero means that the sides cancel each other in mono.

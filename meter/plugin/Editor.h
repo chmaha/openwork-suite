@@ -30,7 +30,7 @@ private:
 struct Zone
 {
     float low = 0, high = 0, least = 0, most = 0, peak = 0, middle = 0;
-    bool any = false, lively = false;
+    bool any = false, mine = false, alike = false;
 };
 Zone zone (MeterProcessor&, const Shelf&);
 
@@ -87,6 +87,7 @@ private:
 class MeterEditor : public Frame, public juce::FileDragAndDropTarget
 {
 public:
+    juce::PopupMenu musicMenu();
     explicit MeterEditor (MeterProcessor&);
     ~MeterEditor() override { end(); }
     Shelf shelf;

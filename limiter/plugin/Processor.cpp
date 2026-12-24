@@ -24,10 +24,12 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.flag ("offset", "DC Filter");
     c.flag ("unity", "Unity Gain");
     c.flag ("removed", "Hear Removed");
-    c.number ("share", "Bands", { 0, 100 }, 0, 0, "%");
-    c.number ("low", "Bass Edge", Controls::curved (60, 600, 150), 150, 0, "Hz");
-    c.number ("middle", "Middle Edge", Controls::curved (700, 3000, 1200), 1200, 0, "Hz");
-    c.number ("high", "Highs Edge", Controls::curved (3500, 14000, 6000), 6000, 0, "Hz");
+    c.flag ("auto", "Auto Release");
+    c.flag ("clip", "Clipper");
+    c.number ("clipat", "Clip At", { 0, 12 }, 3, 1, "dB");
+    c.number ("clipsoft", "Clip Softness", { 0, 100 }, 20, 0, "%");
+    c.choice ("clipwhere", "Clip Range", { "Whole sound", "Bass and highs apart", "Bass only" });
+    c.number ("clipedge", "Clip Bass Edge", Controls::curved (80, 500, 150), 150, 0, "Hz");
     c.flag ("bypass", "Bypass");
     return std::move (c.all);
 }
@@ -37,7 +39,7 @@ static std::vector<Preset> factory()
     return { { "Default", {} },
              { "Streaming master", { { "gain", 4 }, { "ceiling", -1 }, { "style", 0 }, { "look", 1 } } },
              { "Loud master", { { "gain", 8 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.3f }, { "attack", 400 }, { "release", 250 }, { "steady", 0 } } },
-             { "Loud, clear highs", { { "gain", 7 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.5f }, { "share", 80 } } },
+             { "Loud, clear highs", { { "gain", 7 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.5f }, { "clip", 1 }, { "clipat", 3 }, { "clipwhere", 1 } } },
              { "Safety net", { { "ceiling", -1 }, { "style", 5 }, { "look", 3 } } },
              { "Drum bus", { { "gain", 5 }, { "ceiling", -0.5f }, { "style", 2 }, { "attack", 600 }, { "release", 120 } } },
              { "Mix glue", { { "gain", 3 }, { "ceiling", -1 }, { "style", 4 }, { "look", 3 }, { "attack", 100 }, { "release", 300 } } },
@@ -61,9 +63,12 @@ Settings LimiterProcessor::settings() const
     s.unity = on ("unity");
     s.removed = on ("removed");
     s.steady = on ("steady");
-    s.share = value ("share") / 100;
-    for (size_t i = 0; i < s.edges.size(); ++i) s.edges[i] = value (edgeNames[i]);
-    s.solo = s.share > 0 ? solo.load() : -1;
+    s.automatic = on ("auto");
+    s.clip = on ("clip");
+    s.clipAt = value ("clipat");
+    s.clipSoft = value ("clipsoft") / 100 * 0.7;
+    s.clipWhere = pick ("clipwhere");
+    s.clipEdge = value ("clipedge");
     s.style = styles[(size_t) juce::jlimit (0, (int) styles.size() - 1, pick ("style"))].style;
     return s;
 }
@@ -167,8 +172,7 @@ void LimiterProcessor::work (const Block& b)
         const float v = c < b.channels ? (float) limiter.cut (c) : cuts[0].load (std::memory_order_relaxed);
         if (v > kept.load (std::memory_order_relaxed)) kept.store (v, std::memory_order_relaxed);
     }
-    for (size_t i = 0; i < shares.size(); ++i)
-        if (const float v = (float) limiter.cutOf ((int) i); v > shares[i].load (std::memory_order_relaxed)) shares[i].store (v, std::memory_order_relaxed);
+    if (const float v = (float) limiter.clipped(); v > shaved.load (std::memory_order_relaxed)) shaved.store (v, std::memory_order_relaxed);
     for (int c = 0; c < b.channels; ++c)
         for (int i = 0; i < b.count; ++i) b.audio[c][i] = dither[(size_t) c].next (b.audio[c][i], bits, curve);
     std::fill_n (b.extra, b.count, (double) loudOut.recent.load (std::memory_order_relaxed) + juce::Decibels::gainToDecibels (raise));

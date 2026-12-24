@@ -2,6 +2,7 @@
 #include "Balance.h"
 #include "Base.h"
 #include "Dynamics.h"
+#include "Kinds.h"
 #include "Smart.h"
 #include <mutex>
 

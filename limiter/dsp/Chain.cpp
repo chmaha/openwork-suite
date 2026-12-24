@@ -5,10 +5,9 @@ namespace openwork::limiter
 {
 // Change of rate
 
-void Resample::prepare (int f, int p)
+void Resample::prepare (int f)
 {
     factor = f;
-    pad = p;
     const double pi = std::numbers::pi, beta = 10.06;
     const auto bessel = [] (double x) { double sum = 1, term = 1; for (int k = 1; k < 40; ++k) { term *= x * x / (4.0 * k * k); sum += term; } return sum; };
     filter.assign ((size_t) (2 * half * factor + 1), 0);
@@ -21,7 +20,7 @@ void Resample::prepare (int f, int p)
     }
     for (auto& v : filter) v *= factor / sum;
     low.assign (2 * (2 * half + 1), 0);
-    high.assign (2 * (filter.size() + (size_t) pad), 0);
+    high.assign (2 * filter.size(), 0);
     reset();
 }
 
@@ -48,20 +47,21 @@ void Resample::up (double x, double* to)
 
 double Resample::down (const double* from)
 {
-    const int size = (int) high.size() / 2;
-    double y = 0;
-    for (int p = 0; p < factor; ++p)
+    const auto size = filter.size();
+    const auto put = [&] (double x)
     {
-        high[(size_t) atHigh] = high[(size_t) (atHigh + size)] = from[p];
-        atHigh = (atHigh + 1) % size;
-        if (p > 0) continue;
-        const double* oldest = high.data() + atHigh;
-        for (size_t i = 0; i < filter.size(); ++i) y += filter[i] * oldest[i];
-    }
+        high[(size_t) atHigh] = high[(size_t) atHigh + size] = x;
+        atHigh = (atHigh + 1) % (int) size;
+    };
+    put (from[0]);
+    const double* oldest = high.data() + atHigh;
+    double y = 0;
+    for (size_t i = 0; i < size; ++i) y += filter[i] * oldest[i];
+    for (int p = 1; p < factor; ++p) put (from[p]);
     return y / factor;
 }
 
-// Limiter at a higher rate, then a last check at the original rate
+// Works out the gain at a higher rate and applies it once to the original sound
 
 void Chain::prepare (double rate)
 {
@@ -71,12 +71,12 @@ void Chain::prepare (double rate)
     {
         auto& s = stages[i];
         s.factor = 2 << i;
-        s.inner.prepare (rate * s.factor);
-        s.guard.prepare (rate);
-        const int late = s.inner.latency(), pad = (s.factor - late % s.factor) % s.factor;
-        for (auto& r : s.sound) r.prepare (s.factor, pad);
-        for (auto& r : s.beside) r.prepare (s.factor, 0);
-        s.latency = 2 * Resample::half + (late + pad) / s.factor + s.guard.latency();
+        s.inner.prepare (rate * s.factor, s.factor);
+        const int late = s.inner.latency();
+        s.pick = late % s.factor;
+        for (auto& r : s.sound) r.prepare (s.factor);
+        for (auto& r : s.beside) r.prepare (s.factor);
+        s.latency = Resample::half + late / s.factor;
         for (auto& l : s.line) l.assign ((size_t) s.latency + 1, 0);
     }
     set (settings, over);
@@ -89,11 +89,11 @@ void Chain::reset()
     for (auto& s : stages)
     {
         s.inner.reset();
-        s.guard.reset();
         for (auto* all : { &s.sound, &s.beside })
             for (auto& r : *all) r.reset();
         for (auto& l : s.line) std::fill (l.begin(), l.end(), 0);
     }
+    for (auto& p : peaks) p.reset();
     head = 0;
     level = target;
 }
@@ -102,6 +102,7 @@ void Chain::set (const Settings& s, int doublings)
 {
     settings = s;
     target = std::pow (10, s.gain / 20);
+    ceiling = std::pow (10, s.ceiling / 20);
     plain.set (s);
     const int wanted = std::clamp (doublings, 0, most);
     const bool moved = wanted != std::exchange (over, wanted);
@@ -109,14 +110,8 @@ void Chain::set (const Settings& s, int doublings)
     {
         auto inner = s;
         inner.gain = 0;
-        inner.truePeak = inner.unity = inner.removed = false;
-        auto guard = inner;
-        guard.truePeak = s.truePeak;
-        guard.steady = false;
-        guard.look = 0.25;
-        guard.style = { 0.3, 0, 0 };
+        inner.unity = inner.removed = false;
         stages[(size_t) over - 1].inner.set (inner);
-        stages[(size_t) over - 1].guard.set (guard);
     }
     if (moved) reset();
 }
@@ -124,17 +119,14 @@ void Chain::set (const Settings& s, int doublings)
 double Chain::cut (int c)
 {
     if (over == 0) return plain.cut (c);
-    auto& s = stages[(size_t) over - 1];
-    return s.inner.cut (c) + s.guard.cut (c);
+    return stages[(size_t) over - 1].inner.cut (c);
 }
 
 double Chain::tick (double* const* audio, const double* const* key, int count, int n)
 {
     auto& s = stages[(size_t) over - 1];
     std::array<std::array<double, 1 << most>, channels> many, others;
-    std::array<double, channels> one {};
     double* inner[channels];
-    double* outer[channels];
     const double* keys[channels];
     level += (target - level) * glide;
     for (int c = 0; c < count; ++c)
@@ -144,20 +136,25 @@ double Chain::tick (double* const* audio, const double* const* key, int count, i
         s.line[k][(size_t) head] = x;
         s.sound[k].up (x, many[k].data());
         if (key != nullptr) s.beside[k].up (key[c][n] * level, others[k].data());
+        else others[k].fill (0);
+        const double between = settings.truePeak ? peaks[k].next (x) : 0;
+        for (auto& v : others[k]) v = std::max (std::abs (v), between);
         inner[c] = many[k].data();
         keys[c] = others[k].data();
-        outer[c] = &one[k];
     }
-    double first = 0, last = 0;
-    s.inner.process (inner, key != nullptr ? keys : nullptr, count, s.factor, [&] (int, double d) { first = std::max (first, d); });
-    for (int c = 0; c < count; ++c) one[(size_t) c] = s.sound[(size_t) c].down (many[(size_t) c].data());
-    s.guard.process (outer, nullptr, count, 1, [&] (int, double d) { last = d; });
+    double most = 0;
+    std::array<double, channels> gain { 1, 1 };
+    s.inner.process (inner, keys, count, s.factor, [&] (int i, double d)
+    {
+        most = std::max (most, d);
+        if (i == s.pick) for (int c = 0; c < count; ++c) gain[(size_t) c] = s.inner.gain (c);
+    });
     head = (head + 1) % (s.latency + 1);
     for (int c = 0; c < count; ++c)
     {
-        const double y = one[(size_t) c];
-        audio[c][n] = (settings.removed ? s.line[(size_t) c][(size_t) head] - y : y) / (settings.unity ? level : 1);
+        const double x = s.line[(size_t) c][(size_t) head], y = std::clamp (x * gain[(size_t) c], -ceiling, ceiling);
+        audio[c][n] = (settings.removed ? x - y : y) / (settings.unity ? level : 1);
     }
-    return first + last;
+    return most;
 }
 }
