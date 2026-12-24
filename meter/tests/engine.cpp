@@ -1,9 +1,13 @@
 #include "Balance.h"
 #include "Dynamics.h"
+#include "Hearing.h"
 #include <chrono>
 #include <cstdio>
 #include <memory>
 #include <random>
+#include <vector>
+#include <tuple>
+#include <numbers>
 
 using namespace openwork;
 using namespace openwork::meter;
@@ -105,5 +109,47 @@ int main()
     const auto began = std::chrono::steady_clock::now();
     hear (48000, 60, [] (int i) { const float v = (float) (((i % 1000) * 7919) % 1000) / 5000; return std::pair (v, -v / 2); });
     check ("time beside the sound, percent of one core", 100 * std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count() / 60, 4);
+    // Loudness as heard, against the values printed in ISO 532-1
+
+    {
+        namespace ear = openwork::hearing;
+        const ear::Levels machine { -60, -60, 78, 79, 89, 72, 80, 89, 75, 87, 85, 79, 86, 80, 71, 70, 72, 71, 72, 74, 69, 65, 67, 77, 68, 58, 45, 30 };
+        ear::Pattern pattern {};
+        const double all = ear::total (ear::core (machine, false), &pattern);
+        double area = 0;
+        for (float v : pattern) area += 0.1 * v;
+        check ("a steady machine, 83.296 sone, error in %", 100 * std::abs (all / 83.296 - 1), 0.1);
+        check ("  and the drawn pattern adds up to it, error in %", 100 * std::abs (area / all - 1), 2);
+        const auto tone = [] (double rate, double hz, double level, double from, double length, int channels = 1)
+        {
+            ear::Listener l;
+            l.prepare (rate);
+            l.set (1, false);
+            std::vector<float> x;
+            for (int i = 0; i < (int) (1.2 * rate); ++i)
+            {
+                constexpr double edge = 0.00158, half = 0.00093;
+                const double t = i / rate - from, away = std::max ({ 0.0, half - t, t - (length - half) }) / edge;
+                x.push_back ((float) (2e-5 * std::pow (10, level / 20) * std::numbers::sqrt2 * std::exp (-away * away) * std::sin (2 * std::numbers::pi * hz * t)));
+            }
+            const float* both[] { x.data(), x.data() };
+            double top = 0;
+            l.add (both, channels, (int) x.size(), [&] (double n) { top = std::max (top, n); return true; });
+            return top;
+        };
+        for (double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
+        {
+            double worst = 0;
+            for (const auto& [hz, level, sone] : { std::tuple { 250.0, 80.0, 14.655 }, { 1000.0, 60.0, 4.019 }, { 4000.0, 40.0, 1.549 } }) worst = std::max (worst, std::abs (tone (rate, hz, level, 0.1, 9) / sone - 1));
+            check ("steady tones at every sample rate, error in %", 100 * worst, 2);
+        }
+        double worst = 0;
+        for (const auto& [length, sone] : { std::pair { 0.01, 4.2998 }, { 0.05, 5.9746 }, { 0.5, 8.0772 } }) worst = std::max (worst, std::abs (tone (48000, 1000, 70, 0.1, length) / sone - 1));
+        check ("short tones of 10, 50 and 500 ms, error in %", 100 * worst, 5);
+        check ("two speakers sound like 3 dB more, error in %", 100 * std::abs (tone (48000, 1000, 60, 0.1, 9, 2) / tone (48000, 1000, 60 + 10 * std::log10 (2.0), 0.1, 9) - 1), 0.01);
+        check ("silence is silent, sone", tone (48000, 1000, -100, 0.1, 9), 1e-6);
+        check ("4 sone are 60 phon", std::abs (ear::phon (4) - 60), 1e-9);
+    }
+
     return good ? 0 : 1;
 }
