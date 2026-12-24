@@ -73,6 +73,8 @@ Second pass, sidechain: six free filter bands on a graph, each on stereo, mid or
 
 Second pass, sound: four new styles (Feedback, Valve, Two-speed, Three-band), auto attack, attack shape, inertia, holding the reduction in sudden pauses, a ratio up to infinity, a soft end to Range, 16x oversampling, a separate dry level, balances for the input, wet and output levels, colour that grows with the reduction, and a part of the sound that can be spared. Weak spots: Master holds for at least 60 ms, so very short release times come out longer. Clean, Open, Punch and Three-band still react to the fast beating between two close low tones, as the reference's Clean does. The new styles have not been compared with other compressors.
 
+Second pass, display: scales from 12 to 90 dB, the whole session at a glance, a bar for the reduction, loudness right now, a clip light, the total change including makeup, how long the recovery will take from here, what sets the compressor off when that is not the track itself, and a compact window without the graph. A dot on a page button marks settings that differ from the start. The recovery shown agrees with what happens to within 10 % for sound that stops, not for styles that lift quiet sound.
+
 Postponed:
 
 - Times of its own for the second stage of the recovery

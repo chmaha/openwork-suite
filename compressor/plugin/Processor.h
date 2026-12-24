@@ -20,10 +20,13 @@ public:
     juce::RangedAudioParameter& parameter (int band, Field f) const { return *tree.getParameter (id (band, f)); }
     openwork::eq::Band band (int) const;
     bool hears() const { return value ("source") < 1.5f; }
-    bool overlaid() const { return view ("overlay", 0) != 0; }
+    enum Curve { beside, over, hidden };
+    int curve() const { return juce::jlimit (0, 2, view ("overlay", 0)); }
+    bool overlaid() const { return curve() == over; }
+    bool watches() const { return ! hears() || on ("listen") || pick ("source") == input; }
     bool soloed() const override { return on ("removed") || on ("listen"); }
     juce::AudioProcessorEditor* createEditor() override;
-    std::atomic<float> heard { -100 }, threshold { -18 }, width { -100 }, sideDown { 0 };
+    std::atomic<float> heard { -100 }, threshold { -18 }, width { -100 }, sideDown { 0 }, recovery { 0 };
     Tap keyBefore, keyAfter;
 
 private:
@@ -35,4 +38,5 @@ private:
     std::array<std::array<std::atomic<float>*, fields>, bands> raw {};
     std::array<float, 128> held {};
     float loudest = 0;
+    double trigger = -100;
 };

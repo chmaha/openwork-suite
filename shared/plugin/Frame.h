@@ -6,19 +6,25 @@
 #include "Title.h"
 #include <complex>
 
-class Levels : public juce::Component
+class Levels : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     Levels (Base&, bool showsChange);
     void refresh (double passed);
     void paint (juce::Graphics&) override;
-    void resized() override { match.setBounds (getWidth() - 86, getHeight() - 44, 70, 28); }
-    void mouseDown (const juce::MouseEvent&) override { base.restartMeters(); }
+    void resized() override { match.setBounds (getWidth() - 86, flat() ? (getHeight() - 28) / 2 : getHeight() - 44, 70, 28); }
+    void mouseDown (const juce::MouseEvent&) override;
+    bool flat() const { return getWidth() > 3 * getHeight(); }
+    static void scales (juce::PopupMenu&, Base&);
     Tool match { "Match" };
 
 private:
+    struct Row { const char* name; juce::String text; const char* unit; bool alarm; };
+    std::vector<Row> rows() const;
+    void lay (juce::Graphics&);
     Base& base;
     bool showsChange;
+    float change = 0;
     std::array<float, 4> level { -80, -80, -80, -80 }, hold = level;
 };
 
@@ -154,6 +160,8 @@ protected:
     void add (Stage& s) { stages.push_back (&s); addAndMakeVisible (s); }
     juce::Component& control (const juce::String& id);
     void enable (const juce::String& id, bool on) { control (id).setEnabled (on); }
+    void ring (const juce::String& id, float value);
+    virtual bool touched (int) const { return false; }
     Skin skin;
     Levels levels;
     juce::Rectangle<int> strip, dock;

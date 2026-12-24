@@ -161,6 +161,13 @@ void Skin::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, floa
         arc (juce::jmin (zero, at), juce::jmax (zero, at), tint.withAlpha (lit ? 0.3f : 0.16f), 13 * u);
         arc (juce::jmin (zero, at), juce::jmax (zero, at), tint, 5.5f * u);
     }
+    if (const float level = s.getProperties().getWithDefault ("level", 0.0f); level > 0.004f)
+    {
+        juce::Path p;
+        p.addCentredArc (c.x, c.y, 37.5f * u, 37.5f * u, 0, from, from + sweep * level, true);
+        g.setColour (glass (3).withMultipliedAlpha (fade));
+        g.strokePath (p, juce::PathStrokeType (2 * u));
+    }
     const auto face = juce::Rectangle<float> (66 * u, 66 * u).withCentre (c);
     g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.55f * fade), c.x, c.y + 6 * u, juce::Colours::transparentBlack, c.x, c.y + 46 * u, true));
     g.fillEllipse (face.expanded (9 * u).translated (0, 5 * u));
@@ -227,6 +234,9 @@ void Skin::drawButtonText (juce::Graphics& g, juce::TextButton& b, bool over, bo
     }
     g.setFont (font (13.5f));
     g.drawText (b.getButtonText(), b.getLocalBounds(), juce::Justification::centred);
+    if (tool == nullptr || ! tool->dot) return;
+    g.setColour (glass (0));
+    g.fillEllipse ((float) b.getWidth() - 12, 6, 5, 5);
 }
 
 void Skin::drawPopupMenuBackground (juce::Graphics& g, int w, int h)

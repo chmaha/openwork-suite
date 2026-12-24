@@ -380,6 +380,50 @@ int main()
     const auto early = [&] (int shape) { s = plain (-20, 4); s.attack = 30; s.attackShape = shape; run (flat ({ { 0.5, -60 }, { 0.5, -6 } }), s); return down[24000 + 144] / down.back(); };
     check ("rounded attack lets more of the first 3 ms through", early (2) < early (1) * 0.6 && std::abs (early (0) - early (1)) < 1e-9 ? 0 : 1, 0);
 
+    worst = 0;
+    for (const auto& n : styles)
+        for (bool automatic : { false, true })
+        {
+            s = plain (-30, 4);
+            s.style = n.style;
+            s.release = 150;
+            s.autoRelease = automatic;
+            if (n.style.lift > 0) continue;
+            Compressor one;
+            one.set (s);
+            one.prepare (48000);
+            double foretold = 0, full = 0, took = 0;
+            const auto feed = [&] (double level, int blocks, bool watch)
+            {
+                for (int b = 0; b < blocks; ++b)
+                {
+                    std::array<double, 64> l, r;
+                    for (int i = 0; i < 64; ++i) l[(size_t) i] = r[(size_t) i] = level * std::sin ((b * 64 + i) * 0.1308997);
+                    double* a[] { l.data(), r.data() };
+                    const double* k[] { l.data(), r.data() };
+                    double last = 0;
+                    one.process (a, k, 2, 64, [&] (int, const Compressor::Seen& seen) { last = seen.down; });
+                    if (! watch) full = last;
+                    else if (last > 0.1 * full) took = (b + 1) * 64 / 48.0;
+                }
+            };
+            feed (0.5, 750, false);
+            foretold = one.recovery();
+            feed (0, 3000, true);
+            std::printf ("     %-10s lets go in %.0f ms, foretold %.0f\n", n.name, took, foretold);
+            worst = std::max (worst, std::abs (took / foretold - 1));
+        }
+    check ("the shown recovery time is what happens, part off", worst, 0.1);
+    s = plain (-30, 4);
+    s.input = 2;
+    s.output = -3;
+    s.makeup = 5;
+    s.mix = 0.6;
+    s.dry = -10;
+    const auto gentle = flat ({ { 1, -20 } }, 48000, 1000);
+    y = run (gentle, s);
+    check ("the shown total is what happens, dB", std::abs (db (tone (y[0], 24000, 19200, 1000, 48000) / tone (gentle[0], 24000, 19200, 1000, 48000)) - total (s, down.back())), 0.05);
+
     // Levels
 
     s = plain (0, 1);

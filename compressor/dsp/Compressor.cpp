@@ -64,6 +64,12 @@ double target (const Settings& s, double level, double threshold)
 
 double automaticGain (const Settings& s) { return std::max (0.0, target (s, 0, s.threshold)) * s.depth / 3; }
 
+double total (const Settings& s, double down)
+{
+    const double wet = gain (s.makeup + (s.autoGain ? automaticGain (s) : 0) - down), dry = s.dry > -36 ? gain (s.dry) : 0;
+    return s.input + s.output + level (std::max (0.0, 1 + s.mix * (wet - 1) + dry));
+}
+
 // Timing
 
 static void push (Envelope::Speeds& s, double reduction)
@@ -122,6 +128,21 @@ double Envelope::loop (const Settings& settings, double level, double threshold,
     return first = settle (settings, level, threshold, first, rises ? s.attack : s.release + lasting * (s.slow - s.release));
 }
 
+double Envelope::recovery (Speeds s, bool loops, double goal) const
+{
+    if (std::abs (first) <= goal) return 0;
+    push (s, first);
+    const auto still = [&] (double keep) { return keep > 0 ? std::log (goal / std::abs (first)) / std::log (keep) : 0.0; };
+    if (loops) return s.hold + still (s.release + (s.share > 0 ? std::clamp (slow / first, 0.0, 1.0) : 0) * (s.slow - s.release));
+    if (s.line) return s.hold + (std::abs (first) - goal) / s.fall;
+    if (s.present || s.share <= 0 || slow <= 0) return s.hold + still (s.release);
+    const double a1 = -std::log (std::max (1e-9, s.release)), b1 = -std::log (std::max (1e-9, s.slow)), follows = std::abs (b1 - a1) > 1e-15 ? b1 * fast / (b1 - a1) : 0;
+    const auto left = [&] (double n) { const double quick = fast * std::exp (-a1 * n), rest = (slow - follows) * std::exp (-b1 * n) + follows * std::exp (-a1 * n); return quick + s.share * std::max (0.0, rest - quick); };
+    double a = 0, b = still (s.slow) * 4;
+    for (int i = 0; i < 40; ++i) (left ((a + b) / 2) > goal ? a : b) = (a + b) / 2;
+    return s.hold + b;
+}
+
 // Compressor
 
 void Compressor::prepare (double sampleRate)
@@ -152,6 +173,21 @@ void Compressor::arrange (int oversample)
     blend = 1 - std::exp (-1 / (0.01 * inner));
     update();
     reset();
+}
+
+double Compressor::recovery() const
+{
+    std::array<std::pair<const Envelope*, const Envelope::Speeds*>, 10> all;
+    size_t n = 0;
+    for (const auto& e : envelopes) all[n++] = { &e, &speeds };
+    for (const auto& e : steadies) all[n++] = { &e, &steady };
+    for (const auto& part : partly)
+        for (const auto& e : part) all[n++] = { &e, &speeds };
+    double most = 0, longest = 0;
+    for (const auto& [e, s] : all) most = std::max (most, std::abs (e->reduction()));
+    if (most < 0.05) return 0;
+    for (const auto& [e, s] : all) longest = std::max (longest, e->recovery (*s, now.style.loop, 0.1 * most));
+    return longest * 1000 / inner + 2.5 * now.style.average;
 }
 
 void Compressor::set (const Settings& s)

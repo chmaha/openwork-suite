@@ -247,6 +247,48 @@ int main (int argc, char** argv)
     check ("removing it leaves none", editor.ear.chosen() == -1 && ! p.band (0).on);
     editor.turnTo (0);
 
+    fresh();
+    p.show ("depth", 24);
+    editor.tick();
+    const auto place = d.knee();
+    set (p, "knee", 0);
+    set (p, "threshold", -12);
+    check ("the scale changes the graph", d.lowest() == -24 && std::abs (d.knee().y - (float) d.getHeight() / 2) < 2 && place != d.knee());
+    p.show ("depth", 60);
+    fresh();
+    p.restartMeters();
+    p.show ("seconds", 0);
+    play (100, 0.5f);
+    editor.tick();
+    const int few = d.moments();
+    play (100, 0.5f);
+    editor.tick();
+    check ("the whole session grows", few > 100 && d.moments() > few);
+    p.show ("seconds", 10);
+    p.show ("overlay", CompressorProcessor::hidden);
+    editor.tick();
+    pull (d.knee(), d.knee().translated (-60, 0));
+    check ("a hidden curve cannot be dragged", std::abs (p.value ("threshold") + 18) < 0.01f);
+    p.show ("overlay", 0);
+    editor.setCompact (true);
+    editor.tick();
+    bool inside = ! d.isVisible();
+    for (const auto& [id, box] : editor.spots()) inside = inside && editor.getLocalBounds().contains (box);
+    check ("the compact window drops the graph and keeps every control inside", inside && editor.getHeight() < 400);
+    if (argc > 1)
+    {
+        play (30, 1.2f);
+        editor.tick();
+        const auto small = editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f);
+        juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile ("private/scratch/comp_compact.png"));
+        file.deleteFile();
+        juce::FileOutputStream out (file);
+        juce::PNGImageFormat().writeImageToStream (small, out);
+    }
+    editor.setCompact (false);
+    editor.tick();
+    fresh();
+
     juce::Image canvas (juce::Image::ARGB, d.getWidth(), d.getHeight(), true);
     const double began = juce::Time::getMillisecondCounterHiRes();
     for (int k = 0; k < 60; ++k) { juce::Graphics g (canvas); d.paint (g); }

@@ -10,72 +10,171 @@ static float decibels (float x) { return juce::Decibels::gainToDecibels (x, -100
 Levels::Levels (Base& b, bool c) : base (b), showsChange (c)
 {
     setTitle ("Levels");
+    setTooltip ("Click to start the readings again. Right-click for the scale. The short line is the loudness right now");
     match.setTooltip ("Sets Output so that the result is as loud as the input, judged from what has been heard so far");
     match.onClick = [&b] { b.match(); };
     addAndMakeVisible (match);
+}
+
+void Levels::scales (juce::PopupMenu& m, Base& b)
+{
+    m.addSectionHeader ("Scale");
+    for (int s : { 12, 24, 36, 48, 60, 90 }) m.addItem (juce::String (s) + " dB", true, b.view ("depth", 60) == s, [&b, s] { b.show ("depth", s); });
+}
+
+void Levels::mouseDown (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu()) return base.restartMeters();
+    juce::PopupMenu m;
+    m.setLookAndFeel (&getLookAndFeel());
+    scales (m, base);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }
 
 void Levels::refresh (double passed)
 {
     for (size_t c = 0; c < 4; ++c)
     {
-        const float db = juce::jmax (-80.0f, decibels (base.peak ((int) c)));
+        const float db = juce::jmax (-100.0f, decibels (base.peak ((int) c)));
         level[c] = juce::jmax (db, level[c] - (float) (44 * passed));
         hold[c] = juce::jmax (db, hold[c] - (float) (8 * passed));
     }
+    const float now = base.now;
+    change = std::abs (now) > std::abs (change) ? now : now + (change - now) * (float) std::exp (-passed / 0.06);
     match.setEnabled (base.canMatch());
     repaint();
 }
 
+std::vector<Levels::Row> Levels::rows() const
+{
+    const auto number = [] (float v) { return v <= -70 ? juce::String ("--") : juce::String (std::abs (v) < 0.05f ? 0.0f : v, 1); };
+    const auto raised = [] (float v) { return (v > 0.05f ? "+" : "") + juce::String (std::abs (v) < 0.05f ? 0.0f : v, 1); };
+    const float in = base.loudIn.whole, out = base.loudOut.whole;
+    std::vector<Row> all { { "Loudness in", number (in), "LUFS", false }, { "Loudness out", number (out), "LUFS", false }, { "Difference", in <= -70 || out <= -70 ? juce::String ("--") : raised (out - in), "LU", false } };
+    all.push_back ({ "Highest peak", number (decibels (base.highest)), "dB", base.highest > 1 });
+    if (showsChange) all.push_back ({ "Largest change", raised (-base.deepest), "dB", false });
+    return all;
+}
+
+static juce::ColourGradient lamp (juce::Point<float> loud, juce::Point<float> quiet)
+{
+    juce::ColourGradient light (Skin::glass (2), loud, Skin::glass (4), quiet, false);
+    light.addColour (0.1, Skin::glass (0));
+    light.addColour (0.35, Skin::glass (3));
+    return light;
+}
+
 void Levels::paint (juce::Graphics& g)
 {
-    auto area = getLocalBounds().toFloat().reduced (16, 14);
     g.setGradientFill (juce::ColourGradient (Colour (0xff191b2c), 0, 0, Colour (0xff10121d), 0, (float) getHeight(), false));
     g.fillRect (getLocalBounds());
+    if (flat()) return lay (g);
+    const float depth = (float) base.view ("depth", 60);
+    auto area = getLocalBounds().toFloat().reduced (16, 14);
     g.setColour (Skin::rim);
     g.fillRect (0, 0, 1, getHeight());
-    auto bars = area.removeFromLeft (62);
+    auto bars = area.removeFromLeft (showsChange ? 76.0f : 62.0f);
     g.setFont (Skin::font (12.5f));
     g.setColour (Skin::muted);
     auto names = bars.removeFromTop (20);
     g.drawText ("In", names.removeFromLeft (26), juce::Justification::centredTop);
-    g.drawText ("Out", names.withTrimmedLeft (8), juce::Justification::centredTop);
+    g.drawText ("Out", names.withTrimmedLeft (8).withWidth (26), juce::Justification::centredTop);
+    const auto at = [&] (float db) { return juce::jmap (juce::jlimit (-depth, 0.0f, db), -depth, 0.0f, bars.getBottom(), bars.getY()); };
     for (size_t c = 0; c < 4; ++c)
     {
         const auto bar = juce::Rectangle<float> (bars.getX() + (float) c * 14 + (c > 1 ? 7.0f : 0.0f), bars.getY(), 11, bars.getHeight());
-        const auto at = [&] (float db) { return juce::jmap (juce::jlimit (-60.0f, 0.0f, db), -60.0f, 0.0f, bar.getBottom(), bar.getY()); };
         g.setColour (Skin::raised);
         g.fillRoundedRectangle (bar, 2.5f);
-        juce::ColourGradient light (Skin::glass (2), 0, bar.getY(), Skin::glass (4), 0, bar.getBottom(), false);
-        light.addColour (0.1, Skin::glass (0));
-        light.addColour (0.35, Skin::glass (3));
-        g.setGradientFill (light);
+        g.setGradientFill (lamp ({ 0, bar.getY() }, { 0, bar.getBottom() }));
         g.fillRoundedRectangle (bar.withTop (at (level[c])), 2.5f);
         g.setColour (Skin::ivory.withAlpha (0.8f));
-        if (hold[c] > -60) g.fillRect (bar.withTop (at (hold[c])).withHeight (1.5f));
+        if (hold[c] > -depth) g.fillRect (bar.withTop (at (hold[c])).withHeight (1.5f));
+        if (c > 1 && base.highest > 1)
+        {
+            g.setColour (Skin::glass (2));
+            g.fillRoundedRectangle (bar.withHeight (6), 2.5f);
+        }
     }
-    area.removeFromLeft (16);
-    const auto number = [] (float v) { return v <= -70 ? juce::String ("--") : juce::String (std::abs (v) < 0.05f ? 0.0f : v, 1); };
-    const float in = base.loudIn.whole, out = base.loudOut.whole, down = -base.deepest;
-    const auto change = [&] { if (in <= -70 || out <= -70) return juce::String ("--"); const float v = std::abs (out - in) < 0.05f ? 0.0f : out - in; return (v > 0 ? "+" : "") + juce::String (v, 1); };
-    std::vector<std::tuple<const char*, juce::String, const char*>> rows { { "Loudness in", number (in), "LUFS" }, { "Loudness out", number (out), "LUFS" }, { "Difference", change(), "LU" } };
-    rows.push_back ({ "Highest peak", number (decibels (base.highest)), "dB" });
-    if (showsChange) rows.push_back ({ "Largest change", (down > 0.05f ? "+" : "") + juce::String (std::abs (down) < 0.05f ? 0.0f : down, 1), "dB" });
+    g.setColour (Skin::ivory);
+    for (const auto& [x, loud] : { std::pair { bars.getX(), base.loudIn.momentary.load() }, { bars.getX() + 35, base.loudOut.momentary.load() } })
+        if (loud > -depth) g.fillRoundedRectangle (x + 6, at (loud) - 1.5f, 13, 3, 1.5f);
+    if (showsChange)
+    {
+        const auto bar = juce::Rectangle<float> (bars.getX() + 68, bars.getY(), 6, bars.getHeight());
+        const float middle = change < -0.05f ? bar.getCentreY() : bar.getY(), end = juce::jlimit (bar.getY(), bar.getBottom(), middle + change / depth * bar.getHeight());
+        g.setColour (Skin::raised);
+        g.fillRoundedRectangle (bar, 2.5f);
+        g.setColour (Skin::glass (0));
+        g.fillRoundedRectangle (bar.withY (juce::jmin (middle, end)).withHeight (std::abs (end - middle)), 2.5f);
+    }
+    area.removeFromLeft (showsChange ? 12.0f : 16.0f);
     const float each = juce::jmin (62.0f, (area.getHeight() - 38) / 5);
-    for (const auto& [name, text, unit] : rows)
+    for (const auto& [name, text, unit, alarm] : rows())
     {
         auto row = area.removeFromTop (each);
         g.setColour (Skin::muted);
         g.setFont (Skin::font (12.5f));
         g.drawText (name, row.removeFromTop (16), juce::Justification::left);
         const auto line = row.removeFromTop (30);
-        g.setColour (juce::String (name) == "Highest peak" && base.highest > 1 ? Skin::glass (2) : Skin::ivory);
+        g.setColour (alarm ? Skin::glass (2) : Skin::ivory);
         g.setFont (Skin::font (23, Skin::light));
         g.drawText (text, line, juce::Justification::left);
         g.setColour (Skin::faint);
         g.setFont (Skin::font (12));
         g.drawText (unit, line, juce::Justification::right);
     }
+}
+
+void Levels::lay (juce::Graphics& g)
+{
+    const float depth = (float) base.view ("depth", 60);
+    auto area = getLocalBounds().toFloat().reduced (18, 10);
+    area.removeFromRight (84);
+    const auto all = rows();
+    const float wide = 92;
+    auto texts = area.removeFromRight (wide * (float) all.size());
+    for (const auto& [name, text, unit, alarm] : all)
+    {
+        auto row = texts.removeFromLeft (wide).withSizeKeepingCentre (wide - 8, 46);
+        g.setColour (Skin::muted);
+        g.setFont (Skin::font (12));
+        g.drawText (name, row.removeFromTop (16), juce::Justification::left);
+        g.setColour (alarm ? Skin::glass (2) : Skin::ivory);
+        g.setFont (Skin::font (20, Skin::light));
+        g.drawText (text + " ", row, juce::Justification::left);
+    }
+    area.removeFromRight (18);
+    const auto names = area.removeFromLeft (50);
+    const float each = area.getHeight() / (showsChange ? 5.0f : 4.0f);
+    const auto at = [&] (float db) { return juce::jmap (juce::jlimit (-depth, 0.0f, db), -depth, 0.0f, area.getX(), area.getRight()); };
+    g.setFont (Skin::font (12.5f));
+    g.setColour (Skin::muted);
+    g.drawText ("In", names.withHeight (2 * each), juce::Justification::centredLeft);
+    g.drawText ("Out", names.withTop (names.getY() + 2 * each).withHeight (2 * each), juce::Justification::centredLeft);
+    for (size_t c = 0; c < 4; ++c)
+    {
+        const auto bar = area.withY (area.getY() + (float) c * each).withHeight (each).reduced (0, 1.5f);
+        g.setColour (Skin::raised);
+        g.fillRoundedRectangle (bar, 2.5f);
+        g.setGradientFill (lamp ({ bar.getRight(), 0 }, { bar.getX(), 0 }));
+        g.fillRoundedRectangle (bar.withRight (at (level[c])), 2.5f);
+        g.setColour (Skin::ivory.withAlpha (0.8f));
+        if (hold[c] > -depth) g.fillRect (bar.withX (at (hold[c])).withWidth (1.5f));
+        if (c > 1 && base.highest > 1)
+        {
+            g.setColour (Skin::glass (2));
+            g.fillRoundedRectangle (bar.withLeft (bar.getRight() - 6), 2.5f);
+        }
+    }
+    if (! showsChange) return;
+    const auto bar = area.withTop (area.getBottom() - each).reduced (0, 3);
+    g.setColour (Skin::muted);
+    g.drawText ("Change", names.withTop (names.getBottom() - each), juce::Justification::centredLeft);
+    g.setColour (Skin::raised);
+    g.fillRoundedRectangle (bar, 2.5f);
+    const float middle = change < -0.05f ? bar.getCentreX() : bar.getRight(), end = juce::jlimit (bar.getX(), bar.getRight(), middle - change / depth * bar.getWidth());
+    g.setColour (Skin::glass (0));
+    g.fillRoundedRectangle (bar.withX (juce::jmin (middle, end)).withWidth (std::abs (end - middle)), 2.5f);
 }
 
 // History
@@ -751,6 +850,15 @@ void Frame::show (const juce::String& id, bool visible)
         }
 }
 
+void Frame::ring (const juce::String& id, float value)
+{
+    auto& c = control (id);
+    const float to = juce::jlimit (0.0f, 1.0f, base.tree.getParameter (id)->convertTo0to1 (value)), was = c.getProperties().getWithDefault ("level", 0.0f);
+    if (std::abs (to - was) < 0.004f) return;
+    c.getProperties().set ("level", to);
+    c.repaint();
+}
+
 void Frame::turnTo (int page)
 {
     base.show ("page", page);
@@ -780,6 +888,14 @@ void Frame::timerCallback()
         notes.setVisible (p == 0);
     }
     follow();
+    for (int i = 1; i < pages.size(); ++i)
+    {
+        bool own = touched (i);
+        for (auto& c : controls)
+            if (c->item.page == i && c->item.id[0] != '*')
+                if (const auto* p = base.tree.getParameter (c->item.id)) own = own || std::abs (p->getValue() - p->getDefaultValue()) > 0.0005f;
+        if (std::exchange (pages[i]->dot, own) != own) pages[i]->repaint();
+    }
     for (auto* s : stages)
     {
         s->cover (title.about.isVisible() || browser.isVisible() || learning() || big != nullptr);
@@ -854,8 +970,8 @@ void Frame::resized()
             strip.removeFromLeft (6);
         }
     if (showsTime) span.setBounds (strip.removeFromRight (60));
-    levels.setBounds (area.removeFromRight (228));
-    place (area);
+    levels.setBounds (compact() ? area : area.removeFromRight (228));
+    place (compact() ? area.withHeight (0) : area);
 
     for (int page = 0; page < pages.size(); ++page)
     {

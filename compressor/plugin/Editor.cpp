@@ -7,7 +7,24 @@ static float decibels (float x) { return juce::Decibels::gainToDecibels (x, -100
 
 // Display
 
-Display::Display (CompressorProcessor& p) : processor (p) { setTooltip ("Drag the round handle to set the threshold and the square one to set the ratio. The wheel changes the knee"); }
+Display::Display (CompressorProcessor& p) : processor (p) { setTooltip ("Drag the round handle to set the threshold and the square one to set the ratio. The wheel changes the knee. Right-click for the scale and more"); }
+
+void Display::follow()
+{
+    seconds = processor.view ("seconds", 10);
+    curve = processor.curve();
+    bottom = -(float) processor.view ("depth", 60);
+}
+
+void Display::menu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (&getLookAndFeel());
+    Levels::scales (m, processor);
+    m.addSectionHeader ("Curve");
+    for (const auto& [name, n] : { std::pair { "Beside the display", 0 }, { "On top of the display", 1 }, { "Hidden", 2 } }) m.addItem (name, true, processor.curve() == n, [this, n = n] { processor.show ("overlay", n); });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+}
 
 double Display::offset() const { return processor.value ("follow") > 0.5f ? processor.threshold.load() - processor.value ("threshold") : 0; }
 
@@ -20,7 +37,7 @@ double Display::after (const Settings& s, double in) const
 juce::Point<float> Display::knee() const
 {
     const auto s = processor.settings();
-    const double t = juce::jlimit ((double) bottom, 0.0, s.threshold + (s.follow ? offset() : 0));
+    const double t = juce::jlimit ((double) bottom.load(), 0.0, s.threshold + (s.follow ? offset() : 0));
     return { toX (t), toY (after (s, t)) };
 }
 
@@ -28,7 +45,7 @@ juce::Point<float> Display::slope() const { return { split() - 9, juce::jlimit (
 
 int Display::grabAt (juce::Point<float> p) const
 {
-    if (p.x > split()) return 0;
+    if (p.x > split() || curve == CompressorProcessor::hidden) return 0;
     if (p.getDistanceFrom (slope()) < 14) return 2;
     return p.getDistanceFrom (knee()) < 16 ? 1 : 0;
 }
@@ -47,6 +64,8 @@ void Display::mouseMove (const juce::MouseEvent& e)
 
 void Display::mouseDown (const juce::MouseEvent& e)
 {
+    held = 0;
+    if (e.mods.isPopupMenu()) return menu();
     held = grabAt (e.position);
     if (held == 0) return;
     processor.undo.beginNewTransaction();
@@ -77,16 +96,38 @@ void Display::mouseDoubleClick (const juce::MouseEvent& e)
 
 void Display::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    if (e.position.x < split()) set ("knee", juce::jlimit (0.0f, 72.0f, processor.value ("knee") + w.deltaY * (e.mods.isShiftDown() ? 4.0f : 16.0f)));
+    if (e.position.x < split() && curve != CompressorProcessor::hidden) set ("knee", juce::jlimit (0.0f, 72.0f, processor.value ("knee") + w.deltaY * (e.mods.isShiftDown() ? 4.0f : 16.0f)));
 }
 
 void Display::advance (double passed)
 {
     const int width = juce::jmax (10, getWidth() - (int) past());
-    const int end = processor.trace.written(), span = juce::jmin (seconds * Trace::perSecond, Trace::size - 2048);
+    const int end = processor.trace.written(), chosen = seconds, span = juce::jmin ((chosen > 0 ? chosen : 10) * Trace::perSecond, Trace::size - 2048);
     constexpr double behind = 12;
     const double ahead = clock + passed * Trace::perSecond, off = end - behind - ahead;
     clock = juce::jlimit (0.0, (double) end, std::abs (off) > Trace::perSecond / 2 ? end - behind : ahead + off * (1 - std::exp (-passed / 0.6)));
+    const auto finish = [&] (float deep)
+    {
+        hold -= passed;
+        if (std::abs (deep) >= std::abs (strongest) || hold < 0) { strongest = deep; hold = 1; }
+        const auto near = [passed] (float& v, float to, double time) { v += (to - v) * (float) (1 - std::exp (-passed / time)); };
+        const float in = processor.heard;
+        if (in > ball) ball = in; else near (ball, in, 0.06);
+        near (heard, processor.now, 0.03);
+    };
+    if (chosen == 0)
+    {
+        processor.trace.story.read (kept);
+        const size_t join = juce::jmax ((size_t) 1, kept.size() / (size_t) width);
+        shown.assign ((kept.size() + join - 1) / join, {});
+        for (size_t i = 0; i < kept.size(); ++i) { auto& s = shown[i / join]; s = i % join == 0 ? kept[i] : most (s, kept[i]); }
+        start = past();
+        wide = (float) width / (float) juce::jmax ((size_t) 1, shown.size());
+        float deep = 0;
+        for (int i = juce::jmax (0, end - Trace::perSecond / 2); i < end; ++i)
+            if (const float d = processor.trace.at (i).down; std::abs (d) > std::abs (deep)) deep = d;
+        return finish (deep);
+    }
     const int each = juce::jmax (1, 2 * span / width), first = juce::jmax (0, (int) clock - span) / each;
     const float scale = (float) width / (float) span;
     wide = scale * (float) each;
@@ -97,15 +138,10 @@ void Display::advance (double passed)
     {
         const auto m = processor.trace.at (i);
         auto& s = shown[(size_t) (i / each - first)];
-        s = { juce::jmax (s.in, m.in), juce::jmax (s.out, m.out), std::abs (m.down) > std::abs (s.down) ? m.down : s.down, 0 };
+        s = { juce::jmax (s.in, m.in), juce::jmax (s.out, m.out), std::abs (m.down) > std::abs (s.down) ? m.down : s.down, juce::jmax (s.loud, m.loud) };
         if (i > end - Trace::perSecond / 2 && std::abs (m.down) > std::abs (deep)) deep = m.down;
     }
-    hold -= passed;
-    if (std::abs (deep) >= std::abs (strongest) || hold < 0) { strongest = deep; hold = 1; }
-    const auto near = [passed] (float& v, float to, double time) { v += (to - v) * (float) (1 - std::exp (-passed / time)); };
-    const float in = processor.heard;
-    if (in > ball) ball = in; else near (ball, in, 0.06);
-    near (heard, processor.now, 0.03);
+    finish (deep);
 }
 
 void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
@@ -113,23 +149,24 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
     g.setGradientFill (juce::ColourGradient (Skin::dusk, area.getCentreX(), 0, Skin::night, area.getCentreX(), area.getBottom(), false));
     g.fillRect (area);
     drawHistory (g, area);
-    drawCurve (g, area.withWidth (split()));
+    if (curve != CompressorProcessor::hidden) drawCurve (g, area.withWidth (split()));
 }
 
 void Display::drawHistory (juce::Graphics& g, juce::Rectangle<float> area)
 {
     const float left = past(), base = area.getBottom();
     g.setFont (Skin::font (12));
-    for (int db = -12; db > (int) bottom; db -= 12)
+    for (int db = -step(); db > (int) bottom; db -= step())
     {
         g.setColour (Skin::rim.withAlpha (0.4f));
         g.fillRect (0.0f, toY (db), area.getWidth(), 1.0f);
     }
     if (shown.size() < 2) return;
-    juce::Path in, out, down;
-    const auto drop = [&] (float v) { return juce::jlimit (0.0f, base, area.getHeight() * 0.25f + v * area.getHeight() / 60); };
+    juce::Path in, out, down, trigger;
+    const bool watches = processor.watches();
+    const auto drop = [&] (float v) { return juce::jlimit (0.0f, base, area.getHeight() * 0.25f + v * area.getHeight() / -bottom); };
     const bool raises = processor.settings().style.lift > 0;
-    const auto shift = [&] (float v) { return raises ? drop (v) : juce::jlimit (0.0f, base, v * area.getHeight() / 60); };
+    const auto shift = [&] (float v) { return raises ? drop (v) : juce::jlimit (0.0f, base, v * area.getHeight() / -bottom); };
     in.startNewSubPath (start, base);
     out.startNewSubPath (start, base);
     down.startNewSubPath (start, shift (0));
@@ -137,9 +174,13 @@ void Display::drawHistory (juce::Graphics& g, juce::Rectangle<float> area)
     {
         const auto& m = shown[juce::jmin (i, shown.size() - 1)];
         const float x = i < shown.size() ? start + (float) i * wide : juce::jmax (area.getRight(), start + (float) i * wide);
-        in.lineTo (x, toY (juce::jmax (bottom, decibels (m.in))));
-        out.lineTo (x, toY (juce::jmax (bottom, decibels (m.out))));
+        in.lineTo (x, toY (juce::jmax (bottom.load(), decibels (m.in))));
+        out.lineTo (x, toY (juce::jmax (bottom.load(), decibels (m.out))));
         down.lineTo (x, shift (m.down));
+        if (! watches) continue;
+        const float y = toY (juce::jmax (bottom.load(), m.loud));
+        if (i > 0) trigger.lineTo (x, y);
+        else trigger.startNewSubPath (x, y);
     }
     const float last = in.getCurrentPosition().x;
     const auto rim = out;
@@ -157,21 +198,36 @@ void Display::drawHistory (juce::Graphics& g, juce::Rectangle<float> area)
     g.fillPath (down);
     g.setColour (Skin::glass (0));
     g.strokePath (edge, juce::PathStrokeType (1.5f));
+    const float middle = (left + area.getRight()) / 2;
+    if (watches)
+    {
+        g.setColour (Skin::glass (6));
+        g.strokePath (trigger, juce::PathStrokeType (1.3f));
+        g.setFont (Skin::font (12));
+        g.drawText ("What sets it off", juce::Rectangle<float> (area.getRight() - 130, base - 24, 118, 16), juce::Justification::right);
+    }
     g.setColour (Skin::ivory);
     g.setFont (Skin::font (28, Skin::light));
-    g.drawText ((strongest < -0.05f ? "+" : "") + juce::String (std::abs (strongest) < 0.05f ? 0.0f : -strongest, 1) + " dB", juce::Rectangle<float> ((left + area.getRight()) / 2 - 100, base - 52, 200, 34), juce::Justification::centred);
+    const auto written = [] (double v) { return (v > 0.05 ? "+" : "") + juce::String (std::abs (v) < 0.05 ? 0.0 : v, 1) + " dB"; };
+    g.drawText (written (-strongest), juce::Rectangle<float> (middle - 100, base - 62, 200, 34), juce::Justification::centred);
+    juce::StringArray more;
+    if (const double all = total (processor.settings(), strongest); std::abs (all + strongest) > 0.05) more.add ("Total " + written (all));
+    if (const float ms = processor.recovery; std::abs (strongest) > 0.5f && ms > 0) more.add ("Lets go in " + (ms < 995 ? juce::String (juce::roundToInt (ms)) + " ms" : juce::String (ms / 1000, 1) + " s"));
+    g.setColour (Skin::muted);
+    g.setFont (Skin::font (13));
+    g.drawText (more.joinIntoString ("     "), juce::Rectangle<float> (middle - 160, base - 28, 320, 18), juce::Justification::centred);
 }
 
 void Display::drawCurve (juce::Graphics& g, juce::Rectangle<float> area)
 {
     const auto s = processor.settings();
     const float h = area.getHeight();
-    const bool clear = overlaid;
+    const bool clear = curve == CompressorProcessor::over;
     if (clear) g.setColour (juce::Colour (0xff34353c).withAlpha (0.62f));
     else g.setGradientFill (juce::ColourGradient (Skin::dusk.brighter (0.05f), area.getCentreX(), area.getCentreY(), Skin::night, 0, h, true));
     g.fillRect (area);
     g.setFont (Skin::font (12));
-    for (int db = -12; db > (int) bottom; db -= 12)
+    for (int db = -step(); db > (int) bottom; db -= step())
     {
         g.setColour (clear ? Skin::muted : Skin::faint);
         g.drawText (juce::String (db), juce::Rectangle<float> (8, toY (db) + 2, 34, 14), juce::Justification::left);
@@ -301,6 +357,8 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
     overlay.setTooltip ("Show the curve on top of the moving display, which then fills the whole width");
     overlay.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     overlay.onClick = [this] { base.show ("overlay", processor.overlaid() ? 0 : 1); follow(); };
+    showsAll = true;
+    slim = { 1040, 340 };
     addAndMakeVisible (overlay);
     begin (1180, 700);
 }
@@ -331,6 +389,7 @@ void CompressorEditor::follow()
     using P = CompressorProcessor;
     display.follow();
     const int source = base.pick ("source");
+    const bool small = compact();
     const auto target = (Target) base.pick ("target");
     const bool hears = processor.hears(), listens = base.view ("page", 0) == 1;
     for (const char* id : { "follow", "listen" }) enable (id, hears);
@@ -348,12 +407,13 @@ void CompressorEditor::follow()
     enable ("width", target == Target::apart && hears);
     for (const char* id : { "drive", "first", "grows" }) enable (id, colours);
     overlay.setToggleState (processor.overlaid(), juce::dontSendNotification);
-    overlay.setVisible (! listens);
-    display.setVisible (! listens);
-    ear.setVisible (listens);
+    overlay.setVisible (! listens && ! small);
+    display.setVisible (! listens && ! small);
+    ear.setVisible (listens && ! small);
+    span.setVisible (! small);
     ear.follow();
     const int i = ear.chosen();
-    const bool any = listens && i >= 0;
+    const bool any = listens && ! small && i >= 0;
     if (any && i != shown)
     {
         shown = i;
@@ -362,7 +422,7 @@ void CompressorEditor::follow()
     for (const char* id : { "*place", "*active" }) show (id, any);
     for (auto* c : std::initializer_list<juce::Component*> { &shape, &slope, &remove, &title }) c->setVisible (any);
     for (auto& v : values) v.setVisible (any);
-    hint.setVisible (listens && ! any);
+    hint.setVisible (listens && ! small && ! any);
     if (! any) return;
     title.setText ("Band " + juce::String (i + 1), juce::dontSendNotification);
     title.setColour (juce::Label::textColourId, Skin::glass (i));
@@ -377,6 +437,15 @@ void CompressorEditor::follow()
         values[n].setEnabled (n == 0 || (n == 1 ? openwork::eq::hasGain (kind) : kind != openwork::eq::Shape::flatTilt));
         if (! values[n].isBeingEdited()) values[n].setText ((n == 2 ? "Q " : "") + processor.parameter (i, inRow[n]).getCurrentValueAsText(), juce::dontSendNotification);
     }
+}
+
+void CompressorEditor::moved (double) { ring ("threshold", processor.heard - (base.on ("follow") && processor.hears() ? processor.threshold - base.value ("threshold") : 0)); }
+
+bool CompressorEditor::touched (int page) const
+{
+    for (int i = 0; page == 1 && i < CompressorProcessor::bands; ++i)
+        if (processor.band (i).on) return true;
+    return false;
 }
 
 juce::String CompressorEditor::note() { return styles[(size_t) juce::jlimit (0, (int) styles.size() - 1, base.pick ("style"))].purpose; }

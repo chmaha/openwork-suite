@@ -72,6 +72,7 @@ struct Settings
 double knee (double over, double width);
 double target (const Settings&, double level, double threshold);
 double automaticGain (const Settings&);
+double total (const Settings&, double down);
 
 class Envelope
 {
@@ -80,6 +81,8 @@ public:
     struct Speeds { double attack, release, slow, charge, share, fall; int hold, poles; bool line; double inertia; bool present = false; };
     double next (double wanted, Speeds, bool frozen);
     double loop (const Settings&, double level, double threshold, Speeds, bool frozen);
+    double reduction() const { return first; }
+    double recovery (Speeds, bool loop, double goal) const;
 
 private:
     static constexpr int slots = 32;
@@ -103,6 +106,7 @@ public:
     static constexpr std::array<int, 5> filtering { 0, 3, 4, 5, 5 };
     static constexpr double usualCrest = 6;
     double programme() const { return heard > 0 ? 10 * std::log10 (heard) + 3.01 : -100; }
+    double recovery() const;
     double effectiveThreshold() const { return now.threshold + (now.follow && heard > 0 ? std::max (-70.0, programme()) + reference : 0); }
     static constexpr double reference = 18;
 

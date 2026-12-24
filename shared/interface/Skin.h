@@ -33,6 +33,7 @@ class Tool : public juce::TextButton
 public:
     Tool (const juce::String& name, Skin::Icon i = Skin::Icon::none) : juce::TextButton (name), icon (i) { setTitle (name); }
     Skin::Icon icon;
+    bool dot = false;
 };
 
 class Grip

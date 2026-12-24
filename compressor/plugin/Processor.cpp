@@ -264,9 +264,11 @@ void CompressorProcessor::work (const Block& b)
     }
     const double* inner[] { key[0].data(), key[1].data() };
     double top = -100, wide = -100, sides = 0;
+    const double fall = 200 / speed;
     compressor.process (b.audio, source == input ? b.side : inner, b.channels, b.count, [&] (int i, const Compressor::Seen& seen)
     {
         b.level[i] = seen.down;
+        b.extra[i] = trigger = juce::jmax (-100.0, seen.level, trigger - fall);
         top = juce::jmax (top, (double) seen.level);
         wide = juce::jmax (wide, seen.width);
         if (std::abs (seen.side) > std::abs (sides)) sides = seen.side;
@@ -274,6 +276,7 @@ void CompressorProcessor::work (const Block& b)
         keyAfter.add ((float) seen.key);
     });
     heard.store (juce::jmax ((float) top, heard.load (std::memory_order_relaxed) - (float) (60.0 * b.count / speed)), std::memory_order_relaxed);
+    recovery.store ((float) compressor.recovery(), std::memory_order_relaxed);
     width.store ((float) wide, std::memory_order_relaxed);
     sideDown.store ((float) sides, std::memory_order_relaxed);
     threshold.store ((float) compressor.effectiveThreshold(), std::memory_order_relaxed);
