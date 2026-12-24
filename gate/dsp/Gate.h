@@ -7,7 +7,7 @@
 namespace openwork::gate
 {
 enum class Kind { gate, raise, duck };
-enum class Target { stereo, mid, side };
+enum class Target { stereo, mid, side, apart };
 
 struct Style
 {
@@ -33,7 +33,8 @@ struct Settings
 {
     double threshold = -30, ratio = 8, range = 100, knee = 0;
     double attack = 0.1, hold = 20, release = 150, look = 0, link = 1;
-    double lowCut = 10, highCut = 22000, side = 0, dry = -60;
+    double lowCut = 10, highCut = 22000, side = 0, dry = -60, wet = 0;
+    double second = 0, firstHears = 0, secondHears = 1, wetBalance = 0, dryBalance = 0;
     bool listen = false, removed = false;
     Target target = Target::stereo;
     int style = 0;
@@ -50,7 +51,7 @@ public:
     void reset();
     int latency() const { return late; }
     struct Seen { double down = 0, level = -100; bool open = false; };
-    Seen next (double* io, const double* key, int channels);
+    Seen next (double* io, const double* key, int channels, bool forced = false);
 
 private:
     struct Channel
@@ -63,13 +64,15 @@ private:
         bool open = false;
     };
     void shape();
-    double level (Channel&, double key);
+    double level (Channel&, double key, bool forced);
     double change (Channel&, double level);
     std::array<Channel, 2> channel;
     std::array<SvfCoefficients, 10> filters;
     Settings now;
     double rate = 48000, shapedLow = 0, shapedHigh = 0;
-    double fall = 0, rise = 0, mean = 0, up = 0, down = 0, drag = 0, ring = 0, quick = 0, grow = 0, charge = 0, swell = 0, lag = 0, dry = 0;
+    double fall = 0, rise = 0, mean = 0, up = 0, down = 0, drag = 0, ring = 0, quick = 0, grow = 0, charge = 0, swell = 0, lag = 0;
+    std::array<double, 2> dry {}, wet { 1, 1 };
+    double part (double level, double balance, int channel) const;
     bool lows = false, highs = false;
     int late = 0, early = 0, head = 0, window = 1, stay = 0, shown = -1;
 };

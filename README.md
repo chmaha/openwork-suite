@@ -14,7 +14,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target and loudness range, a view of the whole session, a compact window, a smart gain that forecasts loudness and dynamics, a clipper before the limiter for the whole sound, for bass and highs apart or for the bass only, dither with three noise shaping curves, steady bass, sidechain input, oversampling, unity gain, hear what is removed, presets, A / B |
 | Openwork Compressor | Early version: sixteen styles, including upward, two-way, feedback and three-band, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with six free filter bands, ducking to the beat or MIDI notes, mid, side or both apart, three colours, oversampling up to 16 times, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, a mode for whispered and shouted voices alike, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
-| Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side, sidechain input with low cut and high cut, dry level, hear the sidechain or what is removed, presets, A / B |
+| Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side or both apart, each side choosing what it hears, sidechain input with low cut and high cut, MIDI notes that hold it open, dry and gated level with balances, hear the sidechain or what is removed, presets, A / B |
 | Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, the fading tail on display, 300 presets, A / B |
 | Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 12 to 48 dB/oct, lookahead, stereo link, mid or side, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
 | Openwork Meter | First version: large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono |
@@ -223,9 +223,12 @@ Raise the **Threshold** until the gaps go quiet but nothing you want is cut off.
 
 - On the graph, drag the round handle to set the threshold and the square one to set the ratio. The dashed line shows how far the sound may drop before an open gate closes. **Overlay** lays the graph over the moving display.
 - **Classic** opens at once and closes firmly. **Clean** fades out evenly, so tails stay natural. **Vocal** hears breaths and consonants early. **Guitar** stays open longer after loud notes.
-- **Upward** makes what is above the threshold louder. There the ratio stops at 3:1 and the boost at 24 dB. **Ducking** turns down what is above the threshold, and is made for the sidechain input.
+- **Upward** makes what is above the threshold louder. It has a ratio and range of its own, up to 3:1 and 24 dB. **Ducking** turns down what is above the threshold, and is made for the sidechain input.
 - **Hold** keeps the gate open longer. **Lookahead** opens it before the sound arrives, and adds 10 ms of delay when it is above zero.
 - The **Sidechain** page chooses what the gate listens to. Its low cut and high cut do not change the sound itself.
+- **Mid and sides apart** gates the middle and the sides separately. **Left hears** and **Right hears** choose what each part reacts to: itself, the other one or a blend. Lower the **Stereo link** to let them open separately.
+- With **Notes open it**, a MIDI note holds the gate open for as long as it sounds.
+- Right-click the graph to change its scale.
 
 ## Build
 

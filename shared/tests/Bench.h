@@ -48,6 +48,7 @@ public:
 
     float tone (int blocks, double hz, double level) { return play (blocks, [&] (int i, int) { return std::pow (10, level / 20) * std::sin (2 * juce::MathConstants<double>::pi * hz * (i % 48000) / 48000); }); }
 
+    juce::MidiBuffer midi;
     float level (int channel) const { return juce::Decibels::gainToDecibels (buffer.getMagnitude (channel, 0, 512)); }
 
     void common (Frame& frame)
@@ -401,7 +402,6 @@ public:
     Aside aside;
     std::unique_ptr<juce::AudioProcessor> made;
     juce::AudioBuffer<float> buffer { 2, 512 };
-    juce::MidiBuffer midi;
     int clock = 0;
 
 private:

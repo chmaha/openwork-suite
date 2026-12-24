@@ -114,17 +114,18 @@ Compared with a leading gate at the same settings, on three recorded voices, mad
 - Classic, Clean and Ducking: 0.1 to 0.6 dB
 - Vocal: 0.1 to 1.0 dB
 - Guitar: 0 to 1 dB with a fast attack. With a slow attack it is further apart: 1.8 to 3.9 dB at 62 ms and 0.3 to 5.4 dB at 316 ms
-- Upward: 0.3 to 0.7 dB, and 0.1 to 0.9 dB with a slow attack. The reference has a separate threshold and ratio for it, ours uses the same knobs
+- Upward: 0.3 to 0.7 dB, and 0.1 to 0.9 dB with a slow attack. The reference has a separate threshold for it, ours uses the same one
 - On steady tones most settings agree to within 0.2 dB. With a ratio of 100:1, Clean and Vocal close faster than the reference once the sound is already about 50 dB down
 
 Some of these sounds were also used for tuning Upward and Guitar. Two of the voices were kept out of the last tuning, and they came out about as close as the others.
 
+Second pass: mid and sides gated apart, each side choosing what it hears and with a level of its own, MIDI notes that hold the gate open, gated level, balances, a ratio and range of its own for Upward, the threshold on the moving display, scales, the whole session at a glance and a compact window. How the reference blends what each side hears, and how it responds to notes, was not measured.
+
 Postponed:
 
-- Opening the gate with MIDI notes
-- Each side listening to left, right or both separately
 - Oversampling
-- Balance controls for the input, dry and output levels
+- Dragging the low cut and high cut on a picture of the spectrum
+- A lookahead switch that keeps its value
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts
 

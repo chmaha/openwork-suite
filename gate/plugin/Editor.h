@@ -7,7 +7,7 @@ class Display : public Stage, public juce::SettableTooltipClient
 public:
     explicit Display (GateProcessor&);
     ~Display() override { leave(); }
-    void follow() { history.follow(); overlaid = processor.view ("overlay", 0) != 0; }
+    void follow() { history.follow(); overlaid = processor.view ("overlay", 0) != 0; bottom = -(float) processor.view ("depth", 60); }
     juce::Point<float> edge() const;
     juce::Point<float> slope() const;
     void mouseMove (const juce::MouseEvent&) override;
@@ -18,7 +18,8 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
-    static constexpr float bottom = -60, reach = 20;
+    static constexpr float reach = 20;
+    std::atomic<float> bottom { -60 };
     void advance (double passed) override;
     void draw (juce::Graphics&, juce::Rectangle<float>, float) override;
     void drawCurve (juce::Graphics&, juce::Rectangle<float>);
@@ -47,5 +48,6 @@ private:
     void place (juce::Rectangle<int> area) override;
     void follow() override;
     juce::String note() override;
+    void moved (double) override;
     Tool overlay { "Overlay" };
 };

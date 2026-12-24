@@ -59,8 +59,14 @@ void Gate::reset()
         c.kept = c.second;
     }
     head = 0;
-    dry = now.dry <= -60 ? 0 : std::exp (now.dry * toLinear);
+    for (int c = 0; c < 2; ++c)
+    {
+        dry[(size_t) c] = part (now.dry, now.dryBalance, c);
+        wet[(size_t) c] = part (now.wet, now.wetBalance, c);
+    }
 }
+
+double Gate::part (double level, double balance, int channel) const { return level <= -60 ? 0 : std::exp (level * toLinear) * (1 + (channel == 0 ? -std::max (0.0, balance) : std::min (0.0, balance))); }
 
 void Gate::set (const Settings& s)
 {
@@ -116,7 +122,7 @@ void Gate::shape()
     filters[9] = cook ({ 0, g, c, 0, 1, c }, 4000);
 }
 
-double Gate::level (Channel& c, double key)
+double Gate::level (Channel& c, double key, bool forced)
 {
     const auto& y = styles[(size_t) now.style].style;
     double v = key;
@@ -135,6 +141,7 @@ double Gate::level (Channel& c, double key)
     }
     const double size = std::abs (v);
     c.top = size > c.top ? size + (c.top - size) * (y.bright ? 0 : rise) : c.top * fall;
+    if (forced) c.top = std::max (c.top, 1.0);
     if (y.average)
     {
         const double top = c.highest.next (c.top, window), square = top * top;
@@ -205,12 +212,12 @@ double Gate::change (Channel& c, double level)
     return y.kind == Kind::raise ? db : std::min (0.0, db);
 }
 
-Gate::Seen Gate::next (double* io, const double* key, int channels)
+Gate::Seen Gate::next (double* io, const double* key, int channels, bool forced)
 {
     Seen seen;
     double heard[2] {}, was[2] {}, out[2] {}, sound[2] {};
     const double drive = std::exp (now.side * toLinear);
-    const bool coded = channels == 2 && now.target != Target::stereo;
+    const bool apart = channels == 2 && now.target == Target::apart, single = channels == 2 && ! apart && now.target != Target::stereo, coded = apart || single;
     const size_t size = channel[0].line.size();
     const auto back = [&] (int by) { return ((size_t) head + size - (size_t) by) % size; };
     for (int i = 0; i < channels; ++i)
@@ -225,7 +232,14 @@ Gate::Seen Gate::next (double* io, const double* key, int channels)
     if (coded)
     {
         const double m = (heard[0] + heard[1]) / 2, s = (heard[0] - heard[1]) / 2;
-        heard[0] = heard[1] = now.target == Target::mid ? m : s;
+        heard[0] = apart || now.target == Target::mid ? m : s;
+        heard[1] = apart ? s : heard[0];
+    }
+    if (channels == 2 && ! single)
+    {
+        const double a = heard[0], b = heard[1];
+        heard[0] = a + now.firstHears * (b - a);
+        heard[1] = (a + now.secondHears * (b - a)) * std::exp (now.second * toLinear);
     }
     for (int i = 0; i < channels; ++i)
     {
@@ -235,8 +249,8 @@ Gate::Seen Gate::next (double* io, const double* key, int channels)
         sound[i] = heard[i];
     }
     double db[2] {}, gain[2] {};
-    for (int i = 0; i < channels; ++i) db[i] = level (channel[(size_t) i], heard[i]);
-    if (channels == 2 && ! coded && now.link > 0)
+    for (int i = 0; i < channels; ++i) db[i] = level (channel[(size_t) i], heard[i], forced);
+    if (channels == 2 && ! single && now.link > 0)
     {
         const double less = now.link >= 1 ? 0 : decibels (now.link), a = db[0], b = db[1];
         db[0] = std::max (a, b + less);
@@ -254,7 +268,7 @@ Gate::Seen Gate::next (double* io, const double* key, int channels)
     {
         out[0] = (was[0] + was[1]) / 2;
         out[1] = (was[0] - was[1]) / 2;
-        gain[now.target == Target::mid ? 1 : 0] = 0;
+        if (single) gain[now.target == Target::mid ? 1 : 0] = 0;
     }
     for (int i = 0; i < channels; ++i) out[i] *= gain[i] == 0 ? 1 : std::exp (gain[i] * toLinear);
     if (coded)
@@ -263,10 +277,13 @@ Gate::Seen Gate::next (double* io, const double* key, int channels)
         out[0] = m + s;
         out[1] = m - s;
     }
-    const double wanted = now.dry <= -60 ? 0 : std::exp (now.dry * toLinear);
-    dry += (wanted - dry) * 0.002;
-    if (dry < 1e-7 && wanted == 0) dry = 0;
-    for (int i = 0; i < channels; ++i) io[i] = now.listen ? sound[i] : now.removed ? was[i] - out[i] : out[i] + dry * was[i];
+    for (int c = 0; c < 2; ++c)
+    {
+        const auto near = [] (double& v, double to) { v = std::abs (to - v) < 1e-7 ? to : v + (to - v) * 0.002; };
+        near (dry[(size_t) c], part (now.dry, now.dryBalance, c));
+        near (wet[(size_t) c], part (now.wet, now.wetBalance, c));
+    }
+    for (int i = 0; i < channels; ++i) io[i] = now.listen ? sound[i] : now.removed ? was[i] - out[i] : wet[(size_t) i] * out[i] + dry[(size_t) i] * was[i];
     seen.down = -seen.down;
     return seen;
 }

@@ -23,6 +23,13 @@ int main (int argc, char** argv)
     p.put ("style", 4);
     b.check ("the upward style never adds more than 24 dB", b.tone (120, 1000, -30) < -30 + 24.1f);
     b.fresh();
+    p.put ("notes", 1);
+    p.put ("hold", 0);
+    b.midi.addEvent (juce::MidiMessage::noteOn (1, 60, 1.0f), 0);
+    b.check ("a note holds the gate open", std::abs (b.tone (60, 1000, -50) + 50) < 0.05f);
+    b.midi.addEvent (juce::MidiMessage::noteOff (1, 60), 0);
+    b.check ("and lets it close", b.tone (200, 1000, -50) < -95);
+    b.fresh();
     std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
     auto& editor = dynamic_cast<GateEditor&> (*window);
     auto& d = editor.display;
@@ -39,6 +46,23 @@ int main (int argc, char** argv)
         b.check ("dragging the square handle moves the ratio", std::abs (d.slope().x - r.x + 20) < 1.5f && p.value ("ratio") < 8);
     }
     p.show ("overlay", 0);
+    p.show ("depth", 36);
+    b.fresh();
+    p.put ("threshold", -18);
+    editor.tick();
+    b.check ("the scale changes the graph", std::abs (d.edge().y - (float) d.getHeight() / 2) < 1);
+    p.show ("depth", 60);
+    p.put ("style", 4);
+    editor.tick();
+    int ratios = 0;
+    for (const auto& [id, box] : editor.spots()) ratios += id == "upratio" || id == "uprange" ? 1 : id == "ratio" || id == "range" ? 10 : 0;
+    b.check ("the upward style has its own ratio and range", ratios == 2);
+    editor.setCompact (true);
+    editor.tick();
+    bool inside = ! d.isVisible();
+    for (const auto& [id, box] : editor.spots()) inside = inside && editor.getLocalBounds().contains (box);
+    b.check ("the compact window keeps every control inside", inside && editor.getHeight() < 400);
+    editor.setCompact (false);
     b.common (editor);
     b.extras ("threshold");
     b.drawing (d);
