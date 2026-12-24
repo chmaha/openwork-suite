@@ -16,6 +16,12 @@ int main (int argc, char** argv)
     const float driven = b.tone (60, 9000, -24);
     p.put ("input", 0);
     b.check ("the input level acts like a louder source", std::abs (driven - b.tone (60, 9000, -18)) < 0.05f);
+    p.put ("range", 0);
+    p.put ("inputbalance", 100);
+    p.put ("outputbalance", -50);
+    b.tone (60, 200, 0);
+    b.check ("balances turn one side down", b.level (0) < -90 && std::abs (b.level (1) + 6.02f) < 0.05f);
+    for (const char* id : { "range", "inputbalance", "outputbalance" }) p.tree.getParameter (id)->setValueNotifyingHost (p.tree.getParameter (id)->getDefaultValue());
     std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
     auto& editor = dynamic_cast<DeEsserEditor&> (*window);
     auto& d = editor.display;
@@ -28,6 +34,12 @@ int main (int argc, char** argv)
     editor.tick();
     p.put ("caught", 1);
     b.check ("caught wins over removed", std::abs (b.tone (60, 9000, -10) + 10) < 0.1f);
+    editor.setCompact (true);
+    editor.tick();
+    bool inside = ! d.isVisible();
+    for (const auto& [id, box] : editor.spots()) inside = inside && editor.getLocalBounds().contains (box);
+    b.check ("the compact window keeps every control inside", inside && editor.getHeight() < 400);
+    editor.setCompact (false);
     b.common (editor);
     b.extras ("threshold");
     b.drawing (d);

@@ -181,10 +181,25 @@ void Levels::lay (juce::Graphics& g)
 
 void History::advance (double passed, float width)
 {
-    const int end = base.trace.written(), span = juce::jmin (seconds * Trace::perSecond, Trace::size - 2048);
+    const int end = base.trace.written(), chosen = seconds, span = juce::jmin ((chosen > 0 ? chosen : 10) * Trace::perSecond, Trace::size - 2048);
     constexpr double behind = 12;
     const double ahead = clock + passed * Trace::perSecond, off = end - behind - ahead;
     clock = juce::jlimit (0.0, (double) end, std::abs (off) > Trace::perSecond / 2 ? end - behind : ahead + off * (1 - std::exp (-passed / 0.6)));
+    if (chosen == 0)
+    {
+        base.trace.story.read (kept);
+        const size_t join = juce::jmax ((size_t) 1, kept.size() / (size_t) juce::jmax (10, (int) width));
+        shown.assign ((kept.size() + join - 1) / join, {});
+        for (size_t i = 0; i < kept.size(); ++i) { auto& s = shown[i / join]; s = i % join == 0 ? kept[i] : most (s, kept[i]); }
+        start = 0;
+        wide = width / (float) juce::jmax ((size_t) 1, shown.size());
+        float deep = 0;
+        for (int i = juce::jmax (0, end - Trace::perSecond / 2); i < end; ++i)
+            if (const float d = base.trace.at (i).down; std::abs (d) > std::abs (deep)) deep = d;
+        hold -= passed;
+        if (std::abs (deep) >= std::abs (strongest) || hold < 0) { strongest = deep; hold = 1; }
+        return;
+    }
     const int each = juce::jmax (1, 2 * span / juce::jmax (10, (int) width)), first = juce::jmax (0, (int) clock - span) / each;
     const float scale = width / (float) span;
     wide = scale * (float) each;
@@ -202,22 +217,23 @@ void History::advance (double passed, float width)
     if (std::abs (deep) >= std::abs (strongest) || hold < 0) { strongest = deep; hold = 1; }
 }
 
-void History::draw (juce::Graphics& g, juce::Rectangle<float> area, bool raises, Colour one, Colour two)
+void History::draw (juce::Graphics& g, juce::Rectangle<float> area, bool raises, Colour one, Colour two, float depth)
 {
     const juce::Graphics::ScopedSaveState keep (g);
     g.reduceClipRegion (area.toNearestInt());
     const float base = area.getBottom(), top = area.getY(), tall = area.getHeight();
     g.setFont (Skin::font (12));
-    for (int db = -12; db > -60; db -= 12)
+    const int step = depth > 50 ? 12 : depth > 20 ? 6 : 3;
+    for (int db = -step; db > -(int) depth; db -= step)
     {
         g.setColour (Skin::rim.withAlpha (0.4f));
-        g.fillRect (area.getX(), toY (area, db), area.getWidth(), 1.0f);
+        g.fillRect (area.getX(), toY (area, db, depth), area.getWidth(), 1.0f);
         g.setColour (Skin::faint);
-        g.drawText (juce::String (db), juce::Rectangle<float> (area.getX() + 8, toY (area, db) + 2, 34, 14), juce::Justification::left);
+        g.drawText (juce::String (db), juce::Rectangle<float> (area.getX() + 8, toY (area, db, depth) + 2, 34, 14), juce::Justification::left);
     }
     if (shown.size() < 2) return;
     juce::Path in, out, down;
-    const auto drop = [&] (float v) { return juce::jlimit (top, base, top + (raises ? tall * 0.25f : 0.0f) + v * tall / 60); };
+    const auto drop = [&] (float v) { return juce::jlimit (top, base, top + (raises ? tall * 0.25f : 0.0f) + v * tall / depth); };
     const float from = area.getX() + start;
     in.startNewSubPath (from, base);
     out.startNewSubPath (from, base);
@@ -226,8 +242,8 @@ void History::draw (juce::Graphics& g, juce::Rectangle<float> area, bool raises,
     {
         const auto& m = shown[juce::jmin (i, shown.size() - 1)];
         const float x = i < shown.size() ? from + (float) i * wide : juce::jmax (area.getRight(), from + (float) i * wide);
-        in.lineTo (x, toY (area, juce::jmax (-60.0f, decibels (m.in))));
-        out.lineTo (x, toY (area, juce::jmax (-60.0f, decibels (m.out))));
+        in.lineTo (x, toY (area, juce::jmax (-depth, decibels (m.in)), depth));
+        out.lineTo (x, toY (area, juce::jmax (-depth, decibels (m.out)), depth));
         down.lineTo (x, drop (m.down));
     }
     const float last = in.getCurrentPosition().x;

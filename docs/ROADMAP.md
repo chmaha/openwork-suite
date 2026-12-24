@@ -95,9 +95,12 @@ Compared with a leading de-esser on test signals at the same settings, with one 
 - In voice mode both switch at the same point on tones. On four recorded voices and three bands the cut differs by about 0.3 dB on average while either would act. On steady white noise ours takes away 0.3 to 0.9 dB more with a range of 12 dB, and 1.7 to 2.6 dB more with 24 dB. A slower switch brings some of those closer but follows voices less well
 - The reference listens to the middle only when both sides are linked. Ours listens to both sides, so it also catches an S that is only in the sides
 
+Second pass: a voice mode without a threshold, which looks only at how far the highs stand out from the sound of the same moment, so quiet and loud S sounds are treated alike (tested over 40 dB). A knob for how far they must stand out, a threshold that can be switched off, balances for input and output, the spectrum of what it hears, scales, the whole session at a glance and a compact window. The new mode was tried on tones only, not on recorded voices.
+
 Postponed:
 
-- Balance controls for input and output
+- P and T thumps
+- A gradual change from linked stereo to mid or side only
 - Presets tuned by ear
 - Oversampling
 - Checks with independent plugin validators and in more hosts

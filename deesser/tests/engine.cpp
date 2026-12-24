@@ -87,6 +87,35 @@ int main()
     run (tone ({ { 0.4, 1000, 0 } }), s);
     check ("lows never trigger it, dB", down.back(), 0.001);
 
+    s = {};
+    s.high = 14000;
+    s.relative = true;
+    s.voice = false;
+    const auto voiced = [&] (double level, double ahead) { run (mix (tone ({ { 0.4, 8000, level } }), tone ({ { 0.4, 600, level - ahead } })), s); return down.back(); };
+    const double shouted = voiced (-6, 12), whispered = voiced (-46, 12);
+    std::printf ("     at any level: %.2f dB on a loud S, %.2f on one 40 dB quieter\n", shouted, whispered);
+    check ("at any level: a whispered S is turned down like a shouted one, dB apart", shouted > 2 ? std::abs (shouted - whispered) : 99, 0.1);
+    check ("at any level: the more it stands out, the more", voiced (-20, 6) < shouted - 1 && voiced (-20, 18) > shouted + 1 ? 0 : 1, 0);
+    check ("at any level: vowels are left alone, dB", voiced (-30, -10), 0.01);
+    run (tone ({ { 0.4, 8000, -80 } }), s);
+    check ("at any level: faint hiss is left alone, dB", down.back(), 1e-9);
+    s = {};
+    s.high = 14000;
+    s.contrast = 12;
+    run (mix (ess, tone ({ { 0.4, 600, -26 } })), s);
+    check ("stands out turned up: highs 6 dB above the vowel no longer count, dB", down.back(), 0.01);
+    s.contrast = 0;
+    run (mix (ess, tone ({ { 0.4, 600, -26 } })), s);
+    check ("at zero they do", down.back() > 2 ? 0 : 1, 0);
+    s.threshold = -1000;
+    double least = 99, highest = 0;
+    for (double level : { -60.0, -30.0, 0.0 }) { run (tone ({ { 0.4, 8000, level } }), s); least = std::min (least, down.back()); highest = std::max (highest, down.back()); }
+    check ("threshold off: every S gets the full range, dB off", std::max (8 - least, highest - 8), 0.01);
+    s = {};
+    s.voice = false;
+    s.low = 4000;
+    s.range = 24;
+
     // Timing
 
     s.voice = true;

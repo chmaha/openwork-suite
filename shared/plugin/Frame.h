@@ -34,13 +34,14 @@ public:
     explicit History (Base& b) : base (b) {}
     void follow() { seconds = base.view ("seconds", 10); }
     void advance (double passed, float width);
-    void draw (juce::Graphics&, juce::Rectangle<float>, bool raises, juce::Colour in, juce::Colour out);
-    static float toY (juce::Rectangle<float> area, double db) { return (float) juce::jmap (db, -60.0, 0.0, (double) area.getBottom(), (double) area.getY()); }
+    void draw (juce::Graphics&, juce::Rectangle<float>, bool raises, juce::Colour in, juce::Colour out, float depth = 60);
+    static float toY (juce::Rectangle<float> area, double db, double depth = 60) { return (float) juce::jmap (db, -depth, 0.0, (double) area.getBottom(), (double) area.getY()); }
     std::vector<Moment> shown;
     float start = 0, wide = 2, strongest = 0;
 
 private:
     Base& base;
+    std::vector<Moment> kept;
     double hold = 0, clock = 0;
     std::atomic<int> seconds { 10 };
 };

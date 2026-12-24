@@ -23,7 +23,7 @@ private:
     void end();
     DeEsserProcessor& processor;
     History history;
-    Analyser in { 1000 }, out { 1000 };
+    Analyser in { 1000 }, out { 1000 }, ear { 1000 };
     double shapedRate = 0;
     openwork::deesser::DeEsser shape;
     std::atomic<int> over { -1 };
@@ -40,6 +40,7 @@ public:
 
 private:
     void place (juce::Rectangle<int> area) override { display.setBounds (area); }
+    void moved (double) override;
     void follow() override;
     juce::String note() override;
 };

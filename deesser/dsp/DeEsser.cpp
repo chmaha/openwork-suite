@@ -8,7 +8,13 @@ namespace openwork::deesser
 {
 double depth (double level, double threshold, double range)
 {
+    if (threshold < -200) return level > -90 ? range : 0;
     return range * std::clamp ((level - threshold) / std::max (1.0, -threshold), 0.0, 1.0);
+}
+
+double balanced (double ahead, double level, double range)
+{
+    return range * std::clamp (ahead / 18, 0.0, 1.0) * std::clamp ((level + 72) / 12, 0.0, 1.0);
 }
 
 void DeEsser::prepare (double r)
@@ -41,7 +47,7 @@ void DeEsser::reset()
         for (size_t i = 0; i < 2; ++i) c.smooth[i].reset (spans[i], 0);
         c.shelf.reset();
         std::fill (c.line.begin(), c.line.end(), 0.0);
-        c.top = c.bright = c.body = c.eased = 0;
+        c.top = c.bright = c.body = c.sharp = c.eased = 0;
     }
     head = 0;
 }
@@ -50,6 +56,7 @@ void DeEsser::set (const Settings& s)
 {
     now = s;
     now.high = std::max (now.high, now.low * 1.05);
+    stand = 0.9 * std::pow (10, now.contrast / 10);
     if (channel[0].line.empty()) return;
     if (now.low != shapedLow || now.high != shapedHigh) shape();
     late = (int) std::round (now.look * rate / 1000);
@@ -92,8 +99,14 @@ double DeEsser::wanted (Channel& c, double key, double& filtered)
     c.bright += slow * (bright * bright - c.bright);
     c.body += slow * (body * body - c.body);
     c.top = std::max (std::abs (c.filter[4].next (v, filters[4])), c.top * fall);
+    c.sharp += slow * (v * v - c.sharp);
+    if (now.relative)
+    {
+        const double level = c.sharp > 1e-12 ? 10 * std::log10 (c.sharp) + 3.01 : -120, body = c.body > 1e-12 ? 10 * std::log10 (c.body) + 3.01 : -120;
+        return c.highest.next (balanced (level - std::max (body, -80.0) - now.contrast, level, now.range), window);
+    }
     const double held = c.highest.next (depth (c.top > 1e-6 ? 20 * std::log10 (c.top) : -120, now.threshold, now.range), window);
-    return now.voice && c.bright < 0.9 * c.body ? 0 : held;
+    return now.voice && c.bright < stand * c.body ? 0 : held;
 }
 
 DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
@@ -108,6 +121,7 @@ DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
     {
         auto& c = channel[(size_t) i];
         need[i] = wanted (c, hears[i] * drive, filtered[i]);
+        seen.ear += filtered[i] / channels;
         seen.level = std::max (seen.level, c.top > 1e-5 ? 20 * std::log10 (c.top) : -100);
     }
     const double most = std::max (need[0], need[1]);

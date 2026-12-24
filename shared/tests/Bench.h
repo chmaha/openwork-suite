@@ -48,6 +48,8 @@ public:
 
     float tone (int blocks, double hz, double level) { return play (blocks, [&] (int i, int) { return std::pow (10, level / 20) * std::sin (2 * juce::MathConstants<double>::pi * hz * (i % 48000) / 48000); }); }
 
+    float level (int channel) const { return juce::Decibels::gainToDecibels (buffer.getMagnitude (channel, 0, 512)); }
+
     void common (Frame& frame)
     {
         check ("numbers are short", tidy (p()));

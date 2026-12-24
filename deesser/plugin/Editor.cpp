@@ -4,7 +4,7 @@ using namespace openwork::deesser;
 
 // Display
 
-Display::Display (DeEsserProcessor& p) : processor (p), history (p) { setTooltip ("Drag the two edges to choose which highs to listen for. Drag between them to move both"); }
+Display::Display (DeEsserProcessor& p) : processor (p), history (p) { setTooltip ("Drag the two edges to choose which highs to listen for. Drag between them to move both. Right-click for the scale"); }
 
 int Display::grabAt (juce::Point<float> p) const
 {
@@ -22,6 +22,15 @@ void Display::mouseMove (const juce::MouseEvent& e)
 
 void Display::mouseDown (const juce::MouseEvent& e)
 {
+    held = -1;
+    if (e.mods.isPopupMenu())
+    {
+        juce::PopupMenu m;
+        m.setLookAndFeel (&getLookAndFeel());
+        Levels::scales (m, processor);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+        return;
+    }
     held = grabAt (e.position);
     if (held < 0) return;
     from = e.position.x;
@@ -58,13 +67,14 @@ void Display::advance (double passed)
     history.advance (passed, upper().getWidth());
     in.advance (processor.before, passed);
     out.advance (processor.after, passed);
+    ear.advance (processor.ear, passed);
 }
 
 void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
 {
     g.setGradientFill (juce::ColourGradient (Skin::dusk, area.getCentreX(), 0, Skin::night, area.getCentreX(), area.getBottom(), false));
     g.fillRect (area);
-    history.draw (g, upper(), false, Skin::glass (4), Skin::glass (3));
+    history.draw (g, upper(), false, Skin::glass (4), Skin::glass (3), (float) processor.view ("depth", 60));
 
     const auto a = lower();
     const double rate = juce::jmax (8000.0, processor.getSampleRate());
@@ -73,6 +83,8 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
     in.grid (g, a);
     g.setColour (Skin::glass (4).withAlpha (0.3f));
     g.fillPath (in.path (a, rate, true));
+    g.setColour (Skin::glass (0).withAlpha (0.22f));
+    g.fillPath (ear.path (a, rate, true));
     g.setColour (Skin::glass (3).brighter (0.2f).withAlpha (0.9f));
     g.strokePath (out.path (a, rate, false), juce::PathStrokeType (1.3f));
 
@@ -108,15 +120,15 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
 // Editor
 
 DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
-    : Frame (p, "Softens sharp S sounds and harsh highs", { "De-ess", "Sidechain" },
-             { { "mode", "Mode", "Voice reacts only when the highs stand out, as they do in an S. Everything reacts to all highs", 0, 0 },
+    : Frame (p, "Softens sharp S sounds and harsh highs", { "De-ess", "Sidechain and balance" },
+             { { "mode", "Mode", "Voice reacts only when the highs stand out, as they do in an S. Everything reacts to all highs. Voice at any level looks only at how far the highs stand out, so a whispered S counts like a shouted one", 0, 0 },
                { "cut", "Turns down", "The whole sound stays natural on a single voice. Only the highs is better for a full mix", 0, 0 },
-               { "input", "Input", "Level coming in, before the threshold", 3, 0 }, { "threshold", "Threshold", "Highs louder than this are turned down. The louder they are, the more", 0, 0 }, { "range", "Range", "The most that is ever taken away", 2, 0 },
+               { "input", "Input", "Level coming in, before the threshold", 3, 0 }, { "threshold", "Threshold", "Highs louder than this are turned down. The louder they are, the more. All the way down, every S is turned down alike", 0, 0 }, { "contrast", "Stands out", "Voice only: how far the highs must stand out from the vowels to count as an S. Turn it up for a bright voice, down for a dark one", 0, 0 }, { "range", "Range", "The most that is ever taken away", 2, 0 },
                { "low", "Low edge", "Where the band it listens to begins", 3, 0 }, { "high", "High edge", "Where that band ends. At 20 kHz it stays open", 3, 0 },
                { "look", "Lookahead", "Starts turning down this much before the S. This is also the delay, which the host makes up for", 5, 0 }, { "output", "Output", "Level going out", 3, 0 },
                { "listen", "Hear band", "Hear only the highs it listens to", 3, 0 }, { "caught", "Hear caught", "Hear every sound that sets it off, at full level. Range must be above zero", 0, 0 }, { "removed", "Removed", "Hear only what is taken away", 2, 0 },
                { "target", "Works on", "Which part of the stereo sound is turned down", 0, 1 }, { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, Item::left },
-               { "side", "Level", "Turns up what it listens to", 0, 1 }, { "link", "Stereo link", "At 100 % both sides always turn down together", 5, 1 } }),
+               { "side", "Level", "Turns up what it listens to", 0, 1 }, { "link", "Stereo link", "At 100 % both sides always turn down together", 5, 1 }, { "inputbalance", "Input balance", "Turns down the left or right side on the way in", 3, 1 }, { "outputbalance", "Output balance", "Turns down the left or right side on the way out", 3, 1 } }),
       display (p)
 {
     add (display);
@@ -128,6 +140,8 @@ DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
                 for (const char* other : { "listen", "caught", "removed" })
                     if (juce::StringRef (other) != juce::StringRef (id)) base.put (other, 0);
             };
+    showsAll = true;
+    slim = { 1040, 340 };
     begin (1120, 680);
 }
 
@@ -135,6 +149,12 @@ void DeEsserEditor::follow()
 {
     display.follow();
     enable ("link", base.pick ("target") == 0);
+    enable ("threshold", base.pick ("mode") != 2);
+    enable ("contrast", base.pick ("mode") != 1);
+    display.setVisible (! compact());
+    span.setVisible (! compact());
 }
+
+void DeEsserEditor::moved (double) { ring ("threshold", static_cast<DeEsserProcessor&> (base).loud); }
 
 juce::String DeEsserEditor::note() { return {}; }
