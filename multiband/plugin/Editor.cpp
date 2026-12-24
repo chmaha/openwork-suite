@@ -128,7 +128,7 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     graph.changed = [this] { follow(); };
     split.onClick = [this] { graph.split (graph.chosen()); };
     split.setTooltip ("Cut this band in two at its middle");
-    remove.onClick = [this] { graph.remove (graph.chosen()); };
+    remove.onClick = [this] { graph.removeGroup(); };
     lowSlope.onClick = [this] { graph.slopes (lowSlope, P::lowSlope); };
     lowSlope.setTooltip ("How steeply the band ends at its lower edge, in dB per octave");
     highSlope.onClick = [this] { graph.slopes (highSlope, P::highSlope); };
@@ -136,7 +136,7 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     for (auto* t : { &compress, &expand })
     {
         t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
-        t->onClick = [this, v = t == &expand] { if (graph.chosen() < 0) return; base.undo.beginNewTransaction(); processor.put (graph.chosen(), P::mode, v ? 1 : 0); follow(); };
+        t->onClick = [this, v = t == &expand] { if (graph.chosen() < 0) return; graph.apply (P::mode, v ? 1.0f : 0.0f); follow(); };
     }
     compress.setTooltip ("Even out the sound. With a range below zero, loud sound goes down. Above zero, quiet sound comes up");
     expand.setTooltip ("Widen the difference. With a range below zero, quiet sound goes down. Above zero, loud sound comes up");
@@ -149,7 +149,6 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
         names[i].setMinimumHorizontalScale (1);
         addAndMakeVisible (names[i]);
     }
-    hint.setText ("Double-click the graph to add a band, or pick a preset to start from.", juce::dontSendNotification);
     hint.setFont (Skin::font (15));
     hint.setColour (juce::Label::textColourId, Skin::muted);
     hint.setJustificationType (juce::Justification::centred);
@@ -248,9 +247,13 @@ void MultibandEditor::follow()
     for (size_t n = 0; n < values.size(); ++n) values[n].setVisible (any && (own || n < 3));
     for (auto* c : std::initializer_list<juce::Component*> { &split, &remove, &compress, &expand, &lowSlope, &highSlope, &transfer, &ring }) c->setVisible (any);
     hint.setVisible (! any);
+    bool some = false;
+    for (int n = 0; n < P::bands; ++n) some = some || processor.is (n, P::used);
+    hint.setText (some ? "Click a band to change it. Drag across several, or Ctrl-click, to change them together." : "Click the graph to add a band, or pick a preset to start from.", juce::dontSendNotification);
     if (! any) return;
     enable ("*balance", (int) processor.value (i, P::place) % 3 == 0);
     split.setEnabled (graph.room());
+    remove.setButtonText (graph.picked() > 1 ? "Remove bands" : "Remove band");
     compress.setToggleState (! processor.is (i, P::mode), juce::dontSendNotification);
     expand.setToggleState (processor.is (i, P::mode), juce::dontSendNotification);
     lowSlope.setButtonText (processor.parameter (i, P::lowSlope).getCurrentValueAsText().upToFirstOccurrenceOf (" ", false, false));
@@ -258,7 +261,7 @@ void MultibandEditor::follow()
     lowSlope.setEnabled (! processor.band (i).fromBottom());
     highSlope.setEnabled (! processor.band (i).toTop());
     enable ("*look", base.on ("ahead"));
-    names[0].setText ("Band " + juce::String (i + 1), juce::dontSendNotification);
+    names[0].setText (graph.picked() > 1 ? juce::String (graph.picked()) + " bands" : "Band " + juce::String (i + 1), juce::dontSendNotification);
     names[0].setColour (juce::Label::textColourId, Skin::glass (i));
     const auto b = processor.band (i);
     for (size_t n = 0; n < values.size(); ++n)

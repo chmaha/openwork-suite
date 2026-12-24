@@ -271,7 +271,15 @@ void History::draw (juce::Graphics& g, juce::Rectangle<float> area, bool raises,
 
 void Analyser::advance (const Tap& tap, double passed, bool keep)
 {
-    static const openwork::Fft fft (length);
+    static const std::array<openwork::Fft, 4> sizes { openwork::Fft (2048), openwork::Fft (4096), openwork::Fft (8192), openwork::Fft (16384) };
+    const auto& fft = sizes[(size_t) (order - 11)];
+    const int length = fft.size();
+    if ((int) work.size() != length)
+    {
+        work.assign ((size_t) length, {});
+        smooth.assign ((size_t) length / 2, -120.0f);
+    }
+    passed *= speed;
     const int end = tap.written();
     for (int i = 0; i < length; ++i) work[(size_t) i] = tap.at (end - length + i) * (0.5 - 0.5 * std::cos (2 * std::numbers::pi * i / length));
     fft.forward (work.data());
@@ -285,6 +293,8 @@ void Analyser::advance (const Tap& tap, double passed, bool keep)
 juce::Path Analyser::path (juce::Rectangle<float> a, double rate, bool closed, float low, float high) const
 {
     juce::Path p;
+    if (smooth.empty()) return p;
+    const int length = 2 * (int) smooth.size();
     const double bin = rate / length;
     std::vector<juce::Point<float>> points;
     for (float x = a.getX(); x <= a.getRight() + 3; x += 3)
@@ -298,7 +308,7 @@ juce::Path Analyser::path (juce::Rectangle<float> a, double rate, bool closed, f
             sum += w * smooth[(size_t) i];
             weight += w;
         }
-        const double db = (weight > 0 ? sum / weight : -160) + 4.5 * std::log2 (hz / 1000);
+        const double db = (weight > 0 ? sum / weight : -160) + tilt * std::log2 (hz / 1000);
         points.push_back ({ x, juce::jmap (juce::jlimit (low - 4, high, (float) db), low, high, a.getBottom(), a.getY()) });
     }
     if (points.size() < 3) return p;

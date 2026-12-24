@@ -163,25 +163,29 @@ Put it last on your main output and play the whole piece. It never changes the s
 
 ![Openwork Multiband](docs/img/openwork-multiband.png)
 
-Double-click the graph to add a band. Sound outside the bands is left alone, so one band where the problem is will often do.
+Click the empty graph to add the first band, and double-click for more, or use the **+** that appears at the top. Sound outside the bands is left alone, so one band where the problem is will often do.
 
 | Action | Result |
 |---|---|
-| Drag the numbered handle | Up or down: level. Sideways: the whole band. Shift for fine moves, Alt to keep the frequency |
-| Drag the small hollow handle, or turn the wheel | Range: the most the band may move |
-| Drag the numbered handle sideways with Ctrl, or turn the wheel with Ctrl | Make the band wider or narrower |
+| Drag the numbered handle | Up or down: level. Sideways: the whole band. Alt for both at once, Shift for fine moves. Bands in the way get narrower, then move along |
+| Drag the small hollow handle or the dashed line, or turn the wheel | Range: the most the band may move |
+| Drag the numbered handle with Ctrl, or turn the wheel with Ctrl | Make the band wider or narrower |
 | Drag an edge | Move it. It snaps to the band next to it |
 | Drag the two-coloured handle between touching bands | Move both edges at once |
 | Drag the line below that handle | Move only the selected band's edge. With neither selected, pull towards the band you want |
-| Double-click the numbered handle | Reset the level |
-| Right-click a band | Compress or expand, slopes, stereo, mid or side, solo, split, remove |
-| Right-click an empty spot, or **Graph** in the menu of a band | Scale of the graph, which spectrum to show, hold the highest |
-| Delete | Remove the selected band |
+| The two buttons on a shared edge | Put a new band between, or take the edges apart |
+| **S**, **M** and **+** at the top of a band | Solo, mute, split. Hold S or M to use it only for a moment. Ctrl-click for this band only |
+| Ctrl-click, Shift-click, or drag a box | Choose several bands. Handles, knobs, buttons and menus then change all of them |
+| Double-click a handle or an edge | Type a value. Tab goes on to the centre and the range |
+| Drag the frequency scale | Up or down: zoom. Sideways: move along. Double-click to see everything |
+| Right-click a band | Compress or expand, slopes, stereo, mid or side, band presets, solo, split, remove |
+| Right-click an empty spot, or **Graph** in the menu of a band | Spread bands evenly, scale of the graph, which spectrum to show and how |
+| Delete, Ctrl+A | Remove the chosen bands, choose all |
 
 - The dashed line shows how far each band can go. The bright line shows what all bands do to the sound right now, and the number at the top how far each one has moved.
 - **Threshold** has a blue ring that shows the sound in the band. In the curve beside it, drag the handle for the threshold, or anywhere else, up or down, for the ratio.
 - **Compress** evens out the sound: loud parts go down when **Range** is below zero, quiet parts come up when it is above zero. **Expand** does the opposite: quiet parts go down, or loud parts come up.
-- **External** listens to the sidechain input. **Free range** listens to a range you set in the row above the knobs. They work together too. **Listen** lets you hear it.
+- **External** listens to the sidechain input. **Free range** listens to a range you set in the row above the knobs, or with the blue bar at the bottom of the graph. They work together too. **Listen** lets you hear it.
 - **Mid and sides** lets one band handle the middle and the sides, each with its own movement when **Link** is low. **Balance** turns down one of them, or the left or right side when the band works on stereo.
 - **Mix** scales everything the bands do, from nothing at 0 % to double at 200 %.
 - **Dynamic phase** adds no latency and turns the phase only while a band is at work. **Minimum phase** adds none either, and bands that touch add up exactly. **Linear phase** keeps the phase intact and adds 59 ms at 48 kHz.

@@ -45,7 +45,10 @@ int main (int argc, char** argv)
 
     // Graph
 
-    const auto click = [&] (double hz, float y) { g.mouseDoubleClick (press (g, { g.toX (hz), y })); editor.tick(); };
+    const auto twice = [&] (juce::Point<float> at) { const auto when = juce::Time::getCurrentTime(); g.mouseDown (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &g, &g, when, at, when, 2, false)); g.mouseUp (press (g, at)); editor.tick(); };
+    const auto click = [&] (double hz, float y) { twice ({ g.toX (hz), y }); };
+    const auto tap = [&] (juce::Point<float> at, int keys = 0) { const juce::ModifierKeys m (juce::ModifierKeys::leftButtonModifier | keys); g.mouseDown (press (g, at, m)); g.mouseUp (press (g, at, m)); editor.tick(); };
+    const auto say = [&] (const char* text) { for (const char* c = text; *c != 0; ++c) g.keyPressed (juce::KeyPress (*c, 0, (juce::juce_wchar) *c)); };
     const auto low = [&] (int i) { return p.value (i, P::low); };
     const auto high = [&] (int i) { return p.value (i, P::high); };
     const auto drag = [&] (juce::Point<float> from, double hz) { pull (g, from, { g.toX (hz), from.y }); p.tree.copyState(); editor.tick(); };
@@ -117,6 +120,148 @@ int main (int argc, char** argv)
     g.remove (0);
     editor.tick();
 
+    // Several bands
+
+    const auto lay = [&] (std::initializer_list<std::pair<float, float>> all)
+    {
+        for (int i = 0; i < 6; ++i) p.put (i, P::used, 0);
+        int i = 0;
+        b.fresh();
+        for (const auto& [a, c] : all) { p.put (i, P::low, a); p.put (i, P::high, c); p.put (i++, P::used, 1); }
+        g.choose (0);
+        editor.tick();
+        p.tree.copyState();
+    };
+    lay ({ { 100, 200 }, { 300, 600 }, { 600, 1200 } });
+    b.check ("one click on an empty spot chooses nothing", (tap ({ g.toX (5000), 400 }), g.chosen() == -1 && ! p.is (3, P::used)));
+    tap ({ g.toX (150), 380 });
+    tap ({ g.toX (400), 380 }, juce::ModifierKeys::commandModifier);
+    b.check ("Ctrl-click adds a band to the choice", g.chosen() == 1 && g.picked() == 2 && g.inGroup (0));
+    tap ({ g.toX (400), 380 }, juce::ModifierKeys::commandModifier);
+    b.check ("and takes it out again", g.picked() == 1 && g.inGroup (0));
+    tap ({ g.toX (900), 380 }, juce::ModifierKeys::shiftModifier);
+    b.check ("Shift-click chooses all bands between", g.picked() == 3);
+    pull (g, { g.toX (250), 380 }, { g.toX (700), 300 });
+    b.check ("a box chooses the bands it touches", g.picked() == 2 && g.inGroup (1) && g.inGroup (2));
+    p.put (1, P::threshold, -20);
+    p.put (2, P::threshold, -40);
+    g.chooseGroup (1, { false, true, true });
+    editor.tick();
+    auto& knob = p.parameter (1, P::threshold);
+    knob.beginChangeGesture();
+    p.put (1, P::threshold, -25);
+    knob.endChangeGesture();
+    b.check ("a knob moves every chosen band", std::abs (p.value (2, P::threshold) + 45) < 0.1f && std::abs (p.value (0, P::threshold) + 24) < 0.1f);
+    p.put (1, P::threshold, -30);
+    b.check ("automation moves only its own", std::abs (p.value (2, P::threshold) + 45) < 0.1f);
+    pull (g, g.node (1), g.node (1).translated (0, g.toY (4) - g.toY (0)));
+    b.check ("dragging a handle moves the level of all", std::abs (p.value (1, P::level) - 4) < 0.1f && std::abs (p.value (2, P::level) - 4) < 0.1f && p.value (0, P::level) == 0 && near (low (1), 300));
+    g.apply (P::highSlope, 0);
+    b.check ("a menu sets all", p.band (1).highSlope == 1 && p.band (2).highSlope == 1 && p.band (0).highSlope == 4);
+    g.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
+    editor.tick();
+    b.check ("Delete removes all chosen", p.is (0, P::used) && ! p.is (1, P::used) && ! p.is (2, P::used));
+
+    lay ({ { 100, 200 }, { 300, 600 }, { 700, 1400 }, { 2000, 4000 } });
+    at = g.node (0);
+    pull (g, at, { at.x + g.toX (600) - g.toX (100), at.y + 9 });
+    b.check ("a moved band keeps its width and level", near (low (0), 600) && near (high (0), 1200) && p.value (0, P::level) == 0);
+    b.check ("bands in its way get narrower, then move along", low (1) >= high (0) * 0.999 && near (high (1) / low (1), 1.12) && low (2) >= high (1) * 0.999 && near (low (3), 2000) && near (high (3), 4000));
+    p.tree.copyState();
+    p.undo.undo();
+    b.check ("one undo puts all of them back", near (low (0), 100) && near (high (1), 600) && near (low (2), 700));
+    at = g.node (0);
+    pull (g, at, { at.x + 3000, at.y });
+    b.check ("pushing stops at the end of the graph", high (3) <= 20000.5f && near (high (3) / low (3), 1.12) && low (1) >= high (0) * 0.999 && near (high (0) / low (0), 2));
+    p.tree.copyState();
+    p.undo.undo();
+    at = g.node (0);
+    g.mouseDown (press (g, at));
+    g.mouseDrag (press (g, { at.x + 60, at.y - 50 }, juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier));
+    g.mouseUp (press (g, at));
+    b.check ("Alt moves both ways at once", low (0) > 110 && p.value (0, P::level) > 1);
+
+    lay ({ { 100, 500 }, { 500, 2500 } });
+    tap ({ g.toX (500), 66 });
+    b.check ("the button on a shared edge puts a band between", p.is (2, P::used) && g.chosen() == 2 && high (0) == low (2) && low (1) == high (2) && near (low (2) * high (2), 250000));
+    p.tree.copyState();
+    p.undo.undo();
+    tap ({ g.toX (500), 90 });
+    b.check ("the other one takes the edges apart", near (high (0), 500 / 1.08) && near (low (1), 540));
+    g.choose (0);
+    tap ({ g.node (0).x - 24, 36 });
+    b.check ("S plays a band alone", p.is (0, P::solo));
+    tap ({ g.node (1).x - 24, 36 }, juce::ModifierKeys::commandModifier);
+    b.check ("with Ctrl only that one", p.is (1, P::solo) && ! p.is (0, P::solo));
+    g.mouseDown (press (g, { g.node (1).x, 36 }));
+    const bool quiet = p.is (1, P::mute);
+    juce::Thread::sleep (430);
+    g.mouseUp (press (g, { g.node (1).x, 36 }));
+    b.check ("held down, M mutes only until you let go", quiet && ! p.is (1, P::mute));
+
+    lay ({ { 100, 400 }, { 1000, 4000 } });
+    twice (g.node (0));
+    say ("3.5");
+    g.keyPressed (juce::KeyPress (juce::KeyPress::tabKey));
+    say ("300");
+    g.keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    b.check ("level and centre can be typed", std::abs (p.value (0, P::level) - 3.5f) < 0.06f && near (low (0), 150) && near (high (0), 600) && ! g.typing());
+    twice ({ g.toX (high (0)), 300 });
+    say ("5000");
+    g.keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    b.check ("a typed edge stops at the next band", high (0) == low (1));
+    twice (g.node (0));
+    say ("9");
+    g.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    b.check ("Escape leaves things alone", std::abs (p.value (0, P::level) - 3.5f) < 0.06f);
+
+    p.put (0, P::ranged, 1);
+    p.put (0, P::sideLow, 1000);
+    p.put (0, P::sideHigh, 2000);
+    g.choose (0);
+    const float bar = (float) g.getHeight() - 36;
+    pull (g, { g.toX (1400), bar }, { g.toX (2800), bar });
+    b.check ("the listening range moves on the graph", near (p.value (0, P::sideLow), 2000) && near (p.value (0, P::sideHigh), 4000));
+    drag ({ g.toX (4000), bar }, 8000);
+    b.check ("and gets wider", near (p.value (0, P::sideLow), 2000) && near (p.value (0, P::sideHigh), 8000));
+
+    const float ruler = (float) g.getHeight() - 10;
+    const double held = g.toHz (400);
+    pull (g, { 400, ruler }, { 400, ruler - 200 });
+    b.check ("pulling the frequency scale up zooms in there", g.shown().second / g.shown().first < 6 && near (g.toHz (400), held));
+    const double left = g.shown().first;
+    pull (g, { 400, ruler }, { 200, ruler });
+    b.check ("sideways it moves along", g.shown().first > left * 1.1);
+    at = g.node (0);
+    b.drawing (g);
+    twice ({ 400, ruler });
+    b.check ("a double click shows everything again", std::abs (g.shown().first - 20) < 0.01 && std::abs (g.shown().second - 22000) < 1);
+
+    p.show ("reach", 10);
+    editor.tick();
+    at = g.node (0);
+    pull (g, at, { at.x, at.y - 260 });
+    b.check ("the scale grows when a band leaves it", p.view ("reach", 0) > 10 && p.value (0, P::level) > 9);
+    p.show ("reach", 20);
+    lay ({ { 100, 400 }, { 1000, 4000 }, { 5000, 9000 } });
+    g.spread();
+    b.check ("bands spread evenly", near (high (0), 200) && high (0) == low (1) && near (high (1), 2000) && high (2) > 19990);
+
+    lay ({ { 100, 400 }, { 1000, 4000 } });
+    p.put (0, P::attack, 77);
+    g.saveBand ("Slow one");
+    g.saveUsual();
+    g.choose (1);
+    g.loadBand (Graph::shelf().getChildFile ("Slow one.xml"));
+    b.check ("a band's settings can be saved and used for another", near (p.value (1, P::attack), 77) && near (low (1), 1000));
+    const int extra = g.add (10000);
+    b.check ("and for new bands", extra >= 0 && near (p.value (extra, P::attack), 77));
+    Graph::usual().deleteFile();
+    Graph::shelf().getChildFile ("Slow one.xml").deleteFile();
+    for (int i = 0; i < 6; ++i) p.put (i, P::used, 0);
+    b.fresh();
+    editor.tick();
+
     // Curve
 
     click (1000, 200);
@@ -145,7 +290,19 @@ int main (int argc, char** argv)
     {
         editor.library.load (juce::String (argv[4]).getIntValue());
         g.choose (juce::String (argv[5]).getIntValue());
-        if (argc > 6) p.put (g.chosen(), P::ranged, 1);
+        if (argc > 6)
+        {
+            p.put (g.chosen(), P::ranged, 1);
+            p.put (g.chosen(), P::sideLow, 1000);
+            p.put (g.chosen(), P::sideHigh, 6000);
+            const juce::String mode (argv[6]);
+            g.chooseGroup (g.chosen(), { true, true });
+            editor.tick();
+            if (mode == "edge") g.mouseMove (press (g, { g.toX (p.value (0, P::high)), 90 }));
+            if (mode == "band") g.mouseMove (press (g, { g.node (1).x, 36 }));
+            if (mode == "type") g.type (Graph::Typed::centre, 1);
+            if (mode == "zoom") g.zoom (200, 3000);
+        }
     }
     b.picture (editor, juce::jmin (argc, 4), argv);
     return b.result();

@@ -49,18 +49,21 @@ private:
 class Analyser
 {
 public:
-    static constexpr int order = 12, length = 1 << order;
     explicit Analyser (double lowest = 20) : from (lowest) {}
+    void view (double lowest, double highest) { from = lowest; to = highest; }
+    void set (int newOrder, float newTilt, float newSpeed) { order = juce::jlimit (11, 14, newOrder); tilt = newTilt; speed = newSpeed; }
     void advance (const Tap&, double passed, bool keep = false);
     juce::Path path (juce::Rectangle<float>, double rate, bool closed, float low = -84, float high = 0) const;
-    float toX (juce::Rectangle<float> a, double hz) const { return a.getX() + (float) (std::log (hz / from) / std::log (22000 / from) * a.getWidth()); }
-    double toHz (juce::Rectangle<float> a, float x) const { return from * std::pow (22000 / from, (x - a.getX()) / a.getWidth()); }
+    float toX (juce::Rectangle<float> a, double hz) const { return a.getX() + (float) (std::log (hz / from) / std::log (to / from) * a.getWidth()); }
+    double toHz (juce::Rectangle<float> a, float x) const { return from * std::pow (to / from, (x - a.getX()) / a.getWidth()); }
     void grid (juce::Graphics&, juce::Rectangle<float>) const;
 
 private:
-    double from;
-    std::vector<std::complex<double>> work = std::vector<std::complex<double>> ((size_t) length);
-    std::vector<float> smooth = std::vector<float> ((size_t) length / 2, -120.0f);
+    std::atomic<double> from, to { 22000 };
+    std::atomic<int> order { 12 };
+    std::atomic<float> tilt { 4.5f }, speed { 1 };
+    std::vector<std::complex<double>> work;
+    std::vector<float> smooth;
 };
 
 class Value : public juce::Label

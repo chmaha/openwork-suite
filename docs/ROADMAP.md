@@ -171,14 +171,13 @@ Third pass: each edge of a band has its own slope, from 6 to 48 dB per octave. I
 
 The reference uses the same curves in dynamic phase, to within 0.01 dB. Two things differ: its slope control bends, so its "12" is really 9.4 dB per octave there, and it never lets a band get narrower than 0.8 octave. In linear phase its 6 dB edges follow another curve than ours.
 
+The graph can now change several bands together, push neighbours aside, zoom, take typed values, and add, split, solo and mute bands with buttons. Settings of one band can be saved as a preset, or as the start for new bands.
+
 Still to do:
 
 - A side by side comparison on finished music, and of lookahead, the free listening range and the sidechain input
-- 6 dB/oct slopes, and a different slope for each edge
+- One detector for several bands, a link that fades into the middle or the sides, holding Listen or On for a moment
 - Bands high up bend slightly towards the top at 48 kHz, compared with analogue filters. The graph shows it as it is
-- Selecting several bands at once, and bands that push their neighbours
-- Zooming into the frequency axis
-- Presets for a single band
 - Surround
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts
