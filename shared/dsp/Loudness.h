@@ -14,6 +14,8 @@ class Loudness
 public:
     static constexpr float silent = -100;
     std::atomic<float> momentary { silent }, recent { silent }, whole { silent };
+    std::atomic<float> topMomentary { silent }, topRecent { silent }, range { 0 }, seconds { 0 };
+    std::atomic<bool> paused { false }, settled { false };
 
     void prepare (double rate)
     {
@@ -34,10 +36,14 @@ public:
     {
         state = {};
         blocks = {};
-        counts = {};
+        counts = spans = {};
+        course = {};
+        ticks = 0;
         sum = 0;
         filled = seen = 0;
-        momentary = recent = whole = silent;
+        momentary = recent = whole = topMomentary = topRecent = silent;
+        range = seconds = 0;
+        settled = false;
     }
 
     void restart() { again.store (true, std::memory_order_relaxed); }
@@ -76,7 +82,10 @@ private:
         return total / n;
     }
 
-    double gated (int from) const
+    using Counts = std::array<long long, 1700>;
+    static int place (double lufs) { return std::clamp ((int) ((lufs + 70) * 20), 0, bins - 1); }
+
+    static double gated (const Counts& counts, int from)
     {
         double total = 0;
         long long number = 0;
@@ -95,18 +104,54 @@ private:
         {
             const double now = level (mean (4));
             momentary = (float) now;
-            if (now > -70) ++counts[(size_t) std::clamp ((int) ((now + 70) * 20), 0, bins - 1)];
-            const double loose = gated (0);
-            whole = loose > 0 ? (float) level (gated ((int) std::ceil ((level (loose) - 10 + 70) * 20))) : silent;
+            if (! paused)
+            {
+                topMomentary = std::max (topMomentary.load(), (float) now);
+                if (now > -70) { ++counts[(size_t) place (now)]; watch(); }
+                const double loose = gated (counts, 0);
+                whole = loose > 0 ? (float) level (gated (counts, (int) std::ceil ((level (loose) - 10 + 70) * 20))) : silent;
+            }
         }
         recent = (float) level (mean (std::min (seen, 30)));
+        if (seen >= 30 && ! paused)
+        {
+            topRecent = std::max (topRecent.load(), recent.load());
+            if (recent > -70) { ++spans[(size_t) place (recent)]; range = (float) spread(); }
+        }
+    }
+
+    double spread() const
+    {
+        const int from = std::max (0, (int) std::ceil ((level (gated (spans, 0)) - 20 + 70) * 20));
+        long long number = 0;
+        for (int i = from; i < bins; ++i) number += spans[(size_t) i];
+        const auto at = [&] (double part)
+        {
+            const auto wanted = (long long) std::llround (part * (double) (number - 1));
+            long long passed = 0;
+            for (int i = from; i < bins; ++i)
+                if ((passed += spans[(size_t) i]) > wanted) return i;
+            return from;
+        };
+        return number > 0 ? (at (0.95) - at (0.10)) * 0.05 : 0;
+    }
+
+    void watch()
+    {
+        seconds = (float) ++ticks / 10;
+        if (ticks % 10 != 0) return;
+        course[(size_t) (ticks / 10 % 20)] = whole;
+        const auto [low, high] = std::minmax_element (course.begin(), course.end());
+        settled = ticks >= 300 && *high - *low < 0.3f;
     }
 
     static constexpr int bins = 1700;
     Filter shelf {}, cut {};
     std::array<std::array<double, 4>, 2> state {};
     std::array<double, 30> blocks {};
-    std::array<long long, bins> counts {};
+    Counts counts {}, spans {};
+    std::array<float, 20> course {};
+    int ticks = 0;
     std::atomic<bool> again { false };
     double sum = 0;
     int length = 4800, filled = 0, seen = 0;

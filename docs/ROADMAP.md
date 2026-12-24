@@ -37,7 +37,7 @@ Smart panel: on a test sound with two known errors, a mastering equaliser we com
 
 - Surround
 - Spectral mode: finer detail in the bass, and a version without delay
-- Spectrum of another track behind your own, to spot clashes
+- Link between tracks: the spectrum of another track behind your own, clashes lit up, and one window for every EQ in the session. Designed, not built
 - Smart panel: matching stereo width, learning on several tracks at once, and more listening tests on real music
 - Factory presets tuned by ear
 - Checks with independent plugin validators and in more hosts
@@ -52,8 +52,9 @@ At equal loudness the distortion is within about 1 dB of the leading limiter we 
 
 Postponed:
 
-- Oversampling. Folded-back distortion without it was close to the reference's in our tests
-- Trigger from the sidechain input
+- Separate limiting for the middle and the width
+- A style that brings out the start of each hit
+- Noise shaping above 48 kHz
 - Surround
 - Factory presets and styles tuned by ear
 - Checks with independent plugin validators and in more hosts
@@ -145,14 +146,6 @@ Still to do:
 - Surround
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts
-
-## Openwork Saturator, Delay and Filter
-
-Planned. Nothing postponed yet.
-
-## Two small filters, a simple synth and a large synth
-
-Planned, in that order, after Filter. They reuse its filters, and the large synth reuses the effects. Nothing postponed yet.
 
 ## The whole suite
 

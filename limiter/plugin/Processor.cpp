@@ -16,8 +16,11 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("slow", "Link Recovery", { 0, 100 }, 100, 0, "%");
     c.number ("ceiling", "Ceiling", { -30, 0 }, -1, 2, "dB");
     c.flag ("true", "True Peak", true);
-    c.choice ("bits", "Dither", { "No dither", "24 bit", "20 bit", "18 bit", "16 bit" });
-    c.flag ("shaped", "Noise Shaping");
+    c.choice ("bits", "Dither", { "No dither", "24 bit", "22 bit", "20 bit", "18 bit", "16 bit" });
+    c.choice ("shape", "Noise Shaping", { "No shaping", "Mild", "Medium", "Strong" });
+    c.choice ("over", "Oversampling", { "Normal rate", "2x rate", "4x rate", "8x rate" });
+    c.flag ("steady", "Steady Bass", true);
+    c.flag ("trigger", "Sidechain");
     c.flag ("offset", "DC Filter");
     c.flag ("unity", "Unity Gain");
     c.flag ("removed", "Hear Removed");
@@ -29,15 +32,15 @@ static std::vector<Preset> factory()
 {
     return { { "Default", {} },
              { "Streaming master", { { "gain", 4 }, { "ceiling", -1 }, { "style", 0 }, { "look", 1 } } },
-             { "Loud master", { { "gain", 8 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.3f }, { "attack", 400 }, { "release", 250 } } },
+             { "Loud master", { { "gain", 8 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.3f }, { "attack", 400 }, { "release", 250 }, { "steady", 0 } } },
              { "Safety net", { { "ceiling", -1 }, { "style", 5 }, { "look", 3 } } },
              { "Drum bus", { { "gain", 5 }, { "ceiling", -0.5f }, { "style", 2 }, { "attack", 600 }, { "release", 120 } } },
              { "Mix glue", { { "gain", 3 }, { "ceiling", -1 }, { "style", 4 }, { "look", 3 }, { "attack", 100 }, { "release", 300 } } },
              { "Soft and clean", { { "gain", 3 }, { "ceiling", -1 }, { "style", 3 }, { "look", 4 } } },
-             { "16-bit delivery", { { "gain", 3 }, { "ceiling", -1 }, { "bits", 4 }, { "shaped", 1 } } } };
+             { "16-bit delivery", { { "gain", 3 }, { "ceiling", -1 }, { "bits", 5 }, { "shape", 2 } } } };
 }
 
-LimiterProcessor::LimiterProcessor() : Base ("Limiter", layout(), factory(), false) { dither[1].seed (0x2545f4914f6cdd1dull); }
+LimiterProcessor::LimiterProcessor() : Base ("Limiter", layout(), factory(), true) { dither[1].seed (0x2545f4914f6cdd1dull); }
 
 Settings LimiterProcessor::settings() const
 {
@@ -52,6 +55,7 @@ Settings LimiterProcessor::settings() const
     s.truePeak = on ("true");
     s.unity = on ("unity");
     s.removed = on ("removed");
+    s.steady = on ("steady");
     s.style = styles[(size_t) juce::jlimit (0, (int) styles.size() - 1, pick ("style"))].style;
     return s;
 }
@@ -70,7 +74,7 @@ void LimiterProcessor::match()
 void LimiterProcessor::begin (double rate, int)
 {
     limiter.prepare (rate);
-    limiter.set (settings());
+    limiter.set (settings(), pick ("over"));
     limiter.reset();
     for (auto& w : watch) w.reset();
     for (auto& d : dither) d.reset();
@@ -82,17 +86,18 @@ void LimiterProcessor::begin (double rate, int)
 int LimiterProcessor::update()
 {
     const auto now = settings();
-    limiter.set (now);
+    limiter.set (now, pick ("over"));
     lift = juce::Decibels::decibelsToGain (now.gain);
+    raise = now.unity && ! on ("bypass") ? lift : 1;
     blocker.setTargetValue (on ("offset") ? 1 : 0);
     return limiter.latency();
 }
 
 void LimiterProcessor::work (const Block& b)
 {
-    constexpr int depths[] { 0, 24, 20, 18, 16 };
-    const int bits = depths[juce::jlimit (0, 4, pick ("bits"))];
-    const bool shaped = on ("shaped") && canShape();
+    constexpr int depths[] { 0, 24, 22, 20, 18, 16 };
+    const int bits = depths[juce::jlimit (0, 5, pick ("bits"))];
+    const int curve = canShape() ? pick ("shape") : 0;
     const double pole = 1 - 2 * juce::MathConstants<double>::pi * 4 / speed;
     for (int i = 0; i < b.count; ++i)
     {
@@ -106,10 +111,16 @@ void LimiterProcessor::work (const Block& b)
             b.audio[c][i] = x + block * (lastOut[k] - x);
         }
     }
-    limiter.process (b.audio, b.channels, b.count, [&] (int i, double down) { b.level[i] = down; });
+    limiter.process (b.audio, on ("trigger") ? b.side : nullptr, b.channels, b.count, [&] (int i, double down) { b.level[i] = down; });
+    for (int c = 0; c < 2; ++c)
+    {
+        auto& kept = cuts[(size_t) c];
+        const float v = c < b.channels ? (float) limiter.cut (c) : cuts[0].load (std::memory_order_relaxed);
+        if (v > kept.load (std::memory_order_relaxed)) kept.store (v, std::memory_order_relaxed);
+    }
     for (int c = 0; c < b.channels; ++c)
-        for (int i = 0; i < b.count; ++i) b.audio[c][i] = dither[(size_t) c].next (b.audio[c][i], bits, shaped);
-    std::fill_n (b.extra, b.count, (double) loudOut.recent.load (std::memory_order_relaxed));
+        for (int i = 0; i < b.count; ++i) b.audio[c][i] = dither[(size_t) c].next (b.audio[c][i], bits, curve);
+    std::fill_n (b.extra, b.count, (double) loudOut.recent.load (std::memory_order_relaxed) + juce::Decibels::gainToDecibels (raise));
 }
 
 float LimiterProcessor::finish (const Block& b)

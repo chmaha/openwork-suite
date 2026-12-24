@@ -42,7 +42,7 @@ int main (int argc, char** argv)
     check ("output stays under the ceiling", most <= 0.8914f && most > 0.7f);
     check ("loudness and reduction are shown", p.loudOut.whole > -30 && p.deepest > 3 && p.trace.written() > 500);
 
-    set (p, "bits", 4);
+    set (p, "bits", 5);
     play (20);
     bool grid = true;
     for (int i = 0; i < 512; ++i) grid = grid && std::abs (buffer.getSample (0, i) * 32768 - std::round (buffer.getSample (0, i) * 32768)) < 1e-3f;
@@ -53,6 +53,44 @@ int main (int argc, char** argv)
     check ("DC filter keeps the output sound", most > 0.7f && most <= 0.8914f);
     set (p, "offset", 0);
     set (p, "bits", 0);
+
+    bool under = true;
+    for (int over : { 1, 2, 3, 0 })
+    {
+        set (p, "over", (float) over);
+        play (100);
+        under = under && most > 0.7f && most <= 0.8914f;
+    }
+    check ("oversampling keeps the output under the ceiling", under);
+    {
+        std::unique_ptr<juce::AudioProcessor> other (createPluginFilter());
+        auto& q = dynamic_cast<LimiterProcessor&> (*other);
+        auto wide = q.getBusesLayout();
+        wide.inputBuses.getReference (1) = juce::AudioChannelSet::stereo();
+        const bool takes = q.setBusesLayout (wide);
+        q.prepareToPlay (48000, 512);
+        juce::AudioBuffer<float> four (4, 512);
+        const auto level = [&]
+        {
+            float top = 0;
+            for (int k = 0; k < 60; ++k)
+            {
+                for (int i = 0; i < 512; ++i)
+                {
+                    const float s = std::sin ((float) (k * 512 + i) * 0.13f);
+                    for (int c = 0; c < 4; ++c) four.setSample (c, i, (c < 2 ? 0.1f : 1.7f) * s);
+                }
+                q.processBlock (four, midi);
+                if (k > 40) top = juce::jmax (top, four.getMagnitude (0, 0, 512));
+            }
+            return top;
+        };
+        const float off = level();
+        set (q, "trigger", 1);
+        const float down = level();
+        std::printf ("     sidechain off %.3f, on %.3f\n", off, down);
+        check ("the sidechain input turns the sound down, if asked", takes && std::abs (off - 0.1f) < 0.002f && std::abs (down - 0.1f * 0.8913f / 1.7f) < 0.003f);
+    }
 
     set (p, "bypass", 1);
     play (4);
@@ -97,7 +135,30 @@ int main (int argc, char** argv)
     p.restartMeters();
     listenTo (600, 0.05f);
     check ("the target allows for unity gain", std::abs (p.loudnessNow() + 14) < 0.15f && p.loudOut.whole < -18);
+    check ("meters show the real level while unity gain is on", std::abs (p.real (p.loudOut.recent) + 14) < 0.2f && p.trace.at (p.trace.written() - 1).out > 0.1f && std::abs (p.trace.at (p.trace.written() - 1).loud + 14) < 0.3f);
     set (p, "unity", 0);
+    listenTo (300, 0.05f);
+    editor.tick();
+    {
+        p.aimFor (-20);
+        const auto at = editor.meters.row (1).getCentre().toFloat();
+        const auto time = juce::Time::getCurrentTime();
+        editor.meters.mouseDown ({ juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &editor.meters, &editor.meters, time, at, time, 1, false });
+        check ("clicking a reading makes it the target", std::abs (p.loudnessTarget() - p.loudOut.recent) < 0.06f && p.loudnessTarget() != -20);
+        struct Head : juce::AudioPlayHead { bool on = false; juce::Optional<PositionInfo> getPosition() const override { PositionInfo i; i.setIsPlaying (on); return i; } } head;
+        p.setPlayHead (&head);
+        listenTo (100, 0.05f);
+        const float kept = p.loudOut.seconds;
+        p.restartWithPlayback (true);
+        listenTo (10, 0.05f);
+        const bool waits = p.loudOut.seconds >= kept;
+        head.on = true;
+        listenTo (60, 0.05f);
+        check ("the reading restarts when playback starts, if asked", waits && p.loudOut.seconds < 1);
+        p.restartWithPlayback (false);
+        p.setPlayHead (nullptr);
+        p.aimFor (-14);
+    }
     check ("loudness history is kept", std::abs (p.trace.at (p.trace.written() - 1).loud - p.loudOut.recent) < 0.5f);
     set (p, "gain", 9);
     listenTo (40, 0.05f);
@@ -137,6 +198,84 @@ int main (int argc, char** argv)
     editor.library.load (0);
     set (p, "gain", 3);
     check ("presets load and show edits", loaded && editor.library.edited());
+
+    {
+        Story story;
+        std::vector<Moment> back;
+        for (int i = 0; i < 20000; ++i) story.add ({ i == 7777 ? 0.9f : 0.1f, 0.1f, i == 15001 ? 6.0f : 0.0f, -20 });
+        const int per = story.read (back);
+        bool right = per == 8 && back.size() == 2500 && back[7777 / 8].in == 0.9f && back[15001 / 8].down == 6;
+        int loudest = 0;
+        for (const auto& m : back) loudest += m.in > 0.5f || m.down > 1;
+        story.restart();
+        story.add ({ 0.2f, 0.2f, 0, -20 });
+        check ("the whole-session record keeps every peak in place, and restarts", right && loudest == 2 && story.read (back) == 1 && back.size() == 1);
+
+        set (p, "gain", 0);
+        set (p, "fast", 0);
+        set (p, "slow", 0);
+        listenTo (100, 0.05f);
+        p.cut (0);
+        p.cut (1);
+        for (int k = 0; k < 40; ++k)
+        {
+            for (int i = 0; i < 512; ++i, ++clock) { buffer.setSample (0, i, 1.7f * std::sin ((float) clock * 0.13f)); buffer.setSample (1, i, 0.05f * std::sin ((float) clock * 0.13f)); }
+            p.processBlock (buffer, midi);
+        }
+        const float left = p.cut (0), right2 = p.cut (1);
+        std::printf ("     reduction left %.2f, right %.2f dB\n", left, right2);
+        check ("reduction is shown for each channel", left > 5 && left < 7 && right2 < 0.05f);
+        set (p, "fast", 75);
+        set (p, "slow", 100);
+
+        p.restartMeters();
+        for (int k = 0; k < 6; ++k) { listenTo (60, 0.05f); listenTo (2, 1.6f); }
+        listenTo (60, 0.05f);
+        for (int k = 0; k < 30; ++k) editor.tick (0.1);
+        const int near = d.labels();
+        p.show ("seconds", 0);
+        editor.tick();
+        const int far = d.labels();
+        click (300);
+        const bool reads = d.marked() > 0 && std::abs (d.across (d.marked()) - 300) < 8;
+        click (300);
+        p.show ("marks", 0);
+        editor.tick();
+        std::printf ("     %d labels in ten seconds, %d in all\n", near, far);
+        check ("the biggest reductions are labelled, unless switched off", near >= 3 && near <= 7 && far >= 3 && d.labels() == 0);
+        check ("the whole-session view can be read with a click", reads && d.marked() < 0);
+        p.show ("marks", 1);
+        p.show ("seconds", 10);
+        p.show ("depth", 18);
+        editor.tick();
+        d.mouseDown (event (d.place (-1)));
+        d.mouseDrag (event (d.place (-9)));
+        d.mouseUp (event (d.place (-9)));
+        check ("the ceiling follows the mouse on another scale", std::abs (p.value ("ceiling") + 9) < 0.06f);
+        set (p, "ceiling", -1);
+        p.show ("depth", 36);
+        const auto usual = editor.getBounds();
+        editor.setCompact (true);
+        const bool less = ! d.isVisible() && editor.getWidth() < usual.getWidth() && editor.getHeight() < usual.getHeight();
+        bool apart = true;
+        const auto spots = editor.spots();
+        for (size_t i = 0; i < spots.size(); ++i)
+        {
+            apart = apart && editor.getLocalBounds().contains (spots[i].second) && ! spots[i].second.intersects (editor.meters.getBounds());
+            for (size_t k = i + 1; k < spots.size(); ++k) apart = apart && ! spots[i].second.intersects (spots[k].second);
+        }
+        check ("the compact window keeps every control, none overlapping", less && apart && spots.size() >= 14);
+        if (argc > 1)
+        {
+            juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile ("compact.png"));
+            file.deleteFile();
+            juce::FileOutputStream out (file);
+            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f), out);
+        }
+        editor.setCompact (false);
+        check ("and the graph comes back", d.isVisible() && editor.getWidth() >= 1000);
+        set (p, "gain", 3);
+    }
 
     juce::MemoryBlock state;
     set (p, "look", 2.5f);
@@ -187,6 +326,16 @@ int main (int argc, char** argv)
                 for (int c = 0; c < 2; ++c) buffer.setSample (c, i, from[at + (size_t) (2 * i + c)]);
             p.processBlock (buffer, midi);
             editor.tick (512.0 / 48000);
+        }
+        for (const char* name : { "whole.png", "" })
+        {
+            p.show ("seconds", *name != 0 ? 0 : 10);
+            editor.tick (0.001);
+            if (*name == 0) break;
+            juce::File other (juce::File::getCurrentWorkingDirectory().getChildFile (name));
+            other.deleteFile();
+            juce::FileOutputStream to (other);
+            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f), to);
         }
         const auto image = editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f);
         juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (argv[1]));

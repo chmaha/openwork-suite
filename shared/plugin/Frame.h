@@ -123,6 +123,8 @@ public:
     std::vector<std::pair<juce::String, juce::Rectangle<int>>> spots() const;
     void browse();
     void enlarge();
+    bool compact() const { return slim.x > 0 && owner == nullptr && base.view ("compact", 0) != 0; }
+    void setCompact (bool);
     void shrink();
     Frame* large() const { return big.get(); }
     void rescale (double);
@@ -158,6 +160,9 @@ protected:
     juce::Label notes;
     juce::OwnedArray<Tool> pages;
     Tool span { "10 s" };
+    bool showsAll = false;
+    juce::Point<int> slim;
+
 
 private:
     struct Control

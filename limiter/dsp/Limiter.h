@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 namespace openwork::limiter
@@ -17,7 +18,7 @@ struct Settings
 {
     double gain = 0, ceiling = 0, look = 0.2, attack = 275, release = 400;
     double linkFast = 0.75, linkSlow = 1;
-    bool truePeak = true, removed = false, unity = false;
+    bool steady = false, truePeak = true, removed = false, unity = false;
     Style style { 2, 1, 0 };
 };
 
@@ -53,28 +54,30 @@ public:
     void prepare (double rate);
     void reset();
     void set (const Settings&);
+    double cut (int c) { return -20 * std::log10 (std::exchange (lowest[(size_t) c], 1.0)); }
     int latency() const { return reach + Peaks::delay; }
-    void process (double* const* audio, int count, int samples) { process (audio, count, samples, [] (int, double) {}); }
-    template <typename Watch> void process (double* const* audio, int count, int samples, Watch&& watch)
+    void process (double* const* audio, int count, int samples) { process (audio, nullptr, count, samples, [] (int, double) {}); }
+    template <typename Watch> void process (double* const* audio, const double* const* key, int count, int samples, Watch&& watch)
     {
-        for (int n = 0; n < samples; ++n) watch (n, tick (audio, count, n));
+        for (int n = 0; n < samples; ++n) watch (n, tick (audio, key, count, n));
     }
 
 private:
     struct Channel
     {
         Peaks peaks;
-        Highest highest;
+        Highest highest, recent;
         std::array<Box, 3> smooth;
-        std::vector<double> line, needs;
+        std::vector<double> line, needs, beside, earlier;
         double fast = 0, slow = 0, gain = 1;
     };
 
     void arrange();
-    double tick (double* const* audio, int count, int n);
+    double tick (double* const* audio, const double* const* key, int count, int n);
     std::array<Channel, channels> channel;
+    std::array<double, channels> lowest { 1, 1 };
     Settings settings;
     double rate = 48000, up = 0, down = 0, quick = 0, level = 1, target = 1, glide = 0, ceiling = 1, top = 1;
-    int reach = 240, window = 0, span = 0, head = 0, spot = 0;
+    int reach = 240, window = 0, span = 0, head = 0, spot = 0, repeat = 1, turn = 0;
 };
 }

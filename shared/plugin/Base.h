@@ -55,7 +55,9 @@ public:
     virtual bool canMatch() const { return loudIn.whole > -70 && loudOut.whole > -70 && ! on ("bypass") && ! soloed(); }
     float difference() const { return loudOut.whole - loudIn.whole; }
     virtual void match();
-    void restartMeters() { loudIn.restart(); loudOut.restart(); deepest = 0; highest = 0; }
+    void restartWithPlayback (bool on) { tree.state.setProperty ("view_fresh", on ? 1 : 0, nullptr); fresh = on; }
+    bool restartsWithPlayback() const { return fresh; }
+    void restartMeters() { loudIn.restart(); loudOut.restart(); trace.story.restart(); deepest = 0; highest = 0; }
     float peak (int which) { return peaks[(size_t) which].exchange (0, std::memory_order_relaxed); }
     int side() const { return state::Sides::now (tree); }
     void chooseSide (int s) { sides.choose (tree, s); }
@@ -112,7 +114,7 @@ protected:
     virtual float finish (const Block&);
     virtual int longest() const { return 0; }
     void bandsAre (const juce::String& first, const juce::String& second);
-    double speed = 48000, lift = 1;
+    double speed = 48000, lift = 1, raise = 1;
 
 private:
     template <typename Sample> void render (juce::AudioBuffer<Sample>&, juce::MidiBuffer&);
@@ -130,7 +132,8 @@ private:
     Links links;
     juce::String firstBand;
     std::vector<std::atomic<bool>> quiet;
-    std::atomic<bool> choosesPrograms { false };
+    std::atomic<bool> choosesPrograms { false }, fresh { false };
+    bool played = false;
     std::atomic<int> program { -1 };
     int stride = 0, bank = 0;
     std::atomic<int> wanted { 0 };

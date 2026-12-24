@@ -1,3 +1,4 @@
+#include "Chain.h"
 #include "Dither.h"
 #include "Limiter.h"
 #include "Loudness.h"
@@ -168,23 +169,160 @@ int main()
     gate.process (both, 2, (int) parts.size());
     check ("quiet half is gated out, error in LU", std::abs (gate.whole + 20.0), 0.12);
 
+    // EBU Tech 3342, the first four test signals, and Tech 3341
+
+    const auto measure = [] (std::initializer_list<std::pair<double, double>> parts2, openwork::Loudness& to)
+    {
+        to.prepare (48000);
+        long long at = 0;
+        for (const auto& [db, seconds] : parts2)
+        {
+            std::vector<double> x ((size_t) (seconds * 48000));
+            for (auto& v : x) v = std::pow (10, db / 20) * std::sin (2 * std::numbers::pi * 1000 * (double) at++ / 48000);
+            const double* p[] { x.data(), x.data() };
+            to.process (p, 2, (int) x.size());
+        }
+    };
+    double wide = 0;
+    for (const auto& [list, lu] : std::initializer_list<std::pair<std::initializer_list<std::pair<double, double>>, double>> {
+             { { { -20, 20 }, { -30, 20 } }, 10 }, { { { -20, 20 }, { -15, 20 } }, 5 }, { { { -40, 20 }, { -20, 20 } }, 20 }, { { { -50, 20 }, { -35, 20 }, { -20, 20 }, { -35, 20 }, { -50, 20 } }, 15 } })
+    {
+        openwork::Loudness meter;
+        measure (list, meter);
+        wide = std::max (wide, std::abs (meter.range - lu));
+    }
+    check ("loudness range on the EBU test signals, error in LU", wide, 1);
+    double off3 = 0;
+    for (const auto& list : { std::initializer_list<std::pair<double, double>> { { -36, 10 }, { -23, 60 }, { -36, 10 } }, { { -72, 10 }, { -36, 10 }, { -23, 60 }, { -36, 10 }, { -72, 10 } }, { { -26, 20 }, { -20, 20.1 }, { -26, 20 } } })
+    {
+        openwork::Loudness meter;
+        measure (list, meter);
+        off3 = std::max (off3, std::abs (meter.whole + 23.0));
+    }
+    check ("integrated loudness on the EBU test signals, error in LU", off3, 0.1);
+    openwork::Loudness held;
+    measure ({ { -30, 4 }, { -20, 4 }, { -30, 6 } }, held);
+    check ("highest momentary and short-term are held, error in LU", std::max (std::abs (held.topMomentary + 20.0), std::abs (held.topRecent + 20.0)), 0.1);
+    const float before3 = held.whole;
+    held.paused = true;
+    std::vector<double> late (48000 * 5);
+    for (size_t i = 0; i < late.size(); ++i) late[i] = std::sin (0.13 * (double) i);
+    const double* louder[] { late.data(), late.data() };
+    held.process (louder, 2, (int) late.size());
+    check ("pause holds the long readings and lets the short ones move", held.whole == before3 && held.topMomentary < -19 && held.momentary > -1 ? 0 : 1, 0);
+    openwork::Loudness calm;
+    measure ({ { -23, 20 } }, calm);
+    const bool early = calm.settled;
+    measure ({ { -23, 40 } }, calm);
+    const bool later = calm.settled;
+    measure ({ { -30, 40 }, { -10, 8 } }, calm);
+    check ("says when the reading has settled, and when not", ! early && later && ! calm.settled ? 0 : 1, 0);
+
     // Dither
 
-    for (bool shaped : { false, true })
+    for (int curve = 0; curve <= openwork::Dither::curves; ++curve)
     {
         openwork::Dither d;
         double bias = 0, power = 0, grid = 0;
         const int n = 200000;
         for (int i = 0; i < n; ++i)
         {
-            const double x = 0.3 / 32768, y = d.next (x, 16, shaped) * 32768;
+            const double x = 0.3 / 32768, y = d.next (x, 16, curve) * 32768;
             bias += y - 0.3;
             power += (y - 0.3) * (y - 0.3);
             grid = std::max (grid, std::abs (y - std::round (y)));
         }
-        check (shaped ? "shaped dither: average error, 16-bit steps" : "plain dither: average error, 16-bit steps", std::abs (bias / n), 0.01);
+        check (curve > 0 ? "shaped dither: average error, 16-bit steps" : "plain dither: average error, 16-bit steps", std::abs (bias / n), 0.01);
         check ("  distance from a 16-bit value", grid, 1e-9);
-        check ("  noise, 16-bit steps rms", std::sqrt (power / n), shaped ? 2.6 : 0.51);
+        check ("  noise, 16-bit steps rms", std::sqrt (power / n), std::array { 0.51, 1.2, 2.6, 6.0 }[(size_t) curve]);
+    }
+
+    // Steady bass and sidechain
+
+    {
+        const auto tone = [] (double hz, double size, double rate, int n) { Sound x; for (auto& c : x) { c.resize ((size_t) n); for (int i = 0; i < n; ++i) c[(size_t) i] = size * std::sin (2 * std::numbers::pi * hz * i / rate); } return x; };
+        const auto harmonics = [] (const std::vector<double>& x, double hz, double rate, int from, int n)
+        {
+            double sum = 0, first = 0;
+            for (int h = 1; h <= 10; ++h)
+            {
+                double a = 0, b = 0;
+                for (int i = from; i < from + n; ++i) { a += x[(size_t) i] * std::cos (2 * std::numbers::pi * hz * h * i / rate); b += x[(size_t) i] * std::sin (2 * std::numbers::pi * hz * h * i / rate); }
+                (h == 1 ? first : sum) += a * a + b * b;
+            }
+            return 10 * std::log10 (sum / first + 1e-30);
+        };
+        Settings firm;
+        firm.gain = 6;
+        firm.steady = true;
+        double dirt = -999, over = 0;
+        for (const auto& style : styles)
+            for (double hz : { 40.0, 60.0, 100.0 })
+            {
+                firm.style = style.style;
+                const auto y = run (tone (hz, 0.9, 48000, 144000), firm, 48000);
+                dirt = std::max (dirt, harmonics (y[0], hz, 48000, 48000, 48000));
+                over = std::max (over, standardPeak (y[0], 0));
+            }
+        check ("steady bass: harmonics of 40, 60 and 100 Hz, dB", dirt, -80);
+        check ("steady bass: true peak over the ceiling, dB", db (over), 0.05);
+
+        const auto chain = [] (Sound x, const Sound* key, const Settings& s, double rate, int doublings, int& late)
+        {
+            Chain c;
+            c.prepare (rate);
+            c.set (s, doublings);
+            c.reset();
+            late = c.latency();
+            for (size_t i = 0; i < x[0].size(); i += 256)
+            {
+                double* p[] { x[0].data() + i, x[1].data() + i };
+                const double* k[] { key != nullptr ? (*key)[0].data() + i : nullptr, key != nullptr ? (*key)[1].data() + i : nullptr };
+                c.process (p, key != nullptr ? k : nullptr, 2, (int) std::min<size_t> (256, x[0].size() - i), [] (int, double) {});
+            }
+            return x;
+        };
+        int late = 0;
+        Settings duck;
+        duck.style = styles[0].style;
+        for (int doublings : { 0, 2 })
+        {
+            const auto low = tone (1000, 0.05, 48000, 48000), key = tone (1000, 2, 48000, 48000);
+            const auto y = chain (low, &key, duck, 48000, doublings, late), still = chain (low, nullptr, duck, 48000, doublings, late);
+            double loud = 0, same = 0;
+            for (size_t i = 24000; i < 47000; ++i) { loud = std::max (loud, std::abs (y[0][i])); same = std::max (same, std::abs (still[0][i])); }
+            check ("sidechain 6 dB over turns the sound down by 6 dB, error", std::abs (db (loud / same) + 6.02), 0.1);
+        }
+
+        // Oversampling
+
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+            for (int doublings : { 1, 2, 3 })
+            {
+                Settings s;
+                const auto x = tone (997, 0.5, rate, 30000);
+                const auto y = chain (x, nullptr, s, rate, doublings, late);
+                double gap = 0;
+                for (size_t i = 8000; i < 29000; ++i) gap = std::max (gap, std::abs (y[0][i] - x[0][i - (size_t) late]));
+                check ("oversampling leaves quiet sound alone and reports its delay", gap, 1e-5);
+            }
+        double above = 0, left = 0;
+        for (const auto& style : styles)
+            for (int doublings : { 1, 2, 3 })
+            {
+                Settings s;
+                s.gain = 9;
+                s.look = 0.1;
+                s.style = style.style;
+                const auto x = noise (24000, 0.3, 31);
+                const auto y = chain (x, nullptr, s, 48000, doublings, late);
+                for (const auto& c : y) above = std::max (above, standardPeak (c, 0));
+                s.removed = true;
+                const auto z = chain (x, nullptr, s, 48000, doublings, late);
+                for (size_t i = 3000; i < 24000; ++i) left = std::max (left, std::abs (y[0][i] + z[0][i] - x[0][i - (size_t) late] * std::pow (10, 9.0 / 20)));
+            }
+        check ("oversampled true peak over the ceiling, dB", db (above), 0.05);
+        check ("oversampled removed part and output add up", left, 1e-9);
     }
 
     // Speed

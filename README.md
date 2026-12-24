@@ -11,15 +11,12 @@ Openwork is an original design built on published research. It is not affiliated
 | Plugin | State |
 |---|---|
 | Openwork EQ | Early version: 24 bands, ten shapes, any slope from flat to brickwall, up to 30 kHz, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, pan, a smart panel that matches a target and finds resonances, presets, A / B, analyser |
-| Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target, dither with noise shaping, unity gain, hear what is removed, presets, A / B |
+| Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target and loudness range, a view of the whole session, a compact window, dither with three noise shaping curves, steady bass, sidechain input, oversampling, unity gain, hear what is removed, presets, A / B |
 | Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with filters, ducking to the beat or MIDI notes, mid or side, three colours, oversampling, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side, sidechain input with low cut and high cut, dry level, hear the sidechain or what is removed, presets, A / B |
 | Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, the fading tail on display, 300 presets, A / B |
 | Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 12 to 48 dB/oct, lookahead, stereo link, mid or side, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
-| Saturator, Delay, Filter | Planned |
-| Two small filters, for quick jobs | Planned |
-| A simple synth and a large one | Planned |
 
 Plugin settings may change before version 1.0.
 
@@ -115,10 +112,17 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - **Link peaks** and **Link recovery** set how closely left and right move together.
 - **Unity gain** takes the added gain back off, so you can judge the sound without the extra loudness. Turn it off before you export.
 - **Removed** lets you hear only what the limiter takes away.
-- **Dither** is for exporting to a lower bit depth. Use it as the last step.
-- Click the meters to restart the loudness reading.
+- **Steady bass** holds the volume still on deep notes, so they stay clean. Without it the sound gets a little louder and rougher.
+- **Sidechain** also turns the sound down when the sidechain input passes the ceiling. The output still never passes the ceiling.
+- **Oversampling** allows a shorter lookahead. The limiter is clean without it, so most material needs none.
+- **Dither** is for exporting to a lower bit depth. Use it as the last step. **Shaping** moves its noise to where the ear hears it least.
+- The meters show peaks for left and right, then momentary (M), short-term (S) and integrated (I) loudness. Click the bars to change the scale, to read distances from the target, or to restart whenever playback starts.
+- **Loudness range** tells how far quiet and loud parts lie apart. **Measuring** means that the integrated value may still move. **Pause** holds the long readings.
+- Click a loudness number to make it your target. Play a recording you like, click, then match your own.
 - Pick a loudness target under the meters. **Match** sets Gain from what has been heard so far to reach it. When the limiter is working hard, play the part again and press it once more to get closer.
-- The pale line across the display is the short-term loudness. The dashed line is your target. The time button shows from 5 seconds to 5 minutes.
+- The pale line across the display is the short-term loudness. The dashed line is your target. The time button shows from 5 seconds to 5 minutes, or everything since the last restart.
+- The biggest reductions carry a label. Right-click the display to switch the labels off, to change its height, or to count from K-12, K-14 or K-20. **Cut** shows the reduction for left and right.
+- The window size button has a **Compact** size without the graph.
 - Click a peak on the display to read how loud it was and how far it was turned down.
 
 ## Using the reverb

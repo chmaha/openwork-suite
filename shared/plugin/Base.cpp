@@ -219,6 +219,9 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     if (auto* playhead = getPlayHead())
         if (const auto at = playhead->getPosition())
         {
+            const bool plays = at->getIsPlaying();
+            if (plays && ! std::exchange (played, plays) && fresh) restartMeters();
+            played = plays;
             clock.tempo = at->getBpm().orFallback (120);
             clock.running = at->getIsPlaying() && at->getPpqPosition().hasValue();
             clock.beat = at->getPpqPosition().orFallback (0);
@@ -258,7 +261,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
             if (w >= 1) continue;
             for (size_t m = 0; m < (size_t) channels; ++m) main[m][q] = w <= 0 ? dry[m][q] : dry[m][q] + w * (main[m][q] - dry[m][q]);
         }
-        high = juce::jmax (high, finish (block));
+        high = juce::jmax (high, finish (block) * (float) raise);
         for (int i = 0; i < n; ++i)
         {
             const auto q = (size_t) i;
@@ -272,11 +275,11 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 sumIn += (float) d / (float) channels;
                 sumOut += (float) x / (float) channels;
                 if (channels == 2) { wideIn += (float) (c == 0 ? d : -d) / 2; wideOut += (float) (c == 0 ? x : -x) / 2; }
-                top[2 + m] = juce::jmax (top[2 + m], (float) std::abs (x));
+                top[2 + m] = juce::jmax (top[2 + m], (float) (std::abs (x) * raise));
                 audio.getWritePointer (c)[at + i] = (Sample) x;
             }
             if (std::abs (level[q]) > std::abs (deep)) deep = (float) level[q];
-            trace.add (in * (float) lift, out, (float) level[q], (float) extra[q]);
+            trace.add (in * (float) lift, out * (float) raise, (float) level[q], (float) extra[q]);
             before.add (sumIn);
             after.add (sumOut);
             beforeWide.add (wideIn);
@@ -307,5 +310,6 @@ void Base::setStateInformation (const void* data, int size)
     {
         state::Sides::restore (tree, juce::ValueTree::fromXml (*xml));
         readLinks (tree.state.getProperty ("view_midi").toString());
+        fresh = view ("fresh", 0) != 0;
     }
 }

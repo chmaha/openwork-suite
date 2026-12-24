@@ -15,15 +15,26 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
-    float place (float db) const { return juce::jmap (juce::jlimit (bottom, 3.0f, db), bottom, 3.0f, (float) getHeight(), 0.0f); }
-    static constexpr float bottom = -36;
+    float place (float db) const { return juce::jmap (juce::jlimit (bottom.load(), 3.0f, db), bottom.load(), 3.0f, (float) getHeight(), 0.0f); }
+    std::atomic<float> bottom { -36 };
+    int labels() const { return named; }
 
 private:
     void advance (double passed) override;
     void draw (juce::Graphics&, juce::Rectangle<float>, float) override;
     bool near (float y) const { return std::abs (y - place (processor.value ("ceiling"))) < 9; }
     LimiterProcessor& processor;
-    std::vector<Moment> shown;
+    void menu();
+    void mark (int width);
+    Moment read (int moment) const;
+    int moments() const { return (int) shown.size() * each; }
+    std::vector<Moment> shown, kept;
+    struct Peak { int at; float down; };
+    std::vector<Peak> marks;
+    int each = 1, first = 0;
+    bool whole = false;
+    std::atomic<int> zero { 0 }, named { 0 };
+    std::atomic<bool> marking { true };
     float strongest = 0, start = 0, wide = 2;
     std::atomic<double> clock { 0 };
     double hold = 0;
@@ -33,17 +44,26 @@ private:
     int total() const { return juce::jmin (seconds * Trace::perSecond, Trace::size - 2048); }
 };
 
-class Meters : public juce::Component
+class Meters : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     explicit Meters (LimiterProcessor&);
     void refresh (double passed);
     void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseMove (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
+    juce::Rectangle<int> row (int i) const { return rows[(size_t) i]; }
+    std::pair<float, float> scale() const;
 
 private:
+    void menu();
+    float reading (int row) const;
     LimiterProcessor& processor;
-    std::array<float, 2> level { -80, -80 }, hold { -80, -80 };
+    Tool restart { "Restart" }, pause { "Pause" };
+    std::array<juce::Rectangle<int>, 6> rows;
+    juce::Rectangle<int> bars;
+    std::array<float, 2> level { -80, -80 }, hold { -80, -80 }, cut {}, deep {};
     float peak = -100, down = 0;
 };
 
@@ -76,6 +96,10 @@ private:
     void follow() override;
     juce::String note() override;
     LimiterProcessor& processor;
+
+public:
     Meters meters;
+
+private:
     Target target;
 };

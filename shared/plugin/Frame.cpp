@@ -335,6 +335,7 @@ Frame::Frame (Base& b, juce::String purpose, juce::StringArray names, std::vecto
         juce::PopupMenu m;
         m.setLookAndFeel (&skin);
         for (int s : { 5, 10, 20, 60, 300 }) m.addItem (s < 60 ? juce::String (s) + " seconds" : s == 60 ? juce::String ("1 minute") : juce::String ("5 minutes"), true, base.view ("seconds", 10) == s, [this, s] { base.show ("seconds", s); });
+        if (showsAll) m.addItem ("Everything since the last restart", true, base.view ("seconds", 10) == 0, [this] { base.show ("seconds", 0); });
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (span));
     };
     sideA.onClick = [&b] { b.chooseSide (0); };
@@ -367,7 +368,8 @@ void Frame::begin (int width, int height, int leastWidth, int leastHeight)
     usual = { width, height };
     least = { leastWidth, leastHeight };
     setResizable (true, true);
-    setResizeLimits (leastWidth, leastHeight, 3840, 2160);
+    if (compact()) setResizeLimits (slim.x, slim.y, 3840, 2160);
+    else setResizeLimits (leastWidth, leastHeight, 3840, 2160);
     own = juce::jlimit (0.5, 3.0, everywhere.number (scaleKey(), 1));
     juce::AudioProcessorEditor::setScaleFactor ((float) own);
     setSize (base.view ("wide", juce::roundToInt (library.settings.number ("wide", width))), base.view ("tall", juce::roundToInt (library.settings.number ("tall", height))));
@@ -383,6 +385,17 @@ void Frame::end()
     if (owner != nullptr) return;
     library.settings.set ("wide", juce::String (getWidth()));
     library.settings.set ("tall", juce::String (getHeight()));
+}
+
+void Frame::setCompact (bool on)
+{
+    if (on == compact()) return;
+    base.show ("compact", on ? 1 : 0);
+    const auto low = on ? slim : least, want = on ? slim : usual;
+    setResizeLimits (low.x, low.y, 3840, 2160);
+    setSize (want.x, want.y);
+    resized();
+    repaint();
 }
 
 // Presets
@@ -454,10 +467,11 @@ void Frame::sizeMenu()
     if (owner == nullptr)
     {
         m.addSeparator();
+        if (slim.x > 0) m.addItem ("Compact, without the graph", true, compact(), [this] { setCompact (! compact()); });
         for (const auto& [name, k] : { std::pair { "Small", 0.0 }, std::pair { "Medium", 1.0 }, std::pair { "Large", 1.25 }, std::pair { "Extra large", 1.6 } })
         {
             const auto want = k > 0 ? juce::Point<int> (juce::roundToInt (usual.x * k), juce::roundToInt (usual.y * k)) : least;
-            m.addItem (name, fits (want.x, want.y, own), want == juce::Point<int> (getWidth(), getHeight()), [this, want] { setSize (want.x, want.y); });
+            m.addItem (name, fits (want.x, want.y, own), want == juce::Point<int> (getWidth(), getHeight()), [this, want] { setCompact (false); setSize (want.x, want.y); });
         }
     }
     m.addSeparator();
@@ -770,7 +784,7 @@ void Frame::timerCallback()
         s->dim (base.on ("bypass"));
     }
     const int seconds = base.view ("seconds", 10);
-    span.setButtonText (seconds < 60 ? juce::String (seconds) + " s" : juce::String (seconds / 60) + " min");
+    span.setButtonText (seconds == 0 ? juce::String ("All") : seconds < 60 ? juce::String (seconds) + " s" : juce::String (seconds / 60) + " min");
     const auto name = library.name() + (library.edited() ? "  (edited)" : "");
     if (preset.getButtonText() != name) preset.setButtonText (name);
     notes.setText (note(), juce::dontSendNotification);

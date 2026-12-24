@@ -1,4 +1,5 @@
 #pragma once
+#include "Story.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -6,12 +7,11 @@
 #include <cstddef>
 #include <vector>
 
-struct Moment { float in = 0, out = 0, down = 0, loud = -100; };
-
 class Trace
 {
 public:
     static constexpr int size = 65536, perSecond = 200;
+    Story story;
     void prepare (double rate) { step = std::max (1, (int) (rate / perSecond)); }
     void add (float in, float out, float down, float loud)
     {
@@ -26,6 +26,8 @@ public:
         s[2].store (now.down, std::memory_order_relaxed);
         s[3].store (loud, std::memory_order_relaxed);
         head.store (h + 1, std::memory_order_release);
+        now.loud = loud;
+        story.add (now);
         now = {};
         count = 0;
     }
