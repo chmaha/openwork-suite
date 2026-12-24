@@ -72,7 +72,7 @@ void Tone::paint (juce::Graphics& g)
     const auto t = target();
     const int way = processor.view ("way", 0);
     const double shift = now.ready ? openwork::eq::offset (now.average, t, 100, 8000) : 0;
-    const auto y = [&] (double v) { return juce::jmap ((float) juce::jlimit (-36.0, 24.0, v), -36.0f, 24.0f, area.getBottom() - 20, area.getY()); };
+    const auto y = [&] (double v) { return juce::jmap ((float) juce::jlimit (-90.0, 60.0, v), -36.0f, 24.0f, area.getBottom() - 20, area.getY()); };
     g.setFont (Skin::font (12));
     for (int hz : { 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000 })
     {
@@ -91,6 +91,7 @@ void Tone::paint (juce::Graphics& g)
         g.setColour (Skin::muted);
         g.drawText (juce::String (v), juce::Rectangle<float> (2, y (v) - 8, 30, 16), juce::Justification::centredRight);
     }
+    const auto inside = area.withTrimmedBottom (20).withLeft (from).withWidth (wide);
     juce::Path field;
     for (int i = 0; i < Listen::points; ++i)
     {
@@ -101,7 +102,11 @@ void Tone::paint (juce::Graphics& g)
     for (int i = Listen::points - 1; i >= 0; --i) field.lineTo (x (Listen::hertz (i)), y (t.level[(size_t) i] - t.spread[(size_t) i]));
     field.closeSubPath();
     g.setColour (Skin::glass (3).withAlpha (0.2f));
-    g.fillPath (field);
+    {
+        const juce::Graphics::ScopedSaveState keep (g);
+        g.reduceClipRegion (inside.toNearestInt());
+        g.fillPath (field);
+    }
     const auto line = [&] (const Listen::Curve& c, juce::Colour tint, float thick)
     {
         juce::Path p;
@@ -110,6 +115,8 @@ void Tone::paint (juce::Graphics& g)
             const float px = x (Listen::hertz (i)), py = y (c[(size_t) i] - shift);
             i == 0 ? p.startNewSubPath (px, py) : p.lineTo (px, py);
         }
+        const juce::Graphics::ScopedSaveState keep (g);
+        g.reduceClipRegion (inside.toNearestInt());
         g.setColour (tint);
         g.strokePath (p, juce::PathStrokeType (thick, juce::PathStrokeType::curved));
     };
@@ -147,7 +154,7 @@ void Tone::paint (juce::Graphics& g)
     }
     if (mono)
     {
-        const auto down = [&] (float v) { return juce::jmap (juce::jlimit (-12.0f, 0.0f, v), -12.0f, 0.0f, lost.getBottom() - 4, lost.getY() + 18); };
+        const auto down = [&] (float v) { return juce::jmap (juce::jlimit (-60.0f, 0.0f, v), -12.0f, 0.0f, lost.getBottom() - 4, lost.getY() + 18); };
         const auto tint = Skin::glass (0);
         g.setFont (Skin::font (12));
         for (int v : { 0, -6, -12 })
@@ -167,6 +174,8 @@ void Tone::paint (juce::Graphics& g)
                 const float px = x (Listen::hertz (i)), py = down (now.lost[(size_t) i]);
                 i == 0 ? p.startNewSubPath (px, py) : p.lineTo (px, py);
             }
+            const juce::Graphics::ScopedSaveState keep (g);
+            g.reduceClipRegion (lost.withLeft (from).withWidth (wide).withTrimmedTop (16).toNearestInt());
             g.strokePath (p, juce::PathStrokeType (1.8f));
         }
     }

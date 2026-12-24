@@ -62,7 +62,7 @@ public:
 
     Curve curve() const { return smooth (total, heard, spacing()); }
 
-    static Curve smooth (const std::vector<double>& power, int count, double spacing)
+    static Curve smooth (const std::vector<double>& power, double count, double spacing)
     {
         Curve out {};
         std::vector<double> sums (power.size() + 1, 0);
@@ -76,7 +76,7 @@ public:
         for (int i = 0; i < points; ++i)
         {
             const double centre = hertz (i) / spacing, low = centre * std::exp2 (-1.0 / 12), high = std::max (centre * std::exp2 (1.0 / 12), low + 1);
-            out[(size_t) i] = (float) (10 * std::log10 ((upTo (high) - upTo (low)) / (high - low) * hertz (i) / std::max (1, count) + 1e-20));
+            out[(size_t) i] = (float) (10 * std::log10 ((upTo (high) - upTo (low)) / (high - low) * hertz (i) / std::max (1.0, count) + 1e-20));
         }
         return out;
     }

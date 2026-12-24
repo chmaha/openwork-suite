@@ -61,6 +61,24 @@ int main()
         check ("  live and average agree, dB", std::abs (live / count), 0.6);
         check ("  the peak line is never under the live one", [&] { double under = 0; for (size_t i = 0; i < wide.peak.size(); ++i) under = std::max (under, (double) (wide.live[i] - wide.peak[i])); return under; }(), 1e-6);
     }
+    {
+        const auto hz = [] (int i, double f) { return (float) std::sin (2 * std::numbers::pi * f * i / 48000); };
+        const auto fresh = std::make_unique<Balance>();
+        fresh->prepare (48000);
+        const auto play = [&] (int from, int samples, double f) { std::vector<float> m ((size_t) samples), s ((size_t) samples, 0); for (int i = 0; i < samples; ++i) m[(size_t) i] = hz (from + i, f); fresh->add (m.data(), s.data(), samples, true); };
+        const auto spot = [] (double f) { int best = 0; for (int i = 0; i < Listen::points; ++i) if (std::abs (std::log (Listen::hertz (i) / f)) < std::abs (std::log (Listen::hertz (best) / f))) best = i; return (size_t) best; };
+        play (0, 48000 * 60, 1000);
+        const float full = fresh->picture().live[spot (1000)];
+        int wait = 0;
+        while (wait < 48000 && fresh->picture().live[spot (4000)] < full - 6) { play (wait, 480, 4000); wait += 480; }
+        check ("the live line follows a new tone to 6 dB within, ms", wait / 48.0, 80);
+        play (wait, 48000 * 15, 4000);
+        const float all = fresh->picture().average[spot (1000)];
+        fresh->lately (true);
+        check ("the last ten seconds forget what came before, dB", fresh->picture().average[spot (1000)] - all, -10);
+        fresh->lately (false);
+        check ("  and the whole song is still there, dB", std::abs (fresh->picture().average[spot (1000)] - all), 1e-4);
+    }
     const auto turned = hear (48000, 12, [&] (int i) { const double w = 2 * std::numbers::pi * 1000 * i / 48000; return std::pair ((float) std::sin (w), (float) std::sin (w + std::numbers::pi / 3)); })->picture();
     check ("a tone turned by 60 degrees: correlation 0.5, error", std::abs (turned.images[1].correlation - 0.5), 0.002);
     const auto left = hear (48000, 12, [&] (int) { return std::pair (noise (dice), 0.0f); })->picture();
@@ -97,7 +115,7 @@ int main()
         int all = 0;
         for (int i = 0; i < Dynamics::levels; ++i) all += d->countAt (i);
         check ("  every tenth of a second is on the map once", std::abs (all - 271), 0);
-        check ("  and in the trail", std::abs (d->written() - 271) + std::abs (d->at (100).loudness + 23), 0.05);
+        check ("  and in its dynamics once", [&] { int sum = 0; for (int i = 0; i < Dynamics::bins; ++i) sum += d->count (i); return std::abs (sum - 271) + std::abs (d->written() - 271); }(), 0);
         d->reset();
         for (size_t i = 0; i < x.size(); ++i) x[i] *= i % 480000 < 240000 ? 1 : 0.3162;
         d->process (p, 2, (int) x.size());

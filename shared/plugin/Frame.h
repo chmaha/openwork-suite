@@ -114,7 +114,7 @@ private:
     Frame& frame;
 };
 
-class Frame : public juce::AudioProcessorEditor, private juce::Timer
+class Frame : public juce::AudioProcessorEditor, protected juce::Timer
 {
 public:
     struct Item { const char* id; const char* name; const char* help; int tint, page; enum Spot { usual, left, row, steps } spot = usual; };

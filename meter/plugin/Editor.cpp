@@ -178,14 +178,19 @@ MeterEditor::MeterEditor (MeterProcessor& p)
     restart.onClick = [&p] { p.restartMeters(); };
     pause.onClick = [&p] { p.pause (! p.paused()); };
     history.onClick = [&p] { p.show ("history", 1 - p.view ("history", 0)); };
+    recent.setTooltip ("Shows the balance of about the last ten seconds, so you hear and see what a change does. Off shows everything since Restart");
+    recent.setColour (juce::TextButton::buttonOnColourId, Skin::glass (3));
+    recent.onClick = [&p] { p.show ("lately", 1 - p.view ("lately", 0)); };
+    addAndMakeVisible (recent);
     mono.onClick = [&p] { p.show ("mono", 1 - p.view ("mono", 1)); };
     goal.onClick = [this] { goalMenu(); };
     aim.onClick = [this] { targetMenu(); };
     for (int i = 0; i < 3; ++i) ways[i].onClick = [&p, i] { p.show ("way", i); };
-    map.setTooltip ("Left to right is how lively the music is, bottom to top how loud. The ring is everything so far, the dots show how it got there");
+    map.setTooltip ("Left to right is how lively the music is, bottom to top how loud. The ring is everything so far, the bars show how often each loudness and each dynamics occurred, over three seconds at a time");
     bare = true;
     slim = { 400, 560 };
     begin (1220, 720, 960, 600);
+    startTimerHz (40);
 }
 
 bool MeterEditor::isInterestedInFileDrag (const juce::StringArray& files)
@@ -213,6 +218,7 @@ void MeterEditor::follow()
     aim.setButtonText ("Music: " + (balances() || (music < 0 && ! shelf.records.empty()) ? tone.targetName() : juce::String (openwork::meter::spans[(size_t) openwork::meter::broad (music)].name)));
     pause.setToggleState (processor.paused(), juce::dontSendNotification);
     history.setToggleState (processor.view ("history", 0) != 0, juce::dontSendNotification);
+    recent.setToggleState (processor.latest = processor.view ("lately", 0) != 0, juce::dontSendNotification);
     mono.setToggleState (processor.view ("mono", 1) != 0, juce::dontSendNotification);
     for (int i = 0; i < 3; ++i) ways[i].setToggleState (processor.view ("way", 0) == i, juce::dontSendNotification);
     if (tone.isVisible() != balances()) resized();
@@ -232,6 +238,7 @@ bool MeterEditor::arrange (juce::Rectangle<int> area)
     goal.setVisible (! second);
     aim.setVisible (! small);
     mono.setVisible (second);
+    recent.setVisible (second);
     for (auto& w : ways) w.setVisible (second);
     auto row = dock.reduced (16, 11);
     const auto left = [&] (juce::Component& c, int wide) { c.setBounds (row.removeFromLeft (wide)); row.removeFromLeft (6); };
@@ -248,6 +255,7 @@ bool MeterEditor::arrange (juce::Rectangle<int> area)
         row.removeFromLeft (14);
         for (auto& w : ways) left (w, 78);
         left (mono, 92);
+        left (recent, 92);
     }
     if (! small) aim.setBounds (row.removeFromRight (juce::jmin (row.getWidth(), 220)));
     if (! small) row.removeFromRight (6);

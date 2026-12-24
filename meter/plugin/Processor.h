@@ -30,13 +30,14 @@ public:
     openwork::meter::Picture picture();
     int pictures() const { return number; }
     void digest();
+    std::atomic<bool> latest { false };
     openwork::Dynamics dynamics;
 
 private:
     struct Worker : juce::Thread
     {
         explicit Worker (MeterProcessor& p) : Thread ("Openwork meter"), owner (p) {}
-        void run() override { while (! threadShouldExit()) { owner.digest(); wait (30); } }
+        void run() override { while (! threadShouldExit()) { owner.digest(); wait (10); } }
         MeterProcessor& owner;
     };
     void begin (double rate, int block) override;

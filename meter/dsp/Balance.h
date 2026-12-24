@@ -1,6 +1,7 @@
 #pragma once
 #include "Listen.h"
 #include <atomic>
+#include <utility>
 
 namespace openwork::meter
 {
@@ -24,6 +25,7 @@ public:
     void prepare (double rate);
     void reset();
     void add (const float* mid, const float* side, int count, bool counts);
+    void lately (bool on) { if (std::exchange (latest, on) != on && heard > 0) show(); }
     const Picture& picture() const { return now; }
 
 private:
@@ -34,19 +36,24 @@ private:
     };
     struct Look
     {
-        void prepare (int length);
+        void prepare (int length, int parts);
         bool add (float m, float s, Powers& to);
-        int length = 0, filled = 0;
+        int length = 0, step = 0, filled = 0;
         Fft fft;
         std::vector<double> window, mid, side;
         std::vector<Complex> work;
     };
     void whole();
+    void show();
     void quick();
+    void follow (Powers& to, const Powers& from, const Look&) const;
     double rate = 48000;
-    Look slow, fast;
-    Powers one, total, brief, glide;
+    Look slow, fast, swift;
+    Powers one, total, late, brief, glide, instant, dart;
     int heard = 0;
+    double weight = 0;
+    bool latest = false;
+    int turn = 0;
     bool peaked = false;
     Picture now;
 };

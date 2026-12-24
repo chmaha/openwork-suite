@@ -54,6 +54,7 @@ void MeterProcessor::digest()
         part[1][(size_t) i] = afterWide.at (end - count + i);
     }
     seen = end;
+    balance.lately (latest);
     balance.add (part[0].data(), part[1].data(), count, ! paused());
     number = balance.picture().number;
 }

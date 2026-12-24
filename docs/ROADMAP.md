@@ -175,6 +175,8 @@ Still to do:
 
 First version. On six recordings, integrated loudness, loudness range and true peak agree with FFmpeg's meter to the 0.1 it shows. The usual balance is the same as in the EQ. Music sets the type of music for both pages, with its usual dynamics. For popular types these are estimates. Dynamics compares the highest peak with the loudness of the whole piece. The smart gain of the limiter uses another measure, peaks against the last three seconds, so the two numbers differ.
 
+Bars at the left and the bottom of the map show how often each loudness and each dynamics occurred. The live line of the balance page follows a new tone to within 6 dB after about 40 ms, and "Last 10 s" lets the average follow recent changes.
+
 Loudness as people hear it, in sone and phon, is measured by a part that is finished but not shown yet. It follows ISO 532-1. On the test sounds of that standard it is within 1 % for steady tones and short pulses.
 
 Postponed:

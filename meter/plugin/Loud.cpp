@@ -57,7 +57,7 @@ void Map::paint (juce::Graphics& g)
         g.drawText ("Goal", r.withTrimmedLeft (8).translated (0, -18).withHeight (16), juce::Justification::left);
     }
 
-    // How often each loudness occurred, and the way the ring has come
+    // How often each loudness and each dynamics occurred
 
     const auto violet = Skin::glass (4);
     int most = 1;
@@ -68,13 +68,14 @@ void Map::paint (juce::Graphics& g)
         const float v = openwork::Dynamics::loudnessOf (i), wide = 56 * (float) d.countAt (i) / (float) most;
         if (wide > 0 && v > low && v < high) g.fillRect (area.getX() - 10 - wide, y (v) - 2, wide, juce::jmax (2.0f, area.getHeight() / 64 - 1.5f));
     }
-    const int end = d.written(), count = juce::jmin (end, 1800);
-    for (int i = end - count; i < end; i += 3)
-    {
-        const auto p = d.at (i);
-        g.setColour (violet.withAlpha (0.12f + 0.6f * (float) (i - end + count) / (float) juce::jmax (1, count)));
-        g.fillEllipse (juce::Rectangle<float> (6, 6).withCentre ({ x (p.dynamics), y (p.loudness) }));
-    }
+    std::array<int, 48> often {};
+    const float slot = (right - left) / (float) often.size();
+    for (int i = 0; i < openwork::Dynamics::bins; ++i)
+        if (const float v = ((float) i + 0.5f) / 20; v > left && v < right) often[(size_t) juce::jmin ((int) often.size() - 1, (int) ((v - left) / slot))] += d.count (i);
+    const int peak = juce::jmax (1, *std::max_element (often.begin(), often.end()));
+    for (size_t i = 0; i < often.size(); ++i)
+        if (const float tall = 56 * (float) often[i] / (float) peak; tall > 0)
+            g.fillRect (x (left + slot * (float) i) + 0.75f, area.getBottom() - tall, area.getWidth() / (float) often.size() - 1.5f, tall);
     if (processor.view ("goal", 1) == MeterProcessor::mine)
         for (size_t i = 0; i < shelf.records.size(); ++i)
         {

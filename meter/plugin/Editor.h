@@ -108,7 +108,7 @@ private:
     void ask();
     bool balances() const { return ! compact() && base.view ("page", 0) == 1; }
     MeterProcessor& processor;
-    Tool restart { "Restart" }, pause { "Pause" }, history { "History" }, goal { "Goal" }, aim { "Target" }, ways[3] { { "Average" }, { "Live" }, { "Peaks" } }, mono { "Mono loss" };
+    Tool restart { "Restart" }, pause { "Pause" }, history { "History" }, goal { "Goal" }, aim { "Target" }, ways[3] { { "Average" }, { "Live" }, { "Peaks" } }, mono { "Mono loss" }, recent { "Last 10 s" };
     std::unique_ptr<juce::AlertWindow> box;
     std::unique_ptr<juce::FileChooser> chooser;
 };
