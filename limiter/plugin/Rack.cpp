@@ -6,7 +6,7 @@ const std::array<Block, 4>& blocks()
 {
     static const std::array<Block, 4> all { {
         { "comp", "Compressor", "Evens out the body of the sound, so the later stages work less.", 1, Kind::compressor },
-        { "limit", "Limiter", "The main limiter. Its controls are in the row at the bottom.", 2, Kind::limiter },
+        { "limit", "Limiter", "The main limiter. Its controls are in the row at the bottom, Bands is here.", 2, Kind::limiter },
         { "high", "High limiter", "Turns down only the highs when they get too strong.", 4, Kind::high },
         { "clip", "Clipper", "Flattens the tops of very short peaks, with no recovery.", 0, Kind::clipper } } };
     return all;
@@ -216,8 +216,10 @@ void Panel::choose (const juce::String& id, int v) { processor.press (id, (float
 
 void Panel::turnTo (int k)
 {
-    if (k == kind || k < 0 || k == (int) Kind::limiter) return;
+    if (k == kind || k < 0) return;
     kind = k;
+    cut = deep = {};
+    for (juce::Component* part : std::initializer_list<juce::Component*> { &hear, &sides[0], &sides[1] }) part->setVisible (k != (int) Kind::limiter);
     now = held = 0;
     const auto& b = blocks()[(size_t) k];
     const auto tint = Skin::glass (b.tint);
@@ -225,7 +227,7 @@ void Panel::turnTo (int k)
     struct Way { const char *name, *help; };
     static const std::vector<Knobs> all[] {
         { { "compdrive", "Drive", "Turns the sound up before the compressor" }, { "compat", "Threshold", "The level where it starts to turn down. Measured on the sound that reaches this stage" }, { "compratio", "Ratio", "How firmly it holds the sound" }, { "compattack", "Attack", "How fast it turns down" }, { "comprelease", "Release", "How fast it lets go" }, { "compmix", "Mix", "How much of the compressed sound is used" } },
-        {},
+        { { "limitbands", "Bands", "At 0 % every peak turns the whole sound down. Higher values turn down mostly the ranges that make the peak, so a bass drum leaves the highs alone. Adds 9 ms of delay and leaves out Oversampling" }, { "limitedge1", "Edge 1", "Where the lowest range ends" }, { "limitedge2", "Edge 2", "Where the second range ends" }, { "limitedge3", "Edge 3", "Where the third range ends" }, { "limitedge4", "Edge 4", "Where the highest range begins" } },
         { { "highat", "Threshold", "The level the highs may reach. Used with Fixed level" }, { "highrange", "Range", "The most it takes away. Used with Relative" }, { "highhertz", "Frequency", "Where the highs begin" }, { "highmix", "Mix", "How much of the effect is used" } },
         { { "clipat", "Clip at", "The clip level, counted from the ceiling. Lower clips more" }, { "clipsoft", "Softness", "Bends the sound gently into the clip level. Cleaner edges, but it reaches more of the sound" }, { "clipedge", "Bass edge", "Where the bass ends when bass and highs are treated apart" }, { "clipdrive", "Drive", "Turns the sound up before the clipper" }, { "clipmix", "Mix", "How much of the clipping is used" } } };
     static const std::vector<Way> modes[] {
@@ -271,9 +273,16 @@ void Panel::advance (float reduction)
     if (now >= held) { held = now; age = 0; }
     else if (++age > 45) held = juce::jmax (now, held - 0.08f);
     const juce::String id = blocks()[(size_t) kind].id;
-    const int way = processor.pick (id + "way");
+    for (size_t i = 0; i < cut.size(); ++i)
+    {
+        cut[i] = juce::jmax (processor.takenBy ((int) i), cut[i] * 0.86f);
+        deep[i] = juce::jmax (cut[i], deep[i] - 0.05f);
+    }
+    if (kind == (int) Kind::limiter)
+        for (auto* k : knobs) if (k->dial.getComponentID() != "limitbands") k->dial.setEnabled (processor.value ("limitbands") > 0);
+    const int way = ways.isEmpty() ? 0 : processor.pick (id + "way");
     for (int i = 0; i < ways.size(); ++i) ways[i]->setToggleState (way == i, juce::dontSendNotification);
-    for (int i = 0; i < 2; ++i) sides[i].setToggleState (processor.pick (id + "sides") == i, juce::dontSendNotification);
+    for (int i = 0; i < 2 && kind != (int) Kind::limiter; ++i) sides[i].setToggleState (processor.pick (id + "sides") == i, juce::dontSendNotification);
     hear.setToggleState (processor.heard() == kind, juce::dontSendNotification);
     for (auto* k : knobs)
     {
@@ -299,8 +308,11 @@ void Panel::resized()
     };
     std::vector<juce::Component*> modes;
     for (auto* w : ways) modes.push_back (w);
-    spread (a.removeFromTop (28), modes);
-    spread (a.removeFromBottom (28), { &sides[0], &sides[1], &hear });
+    if (kind != (int) Kind::limiter)
+    {
+        spread (a.removeFromTop (28), modes);
+        spread (a.removeFromBottom (28), { &sides[0], &sides[1], &hear });
+    }
     a.reduce (0, 6);
     const int tall = juce::jmin (120, a.getHeight() / 2);
     const int columns = 3;
@@ -337,7 +349,47 @@ void Panel::paint (juce::Graphics& g)
     if (on) words = held < 0.05f ? "Takes nothing away right now." : "Takes away up to " + juce::String (held, 1) + " dB." + (kind == 3 && held > 4 ? " That is a lot and can sound rough." : "");
     g.drawText (words, juce::Rectangle<int> (18, 8, getWidth() - side - 36, 18), juce::Justification::centredLeft);
     const auto tint = Skin::glass (b.tint).withMultipliedAlpha (on ? 1.0f : 0.35f);
-    kind == 2 ? shelf (g, tint, on) : curve (g, tint, on);
+    kind == 1 ? ranges (g, tint, on) : kind == 2 ? shelf (g, tint, on) : curve (g, tint, on);
+}
+
+void Panel::ranges (juce::Graphics& g, juce::Colour tint, bool on)
+{
+    const auto a = graph();
+    constexpr float low = 20, high = 20000, most = 12;
+    const auto x = [&] (float hz) { return a.getX() + a.getWidth() * std::log (hz / low) / std::log (high / low); };
+    const auto y = [&] (float db) { return juce::jmap (juce::jmin (most, db), 0.0f, most, a.getY(), a.getBottom()); };
+    g.setFont (Skin::font (12));
+    for (float db = 0; db <= most; db += 3)
+    {
+        g.setColour (Skin::rim.withAlpha (db == 0 ? 0.9f : 0.4f));
+        g.fillRect (a.getX(), y (db), a.getWidth(), 1.0f);
+        g.setColour (Skin::muted);
+        g.drawText (juce::String ((int) -db), juce::Rectangle<float> (a.getX() - 42, y (db) - 8, 34, 16), juce::Justification::centredRight);
+    }
+    for (float hz : { 20.0f, 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f, 20000.0f })
+    {
+        g.setColour (Skin::muted);
+        g.drawText (hz < 1000 ? juce::String ((int) hz) : juce::String ((int) hz / 1000) + "k", juce::Rectangle<float> (36, 16).withCentre ({ x (hz), a.getBottom() + 12 }), juce::Justification::centred);
+    }
+    g.drawText ("dB taken from each range", juce::Rectangle<float> (a.getX(), a.getY() - 20, 200, 16), juce::Justification::left);
+    const bool apart = on && processor.value ("limitbands") > 0;
+    float from = low;
+    for (int i = 0; i < (int) cut.size(); ++i)
+    {
+        const float to = i + 1 == (int) cut.size() ? high : juce::jmax (from * 1.2f, processor.value ("limitedge" + juce::String (i + 1)));
+        const auto bar = juce::Rectangle<float>::leftTopRightBottom (x (from) + 2, a.getY(), x (to) - 2, a.getBottom());
+        const float down = apart ? cut[(size_t) i] : on ? now : 0, kept = apart ? deep[(size_t) i] : on ? held : 0;
+        g.setColour (Skin::raised.withAlpha (0.45f));
+        g.fillRoundedRectangle (bar, 4);
+        g.setColour (tint.withMultipliedAlpha (0.55f));
+        g.fillRoundedRectangle (bar.withBottom (juce::jmax (a.getY(), y (down))), 4);
+        g.setColour (Skin::ivory.withAlpha (0.7f));
+        if (kept > 0.05f) g.fillRect (bar.withY (y (kept)).withHeight (1.5f));
+        g.setColour (Skin::muted);
+        g.drawText (minus (kept).upToFirstOccurrenceOf (" ", false, false), bar.withTop (a.getBottom() - 22).withHeight (18), juce::Justification::centred);
+        from = to;
+    }
+    if (! apart) g.drawText (on ? "Bands is at 0 %, so all ranges move together" : "The limiter is off", a.withSizeKeepingCentre (a.getWidth(), 20), juce::Justification::centred);
 }
 
 void Panel::curve (juce::Graphics& g, juce::Colour tint, bool on)

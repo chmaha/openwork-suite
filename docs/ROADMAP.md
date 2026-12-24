@@ -54,6 +54,8 @@ Stages: a compressor, the main limiter, a high limiter and a clipper stand in a 
 
 The high limiter follows a well-known limiter of this kind, measured with tones: a gentle shelf that holds the highs at a level, or that acts when they make up too much of the whole sound, at any loudness. Tones came within about 0.6 dB of it. Not compared on music yet. The compressor is the one from Openwork Compressor in three of its styles, not matched to that limiter.
 
+Bands lets the ranges that make a peak take most of the reduction. One limiter looks at the whole sound and shares out what each peak needs over five ranges, so a bass drum leaves the highs alone. On four recordings driven 9 dB over, at 100 %, the highs moved 0.07, 0.24, 0.94 and 1.59 dB instead of 2.27, 2.20, 1.71 and 1.60, for 0.1 to 0.4 LU less loudness. On the last one, the densest, it did not help. No range falls by more than 1.25 times what the whole sound would need. It works in all eight styles, though Gentle gave up to 2.7 LU less on dense music in an earlier trial without that limit. Adds 9 ms of delay and uses about 5 to 7 % of one core. Off by default.
+
 The clipper flattens the tops of peaks, best in front of the limiter: behind it, nothing is left over the ceiling to clip, and the plugin says so. It has no attack or release, and sound below its level passes unchanged. On five recordings pushed 9 dB over, with the clip level at 3 dB, the most the limiter had to turn down fell from 9 dB to 3 or 4, and the result was 0.1 to 0.7 dB louder. Clipping always adds distortion. Clipping only the bass made almost no difference to the loudness of these recordings.
 
 Auto release adapts one setting to different sounds. On six recordings at the same loudness it moved the volume as much as a fixed release set to suit, not less.
@@ -61,7 +63,7 @@ Auto release adapts one setting to different sounds. On six recordings at the sa
 Postponed:
 
 - Middle and sides apart in the main limiter (the other stages have it)
-- Limiting in bands under one ceiling
+- Bands: listening to one range, middle and sides apart, and Oversampling together with Bands
 - A style that brings out the start of each hit
 - Noise shaping above 48 kHz
 - Surround

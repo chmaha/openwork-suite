@@ -424,6 +424,23 @@ int main (int argc, char** argv)
         check ("the switch on a block turns it on and reports the delay", p.settings().clip && ! s.isVisible() && p.getLatencySamples() == plain + 96);
         const float cut = row.reading (3), expected = juce::Decibels::gainToDecibels (0.9f) + p.value ("gain") - p.value ("ceiling") - p.value ("clipat");
         check ("  and the block shows how much it takes away", std::abs (cut - expected) < 0.1f);
+        {
+            int place = 0;
+            while (p.order()[(size_t) place] != Kind::limiter) ++place;
+            click (row.box (place).getCentre(), row.box (place).getCentre());
+            set (p, "limitbands", 100);
+            p.press ("clip", 0);
+            play (0.9f, 0.05f);
+            p.refreshLatency();
+            check ("the Limiter block opens Bands", s.isVisible() && s.shown() == 1 && ! s.hear.isVisible() && p.settings().share == 1 && p.getLatencySamples() > plain + 390);
+            play (0.9f, 0.05f);
+            double sum[2] {};
+            for (int i = 0; i < 480; ++i) for (int k = 0; k < 2; ++k) sum[k] += buffer.getSample (0, i) * std::cos ((float) i * 2 * juce::MathConstants<float>::pi * 9000 / 48000 + (float) k * juce::MathConstants<float>::halfPi);
+            check ("  a loud bass leaves the highs at their level", std::abs (juce::Decibels::gainToDecibels (std::hypot (sum[0], sum[1]) / 240 / 0.05) - p.value ("gain")) < 1);
+            picture ("bands.png");
+            set (p, "limitbands", 0);
+            p.press ("clip", 1);
+        }
         for (int stage : { 0, 2, 3 })
         {
             int place = 0;

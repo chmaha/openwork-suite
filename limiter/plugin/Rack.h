@@ -61,6 +61,7 @@ private:
     static constexpr int side = 430;
     juce::Rectangle<float> graph() const { return getLocalBounds().toFloat().withTrimmedRight (side).withTrimmedLeft (52).withTrimmedRight (22).withTrimmedTop (48).withTrimmedBottom (44); }
     void curve (juce::Graphics&, juce::Colour, bool on);
+    void ranges (juce::Graphics&, juce::Colour, bool on);
     void shelf (juce::Graphics&, juce::Colour, bool on);
     struct Knob
     {
@@ -74,5 +75,6 @@ private:
     Tool sides[2] { { "Left and right" }, { "Middle and sides" } };
     int kind = -1;
     float now = 0, held = 0;
+    std::array<float, openwork::limiter::Settings::ranges> cut {}, deep {};
     int age = 0;
 };

@@ -99,6 +99,7 @@ void Advisor::advance()
     auto s = processor.settings();
     juce::String stages;
     for (const char* id : { "order", "limit", "comp", "high", "clip" }) stages << "/" << processor.pick (id);
+    if (s.limit && s.share > 0) for (const char* id : { "limitbands", "limitedge1", "limitedge2", "limitedge3", "limitedge4" }) stages << "/" << juce::String (processor.value (id), 1);
     if (s.body.on) for (const char* id : { "compway", "compdrive", "compat", "compratio", "compattack", "comprelease", "compmix", "compsides" }) stages << "/" << juce::String (processor.value (id), 2);
     if (s.highs.on) for (const char* id : { "highway", "highat", "highrange", "highhertz", "highmix", "highsides" }) stages << "/" << juce::String (processor.value (id), 2);
     if (s.clip) for (const char* id : { "clipway", "clipat", "clipsoft", "clipedge", "clipdrive", "clipmix", "clipsides" }) stages << "/" << juce::String (processor.value (id), 2);

@@ -14,6 +14,7 @@ public:
     void set (const Settings&, int doublings);
     int latency() const;
     double cut (int c) { return chain.cut (c); }
+    double cutOf (int band) { return chain.cutOf (band); }
     double taken (int block) { return block == (int) Kind::clipper ? clipper.cut() : std::exchange (deep[(size_t) block], 0.0); }
     bool guarded() const { return guard; }
     template <typename Watch> void process (double* const* audio, const double* const* key, int count, int samples, Watch&& watch)

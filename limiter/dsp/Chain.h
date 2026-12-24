@@ -1,4 +1,5 @@
 #pragma once
+#include "Bands.h"
 #include "Limiter.h"
 
 namespace openwork::limiter
@@ -43,16 +44,17 @@ public:
     void prepare (double rate);
     void reset();
     void set (const Settings&, int doublings);
-    int latency() const { return main() + (settings.truePeak ? trim.latency() : 0); }
+    int latency() const { return main() + (settings.truePeak || banded ? trim.latency() : 0); }
     int longest() const;
     double cut (int c);
+    double cutOf (int band) { return banded ? bands.cutOf (band) : 0; }
     template <typename Watch> void process (double* const* audio, const double* const* key, int count, int samples, Watch&& watch)
     {
         for (int n = 0; n < samples; ++n) watch (n, tick (audio, key, count, n));
     }
 
 private:
-    int main() const { return over == 0 ? plain.latency() : stages[(size_t) over - 1].latency; }
+    int main() const { return banded ? bands.latency() : over == 0 ? plain.latency() : stages[(size_t) over - 1].latency; }
     double higher (const std::array<double, channels>& x, const double* const* key, int count, int n, std::array<double, channels>& gain);
     struct Stage
     {
@@ -66,9 +68,11 @@ private:
     Limiter plain;
     std::array<Stage, most> stages;
     Trim trim;
+    Bands bands;
     std::array<std::vector<double>, channels> line;
     Settings settings;
     double level = 1, target = 1, glide = 0, ceiling = 1;
     int over = 0, head = 0;
+    bool banded = false;
 };
 }

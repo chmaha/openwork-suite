@@ -23,6 +23,7 @@ public:
     double rate() const { return speed; }
     static constexpr int longestCapture = 60;
     float taken (int block) { return stripped[(size_t) block].exchange (0, std::memory_order_relaxed); }
+    float takenBy (int range) { return ranged[(size_t) range].exchange (0, std::memory_order_relaxed); }
     using Order = std::array<openwork::limiter::Kind, 4>;
     Order order() const;
     void arrange (const Order&);
@@ -33,6 +34,7 @@ public:
 private:
     std::array<std::atomic<float>, 2> cuts {};
     std::array<std::atomic<float>, openwork::limiter::Master::blocks> stripped {};
+    std::array<std::atomic<float>, openwork::limiter::Settings::ranges> ranged {};
     size_t roomFor() const { return ring.size() / 2; }
     void record (const Block&);
     std::vector<float> ring;

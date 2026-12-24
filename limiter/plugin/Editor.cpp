@@ -557,7 +557,7 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p)
     advisor->close.onClick = [this] { advise (false); };
     addChildComponent (*advisor);
     row = std::make_unique<Row> (p);
-    row->open = [this] (int kind) { openStage (kind == (int) openwork::limiter::Kind::limiter || kind == opened ? -1 : kind); };
+    row->open = [this] (int kind) { openStage (kind == opened ? -1 : kind); };
     addAndMakeVisible (*row);
     panel = std::make_unique<Panel> (p, skin);
     panel->close.onClick = [this] { openStage (-1); };
@@ -612,7 +612,8 @@ void LimiterEditor::follow()
     if (advisor->isVisible()) advisor->advance();
     row->advance();
     if (panel->isVisible()) panel->advance (row->reading (opened));
-    for (const char* id : { "style", "attack", "release", "auto", "fast", "slow", "steady", "trigger", "over" }) enable (id, processor.on ("limit"));
+    for (const char* id : { "style", "attack", "release", "auto", "fast", "slow", "steady", "trigger" }) enable (id, processor.on ("limit"));
+    enable ("over", processor.on ("limit") && processor.value ("limitbands") <= 0);
     enable ("shape", base.pick ("bits") > 0 && processor.canShape());
 }
 

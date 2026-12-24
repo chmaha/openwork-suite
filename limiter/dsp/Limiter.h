@@ -44,6 +44,9 @@ struct Settings
     bool clipApart = false;
     std::array<Kind, 4> order { Kind::compressor, Kind::limiter, Kind::high, Kind::clipper };
     bool limit = true;
+    static constexpr int ranges = 5;
+    double share = 0;
+    std::array<double, ranges - 1> edges { 120, 600, 2500, 8000 };
     int hear = -1;
     struct Body { bool on = false, apart = false; int way = 0; double drive = 0, threshold = -12, ratio = 2, attack = 30, release = 200, mix = 1; } body;
     struct Highs { bool on = false, apart = false, relative = false; double threshold = -18, range = 6, hertz = 8000, mix = 1; } highs;

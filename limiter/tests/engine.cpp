@@ -561,6 +561,91 @@ int main()
         check ("compressor stage: 2:1 over -20 dB, error in dB", std::abs (deep[0] - (20 + db (0.9)) / 2), 0.4);
     }
 
+    // Bands
+
+    {
+        const auto tones = [] (double bass, double highs, int n) { Sound x; for (auto& c : x) { c.resize ((size_t) n); for (int i = 0; i < n; ++i) c[(size_t) i] = bass * std::sin (2 * std::numbers::pi * 60 * i / 48000.0) + highs * std::sin (2 * std::numbers::pi * 9000 * i / 48000.0); } return x; };
+        const auto play = [] (Sound x, const Settings& s, int& late, int doublings = 0)
+        {
+            const auto m = std::make_unique<Master>();
+            m->prepare (48000);
+            m->set (s, doublings);
+            m->reset();
+            late = m->latency();
+            for (size_t i = 0; i < x[0].size(); i += 500)
+            {
+                double* p[] { x[0].data() + i, x[1].data() + i };
+                m->process (p, nullptr, 2, (int) std::min<size_t> (500, x[0].size() - i), [] (int, double) {});
+            }
+            return x;
+        };
+        const auto size = [] (const std::vector<double>& v, double hz) { std::complex<double> z = 0; for (size_t i = v.size() - 9600; i < v.size(); ++i) z += v[i] * std::polar (1.0, -2 * std::numbers::pi * hz * (double) i / 48000); return std::abs (z) / 4800; };
+        double over = -999, between = -999, sum = 0, still = 0, spare = 99;
+        for (const auto& style : styles)
+            for (bool real : { true, false })
+            {
+                Settings s;
+                s.gain = 6;
+                s.style = style.style;
+                s.share = 1;
+                s.truePeak = real;
+                int late = 0;
+                const auto drum = tones (0.9, 0.03, 24000), loud = noise (24000, 0.25, 7), quiet = noise (24000, 0.0002, 7);
+                const auto low = play (drum, s, late);
+                spare = std::min (spare, db (size (low[0], 9000) / 0.03) - db (size (low[0], 60) / 0.9));
+                const auto y = play (loud, s, late), same = play (quiet, s, late);
+                s.removed = true;
+                const auto away = play (loud, s, late);
+                const double lift = std::pow (10, 6 / 20.0);
+                for (size_t i = (size_t) late + 9600; i < y[0].size(); ++i)
+                {
+                    over = std::max (over, db (y[0][i]));
+                    sum = std::max (sum, std::abs (y[0][i] + away[0][i] - lift * loud[0][i - (size_t) late]));
+                    still = std::max (still, std::abs (same[0][i] - lift * quiet[0][i - (size_t) late]));
+                }
+                if (real) between = std::max (between, db (standardPeak (y[0], 0)));
+            }
+        check ("bands, all styles: samples over the ceiling, dB", over, 1e-9);
+        check ("  true peak over the ceiling, white noise, dB", between, 0.06);
+        check ("  removed part and output add up", sum, 1e-9);
+        check ("  quiet sound passes unchanged, dB", db (still / 0.0002 + 1e-30), -200);
+        check ("  a loud bass leaves the highs alone, at least 4 dB between them", 4 - spare, 0);
+        {
+            Settings s;
+            s.gain = 9;
+            s.share = 1;
+            s.steady = true;
+            Chain c;
+            c.prepare (48000);
+            c.set (s, 0);
+            c.reset();
+            auto x = tones (0.9, 0.05, 48000);
+            double* p[] { x[0].data(), x[1].data() };
+            c.process (p, nullptr, 2, 48000, [] (int, double) {});
+            double deep = 0;
+            for (int k = 0; k < Settings::ranges; ++k) deep = std::max (deep, c.cutOf (k));
+            check ("  no range falls by more than 1.25 times what the peak needs, dB", deep, 1.25 * (9 + db (0.95)) + 0.01);
+        }
+        Settings s;
+        s.gain = 6;
+        s.share = 1;
+        Master m;
+        m.prepare (48000);
+        m.set (s, 0);
+        m.reset();
+        double jump = 0, last = 0;
+        for (int i = 0; i < 96000; ++i)
+        {
+            if (i % 480 == 0) { const int k = i / 480; s.edges = { 80.0 + k * 37 % 300, 300.0 + k * 91 % 900, 1000.0 + k * 311 % 3500, 4000.0 + k * 911 % 9000 }; s.share = 0.1 + 0.01 * (k * 13 % 90); m.set (s, 0); }
+            double v = 0.9 * std::sin (2 * std::numbers::pi * 60 * i / 48000.0);
+            double* p[] { &v };
+            m.process (p, nullptr, 1, 1, [] (int, double) {});
+            if (i > 4800) jump = std::max (jump, std::abs (v - last));
+            last = v;
+        }
+        check ("  moving the edges and the amount makes no click", jump, 0.03);
+    }
+
     // Steady bass and sidechain
 
     {

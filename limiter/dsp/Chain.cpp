@@ -122,6 +122,7 @@ double Trim::tick (double* sound, int count, bool between)
 void Chain::prepare (double rate)
 {
     plain.prepare (rate);
+    bands.prepare (rate);
     trim.prepare (rate);
     glide = 1 - std::exp (-1 / (0.02 * rate));
     for (size_t i = 0; i < stages.size(); ++i)
@@ -147,7 +148,7 @@ void Chain::follow (Stage& s)
 
 int Chain::longest() const
 {
-    int most = plain.longest();
+    int most = std::max (plain.longest(), bands.longest());
     for (const auto& s : stages) most = std::max (most, Resample::half + s.inner.longest() / s.factor + 1);
     return most + trim.latency();
 }
@@ -155,6 +156,7 @@ int Chain::longest() const
 void Chain::reset()
 {
     plain.reset();
+    bands.reset();
     trim.reset();
     for (auto& s : stages)
     {
@@ -175,18 +177,22 @@ void Chain::set (const Settings& s, int doublings)
     ceiling = std::pow (10, s.ceiling / 20);
     trim.set (s.look, ceiling);
     const int wanted = std::clamp (doublings, 0, most);
-    const bool moved = wanted != std::exchange (over, wanted) || before != s.truePeak;
+    const bool split = banded != (s.share > 0);
+    banded = s.share > 0;
+    const bool moved = wanted != std::exchange (over, wanted) || before != s.truePeak || split;
     auto inner = s;
     inner.drive = s.gain;
     inner.gain = 0;
     inner.unity = inner.removed = false;
-    if (over == 0) plain.set (inner);
+    if (banded) bands.set (inner);
+    else if (over == 0) plain.set (inner);
     else { stages[(size_t) over - 1].inner.set (inner); follow (stages[(size_t) over - 1]); }
     if (moved || latency() != was) reset();
 }
 
 double Chain::cut (int c)
 {
+    if (banded) return bands.cut (c);
     if (over == 0) return plain.cut (c);
     return stages[(size_t) over - 1].inner.cut (c);
 }
@@ -221,7 +227,14 @@ double Chain::tick (double* const* audio, const double* const* key, int count, i
     const int size = (int) line[0].size();
     for (int c = 0; c < count; ++c) line[(size_t) c][(size_t) head] = x[(size_t) c] = audio[c][n] * level;
     double most = 0;
-    if (over == 0)
+    if (banded)
+    {
+        std::array<double, channels> beside {};
+        if (key != nullptr) for (int c = 0; c < count; ++c) beside[(size_t) c] = key[c][n] * level;
+        y = x;
+        most = bands.tick (y, key != nullptr ? &beside : nullptr, count);
+    }
+    else if (over == 0)
     {
         y = x;
         std::array<double, channels> beside {};
@@ -241,7 +254,7 @@ double Chain::tick (double* const* audio, const double* const* key, int count, i
         const auto then = (size_t) ((head - main() + size) % size);
         for (size_t c = 0; c < (size_t) count; ++c) y[c] = line[c][then] * gain[c];
     }
-    if (settings.truePeak) trim.tick (y.data(), count);
+    if (settings.truePeak || banded) trim.tick (y.data(), count, settings.truePeak);
     const auto late = (size_t) ((head - latency() + size) % size);
     head = (head + 1) % size;
     for (int c = 0; c < count; ++c)
