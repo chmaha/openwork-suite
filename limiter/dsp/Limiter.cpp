@@ -3,6 +3,23 @@
 
 namespace openwork::limiter
 {
+// Measured lengths in ms, by lookahead and by attack
+
+using Table = std::array<std::array<double, 2>, 12>;
+static constexpr Table stretches {{ { 0.1, 0.02 }, { 0.2, 0.02 }, { 0.3, 0.02 }, { 0.4, 0.02 }, { 0.5, 0.03 }, { 0.7, 0.13 }, { 1, 0.44 }, { 1.5, 1.1 }, { 2, 2.02 }, { 3, 3.02 }, { 4, 4.02 }, { 5, 5.02 } }};
+static constexpr Table leads {{ { 0, 0 }, { 0.2, 0.104 }, { 0.3, 0.146 }, { 0.4, 0.208 }, { 0.5, 0.292 }, { 0.7, 0.479 }, { 1, 0.792 }, { 1.5, 1.27 }, { 2, 1.77 }, { 3, 2.667 }, { 4, 3.542 }, { 5, 4.438 } }};
+static constexpr Table sustains {{ { 0.1, 0.02 }, { 0.2, 0.03 }, { 0.3, 0.063 }, { 0.4, 0.125 }, { 0.5, 0.23 }, { 0.7, 0.6 }, { 1, 0.96 }, { 1.5, 1.36 }, { 2, 1.72 }, { 3, 2.29 }, { 4, 2.7 }, { 5, 2.93 } }};
+static constexpr std::array<std::array<double, 2>, 5> rests {{ { 0.2, 7 }, { 0.5, 20 }, { 1, 39 }, { 3, 34 }, { 5, 34 } }};
+static constexpr std::array<std::array<double, 2>, 6> paces {{ { 0.3, 1 }, { 2.2, 16 }, { 8.2, 81 }, { 36, 256 }, { 1750, 625 }, { 2000, 1296 } }};
+
+template <typename T> static double between (const T& table, double x)
+{
+    size_t i = 1;
+    while (i + 1 < table.size() && table[i][0] < x) ++i;
+    const auto &a = table[i - 1], &b = table[i];
+    return a[1] + (b[1] - a[1]) * std::clamp ((x - a[0]) / (b[0] - a[0]), 0.0, 1.0);
+}
+
 void Limiter::prepare (double r, int f)
 {
     factor = f;
@@ -49,6 +66,7 @@ void Limiter::reset()
         c.bell.reset();
         c.ring.reset();
         c.brisk = 0;
+        c.last.fill (0);
         c.fast = c.slow = c.extra = 0;
         c.gain = 1;
         c.quiet = 0;
@@ -76,13 +94,23 @@ void Limiter::arrange()
     brisk = part (settings.style.quickBack);
     extraUp = part (settings.style.extraAttack);
     extraDown = part (settings.style.extraRelease);
+    back = settings.release * settings.style.release;
+    if (settings.style.draw != Style::Draw::none)
+    {
+        const double pace = between (paces, settings.attack);
+        back = settings.style.down.at (settings.release);
+        up = part (settings.style.up.at (pace));
+        down = part (back);
+        extraUp = part (settings.style.extraUp.at (pace));
+        extraDown = part (settings.style.extraDown.at (settings.release));
+    }
     crest = part (200);
     target = std::pow (10, settings.gain / 20);
     ceiling = std::pow (10, settings.ceiling / 20);
     int wanted = std::clamp ((int) std::ceil (settings.look * rate / 1000 - 1e-6), std::max (1, (int) ((settings.truePeak ? 0.0001 : 0.00005) * rate)), brief - factor);
     const auto& style = settings.style;
     const bool draws = style.draw != Style::Draw::none;
-    if (draws && ! style.rounded) wanted = 1;
+    if (draws && style.round == Style::Round::none) wanted = 1;
     reach = draws ? far : brief;
     const double most = style.limit * (1 - std::min (1.0, std::pow (10, -settings.drive / 20)));
     limit = style.limit <= 0 ? 1e9 : style.draw == Style::Draw::decibels ? -std::log (1 - most) : most;
@@ -91,9 +119,16 @@ void Limiter::arrange()
         c.bell.set ((int) (style.soft * rate / 1000));
         c.ring.set ((int) (style.quick * rate / 1000));
     }
-    late = (int) (style.ahead * rate / 1000) + channel[0].bell.length() / 2;
+    late = (int) (std::min (style.ahead.at (between (paces, settings.attack)), 44 - style.soft / 2) * rate / 1000) + channel[0].bell.length() / 2;
+    sustain = std::max (1, (int) std::lround ((style.early ? between (sustains, settings.look) : style.hold) * rate / 1000));
+    calm = std::max (1, (int) ((style.early ? between (rests, settings.look) : style.wait) * rate / 1000));
+    if (style.early) late = sustain;
     sharp = (int) (style.quick * rate / 1000);
     const int holds = wanted + (factor > 1 ? 1 : 0);
+    flat = reach - (factor > 1 ? factor / 2 : 0);
+    still = factor > 1 ? 2 : 1;
+    stretch = std::max (1, (int) std::lround (between (stretches, settings.look) * rate / 1000));
+    lead = (int) std::lround (between (leads, settings.look) * rate / 1000);
     if (wanted == window && holds == hold && wait == reach - (hold + taps - 2) / 2) return;
     window = wanted;
     hold = holds;
@@ -133,21 +168,20 @@ double Limiter::smoothed (const Channel& c) const
     return sum;
 }
 
-double Limiter::drawn (Channel& ch, double recover)
+double Limiter::drawn (Channel& ch, double recover, int from, int length)
 {
     const auto& s = settings.style;
     const int room = 2 * far + 2;
     const bool decibels = s.draw == Style::Draw::decibels;
-    const auto part = [&] (double ms) { return std::max (1, (int) (ms * rate / 1000)); };
-    const auto raw = [&] (const std::vector<double>& from, int ahead) { return from[(size_t) ((spot - wait + ahead + room) % room)]; };
-    const double line = ch.lines.at (wait);
-    double held = ch.highest.next (line, hold), sustained = raw (ch.raw, late);
+    const auto raw = [&] (const std::vector<double>& all, int ahead) { return all[(size_t) ((spot - from + ahead + room) % room)]; };
+    const double line = ch.lines.at (from);
+    double held = ch.highest.next (line, length), sustained = raw (ch.raw, late);
     const double now = ch.recent.next (line, repeat), before = std::exchange (ch.earlier[(size_t) turn], now);
     if (settings.steady) { held = std::max (held, std::min (now, before)); sustained = std::max (sustained, std::min (now, before)); }
-    sustained = ch.whole.next (sustained, part (s.hold));
+    sustained = ch.whole.next (sustained, sustain);
     if (decibels && sustained > 0) sustained = -std::log (1 - sustained);
     sustained = std::min (sustained, limit);
-    const double rest = ch.rests.next (sustained, part (s.wait));
+    const double rest = ch.rests.next (sustained, calm);
     const auto follow = [] (double& z, double to, double floor, double up, double down) { if (to > z) z += (to - z) * up; else if (floor < z) z += (floor - z) * down; if (z < 1e-12) z = 0; };
     follow (ch.slow, sustained, rest, up, recover);
     follow (ch.extra, sustained * s.extra, rest * s.extra, extraUp, extraDown);
@@ -184,7 +218,7 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
     }
     average += (power - average) * crest;
     tallest = std::max (power, tallest + (power - tallest) * crest);
-    const double recover = ! settings.automatic ? down : std::min (1.0, 1000 / (std::max (0.01, settings.release * settings.style.release) * rate) * std::clamp (average > 1e-20 ? tallest / average : usualCrest, leastCrest, mostCrest) / usualCrest);
+    const double recover = ! settings.automatic ? down : std::min (1.0, 1000 / (std::max (0.01, back) * rate) * std::clamp (average > 1e-20 ? tallest / average : usualCrest, leastCrest, mostCrest) / usualCrest);
     const auto away = [] (double p) { return p > 1 ? 1 - 1 / p : 0; };
     const bool due = factor == 1 || n == (reach + Peaks::delay) % factor;
     const auto oldest = (size_t) ((head + 1) % size);
@@ -198,7 +232,13 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
         if (draws)
         {
             ch.lines.next (own + (most - own) * settings.linkFast, ch.needs[(size_t) spot], settings.style.draw == Style::Draw::decibels);
-            const double taken = drawn (ch, recover);
+            const bool beside = settings.style.round == Style::Round::beside;
+            double taken = drawn (ch, recover, beside ? flat : wait, beside ? still : hold);
+            if (beside)
+            {
+                ch.last[(size_t) (n % factor)] = taken;
+                taken = ch.sudden.next (ch.lines.at (reach - lead), stretch);
+            }
             ch.quiet = taken > 0 ? 0 : std::min (ch.quiet + 1, taps);
             ch.held[(size_t) at] = ch.held[(size_t) at + kernel.size()] = taken;
             continue;
@@ -221,7 +261,14 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
     for (int c = 0; due && c < count; ++c)
     {
         auto& ch = channel[(size_t) c];
-        ch.gain = 1 - smoothed (ch);
+        double away = smoothed (ch);
+        if (settings.style.draw != Style::Draw::none && settings.style.round == Style::Round::beside)
+        {
+            double sum = 0;
+            for (int i = 0; i < factor; ++i) sum += ch.last[(size_t) i];
+            away = std::max (away, sum / factor);
+        }
+        ch.gain = 1 - away;
         least = std::min (least, ch.gain);
         lowest[(size_t) c] = std::min (lowest[(size_t) c], ch.gain);
         const double x = ch.line[oldest], kept = std::clamp (x * ch.gain, -ceiling, ceiling);

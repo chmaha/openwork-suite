@@ -109,7 +109,7 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 
 - **Style** sets how the volume recovers after a peak, from Clear to Gentle. Bold, Full, Glue and Gentle look further ahead and add more delay.
 - **Lookahead** starts each dip a little before the peak. Longer is cleaner, shorter is louder. It never changes the delay: 6 to 8 ms at 48 kHz, or 56 to 58 ms in the four styles that look further ahead.
-- **Attack** and **Release** shape the slow recovery that takes over when the sound stays loud.
+- **Attack** and **Release** shape the slow recovery that takes over when the sound stays loud. Gentle keeps its own attack and lookahead.
 - **Link peaks** and **Link recovery** set how closely left and right move together.
 - **Unity gain** takes the added gain back off, so you can judge the sound without the extra loudness. Turn it off before you export.
 - **Removed** lets you hear only what the limiter takes away.
