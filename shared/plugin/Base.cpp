@@ -37,8 +37,8 @@ juce::AudioProcessor::BusesProperties Base::buses (bool side)
     return b.withOutput ("Output", juce::AudioChannelSet::stereo());
 }
 
-Base::Base (juce::String p, juce::AudioProcessorValueTreeState::ParameterLayout layout, std::vector<Preset> presets, bool side)
-    : AudioProcessor (buses (side)), product (std::move (p)), tree (*this, &undo, juce::Identifier ("Openwork" + product.removeCharacters (" -")), std::move (layout)), library (tree, product, std::move (presets)), quiet ((size_t) getParameters().size())
+Base::Base (juce::String p, juce::AudioProcessorValueTreeState::ParameterLayout layout, std::vector<Preset> presets, bool side, Renewal renew)
+    : AudioProcessor (buses (side)), product (std::move (p)), tree (*this, &undo, juce::Identifier ("Openwork" + product.removeCharacters (" -")), std::move (layout)), library (tree, product, std::move (presets), std::move (renew)), quiet ((size_t) getParameters().size())
 {
     for (auto* q : getParameters()) q->addListener (this);
     choosesPrograms = library.settings.get ("programs") == "1";
@@ -308,7 +308,7 @@ void Base::setStateInformation (const void* data, int size)
 {
     if (auto xml = getXmlFromBinary (data, size); xml != nullptr && xml->hasTagName (tree.state.getType()))
     {
-        state::Sides::restore (tree, juce::ValueTree::fromXml (*xml));
+        state::Sides::restore (tree, library.opened (*xml));
         readLinks (tree.state.getProperty ("view_midi").toString());
         fresh = view ("fresh", 0) != 0;
     }

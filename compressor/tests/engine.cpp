@@ -188,6 +188,91 @@ int main()
     run (wide, s);
     check ("side only: loud sides do, dB from 10.5", std::abs (down.back() - 10.5), 0.1);
 
+    // Sidechain
+
+    const auto gainOf = [&] (const Sound& from, const Sound& to, bool side)
+    {
+        std::vector<double> p, q;
+        for (size_t i = 0; i < from[0].size(); ++i) { p.push_back (from[0][i] + (side ? -1 : 1) * from[1][i]); q.push_back (to[0][i] + (side ? -1 : 1) * to[1][i]); }
+        return db (tone (q, 14400, 9600, 1000, 48000) / tone (p, 14400, 9600, 1000, 48000));
+    };
+    auto both = flat ({ { 0.5, -6 } }, 48000, 1000);
+    for (size_t i = 0; i < both[0].size(); ++i) { const double m = both[0][i], d = 0.1 * m; both[0][i] = m + d; both[1][i] = m - d; }
+    s = plain (-20, 4);
+    s.target = Target::midToSide;
+    y = run (both, s);
+    check ("mid turns down sides: mid untouched, dB", std::abs (gainOf (both, y, false)), 1e-9);
+    check ("mid turns down sides: sides down by the mid's 10.5 dB", std::abs (gainOf (both, y, true) + 10.5), 0.15);
+    s.target = Target::sideToMid;
+    y = run (both, s);
+    check ("quiet sides leave the mid alone, dB", std::abs (gainOf (both, y, false)), 1e-9);
+    s.threshold = -40;
+    y = run (both, s);
+    check ("sides turn down mid: by the sides' 10.5 dB", std::abs (gainOf (both, y, false) + 10.5), 0.15);
+    check ("sides turn down mid: sides untouched, dB", std::abs (gainOf (both, y, true)), 1e-9);
+    s = plain (0, 4);
+    s.target = Target::apart;
+    s.widthThreshold = -32;
+    for (double loudness : { 1.0, 0.1 })
+    {
+        auto z = both;
+        for (auto& c : z) for (auto& v : c) v *= loudness;
+        y = run (z, s);
+        check ("apart: width 12 dB over its threshold takes 9 dB, at any level", std::abs (gainOf (z, y, true) + 9), 0.1);
+        check ("apart: mid under its own threshold is untouched, dB", std::abs (gainOf (z, y, false)), 1e-9);
+    }
+    auto opposite = flat ({ { 0.5, -6 } }, 48000, 1000);
+    for (auto& v : opposite[1]) v = -v;
+    s = plain (-20, 4);
+    s.difference = 0;
+    run (opposite, s);
+    check ("difference at zero ignores opposite sides, dB", *std::max_element (down.begin(), down.end()), 1e-9);
+    s.difference = 1;
+    run (opposite, s);
+    check ("difference in full hears them, dB from 10.5", std::abs (down.back() - 10.5), 0.1);
+    for (double hz : { 60.0, 4000.0 })
+    {
+        auto one = flat ({ { 0.5, -6 } }, 48000, hz);
+        for (auto& v : one[1]) v *= 0.01;
+        s = plain (-20, 4);
+        s.link = 0;
+        s.linkBelow = 500;
+        for (int steps : { 0, 2 })
+        {
+            s.oversample = steps;
+            y = run (one, s);
+            const double g = db (tone (y[1], 14400, 9600, hz, 48000) / tone (one[1], 14400, 9600, hz, 48000));
+            const double loudSide = db (tone (y[0], 14400, 9600, hz, 48000) / tone (one[0], 14400, 9600, hz, 48000));
+            if (hz < 100) check ("link below: bass in one side turns both down alike, dB apart", g > -9 ? 99 : std::abs (g - loudSide), 0.1);
+            else check ("link below: treble in one side leaves the other, dB", std::abs (g), 0.001);
+        }
+    }
+    worst = 0;
+    for (auto [shape, order, hz, amount] : { std::tuple { openwork::eq::Shape::lowCut, 0.5, 4000.0, 0.0 }, { openwork::eq::Shape::lowCut, 4.0, 2000.0, 0.0 }, { openwork::eq::Shape::bell, 2.0, 1000.0, 12.0 }, { openwork::eq::Shape::highShelf, 2.0, 500.0, -9.0 } })
+    {
+        s = plain (-50, 100);
+        auto& b = s.bands[2];
+        b.on = true;
+        b.shape = shape;
+        b.order = order;
+        b.frequency = hz;
+        b.gain = amount;
+        const double expected = 10 * std::log10 (openwork::eq::digitalPower (openwork::eq::design (shape, order, hz, amount, b.q, 48000), 2 * std::numbers::pi * 1000 / 48000));
+        run (flat ({ { 0.5, -20 } }, 48000, 1000), s);
+        worst = std::max (worst, std::abs (down.back() / 0.99 - (30 + expected)));
+    }
+    check ("sidechain bands change what is heard by their own curve, dB", worst, 0.1);
+    s = plain (-20, 4);
+    s.bands[0].on = true;
+    s.bands[0].shape = openwork::eq::Shape::highShelf;
+    s.bands[0].frequency = 100;
+    s.bands[0].gain = -30;
+    s.bands[0].place = openwork::eq::Place::side;
+    run (opposite, s);
+    check ("a band on the sides only changes the sides, dB", down.back(), 0.01);
+    run (flat ({ { 0.5, -6 } }, 48000, 1000), s);
+    check ("and leaves the middle, dB from 10.5", std::abs (down.back() - 10.5), 0.1);
+
     // Level following
 
     std::mt19937 random (7);

@@ -246,12 +246,13 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
                { "listen", "Hear sidechain", "Hear what the compressor hears", 3, 1, Item::left },
                { "link", "Stereo link", "At 100 % both sides always turn down together", 5, 1 },
                { "side", "Level", "Turns up what the compressor listens to", 0, 1 },
-               { "lowcut", "Low cut", "The compressor ignores what is below. The sound itself is not filtered", 3, 1 },
-               { "highcut", "High cut", "The compressor ignores what is above. The sound itself is not filtered", 3, 1 },
-               { "bellhz", "Bell", "Where to make the compressor more or less sensitive", 4, 1 },
-               { "bellgain", "Bell gain", "Positive values react more strongly there", 4, 1 },
-               { "bellq", "Bell Q", "How narrow the bell is", 4, 1 },
+               { "difference", "Difference", "How much it hears of what differs between left and right. At 0 % only what both sides share sets it off", 5, 1 },
+               { "linkbelow", "Link below", "Sound below this always turns both sides down together, whatever the stereo link says. All the way down is off", 5, 1 },
+               { "width", "Width threshold", "With mid and sides apart: how wide the sound may be before the sides are turned down, as side level against mid level", 6, 1 },
+               { "*place", "Hears", "Which part of the stereo sound this band changes for the compressor", 6, 9 },
+               { "*active", "On", "Switch this band on or off", 4, 9 },
                { "beat", "Beat interval", "How often it ducks when it follows the beat", 4, 1, Item::row },
+               { "speed", "Beat speed", "Runs the beat slower or faster, for dotted notes (67 %) and triplets (150 %)", 2, 1 },
                { "shift", "Beat shift", "Moves the ducking earlier or later", 2, 1 },
                { "length", "Beat length", "How long each hit lasts", 2, 1 },
                { "colour", "Colour", "Adds harmonics", 4, 2 },
@@ -265,9 +266,24 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
                { "output", "Output", "Level going out", 3, 2 },
                { "autogain", "Auto gain", "Makes up for the lost level from the threshold and ratio", 0, 2 },
                { "removed", "Removed", "Hear only what the compressor takes away", 2, 2 } }),
-      display (p), processor (p)
+      display (p), ear (p), processor (p), values { Value (p), Value (p), Value (p) }
 {
+    bind (CompressorProcessor::prefix (0));
     add (display);
+    add (ear);
+    ear.changed = [this] { follow(); };
+    shape.onClick = [this] { ear.choices (CompressorProcessor::shape, shape); };
+    shape.setTooltip ("What this band does to the sound the compressor hears");
+    slope.onClick = [this] { ear.choices (CompressorProcessor::slope, slope); };
+    slope.setTooltip ("How steep it is");
+    remove.onClick = [this] { ear.remove (ear.chosen()); };
+    title.setFont (Skin::font (13.5f, Skin::bold));
+    title.setMinimumHorizontalScale (1);
+    hint.setText ("Double-click the graph to change what the compressor hears. The sound itself is not filtered.", juce::dontSendNotification);
+    hint.setFont (Skin::font (13.5f));
+    hint.setColour (juce::Label::textColourId, Skin::muted);
+    for (auto* c : std::initializer_list<juce::Component*> { &shape, &slope, &remove, &title, &hint }) addChildComponent (c);
+    for (auto& v : values) addChildComponent (v);
     overlay.setTooltip ("Show the curve on top of the moving display, which then fills the whole width");
     overlay.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     overlay.onClick = [this] { base.show ("overlay", processor.overlaid() ? 0 : 1); follow(); };
@@ -280,17 +296,66 @@ void CompressorEditor::place (juce::Rectangle<int> area)
     strip.removeFromRight (6);
     overlay.setBounds (strip.removeFromRight (84));
     display.setBounds (area);
+    auto row = area.removeFromBottom (44).reduced (14, 7);
+    ear.setBounds (area);
+    hint.setBounds (row);
+    const auto left = [&row] (juce::Component& c, int wide, int gap) { c.setBounds (row.removeFromLeft (wide)); row.removeFromLeft (gap); };
+    left (title, 58, 6);
+    left (shape, 96, 6);
+    left (slope, 92, 12);
+    for (auto& v : values) left (v, 82, 6);
+    set ("*place", row.removeFromLeft (96));
+    remove.setBounds (row.removeFromRight (76));
+    row.removeFromRight (6);
+    set ("*active", row.removeFromRight (42));
 }
 
 void CompressorEditor::follow()
 {
+    if (following) return;
+    const juce::ScopedValueSetter<bool> once (following, true);
+    using P = CompressorProcessor;
     display.follow();
     const int source = base.pick ("source");
-    for (const char* id : { "lowcut", "highcut", "bellhz", "bellgain", "bellq", "follow", "listen" }) enable (id, source < 2);
-    for (const char* id : { "beat", "shift", "length" }) enable (id, source == 2);
-    enable ("link", base.pick ("target") == 0);
+    const auto target = (Target) base.pick ("target");
+    const bool hears = processor.hears(), listens = base.view ("page", 0) == 1;
+    for (const char* id : { "follow", "listen" }) enable (id, hears);
+    for (const char* id : { "beat", "speed", "shift", "length" }) enable (id, source == P::beat);
+    enable ("link", target == Target::stereo);
+    enable ("linkbelow", target == Target::stereo && base.value ("link") < 99.5f);
+    enable ("difference", target == Target::stereo && hears);
+    enable ("width", target == Target::apart && hears);
     for (const char* id : { "drive", "first" }) enable (id, base.pick ("colour") > 0);
     overlay.setToggleState (processor.overlaid(), juce::dontSendNotification);
+    overlay.setVisible (! listens);
+    display.setVisible (! listens);
+    ear.setVisible (listens);
+    ear.follow();
+    const int i = ear.chosen();
+    const bool any = listens && i >= 0;
+    if (any && i != shown)
+    {
+        shown = i;
+        bind (P::prefix (i));
+    }
+    for (const char* id : { "*place", "*active" }) show (id, any);
+    for (auto* c : std::initializer_list<juce::Component*> { &shape, &slope, &remove, &title }) c->setVisible (any);
+    for (auto& v : values) v.setVisible (any);
+    hint.setVisible (listens && ! any);
+    if (! any) return;
+    title.setText ("Band " + juce::String (i + 1), juce::dontSendNotification);
+    title.setColour (juce::Label::textColourId, Skin::glass (i));
+    shape.setButtonText (processor.parameter (i, P::shape).getCurrentValueAsText());
+    slope.setButtonText (processor.parameter (i, P::slope).getCurrentValueAsText());
+    const auto kind = processor.band (i).shape;
+    slope.setEnabled (openwork::eq::hasSlope (kind));
+    constexpr P::Field inRow[] { P::frequency, P::gain, P::q };
+    for (size_t n = 0; n < values.size(); ++n)
+    {
+        values[n].bind (P::id (i, inRow[n]));
+        values[n].setEnabled (n == 0 || (n == 1 ? openwork::eq::hasGain (kind) : kind != openwork::eq::Shape::flatTilt));
+        if (! values[n].isBeingEdited()) values[n].setText ((n == 2 ? "Q " : "") + processor.parameter (i, inRow[n]).getCurrentValueAsText(), juce::dontSendNotification);
+    }
 }
 
 juce::String CompressorEditor::note() { return styles[(size_t) juce::jlimit (0, (int) styles.size() - 1, base.pick ("style"))].purpose; }

@@ -69,9 +69,12 @@ Early version. No delay until lookahead or oversampling is used.
 
 Threshold, ratio, range and auto gain match the leading compressor we compared. The knee follows the published formula, and the reference differs from it slightly. On steady tones Clean, Open, Punch and Master keep the volume perfectly even, as good as the cleanest style of the reference or better. On two tones at the fastest settings its cleanest style is far cleaner than ours. On drums and mixes the results depend on how deep each one goes, so we did not rank them. The styles are our own and are not copies of any other compressor's.
 
+Second pass, sidechain: six free filter bands on a graph, each on stereo, mid or side, down to 3 dB per octave. The middle can turn down the sides or the other way round, or both are compressed at once, the sides by how wide the sound is. The link can be tight in the bass only, and the beat can run at half to double speed. Where the reference mixes both sides before it listens, ours hears everything unless Difference is turned down. Width is measured over about 20 ms, so the sides cannot react faster than that when mid and sides are apart.
+
 Postponed:
 
-- More sidechain bands than low cut, high cut and one bell
+- Selecting several sidechain bands at once, and copying them between instances
+- A gradual change from linked stereo to mid or side only. Today it is a switch
 - Left and right or mid and side balance for the input, wet and output levels
 - Surround
 - Factory presets and styles tuned by ear

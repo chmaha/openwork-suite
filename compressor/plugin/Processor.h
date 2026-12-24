@@ -6,12 +6,25 @@ class CompressorProcessor : public Base
 {
 public:
     enum Source { own, input, beat, notes };
+    enum Field { used, active, shape, slope, place, frequency, gain, q, fields };
+    static constexpr int bands = openwork::compressor::sideBands;
+    static constexpr std::array<float, 10> slopes { 3, 6, 12, 18, 24, 36, 48, 72, 96, 100 };
     CompressorProcessor();
     openwork::compressor::Settings settings() const;
+    static juce::String prefix (int band) { return "s" + juce::String (band + 1) + "_"; }
+    static juce::String id (int band, Field);
+    using Base::value;
+    using Base::put;
+    float value (int band, Field f) const { return *raw[(size_t) band][(size_t) f]; }
+    void put (int band, Field f, float v) { Base::put (id (band, f), v); }
+    juce::RangedAudioParameter& parameter (int band, Field f) const { return *tree.getParameter (id (band, f)); }
+    openwork::eq::Band band (int) const;
+    bool hears() const { return value ("source") < 1.5f; }
     bool overlaid() const { return view ("overlay", 0) != 0; }
     bool soloed() const override { return on ("removed") || on ("listen"); }
     juce::AudioProcessorEditor* createEditor() override;
-    std::atomic<float> heard { -100 }, threshold { -18 };
+    std::atomic<float> heard { -100 }, threshold { -18 }, width { -100 }, sideDown { 0 };
+    Tap keyBefore, keyAfter;
 
 private:
     void begin (double rate, int block) override;
@@ -19,6 +32,7 @@ private:
     void work (const Block&) override;
     openwork::compressor::Compressor compressor;
     std::array<std::vector<double>, 2> key;
+    std::array<std::array<std::atomic<float>*, fields>, bands> raw {};
     std::array<float, 128> held {};
     float loudest = 0;
 };

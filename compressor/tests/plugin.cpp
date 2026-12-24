@@ -135,7 +135,7 @@ int main (int argc, char** argv)
     p.undo.redo();
     check ("switching between A and B can be undone", other && p.side() == 0 && std::abs (p.value ("ratio") - 3) < 0.01f);
     const auto text = [&] (const char* id, const char* t) { auto* q = p.tree.getParameter (id); return q->convertFrom0to1 (q->getValueForText (t)); };
-    check ("typed text is understood", std::abs (text ("highcut", "1k") - 1000) < 1 && std::abs (text ("highcut", "1.5 kHz") - 1500) < 2 && std::abs (text ("release", "2 s") - 2000) < 3 && std::abs (text ("release", "300 ms") - 300) < 1);
+    check ("typed text is understood", std::abs (text ("s1_hz", "1k") - 1000) < 1 && std::abs (text ("s1_hz", "1.5 kHz") - 1500) < 2 && std::abs (text ("release", "2 s") - 2000) < 3 && std::abs (text ("release", "300 ms") - 300) < 1);
     const auto names = editor.library.factory();
     bool loaded = true;
     for (int i = 0; i < names.size(); ++i)
@@ -180,6 +180,46 @@ int main (int argc, char** argv)
     q.processBlock (one, midi);
     check ("silence stays silent, in blocks longer than promised", one.getMagnitude (0, 200) == 0);
 
+    auto old = p.tree.copyState();
+    for (int i = old.getNumChildren(); --i >= 0;)
+        if (old.getChild (i)["id"].toString().startsWith ("s") && old.getChild (i)["id"].toString().containsChar ('_')) old.removeChild (i, nullptr);
+    for (const auto& [id, v] : { std::pair { "lowcut", 90.0f }, { "highcut", 9000.0f }, { "bellhz", 3000.0f }, { "bellgain", 4.0f }, { "bellq", 2.0f } })
+    {
+        juce::ValueTree child ("PARAM");
+        child.setProperty ("id", id, nullptr);
+        child.setProperty ("value", v, nullptr);
+        old.appendChild (child, nullptr);
+    }
+    juce::MemoryBlock before;
+    juce::AudioProcessor::copyXmlToBinary (*old.createXml(), before);
+    q.setStateInformation (before.getData(), (int) before.getSize());
+    const auto cut = q.band (0), bell = q.band (1), top = q.band (2);
+    using openwork::eq::Shape;
+    check ("filters of old sessions turn into bands", cut.on && cut.shape == Shape::lowCut && std::abs (cut.frequency - 90) < 0.1 && bell.on && bell.shape == Shape::bell && std::abs (bell.gain - 4) < 0.01 && std::abs (bell.q - 2) < 0.01 && top.on && top.shape == Shape::highCut && std::abs (top.frequency - 9000) < 5 && ! q.band (3).on);
+
+    editor.turnTo (1);
+    check ("the sidechain page shows its graph", editor.ear.isVisible() && ! d.isVisible());
+    for (int i = 0; i < CompressorProcessor::bands; ++i) editor.ear.remove (i);
+    const auto pointer = [&] (juce::Point<float> at, juce::Point<float> from) { const auto now = juce::Time::getCurrentTime(); return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &editor.ear, &editor.ear, now, from, now, 1, at != from); };
+    const juce::Point<float> spot ((float) editor.ear.getWidth() * 0.5f, (float) editor.ear.getHeight() * 0.3f);
+    editor.ear.mouseDoubleClick (pointer (spot, spot));
+    check ("a double click adds a band there", editor.ear.chosen() == 0 && p.band (0).on && editor.ear.node (0).getDistanceFrom (spot) < 2);
+    const auto goal = spot + juce::Point<float> (120, 60);
+    editor.ear.mouseDown (pointer (spot, spot));
+    editor.ear.mouseDrag (pointer (goal, spot));
+    editor.ear.mouseUp (pointer (goal, spot));
+    check ("dragging moves it", editor.ear.node (0).getDistanceFrom (goal) < 2);
+    editor.tick();
+    juce::Image view (juce::Image::ARGB, editor.ear.getWidth(), editor.ear.getHeight(), true);
+    const double from = juce::Time::getMillisecondCounterHiRes();
+    for (int k = 0; k < 60; ++k) { juce::Graphics g (view); editor.ear.paint (g); }
+    const double each = (juce::Time::getMillisecondCounterHiRes() - from) / 60;
+    std::printf ("     sidechain graph takes %.2f ms to draw\n", each);
+    check ("sidechain graph draws within a 60 Hz frame", each < 8);
+    editor.ear.remove (0);
+    check ("removing it leaves none", editor.ear.chosen() == -1 && ! p.band (0).on);
+    editor.turnTo (0);
+
     juce::Image canvas (juce::Image::ARGB, d.getWidth(), d.getHeight(), true);
     const double began = juce::Time::getMillisecondCounterHiRes();
     for (int k = 0; k < 60; ++k) { juce::Graphics g (canvas); d.paint (g); }
@@ -197,6 +237,16 @@ int main (int argc, char** argv)
         p.restartMeters();
         p.show ("overlay", argc > 4);
         if (argc > 3) editor.turnTo (juce::String (argv[3]).getIntValue());
+        if (argc > 3 && juce::String (argv[3]) == "1")
+        {
+            const auto w = (float) editor.ear.getWidth(), h = (float) editor.ear.getHeight();
+            editor.ear.add ({ 5, h * 0.4f });
+            set (p, "s1_hz", 90);
+            editor.ear.add ({ w * 0.72f, h * 0.3f });
+            editor.ear.add ({ w * 0.45f, h * 0.6f });
+            set (p, "s3_place", 2);
+            set (p, "target", 5);
+        }
         for (size_t at = 0; at + 1024 <= song.getSize() / sizeof (float); at += 1024)
         {
             for (int i = 0; i < 512; ++i)

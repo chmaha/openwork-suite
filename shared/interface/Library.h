@@ -4,6 +4,8 @@
 
 struct Preset { juce::String name; std::vector<std::pair<juce::String, float>> values; juce::String group = {}; };
 
+using Renewal = std::function<void (juce::ValueTree&)>;
+
 class Library
 {
 public:
@@ -18,7 +20,8 @@ public:
         bool fits (const juce::StringArray& words) const;
     };
 
-    Library (juce::AudioProcessorValueTreeState&, juce::String product, std::vector<Preset> factory);
+    Library (juce::AudioProcessorValueTreeState&, juce::String product, std::vector<Preset> factory, Renewal renew = {});
+    juce::ValueTree opened (const juce::XmlElement&) const;
     juce::File folder() const;
     void moveTo (const juce::File& folder);
     juce::String ending() const { return "openwork" + product.toLowerCase(); }
@@ -67,6 +70,7 @@ private:
     std::vector<Preset> list;
     std::vector<Entry> found;
     juce::StringArray stars;
+    Renewal renew;
     std::vector<std::atomic<float>*> switches;
     std::unique_ptr<juce::FileChooser> chooser;
 };

@@ -1,4 +1,5 @@
 #pragma once
+#include "Engine.h"
 #include "Halfband.h"
 #include "Tone.h"
 #include <algorithm>
@@ -35,7 +36,11 @@ inline constexpr std::array<NamedStyle, 12> styles { {
     { "Lift", "Turns up what is below the threshold and leaves peaks alone.", { 10, 6, 0, 0, 1, 1, 1, false, 1, 0, 4 } },
     { "Two-way", "Lifts quiet parts and holds down loud ones.", { 5, 6, 0, 0, 1, 1, 1, false, 0.5, 1, 4 } } } };
 
-enum class Target { stereo, mid, side };
+enum class Target { stereo, mid, side, midToSide, sideToMid, apart };
+inline bool hearsMid (Target t) { return t == Target::mid || t == Target::midToSide; }
+inline bool movesMid (Target t) { return t == Target::mid || t == Target::sideToMid || t == Target::apart; }
+inline bool movesSide (Target t) { return t == Target::side || t == Target::midToSide || t == Target::apart; }
+inline constexpr int sideBands = 6;
 
 struct Settings
 {
@@ -43,7 +48,8 @@ struct Settings
     double attack = 5, hold = 0, release = 100, look = 0, link = 1;
     bool follow = false, autoRelease = false, autoGain = false, removed = false, listen = false, colourFirst = false, filtered = true;
     double depth = 1, mix = 1, input = 0, makeup = 0, output = 0, side = 0;
-    double lowCut = 10, highCut = 22000, bellHz = 1000, bellGain = 0, bellQ = 1;
+    double difference = 1, linkBelow = 0, widthThreshold = -12;
+    std::array<eq::Band, sideBands> bands;
     int colour = 0, oversample = 0;
     double drive = 0;
     Target target = Target::stereo;
@@ -83,23 +89,28 @@ public:
     template <typename Watch>
     void process (double* const* audio, const double* const* side, int channels, int count, Watch&& watch)
     {
-        for (int n = 0; n < count; ++n)
+        for (int at = 0; at < count; at += chunk)
         {
-            double in[2], key[2];
-            for (int c = 0; c < channels; ++c)
+            const int part = std::min (chunk, count - at);
+            const double* from[] { side[0] + at, channels > 1 ? side[1] + at : nullptr };
+            hear (from, channels, part);
+            for (int n = 0; n < part; ++n)
             {
-                in[c] = audio[c][n];
-                key[c] = side[c][n];
+                double in[2], key[4] { heardKey[0][(size_t) n], heardKey[1][(size_t) n] };
+                for (int c = 0; c < channels; ++c) in[c] = audio[c][at + n];
+                Seen seen;
+                seen.raw = raw[(size_t) n];
+                sample (in, key, channels, seen);
+                for (int c = 0; c < channels; ++c) audio[c][at + n] = in[c];
+                watch (at + n, seen);
             }
-            Seen seen;
-            sample (in, key, channels, seen);
-            for (int c = 0; c < channels; ++c) audio[c][n] = in[c];
-            watch (n, seen);
         }
     }
-    struct Seen { double down = 0, level = -1000, in = 0; };
+    struct Seen { double down = 0, level = -1000, in = 0, raw = 0, key = 0, width = -100, side = 0; };
 
 private:
+    static constexpr int chunk = 64;
+    void hear (const double* const* side, int channels, int count);
     void arrange (int oversample);
     void update();
     void sample (double* in, double* key, int channels, Seen&);
@@ -108,22 +119,30 @@ private:
     Settings now;
     Envelope::Speeds speeds {};
     double rate = 48000, inner = 48000, heard = 0, warm = 0;
+    double widthPace = 1;
+    bool lows = false;
     int factor = 1, stages = 0, spot = 0, before = 0, mask = 0, head = 0, ahead = 0;
     double fade = 1, blend = 0, drift = 0, average = 0;
     double input = 1, wet = 1, output = 1, mix = 1, depth = 1;
-    std::array<double, 2> square {}, quiet {};
+    std::array<double, 4> square {};
+    std::array<double, 2> spread {};
+    std::array<std::array<double, chunk>, 2> heardKey {};
+    std::array<double, chunk> raw {};
     std::array<int, 4> delays {};
-    std::array<std::vector<double>, 2> line, keys;
+    std::array<std::vector<double>, 2> line;
+    std::array<std::vector<double>, 4> keys;
     std::array<Envelope, 2> envelopes;
     std::array<Tone, 2> tones;
-    std::array<std::array<Section, 3>, 2> sections;
-    std::array<Cook, 3> filters;
+    eq::Engine bands;
+    std::array<std::array<Section, 1>, 2> sections;
+    Cook below;
     struct Steps
     {
         Halfband<8> a { 0.05 }, b { 0.05 };
         Halfband<4> c { 0.15 }, d { 0.15 };
         Halfband<3> e { 0.2 }, f { 0.2 };
     };
-    std::array<Steps, 2> audioSteps, keySteps;
+    std::array<Steps, 2> audioSteps;
+    std::array<Steps, 4> keySteps;
 };
 }

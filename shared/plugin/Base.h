@@ -42,7 +42,7 @@ class Base : public juce::AudioProcessor, private juce::AsyncUpdater, private ju
 {
 public:
     struct Clock { bool running = false; double beat = 0, step = 0, tempo = 120; };
-    Base (juce::String product, juce::AudioProcessorValueTreeState::ParameterLayout, std::vector<Preset>, bool side);
+    Base (juce::String product, juce::AudioProcessorValueTreeState::ParameterLayout, std::vector<Preset>, bool side, Renewal renew = {});
     ~Base() override;
 
     float value (const juce::String& id) const { return *tree.getRawParameterValue (id); }

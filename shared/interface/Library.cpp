@@ -9,17 +9,24 @@ bool Library::Entry::fits (const juce::StringArray& words) const
     return true;
 }
 
-Library::Library (juce::AudioProcessorValueTreeState& t, juce::String p, std::vector<Preset> l) : settings (p), tree (t), product (std::move (p)), list (std::move (l))
+Library::Library (juce::AudioProcessorValueTreeState& t, juce::String p, std::vector<Preset> l, Renewal r) : settings (p), tree (t), product (std::move (p)), list (std::move (l)), renew (std::move (r))
 {
     stars.addLines (settings.get ("favourites"));
     stars.removeEmptyStrings();
     if (! list.empty()) stamp (list[0].name, "factory/" + list[0].name, nullptr);
     if (const auto xml = read (start()))
     {
-        state::apply (tree, juce::ValueTree::fromXml (*xml));
+        state::apply (tree, opened (*xml));
         if (tree.undoManager != nullptr) tree.undoManager->clearUndoHistory();
     }
     scan();
+}
+
+juce::ValueTree Library::opened (const juce::XmlElement& xml) const
+{
+    auto t = juce::ValueTree::fromXml (xml);
+    if (renew) renew (t);
+    return t;
 }
 
 void Library::hang (const juce::String& prefix, const juce::String& flag)
@@ -148,7 +155,7 @@ bool Library::load (const juce::File& file)
 {
     const auto xml = read (file);
     if (xml == nullptr) return false;
-    state::apply (tree, juce::ValueTree::fromXml (*xml), locked);
+    state::apply (tree, opened (*xml), locked);
     stamp (file.getFileNameWithoutExtension(), keyOf (file), tree.undoManager);
     return true;
 }
@@ -260,6 +267,6 @@ bool Library::paste (const juce::String& text)
 {
     const auto xml = canPaste (text) ? juce::parseXML (text) : nullptr;
     if (xml == nullptr || ! xml->hasTagName (tree.state.getType())) return false;
-    state::apply (tree, juce::ValueTree::fromXml (*xml), locked);
+    state::apply (tree, opened (*xml), locked);
     return true;
 }

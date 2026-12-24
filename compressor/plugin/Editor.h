@@ -1,4 +1,5 @@
 #pragma once
+#include "Ear.h"
 #include "Frame.h"
 #include "Processor.h"
 
@@ -47,11 +48,17 @@ public:
     explicit CompressorEditor (CompressorProcessor&);
     ~CompressorEditor() override { end(); }
     Display display;
+    Ear ear;
 
 private:
     void place (juce::Rectangle<int>) override;
     void follow() override;
     juce::String note() override;
+    void take (Frame& f) override { ear.choose (static_cast<CompressorEditor&> (f).ear.chosen()); }
     CompressorProcessor& processor;
-    Tool overlay { "Overlay" };
+    Tool overlay { "Overlay" }, shape { "Bell" }, slope { "12 dB/oct" }, remove { "Remove" };
+    std::array<Value, 3> values;
+    juce::Label title, hint;
+    int shown = -1;
+    bool following = false;
 };

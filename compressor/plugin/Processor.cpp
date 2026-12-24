@@ -1,5 +1,6 @@
 #include "Editor.h"
 
+using namespace openwork;
 using namespace openwork::compressor;
 
 static juce::AudioProcessorValueTreeState::ParameterLayout layout()
@@ -20,16 +21,30 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.flag ("autorelease", "Auto Release");
     c.number ("look", "Lookahead", Controls::curved (0, 20, 3), 0, 2, "ms");
     c.choice ("source", "Listens To", { "This track", "Sidechain input", "The beat", "MIDI notes" });
-    c.choice ("target", "Works On", { "Stereo", "Mid only", "Side only" });
+    c.choice ("target", "Works On", { "Stereo", "Mid only", "Side only", "Mid turns down sides", "Sides turn down mid", "Mid and sides apart" });
     c.number ("link", "Stereo Link", { 0, 100 }, 100, 0, "%");
     c.number ("side", "Sidechain Level", { -36, 36 }, 0, 1, "dB");
-    c.number ("lowcut", "Sidechain Low Cut", Controls::even (10, 2000), 10, 1, "Hz");
-    c.number ("highcut", "Sidechain High Cut", Controls::even (500, 22000), 22000, 1, "Hz");
-    c.number ("bellhz", "Sidechain Bell", Controls::even (20, 20000), 1000, 1, "Hz");
-    c.number ("bellgain", "Sidechain Bell Gain", { -30, 30 }, 0, 1, "dB");
-    c.number ("bellq", "Sidechain Bell Q", Controls::even (0.1f, 20), 1, 2, "");
+    c.number ("difference", "Left Right Difference", { 0, 100 }, 100, 0, "%");
+    c.number ("linkbelow", "Link Below", Controls::even (20, 2000), 20, 1, "Hz");
+    c.number ("width", "Width Threshold", { -48, 12 }, -12, 1, "dB");
+    juce::StringArray steps;
+    for (float s : CompressorProcessor::slopes) steps.add (s > 96 ? juce::String ("Brickwall") : juce::String ((int) s) + " dB/oct");
+    for (int b = 0; b < CompressorProcessor::bands; ++b)
+    {
+        using P = CompressorProcessor;
+        const auto name = "Sidechain Band " + juce::String (b + 1) + " ";
+        c.flag (P::id (b, P::used), name + "Used");
+        c.flag (P::id (b, P::active), name + "On", true);
+        c.choice (P::id (b, P::shape), name + "Shape", { "Bell", "Low shelf", "High shelf", "Low cut", "High cut", "Notch", "Band pass", "Tilt", "Flat tilt" });
+        c.choice (P::id (b, P::slope), name + "Slope", steps, 2);
+        c.choice (P::id (b, P::place), name + "Hears", { "Stereo", "Mid", "Side" });
+        c.number (P::id (b, P::frequency), name + "Frequency", Controls::even (20, 20000), 1000, 1, "Hz");
+        c.number (P::id (b, P::gain), name + "Gain", { -30, 30 }, 0, 1, "dB");
+        c.number (P::id (b, P::q), name + "Q", Controls::even (0.1f, 20), 1, 2, "");
+    }
     c.flag ("listen", "Hear Sidechain");
     c.choice ("beat", "Beat Interval", { "4 beats", "2 beats", "1 beat", "1/2 beat", "1/4 beat" }, 2);
+    c.number ("speed", "Beat Speed", Controls::even (50, 200), 100, 0, "%");
     c.number ("shift", "Beat Shift", { -50, 50 }, 0, 0, "%");
     c.number ("length", "Beat Length", { 1, 100 }, 10, 0, "%");
     c.choice ("colour", "Colour", colours);
@@ -47,24 +62,102 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     return std::move (c.all);
 }
 
+juce::String CompressorProcessor::id (int band, Field f)
+{
+    static const char* names[] { "used", "active", "shape", "slope", "place", "hz", "gain", "q" };
+    return prefix (band) + names[f];
+}
+
+static std::vector<std::pair<juce::String, float>> bandOf (int band, eq::Shape shape, float hz, float gain, float q)
+{
+    using P = CompressorProcessor;
+    return { { P::id (band, P::used), 1 }, { P::id (band, P::shape), (float) shape }, { P::id (band, P::frequency), hz }, { P::id (band, P::gain), gain }, { P::id (band, P::q), q } };
+}
+
+static void renew (juce::ValueTree& t)
+{
+    const auto take = [&t] (const char* id, float otherwise)
+    {
+        auto child = t.getChildWithProperty ("id", id);
+        if (! child.isValid()) return otherwise;
+        const float v = child.getProperty ("value", otherwise);
+        t.removeChild (child, nullptr);
+        return v;
+    };
+    const float low = take ("lowcut", 10), high = take ("highcut", 22000), hz = take ("bellhz", 1000), gain = take ("bellgain", 0), q = take ("bellq", 1);
+    int band = 0;
+    const auto add = [&] (eq::Shape shape, float at, float by, float width)
+    {
+        for (const auto& [id, v] : bandOf (band, shape, juce::jlimit (20.0f, 20000.0f, at), by, width))
+        {
+            auto child = t.getChildWithProperty ("id", id);
+            if (! child.isValid())
+            {
+                child = juce::ValueTree ("PARAM");
+                child.setProperty ("id", id, nullptr);
+                t.appendChild (child, nullptr);
+            }
+            child.setProperty ("value", v, nullptr);
+        }
+        ++band;
+    };
+    if (low > 10.5f) add (eq::Shape::lowCut, low, 0, 0.7071f);
+    if (std::abs (gain) > 0.05f) add (eq::Shape::bell, hz, gain, q);
+    if (high < 21000) add (eq::Shape::highCut, high, 0, 0.7071f);
+}
+
+static Preset filtered (const char* name, float lowCut, std::vector<std::pair<juce::String, float>> values)
+{
+    for (auto& v : bandOf (0, eq::Shape::lowCut, lowCut, 0, 0.7071f)) values.push_back (std::move (v));
+    return { name, std::move (values) };
+}
+
 static std::vector<Preset> factory()
 {
     return { { "Default", {} },
-             { "Lead vocal", { { "style", 7 }, { "threshold", -26 }, { "ratio", 3 }, { "attack", 6 }, { "release", 90 }, { "autorelease", 1 }, { "lowcut", 90 }, { "autogain", 1 } } },
-             { "Spoken word", { { "style", 2 }, { "threshold", -24 }, { "ratio", 4 }, { "knee", 12 }, { "attack", 8 }, { "release", 180 }, { "follow", 1 }, { "lowcut", 100 }, { "autogain", 1 } } },
+             filtered ("Lead vocal", 90, { { "style", 7 }, { "threshold", -26 }, { "ratio", 3 }, { "attack", 6 }, { "release", 90 }, { "autorelease", 1 }, { "autogain", 1 } }),
+             filtered ("Spoken word", 100, { { "style", 2 }, { "threshold", -24 }, { "ratio", 4 }, { "knee", 12 }, { "attack", 8 }, { "release", 180 }, { "follow", 1 }, { "autogain", 1 } }),
              { "Drum bus punch", { { "style", 3 }, { "threshold", -20 }, { "ratio", 4 }, { "attack", 25 }, { "release", 120 }, { "autogain", 1 } } },
              { "Crushed drums in parallel", { { "style", 0 }, { "threshold", -36 }, { "ratio", 10 }, { "attack", 1 }, { "release", 60 }, { "mix", 40 }, { "makeup", 10 }, { "colour", 1 }, { "drive", 6 }, { "over", 2 } } },
              { "Snare snap", { { "style", 3 }, { "threshold", -18 }, { "ratio", 5 }, { "attack", 12 }, { "release", 80 }, { "range", 10 }, { "autogain", 1 } } },
              { "Bass, steady", { { "style", 5 }, { "threshold", -26 }, { "ratio", 4 }, { "attack", 15 }, { "release", 150 }, { "colour", 2 }, { "over", 1 }, { "autogain", 1 } } },
-             { "Acoustic guitar", { { "style", 1 }, { "threshold", -22 }, { "ratio", 2.5f }, { "knee", 12 }, { "attack", 12 }, { "release", 140 }, { "lowcut", 120 }, { "autogain", 1 } } },
-             { "Mix bus glue", { { "style", 4 }, { "threshold", -18 }, { "ratio", 2 }, { "attack", 30 }, { "release", 150 }, { "autorelease", 1 }, { "lowcut", 100 }, { "autogain", 1 } } },
-             { "Master, barely there", { { "style", 8 }, { "threshold", -24 }, { "ratio", 1.4f }, { "knee", 24 }, { "attack", 40 }, { "release", 250 }, { "look", 1 }, { "lowcut", 80 } } },
+             filtered ("Acoustic guitar", 120, { { "style", 1 }, { "threshold", -22 }, { "ratio", 2.5f }, { "knee", 12 }, { "attack", 12 }, { "release", 140 }, { "autogain", 1 } }),
+             filtered ("Mix bus glue", 100, { { "style", 4 }, { "threshold", -18 }, { "ratio", 2 }, { "attack", 30 }, { "release", 150 }, { "autorelease", 1 }, { "autogain", 1 } }),
+             filtered ("Master, barely there", 80, { { "style", 8 }, { "threshold", -24 }, { "ratio", 1.4f }, { "knee", 24 }, { "attack", 40 }, { "release", 250 }, { "look", 1 } }),
              { "Bring up the quiet parts", { { "style", 10 }, { "threshold", -28 }, { "ratio", 2 }, { "range", 8 }, { "attack", 10 }, { "release", 200 } } },
              { "Duck to the beat", { { "style", 0 }, { "source", 2 }, { "threshold", -18 }, { "ratio", 4 }, { "attack", 1 }, { "release", 220 }, { "length", 8 } } },
              { "Duck to the sidechain", { { "style", 0 }, { "source", 1 }, { "threshold", -30 }, { "ratio", 4 }, { "attack", 2 }, { "release", 180 }, { "range", 12 } } } };
 }
 
-CompressorProcessor::CompressorProcessor() : Base ("Compressor", layout(), factory(), true) {}
+CompressorProcessor::CompressorProcessor() : Base ("Compressor", layout(), factory(), true, renew)
+{
+    bandsAre (prefix (0), prefix (1));
+    for (int b = 0; b < bands; ++b)
+    {
+        library.hang (prefix (b), id (b, used));
+        for (int f = 0; f < fields; ++f) raw[(size_t) b][(size_t) f] = tree.getRawParameterValue (id (b, (Field) f));
+    }
+}
+
+eq::Band CompressorProcessor::band (int i) const
+{
+    eq::Band b;
+    b.on = value (i, used) > 0.5f && value (i, active) > 0.5f;
+    b.shape = (eq::Shape) juce::jlimit (0, 8, (int) value (i, shape));
+    constexpr eq::Place places[] { eq::Place::stereo, eq::Place::mid, eq::Place::side };
+    b.place = places[juce::jlimit (0, 2, (int) value (i, place))];
+    if (getMainBusNumOutputChannels() == 1)
+    {
+        b.on = b.on && b.place != eq::Place::side;
+        b.place = eq::Place::stereo;
+    }
+    const float step = slopes[(size_t) juce::jlimit (0, (int) slopes.size() - 1, (int) value (i, slope))];
+    b.order = step > 96 ? eq::brickwall : step / 6;
+    b.frequency = value (i, frequency);
+    b.gain = value (i, gain);
+    b.q = value (i, q);
+    return b;
+}
 
 Settings CompressorProcessor::settings() const
 {
@@ -80,15 +173,14 @@ Settings CompressorProcessor::settings() const
     s.release = value ("release");
     s.autoRelease = on ("autorelease");
     s.look = value ("look");
-    s.target = (Target) juce::jlimit (0, 2, (int) value ("target"));
+    s.target = (Target) juce::jlimit (0, 5, (int) value ("target"));
     s.link = value ("link") / 100;
     s.side = value ("side");
     s.filtered = value ("source") < 1.5f;
-    s.lowCut = value ("lowcut");
-    s.highCut = value ("highcut");
-    s.bellHz = value ("bellhz");
-    s.bellGain = value ("bellgain");
-    s.bellQ = value ("bellq");
+    s.difference = value ("difference") / 100;
+    s.linkBelow = value ("linkbelow") > 20.5f ? value ("linkbelow") : 0;
+    s.widthThreshold = value ("width");
+    for (int i = 0; i < bands; ++i) s.bands[(size_t) i] = band (i);
     s.listen = on ("listen") && s.filtered;
     s.colour = (int) value ("colour");
     s.drive = value ("drive");
@@ -117,7 +209,7 @@ void CompressorProcessor::work (const Block& b)
 {
     constexpr double beats[] { 4, 2, 1, 0.5, 0.25 };
     const int source = pick ("source");
-    const double each = beats[juce::jlimit (0, 4, pick ("beat"))], from = b.clock.beat / each - value ("shift") / 100, step = b.clock.step / each, length = value ("length") / 100;
+    const double each = beats[juce::jlimit (0, 4, pick ("beat"))] * 100 / value ("speed"), from = b.clock.beat / each - value ("shift") / 100, step = b.clock.step / each, length = value ("length") / 100;
     if (source == own)
         for (int c = 0; c < b.channels; ++c) std::copy_n (b.audio[c], b.count, key[(size_t) c].begin());
     if (source == beat || source == notes)
@@ -143,13 +235,19 @@ void CompressorProcessor::work (const Block& b)
         }
     }
     const double* inner[] { key[0].data(), key[1].data() };
-    double top = -100;
+    double top = -100, wide = -100, sides = 0;
     compressor.process (b.audio, source == input ? b.side : inner, b.channels, b.count, [&] (int i, const Compressor::Seen& seen)
     {
         b.level[i] = seen.down;
         top = juce::jmax (top, (double) seen.level);
+        wide = juce::jmax (wide, seen.width);
+        if (std::abs (seen.side) > std::abs (sides)) sides = seen.side;
+        keyBefore.add ((float) seen.raw);
+        keyAfter.add ((float) seen.key);
     });
     heard.store (juce::jmax ((float) top, heard.load (std::memory_order_relaxed) - (float) (60.0 * b.count / speed)), std::memory_order_relaxed);
+    width.store ((float) wide, std::memory_order_relaxed);
+    sideDown.store ((float) sides, std::memory_order_relaxed);
     threshold.store ((float) compressor.effectiveThreshold(), std::memory_order_relaxed);
 }
 
