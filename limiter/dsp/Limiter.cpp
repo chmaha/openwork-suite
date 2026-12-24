@@ -10,6 +10,7 @@ static constexpr Table stretches {{ { 0.1, 0.02 }, { 0.2, 0.02 }, { 0.3, 0.02 },
 static constexpr Table leads {{ { 0, 0 }, { 0.2, 0.104 }, { 0.3, 0.146 }, { 0.4, 0.208 }, { 0.5, 0.292 }, { 0.7, 0.479 }, { 1, 0.792 }, { 1.5, 1.27 }, { 2, 1.77 }, { 3, 2.667 }, { 4, 3.542 }, { 5, 4.438 } }};
 static constexpr Table sustains {{ { 0.1, 0.02 }, { 0.2, 0.03 }, { 0.3, 0.063 }, { 0.4, 0.125 }, { 0.5, 0.23 }, { 0.7, 0.6 }, { 1, 0.96 }, { 1.5, 1.36 }, { 2, 1.72 }, { 3, 2.29 }, { 4, 2.7 }, { 5, 2.93 } }};
 static constexpr std::array<std::array<double, 2>, 5> rests {{ { 0.2, 7 }, { 0.5, 20 }, { 1, 39 }, { 3, 34 }, { 5, 34 } }};
+static constexpr std::array<std::array<double, 2>, 9> starts {{ { 0, 0 }, { 2.2, 4.2 }, { 8.2, 20 }, { 36, 36 }, { 56, 46 }, { 112, 80 }, { 247, 200 }, { 570, 870 }, { 1750, 200000 } }};
 static constexpr std::array<std::array<double, 2>, 6> paces {{ { 0.3, 1 }, { 2.2, 16 }, { 8.2, 81 }, { 36, 256 }, { 1750, 625 }, { 2000, 1296 } }};
 
 template <typename T> static double between (const T& table, double x)
@@ -89,7 +90,8 @@ void Limiter::set (const Settings& s)
 void Limiter::arrange()
 {
     const auto part = [this] (double ms) { return ms <= 0 ? 1.0 : 1 - std::exp (-1000 / (ms * rate)); };
-    up = part (settings.attack * settings.style.attack);
+    const double pressed = settings.style.held ? 36 * between (paces, settings.attack) / between (paces, 36) : settings.style.attack != 1 ? between (starts, settings.attack) : settings.attack;
+    up = part (pressed * settings.style.attack);
     down = part (settings.release * settings.style.release);
     brisk = part (settings.style.quickBack);
     extraUp = part (settings.style.extraAttack);
