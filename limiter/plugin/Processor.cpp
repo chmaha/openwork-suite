@@ -2,6 +2,15 @@
 
 using namespace openwork::limiter;
 
+static std::vector<LimiterProcessor::Order> orders()
+{
+    std::vector<LimiterProcessor::Order> all;
+    std::array<int, 4> turn { 0, 1, 2, 3 };
+    do all.push_back ({ (Kind) turn[0], (Kind) turn[1], (Kind) turn[2], (Kind) turn[3] });
+    while (std::next_permutation (turn.begin(), turn.end()));
+    return all;
+}
+
 static juce::AudioProcessorValueTreeState::ParameterLayout layout()
 {
     Controls c;
@@ -26,10 +35,39 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.flag ("removed", "Hear Removed");
     c.flag ("auto", "Auto Release");
     c.flag ("clip", "Clipper");
-    c.number ("clipat", "Clip At", { 0, 12 }, 3, 1, "dB");
+    c.number ("clipat", "Clip At", { -12, 12 }, 3, 1, "dB");
     c.number ("clipsoft", "Clip Softness", { 0, 100 }, 20, 0, "%");
-    c.choice ("clipwhere", "Clip Range", { "Whole sound", "Bass and highs apart", "Bass only" });
+    c.choice ("clipway", "Clip Range", { "Whole sound", "Bass and highs apart", "Bass only" });
     c.number ("clipedge", "Clip Bass Edge", Controls::curved (80, 500, 150), 150, 0, "Hz");
+    c.number ("clipdrive", "Clip Drive", { -12, 12 }, 0, 1, "dB");
+    c.number ("clipmix", "Clip Mix", { 0, 100 }, 100, 0, "%");
+    c.choice ("clipsides", "Clip Channels", { "Left and right", "Middle and sides" });
+    c.flag ("limit", "Limiter", true);
+    c.flag ("comp", "Compressor");
+    c.choice ("compway", "Compressor Mode", { "Clean", "Leveller", "Three bands" });
+    c.number ("compdrive", "Compressor Drive", { -12, 12 }, 0, 1, "dB");
+    c.number ("compat", "Compressor Threshold", { -40, 0 }, -12, 1, "dB");
+    c.number ("compratio", "Compressor Ratio", Controls::curved (1, 10, 2), 2, 1, ":1");
+    c.number ("compattack", "Compressor Attack", Controls::curved (0.1f, 300, 30), 30, 1, "ms");
+    c.number ("comprelease", "Compressor Release", Controls::curved (10, 2000, 200), 200, 0, "ms");
+    c.number ("compmix", "Compressor Mix", { 0, 100 }, 100, 0, "%");
+    c.choice ("compsides", "Compressor Channels", { "Left and right", "Middle and sides" });
+    c.flag ("high", "High Limiter");
+    c.choice ("highway", "High Limiter Mode", { "Fixed level", "Relative" });
+    c.number ("highat", "High Limiter Threshold", { -48, 6 }, -18, 1, "dB");
+    c.number ("highrange", "High Limiter Range", { 0, 18 }, 6, 1, "dB");
+    c.number ("highhertz", "High Limiter Frequency", Controls::curved (1500, 18000, 5200), 8000, 0, "Hz");
+    c.number ("highmix", "High Limiter Mix", { 0, 100 }, 100, 0, "%");
+    c.choice ("highsides", "High Limiter Channels", { "Left and right", "Middle and sides" });
+    c.choice ("hear", "Hear Stage", { "Everything", "Removed by the compressor", "Removed by the high limiter", "Removed by the clipper" });
+    juce::StringArray turns;
+    for (const auto& o : orders())
+    {
+        juce::StringArray parts;
+        for (auto k : o) parts.add (std::array { "Compressor", "Limiter", "High limiter", "Clipper" }[(size_t) k]);
+        turns.add (parts.joinIntoString (", "));
+    }
+    c.choice ("order", "Stage Order", turns);
     c.flag ("bypass", "Bypass");
     return std::move (c.all);
 }
@@ -39,7 +77,8 @@ static std::vector<Preset> factory()
     return { { "Default", {} },
              { "Streaming master", { { "gain", 4 }, { "ceiling", -1 }, { "style", 0 }, { "look", 1 } } },
              { "Loud master", { { "gain", 8 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.3f }, { "attack", 100 }, { "release", 130 }, { "steady", 0 } } },
-             { "Loud, clear highs", { { "gain", 7 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.5f }, { "clip", 1 }, { "clipat", 3 }, { "clipwhere", 1 } } },
+             { "Loud, clear highs", { { "gain", 7 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.5f }, { "clip", 1 }, { "clipat", 3 }, { "clipway", 1 }, { "order", 18 } } },
+             { "Four gentle stages", { { "gain", 6 }, { "ceiling", -1 }, { "look", 0.5f }, { "comp", 1 }, { "compat", -18 }, { "compratio", 1.5f }, { "high", 1 }, { "highway", 1 }, { "highrange", 4 }, { "clip", 1 }, { "clipat", 2 }, { "clipway", 1 }, { "order", 5 } } },
              { "Safety net", { { "ceiling", -1 }, { "style", 7 }, { "look", 3 } } },
              { "Drum bus", { { "gain", 5 }, { "ceiling", -0.5f }, { "style", 1 }, { "attack", 36 }, { "release", 150 } } },
              { "Mix glue", { { "gain", 3 }, { "ceiling", -1 }, { "style", 6 }, { "look", 1 } } },
@@ -67,10 +106,38 @@ Settings LimiterProcessor::settings() const
     s.clip = on ("clip");
     s.clipAt = value ("clipat");
     s.clipSoft = value ("clipsoft") / 100 * 0.7;
-    s.clipWhere = pick ("clipwhere");
+    s.clipWhere = pick ("clipway");
+    s.clipDrive = value ("clipdrive");
+    s.clipMix = value ("clipmix") / 100;
+    s.clipApart = on ("clipsides");
+    s.limit = on ("limit");
+    s.body = { on ("comp"), on ("compsides"), pick ("compway"), value ("compdrive"), value ("compat"), value ("compratio"), value ("compattack"), value ("comprelease"), value ("compmix") / 100 };
+    s.highs = { on ("high"), on ("highsides"), on ("highway"), value ("highat"), value ("highrange"), value ("highhertz"), value ("highmix") / 100 };
+    s.order = order();
+    s.hear = heard();
     s.clipEdge = value ("clipedge");
     s.style = styles[(size_t) juce::jlimit (0, (int) styles.size() - 1, pick ("style"))].style;
     return s;
+}
+
+LimiterProcessor::Order LimiterProcessor::order() const
+{
+    static const auto all = orders();
+    return all[(size_t) juce::jlimit (0, (int) all.size() - 1, pick ("order"))];
+}
+
+void LimiterProcessor::arrange (const Order& to)
+{
+    const auto all = orders();
+    press ("order", (float) std::distance (all.begin(), std::find (all.begin(), all.end(), to)));
+}
+
+void LimiterProcessor::press (const juce::String& id, float v)
+{
+    auto* p = tree.getParameter (id);
+    p->beginChangeGesture();
+    p->setValueNotifyingHost (p->convertTo0to1 (v));
+    p->endChangeGesture();
 }
 
 void LimiterProcessor::match()
@@ -172,7 +239,8 @@ void LimiterProcessor::work (const Block& b)
         const float v = c < b.channels ? (float) limiter.cut (c) : cuts[0].load (std::memory_order_relaxed);
         if (v > kept.load (std::memory_order_relaxed)) kept.store (v, std::memory_order_relaxed);
     }
-    if (const float v = (float) limiter.clipped(); v > shaved.load (std::memory_order_relaxed)) shaved.store (v, std::memory_order_relaxed);
+    for (size_t i = 0; i < stripped.size(); ++i)
+        if (const float v = (float) limiter.taken ((int) i); v > stripped[i].load (std::memory_order_relaxed)) stripped[i].store (v, std::memory_order_relaxed);
     for (int c = 0; c < b.channels; ++c)
         for (int i = 0; i < b.count; ++i) b.audio[c][i] = dither[(size_t) c].next (b.audio[c][i], bits, curve);
     std::fill_n (b.extra, b.count, (double) loudOut.recent.load (std::memory_order_relaxed) + juce::Decibels::gainToDecibels (raise));

@@ -37,7 +37,7 @@ public:
     static double shape (double x, double top, double soft);
     void prepare (double rate);
     void reset();
-    void set (const Settings&);
+    void set (const Settings&, bool after);
     int latency() const { return 2 * Resample::half + (where == 0 ? 0 : bass[0].latency()); }
     double cut() { return std::exchange (deepest, 0.0); }
     void tick (double* const* audio, int count, int n, std::array<double, channels>& gone);
@@ -48,33 +48,8 @@ private:
     std::array<Resample, channels> back;
     std::array<std::vector<double>, channels> line;
     std::array<int, channels> rest {};
-    double top = 1, target = 1, soft = 0, glide = 0, deepest = 0;
+    double top = 1, target = 1, drive = 1, push = 1, share = 1, soft = 0, glide = 0, deepest = 0;
     int where = 0, head = 0;
-};
-
-class Master
-{
-public:
-    static constexpr int channels = Limiter::channels;
-    void prepare (double rate);
-    void reset();
-    void set (const Settings&, int doublings);
-    int latency() const { return chain.latency() + (on ? clipper.latency() : 0); }
-    double cut (int c) { return chain.cut (c); }
-    double clipped() { return clipper.cut(); }
-    template <typename Watch> void process (double* const* audio, const double* const* key, int count, int samples, Watch&& watch)
-    {
-        if (! on) return chain.process (audio, key, count, samples, watch);
-        for (int n = 0; n < samples; ++n) watch (n, tick (audio, key, count, n));
-    }
-
-private:
-    double tick (double* const* audio, const double* const* key, int count, int n);
-    Clipper clipper;
-    Chain chain;
-    std::array<std::vector<double>, channels> lost, beside;
-    double level = 1, target = 1, glide = 0;
-    int head = 0;
-    bool on = false, removed = false, unity = false;
+    bool apart = false;
 };
 }

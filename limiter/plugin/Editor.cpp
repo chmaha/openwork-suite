@@ -1,6 +1,6 @@
 #include "Editor.h"
 #include "Advisor.h"
-#include "Shaver.h"
+#include "Rack.h"
 
 using juce::Colour;
 
@@ -556,17 +556,16 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p)
     advisor = std::make_unique<Advisor> (p, skin);
     advisor->close.onClick = [this] { advise (false); };
     addChildComponent (*advisor);
-    addAndMakeVisible (clipper);
-    clipper.setTooltip ("Flattens the tops of peaks before the limiter. Opens its settings");
-    clipper.setColour (juce::TextButton::buttonOnColourId, Skin::glass (0));
-    clipper.onClick = [this] { shave (! shaving()); };
-    cutter = std::make_unique<Shaver> (p, skin);
-    cutter->close.onClick = [this] { shave (false); };
-    addChildComponent (*cutter);
+    row = std::make_unique<Row> (p);
+    row->open = [this] (int kind) { openStage (kind == (int) openwork::limiter::Kind::limiter || kind == opened ? -1 : kind); };
+    addAndMakeVisible (*row);
+    panel = std::make_unique<Panel> (p, skin);
+    panel->close.onClick = [this] { openStage (-1); };
+    addChildComponent (*panel);
     span.toFront (false);
     showsAll = true;
     slim = { 760, 420 };
-    begin (1240, 660, 1080, 560);
+    begin (1240, 700, 1080, 640);
 }
 
 LimiterEditor::~LimiterEditor() { end(); }
@@ -575,19 +574,21 @@ void LimiterEditor::moved (double passed) { meters.refresh (passed); }
 
 void LimiterEditor::advise (bool on)
 {
-    if (on && shaving()) shave (false);
+    if (on && opened >= 0) openStage (-1);
     smart.setToggleState (on, juce::dontSendNotification);
     advisor->setVisible (on);
     resized();
     if (on) advisor->toFront (false);
 }
 
-void LimiterEditor::shave (bool on)
+void LimiterEditor::openStage (int kind)
 {
-    if (on && advising()) advise (false);
-    clipper.setToggleState (on, juce::dontSendNotification);
-    cutter->setVisible (on);
+    if (kind >= 0 && advising()) advise (false);
+    opened = row->opened = kind;
+    panel->turnTo (kind);
+    panel->setVisible (kind >= 0);
     resized();
+    if (kind >= 0) panel->toFront (false);
 }
 
 bool LimiterEditor::isInterestedInFileDrag (const juce::StringArray& files)
@@ -609,8 +610,9 @@ void LimiterEditor::follow()
     target.refresh();
     display.follow();
     if (advisor->isVisible()) advisor->advance();
-    if (cutter->isVisible()) cutter->advance();
-    clipper.setButtonText (processor.on ("clip") ? "Clipper: on" : "Clipper: off");
+    row->advance();
+    if (panel->isVisible()) panel->advance (row->reading (opened));
+    for (const char* id : { "style", "attack", "release", "auto", "fast", "slow", "steady", "trigger", "over" }) enable (id, processor.on ("limit"));
     enable ("shape", base.pick ("bits") > 0 && processor.canShape());
 }
 
@@ -620,18 +622,19 @@ bool LimiterEditor::arrange (juce::Rectangle<int> area)
 {
     const bool small = compact();
     if (small && advising()) return advise (false), true;
-    if (small && shaving()) return shave (false), true;
-    clipper.setVisible (! small);
-    display.setVisible (! small && ! advising() && ! shaving());
+    if (small && opened >= 0) return openStage (-1), true;
+    row->setVisible (! small);
+    display.setVisible (! small && ! advising() && opened < 0);
     span.setVisible (! small);
     smart.setVisible (! small);
     notes.setVisible (! small);
     dock = small ? area.withTrimmedRight (318) : area.removeFromBottom (156);
     strip = {};
+    if (! small) row->setBounds (area.removeFromBottom (82));
     advisor->setBounds (area);
     meters.setBounds (area.removeFromRight (318));
     display.setBounds (area);
-    cutter->setBounds (area);
+    panel->setBounds (area);
     target.setBounds (meters.getX() + 14, meters.getBottom() - 74, 290, 28);
     span.setBounds (meters.getRight() - 72, meters.getBottom() - 40, 58, 28);
     smart.setBounds (meters.getX() + 160, meters.getBottom() - 40, 80, 28);
@@ -660,9 +663,7 @@ bool LimiterEditor::arrange (juce::Rectangle<int> area)
     auto left = d.removeFromLeft (170);
     set ("style", left.removeFromTop (34));
     left.removeFromTop (6);
-    auto pair = left.removeFromBottom (30);
-    set ("auto", pair.removeFromLeft (82));
-    clipper.setBounds (pair.removeFromRight (82));
+    set ("auto", left.removeFromBottom (30));
     left.removeFromBottom (4);
     notes.setBounds (left.expanded (4, 0));
     d.removeFromLeft (12);

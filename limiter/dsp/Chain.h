@@ -25,7 +25,7 @@ public:
     void reset();
     void set (double look, double ceiling);
     int latency() const { return reach + Peaks::delay; }
-    void tick (double* sound, int count);
+    double tick (double* sound, int count, bool between = true);
 
 private:
     std::array<Peaks, channels> peaks;

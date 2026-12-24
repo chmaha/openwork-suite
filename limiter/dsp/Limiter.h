@@ -31,6 +31,8 @@ struct Style
     Curve up, down, extraUp, extraDown;
 };
 
+enum class Kind { compressor, limiter, high, clipper };
+
 struct Settings
 {
     double gain = 0, drive = 0, ceiling = 0, look = 0.2, attack = 36, release = 227;
@@ -38,7 +40,13 @@ struct Settings
     bool steady = false, automatic = false, truePeak = true, removed = false, unity = false;
     bool clip = false;
     int clipWhere = 0;
-    double clipAt = 3, clipSoft = 0, clipEdge = 150;
+    double clipAt = 3, clipSoft = 0, clipEdge = 150, clipDrive = 0, clipMix = 1;
+    bool clipApart = false;
+    std::array<Kind, 4> order { Kind::compressor, Kind::limiter, Kind::high, Kind::clipper };
+    bool limit = true;
+    int hear = -1;
+    struct Body { bool on = false, apart = false; int way = 0; double drive = 0, threshold = -12, ratio = 2, attack = 30, release = 200, mix = 1; } body;
+    struct Highs { bool on = false, apart = false, relative = false; double threshold = -18, range = 6, hertz = 8000, mix = 1; } highs;
     Style style {};
 };
 

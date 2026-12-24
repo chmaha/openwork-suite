@@ -113,11 +113,15 @@ void Clipper::reset()
     head = 0;
     deepest = 0;
     top = target;
+    drive = push;
 }
 
-void Clipper::set (const Settings& s)
+void Clipper::set (const Settings& s, bool after)
 {
-    target = std::pow (10, (s.ceiling + s.clipAt - s.gain) / 20);
+    target = std::pow (10, (s.ceiling + s.clipAt - (after ? 0 : s.gain)) / 20);
+    push = std::pow (10, s.clipDrive / 20);
+    share = std::clamp (s.clipMix, 0.0, 1.0);
+    apart = s.clipApart;
     soft = std::clamp (s.clipSoft, 0.0, 0.7);
     for (auto& b : bass) b.set (std::clamp (s.clipEdge, 80.0, 500.0));
     if (std::exchange (where, std::clamp (s.clipWhere, 0, 2)) != s.clipWhere) reset();
@@ -128,10 +132,18 @@ void Clipper::tick (double* const* audio, int count, int n, std::array<double, c
     const int size = (int) line[0].size();
     const auto at = [&] (int late) { return (size_t) (((head - late) % size + size) % size); };
     top += (target - top) * glide;
+    drive += (push - drive) * glide;
+    const bool turned = apart && count == 2;
+    if (turned)
+    {
+        const double l = audio[0][n], r = audio[1][n];
+        audio[0][n] = (l + r) / 2;
+        audio[1][n] = (l - r) / 2;
+    }
     for (int c = 0; c < count; ++c)
     {
         const auto k = (size_t) c;
-        const double x = audio[c][n];
+        const double x = audio[c][n] * drive;
         line[k][(size_t) head] = x;
         std::array<std::array<double, factor>, 2> fast;
         int used = 1;
@@ -154,69 +166,16 @@ void Clipper::tick (double* const* audio, int count, int n, std::array<double, c
                 deepest = std::max (deepest, 20 * std::log10 (v / y));
             }
         rest[k] = any ? 2 * Resample::half + 2 : std::max (0, rest[k] - 1);
-        gone[k] = rest[k] > 0 ? back[k].down (lost.data()) : 0;
+        gone[k] = share * (rest[k] > 0 ? back[k].down (lost.data()) : 0);
         audio[c][n] = line[k][at (latency())] - gone[k];
     }
-    head = (head + 1) % size;
-}
-
-// Clipper first, limiter last
-
-void Master::prepare (double rate)
-{
-    clipper.prepare (rate);
-    chain.prepare (rate);
-    glide = 1 - std::exp (-1 / (0.02 * rate));
-    const auto room = (size_t) std::max (chain.longest(), clipper.latency()) + (size_t) (0.05 * rate) + 256;
-    for (auto* all : { &lost, &beside })
-        for (auto& l : *all) l.assign (room, 0);
-    reset();
-}
-
-void Master::reset()
-{
-    clipper.reset();
-    chain.reset();
-    for (auto* all : { &lost, &beside })
-        for (auto& l : *all) std::fill (l.begin(), l.end(), 0);
-    head = 0;
-    level = target;
-}
-
-void Master::set (const Settings& s, int doublings)
-{
-    target = std::pow (10, s.gain / 20);
-    removed = s.removed;
-    unity = s.unity;
-    chain.set (s, doublings);
-    const int before = clipper.latency();
-    clipper.set (s);
-    if (std::exchange (on, s.clip) != s.clip || (on && clipper.latency() != before)) reset();
-}
-
-double Master::tick (double* const* audio, const double* const* key, int count, int n)
-{
-    const int size = (int) lost[0].size();
-    const auto at = [&] (int late) { return (size_t) ((head - late + size) % size); };
-    std::array<double, channels> gone {}, near {};
-    double* sound[channels];
-    const double* side[channels];
-    level += (target - level) * glide;
-    clipper.tick (audio, count, n, gone);
-    for (int c = 0; c < count; ++c)
+    if (turned)
     {
-        const auto k = (size_t) c;
-        lost[k][(size_t) head] = gone[k];
-        beside[k][(size_t) head] = key != nullptr ? key[c][n] : 0;
-        near[k] = beside[k][at (clipper.latency())];
-        sound[c] = audio[c] + n;
-        side[c] = &near[k];
+        const double m = audio[0][n], s = audio[1][n], away = gone[0], beside = gone[1];
+        audio[0][n] = m + s;
+        audio[1][n] = m - s;
+        gone = { away + beside, away - beside };
     }
-    double most = 0;
-    chain.process (sound, key != nullptr ? side : nullptr, count, 1, [&] (int, double d) { most = d; });
-    if (removed)
-        for (int c = 0; c < count; ++c) audio[c][n] += lost[(size_t) c][at (chain.latency())] * (unity ? 1 : level);
     head = (head + 1) % size;
-    return most;
 }
 }

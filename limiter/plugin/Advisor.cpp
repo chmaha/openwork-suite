@@ -97,7 +97,12 @@ void Advisor::advance()
     ear.setToggleState (processor.capturing(), juce::dontSendNotification);
     collect();
     auto s = processor.settings();
-    const auto now = juce::String (s.ceiling, 3) + juce::String (s.look, 3) + "/" + juce::String (s.attack, 2) + "/" + juce::String (s.release, 2) + "/" + juce::String (s.linkFast, 3) + juce::String (s.linkSlow, 3) + (s.steady ? "s" : "") + (s.truePeak ? "t" : "") + juce::String (processor.pick ("style")) + (s.clip ? "c" + juce::String (s.clipAt, 2) + "/" + juce::String (s.clipSoft, 3) + "/" + juce::String (s.clipWhere) + "/" + juce::String (s.clipEdge, 1) : juce::String());
+    juce::String stages;
+    for (const char* id : { "order", "limit", "comp", "high", "clip" }) stages << "/" << processor.pick (id);
+    if (s.body.on) for (const char* id : { "compway", "compdrive", "compat", "compratio", "compattack", "comprelease", "compmix", "compsides" }) stages << "/" << juce::String (processor.value (id), 2);
+    if (s.highs.on) for (const char* id : { "highway", "highat", "highrange", "highhertz", "highmix", "highsides" }) stages << "/" << juce::String (processor.value (id), 2);
+    if (s.clip) for (const char* id : { "clipway", "clipat", "clipsoft", "clipedge", "clipdrive", "clipmix", "clipsides" }) stages << "/" << juce::String (processor.value (id), 2);
+    const auto now = juce::String (s.ceiling, 3) + juce::String (s.look, 3) + "/" + juce::String (s.attack, 2) + "/" + juce::String (s.release, 2) + "/" + juce::String (s.linkFast, 3) + juce::String (s.linkSlow, 3) + (s.steady ? "s" : "") + (s.truePeak ? "t" : "") + juce::String (processor.pick ("style")) + stages;
     if (now != shape) { shape = now; quiet = 10; }
     else if (quiet > 0 && --quiet == 0 && sound != nullptr) begin();
     apply.setEnabled (sound != nullptr && waiting == 0 && ! curve.empty());

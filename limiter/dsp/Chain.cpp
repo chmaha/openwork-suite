@@ -92,14 +92,15 @@ void Trim::set (double look, double top)
     Limiter::shape (kernel, taps, 1);
 }
 
-void Trim::tick (double* sound, int count)
+double Trim::tick (double* sound, int count, bool between)
 {
     const int size = latency() + 1, hold = taps + 2, wait = reach - taps;
     double most = 0;
     for (int c = 0; c < count; ++c)
     {
         line[(size_t) c][(size_t) head] = sound[c];
-        most = std::max (most, peaks[(size_t) c].next (sound[c]) / ceiling);
+        const double found = peaks[(size_t) c].next (sound[c]), exact = std::abs (line[(size_t) c][(size_t) ((head - Peaks::delay + size) % size)]);
+        most = std::max (most, (between ? std::max (found, exact) : exact) / ceiling);
     }
     head = (head + 1) % size;
     const double away = highest.next (most > 1 ? 1 - 1 / most : 0, hold);
@@ -113,6 +114,7 @@ void Trim::tick (double* sound, int count)
         for (int i = 0; i < taps; ++i) gain -= x[i] * kernel[(size_t) i];
     }
     for (int c = 0; c < count; ++c) sound[c] = line[(size_t) c][(size_t) head] * gain;
+    return gain;
 }
 
 // Works out the gain at a higher rate and applies it once to the original sound

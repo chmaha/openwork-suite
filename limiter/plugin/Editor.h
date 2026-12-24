@@ -83,7 +83,8 @@ private:
 };
 
 class Advisor;
-class Shaver;
+class Row;
+class Panel;
 
 class LimiterEditor : public Frame, public juce::FileDragAndDropTarget
 {
@@ -94,9 +95,10 @@ public:
     void advise (bool);
     bool advising() const { return smart.getToggleState(); }
     Advisor& helper() { return *advisor; }
-    void shave (bool);
-    bool shaving() const { return clipper.getToggleState(); }
-    Shaver& shaver() { return *cutter; }
+    void openStage (int kind);
+    int stage() const { return opened; }
+    Panel& settings() { return *panel; }
+    Row& chain() { return *row; }
     bool isInterestedInFileDrag (const juce::StringArray&) override;
     void filesDropped (const juce::StringArray&, int, int) override;
 
@@ -113,7 +115,9 @@ public:
 
 private:
     Target target;
-    Tool smart { "Smart" }, clipper { "Clipper: off" };
+    Tool smart { "Smart" };
+    int opened = -1;
     std::unique_ptr<Advisor> advisor;
-    std::unique_ptr<Shaver> cutter;
+    std::unique_ptr<Row> row;
+    std::unique_ptr<Panel> panel;
 };

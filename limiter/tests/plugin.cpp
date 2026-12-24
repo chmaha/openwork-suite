@@ -1,6 +1,6 @@
 #include "Bench.h"
 #include "Advisor.h"
-#include "Shaver.h"
+#include "Rack.h"
 #include "Editor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cmath>
@@ -368,45 +368,100 @@ int main (int argc, char** argv)
     }
 
     {
+        using openwork::limiter::Kind;
         const int plain = p.getLatencySamples();
-        editor.shave (true);
-        auto& s = editor.shaver();
-        for (int k = 0; k < 20; ++k) { p.processBlock (buffer, midi); editor.tick(); }
-        check ("the Clipper view opens beside the meters and is off", s.isVisible() && ! d.isVisible() && editor.meters.isVisible() && p.getLatencySamples() == plain && ! p.settings().clip);
-        const float was = p.value ("gain");
-        set (p, "gain", 9);
-        s.power.setToggleState (true, juce::sendNotificationSync);
-        const auto play = [&]
+        auto& row = editor.chain();
+        auto& s = editor.settings();
+        const auto click = [&] (juce::Point<int> from, juce::Point<int> to)
+        {
+            const auto e = [&] (juce::Point<int> at) { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at.toFloat(), juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0, &row, &row, juce::Time::getCurrentTime(), from.toFloat(), juce::Time::getCurrentTime(), 1, at != from); };
+            row.mouseDown (e (from));
+            if (from != to) { row.mouseDrag (e (from.withX ((from.x + to.x) / 2))); row.mouseDrag (e (to)); }
+            row.mouseUp (e (to));
+        };
+        const auto picture = [&] (const char* name)
+        {
+            if (argc < 2) return;
+            juce::File shot (juce::File::getCurrentWorkingDirectory().getChildFile (name));
+            shot.deleteFile();
+            juce::FileOutputStream out (shot);
+            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f), out);
+        };
+        const auto play = [&] (float bass = 0.9f, float highs = 0)
         {
             for (int k = 0; k < 60; ++k)
             {
-                for (int i = 0; i < 512; ++i, ++clock) for (int c = 0; c < 2; ++c) buffer.setSample (c, i, 0.9f * std::sin ((float) (clock % 48000) * 2 * juce::MathConstants<float>::pi * 60 / 48000));
+                for (int i = 0; i < 512; ++i, ++clock) for (int c = 0; c < 2; ++c) buffer.setSample (c, i, bass * std::sin ((float) (clock % 48000) * 2 * juce::MathConstants<float>::pi * 60 / 48000) + highs * std::sin ((float) (clock % 48000) * 2 * juce::MathConstants<float>::pi * 9000 / 48000));
                 p.processBlock (buffer, midi);
                 if (k < 59) editor.tick();
             }
         };
-        play();
-        p.refreshLatency();
-        check ("its switch turns it on and reports the delay", p.settings().clip && p.getLatencySamples() == plain + 96);
-        check ("  and it says how much it clips", std::abs (p.clipped() - (juce::Decibels::gainToDecibels (0.9f) + p.value ("gain") - p.value ("ceiling") - p.value ("clipat"))) < 0.1f);
         editor.tick();
-        if (argc > 1)
-        {
-            play();
-            editor.tick();
-            juce::File shot (juce::File::getCurrentWorkingDirectory().getChildFile ("clipper.png"));
-            shot.deleteFile();
-            juce::FileOutputStream out (shot);
-            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f), out);
-        }
-        s.choose (2);
+        check ("the chain is always in view, with the graph above it", row.isVisible() && d.isVisible() && row.getY() == d.getBottom() && ! s.isVisible());
+        bool room = true;
+        for (int i = 0; i < 5; ++i) room = room && row.getLocalBounds().contains (row.box (i)) && (i == 0 || row.box (i).getX() > row.box (i - 1).getRight()) && ! row.box (i).intersects (row.usual.getBounds());
+        check ("  its blocks fit without overlapping", room);
+        const auto size = editor.getBounds();
+        editor.setSize (1080, 640);
+        for (int i = 0; i < 5; ++i) room = room && row.getLocalBounds().contains (row.box (i)) && ! row.box (i).intersects (row.usual.getBounds());
+        check ("  also in the smallest window", room);
+        editor.setBounds (size);
+
+        click (row.box (0).getCentre(), row.box (3).getCentre().translated (30, 0));
+        const LimiterProcessor::Order moved { Kind::limiter, Kind::high, Kind::clipper, Kind::compressor };
+        editor.tick();
+        check ("dragging the first block to the end moves it there", p.order() == moved && p.settings().order == moved && ! s.isVisible() && row.usual.isVisible());
+        row.usual.onClick();
+        check ("  Default order brings it back", p.pick ("order") == 0);
+        click (row.box (3).getCentre(), row.box (0).getCentre().translated (-30, 0));
+        check ("  and dragging the last one to the front works too", p.order()[0] == Kind::clipper && p.order()[1] == Kind::compressor && p.order()[3] == Kind::high);
+
+        const float was = p.value ("gain");
+        set (p, "gain", 9);
+        click (row.flick (0).getCentre(), row.flick (0).getCentre());
         play();
         p.refreshLatency();
-        check ("  bass only is one click away", p.settings().clipWhere == 2 && p.getLatencySamples() > plain + 300);
-        s.choose (0);
-        editor.shave (false);
-        check ("closing the view keeps the clipper on", p.settings().clip && d.isVisible());
-        set (p, "clip", 0);
+        check ("the switch on a block turns it on and reports the delay", p.settings().clip && ! s.isVisible() && p.getLatencySamples() == plain + 96);
+        const float cut = row.reading (3), expected = juce::Decibels::gainToDecibels (0.9f) + p.value ("gain") - p.value ("ceiling") - p.value ("clipat");
+        check ("  and the block shows how much it takes away", std::abs (cut - expected) < 0.1f);
+        for (int stage : { 0, 2, 3 })
+        {
+            int place = 0;
+            while ((int) p.order()[(size_t) place] != stage) ++place;
+            p.press (blocks()[(size_t) stage].id, 1);
+            click (row.box (place).getCentre().translated (-20, 8), row.box (place).getCentre().translated (-20, 8));
+            check ("a click opens the settings of a stage beside the meters", s.isVisible() && s.shown() == stage && ! d.isVisible() && editor.meters.isVisible());
+            bool apart = true;
+            for (auto* a : s.getChildren()) for (auto* b : s.getChildren()) apart = apart && s.getLocalBounds().contains (a->getBounds()) && ! a->getBounds().isEmpty() && (a == b || ! a->getBounds().intersects (b->getBounds()));
+            check ("  with room for every control", apart);
+            play (stage == 2 ? 0.2f : 0.9f, stage == 2 ? 0.4f : 0.02f);
+            check ("  and it is working", row.reading (stage) > 1);
+            picture (stage == 0 ? "compressor.png" : stage == 2 ? "high.png" : "clipper.png");
+            s.hear.onClick();
+            check ("  Hear what it removes plays this stage", p.settings().hear == stage && ! p.canMatch());
+            p.press ("hear", 0);
+        }
+        s.choose ("clipway", 2);
+        play();
+        p.refreshLatency();
+        check ("bass only is one click away", p.settings().clipWhere == 2 && p.getLatencySamples() > plain + 300);
+        s.choose ("clipway", 0);
+        editor.openStage (-1);
+        play();
+        editor.tick();
+        picture ("chain.png");
+        check ("closing the settings keeps the stages on", p.settings().clip && p.settings().body.on && p.settings().highs.on && d.isVisible());
+        p.press ("limit", 0);
+        play();
+        check ("limiter off: a warning, and the output stays under the ceiling", row.warning().startsWith ("Limiter is off") && buffer.getMagnitude (0, 512) <= juce::Decibels::decibelsToGain (p.value ("ceiling")) + 1e-6f && row.reading (4) > 0.3f);
+        picture ("stages.png");
+        p.press ("limit", 1);
+        p.arrange ({ Kind::compressor, Kind::limiter, Kind::high, Kind::clipper });
+        check ("a clipper with nothing left to do says so", row.warning().startsWith ("The limiter leaves nothing"));
+        set (p, "clipat", -3);
+        check ("  until it clips below the ceiling", row.warning().isEmpty());
+        set (p, "clipat", 3);
+        for (const char* id : { "comp", "high", "clip" }) p.press (id, 0);
         set (p, "gain", was);
         buffer.clear();
         for (int k = 0; k < 20; ++k) p.processBlock (buffer, midi);

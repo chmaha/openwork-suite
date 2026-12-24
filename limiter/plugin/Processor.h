@@ -1,7 +1,7 @@
 #pragma once
 #include "Base.h"
 #include "Dither.h"
-#include "Clipper.h"
+#include "Stages.h"
 
 class LimiterProcessor : public Base
 {
@@ -12,7 +12,7 @@ public:
     void aimFor (float lufs) { tree.state.setProperty ("view_target", lufs, nullptr); }
     float real (float heard) const { return heard <= -70 ? heard : heard + (on ("unity") && ! on ("bypass") ? value ("gain") : 0); }
     float loudnessNow() const { return real (loudOut.whole); }
-    bool canMatch() const override { return loudnessNow() > -70 && ! on ("bypass") && ! on ("removed"); }
+    bool canMatch() const override { return loudnessNow() > -70 && ! on ("bypass") && ! on ("removed") && heard() < 0; }
     void match() override;
     bool canShape() const { return speed < 50000; }
     juce::AudioProcessorEditor* createEditor() override;
@@ -22,12 +22,17 @@ public:
     std::vector<float> take();
     double rate() const { return speed; }
     static constexpr int longestCapture = 60;
-    float clipped() { return shaved.exchange (0, std::memory_order_relaxed); }
+    float taken (int block) { return stripped[(size_t) block].exchange (0, std::memory_order_relaxed); }
+    using Order = std::array<openwork::limiter::Kind, 4>;
+    Order order() const;
+    void arrange (const Order&);
+    void press (const juce::String& id, float v);
+    int heard() const { const int v = pick ("hear"); return v == 0 ? -1 : v == 1 ? 0 : v; }
     float cut (int c) { return cuts[(size_t) c].exchange (0, std::memory_order_relaxed); }
 
 private:
     std::array<std::atomic<float>, 2> cuts {};
-    std::atomic<float> shaved { 0 };
+    std::array<std::atomic<float>, openwork::limiter::Master::blocks> stripped {};
     size_t roomFor() const { return ring.size() / 2; }
     void record (const Block&);
     std::vector<float> ring;

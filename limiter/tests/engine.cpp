@@ -1,4 +1,4 @@
-#include "Clipper.h"
+#include "Stages.h"
 #include "Dither.h"
 #include "Dynamics.h"
 #include "Limiter.h"
@@ -288,6 +288,7 @@ int main()
         Settings s;
         s.gain = 9;
         s.clip = true;
+        s.order = { Kind::clipper, Kind::compressor, Kind::limiter, Kind::high };
         std::vector<double> x (48000 * 3), y;
         const auto run = [&] (const Settings& now, double scale, std::vector<double>& to, int over = 0)
         {
@@ -299,7 +300,7 @@ int main()
             for (auto& v : to) v *= scale;
             double* p[] { to.data() };
             m.process (p, nullptr, 1, (int) to.size(), [] (int, double) {});
-            return std::pair (m.latency(), m.clipped());
+            return std::pair (m.latency(), m.taken ((int) Kind::clipper));
         };
         const auto level = [&] (const std::vector<double>& v, double hz) { std::complex<double> z = 0; for (int i = 0; i < 48000; ++i) z += v[(size_t) i + 72000] * std::polar (1.0, -2 * std::numbers::pi * hz * i / 48000); return std::abs (z) / 24000; };
         const auto drum = [&] { for (size_t i = 0; i < x.size(); ++i) x[i] = 0.9 * std::sin (2 * std::numbers::pi * 60 * (double) i / 48000) + 0.03 * std::sin (2 * std::numbers::pi * 6000 * (double) i / 48000); };
@@ -365,6 +366,199 @@ int main()
             last = v;
         }
         check ("  moving the bass edge makes no click", jump, 0.03);
+    }
+
+    // Stages
+
+    {
+        const auto play = [] (Sound x, const Settings& s, int& late, std::array<double, Master::blocks>* taken = nullptr)
+        {
+            const auto m = std::make_unique<Master>();
+            m->prepare (48000);
+            m->set (s, 0);
+            m->reset();
+            late = m->latency();
+            for (size_t i = 0; i < x[0].size(); i += 500)
+            {
+                double* p[] { x[0].data() + i, x[1].data() + i };
+                m->process (p, nullptr, 2, (int) std::min<size_t> (500, x[0].size() - i), [] (int, double) {});
+                if (taken != nullptr && i + 500 < x[0].size()) for (int b = 0; b < Master::blocks; ++b) m->taken (b);
+            }
+            if (taken != nullptr) for (int b = 0; b < Master::blocks; ++b) (*taken)[(size_t) b] = m->taken (b);
+            return x;
+        };
+        const auto noise = [] (double size, int n)
+        {
+            Sound x;
+            std::mt19937 dice (5);
+            std::normal_distribution<double> d (0, size);
+            for (auto& c : x) c.resize ((size_t) n);
+            for (int i = 0; i < n; ++i)
+            {
+                const double both = d (dice);
+                for (auto& c : x) c[(size_t) i] = (both + 0.5 * d (dice)) * (i / 4000 % 2 ? 1.6 : 0.4);
+            }
+            return x;
+        };
+        const auto tone = [] (double hz, double left, double right, int n) { Sound x; for (size_t c = 0; c < 2; ++c) { x[c].resize ((size_t) n); for (int i = 0; i < n; ++i) x[c][(size_t) i] = (c == 0 ? left : right) * std::sin (2 * std::numbers::pi * hz * i / 48000.0); } return x; };
+        const auto size = [] (const std::vector<double>& v, double hz) { std::complex<double> z = 0; for (size_t i = v.size() - 4800; i < v.size(); ++i) z += v[i] * std::polar (1.0, -2 * std::numbers::pi * hz * (double) i / 48000); return std::abs (z) / 2400; };
+
+        Settings all;
+        all.gain = 9;
+        all.ceiling = -1;
+        all.clip = all.body.on = all.highs.on = true;
+        all.clipAt = -1;
+        const double roof = std::pow (10, -1 / 20.0), lift = std::pow (10, 9 / 20.0);
+        const auto loud = noise (0.2, 12000), quiet = noise (0.0002, 12000);
+        double over = -999, between = -999, sum = 0, still = 0, least = 1e9;
+        int delays = 0, first = 0;
+        std::array<int, 4> turn { 0, 1, 2, 3 };
+        Sound usual;
+        do
+            for (bool limits : { true, false })
+            {
+                for (size_t i = 0; i < 4; ++i) all.order[i] = (Kind) turn[i];
+                all.limit = limits;
+                all.removed = false;
+                int late = 0;
+                const auto y = play (loud, all, late);
+                auto gone = all;
+                gone.removed = true;
+                const auto away = play (loud, gone, late), same = play (quiet, all, late);
+                for (size_t c = 0; c < 2; ++c)
+                {
+                    for (double v : y[c]) over = std::max (over, db (std::abs (v) / roof));
+                    between = std::max (between, db (standardPeak (y[c], 0) / roof));
+                    for (size_t i = (size_t) late + 4000; i < loud[c].size(); ++i)
+                    {
+                        sum = std::max (sum, std::abs (y[c][i] + away[c][i] - lift * loud[c][i - (size_t) late]));
+                        still = std::max (still, std::abs (same[c][i] - lift * quiet[c][i - (size_t) late]));
+                    }
+                }
+                if (usual[0].empty()) usual = y;
+                else if (limits && turn != std::array { 0, 1, 2, 3 })
+                {
+                    double apart = 0;
+                    for (size_t i = 6000; i < y[0].size(); ++i) apart = std::max (apart, std::abs (y[0][i] - usual[0][i]));
+                    least = std::min (least, apart);
+                }
+                if (limits) { if (first == 0) first = late; else delays = std::max (delays, std::abs (late - first)); }
+            }
+        while (std::next_permutation (turn.begin(), turn.end()));
+        check ("stages: 24 orders, limiter on and off: samples over the ceiling, dB", over, 1e-9);
+        check ("  true peak over the ceiling, white noise, dB", between, 0.06);
+        check ("  removed part and output add up", sum, 1e-9);
+        check ("  quiet sound passes unchanged, dB", db (still / 0.0002 + 1e-30), -200);
+        check ("  every order sounds different, least difference 0.001", 0.001 - least, 0);
+        check ("  delay between orders with the limiter on, samples", delays, 97);
+
+        {
+            Settings s;
+            s.gain = 6;
+            Master m;
+            m.prepare (48000);
+            m.set (s, 0);
+            m.reset();
+            double jump = 0, last = 0, top = 0, end = 0;
+            openwork::Peaks watch;
+            for (int i = 0; i < 48000 * 6; i += 100)
+            {
+                const int turn = i / 24000;
+                if (i % 24000 == 0)
+                {
+                    s.clip = turn % 2;
+                    s.body.on = turn % 3 == 1;
+                    s.highs.on = turn % 4 == 2;
+                    s.limit = turn % 5 != 3;
+                    s.truePeak = turn != 6;
+                    if (turn > 5) s.order = { Kind::clipper, Kind::high, Kind::limiter, Kind::compressor };
+                    s.style = styles[(size_t) (turn % 8)].style;
+                }
+                double v[100];
+                for (int k = 0; k < 100; ++k) v[k] = 0.9 * std::sin (2 * std::numbers::pi * 100 * (i + k) / 48000.0);
+                double* p[] { v };
+                m.set (s, turn % 3);
+                m.process (p, nullptr, 1, 100, [] (int, double) {});
+                for (double x : v) { jump = std::max (jump, std::abs (x - last)); last = x; top = std::max (top, watch.next (x)); end = i > 47000 * 6 ? std::max (end, std::abs (x)) : 0; }
+            }
+            check ("switching stages, styles and rates while playing: largest step", jump, 0.035);
+            check ("  true peak over the ceiling, dB", db (top), 0.02);
+            check ("  and the sound is back afterwards", 0.3 - end, 0);
+        }
+
+        Settings one;
+        one.highs.on = true;
+        one.limit = false;
+        int late = 0;
+        const auto taken = [&] (double hz, double level) { const double a = std::pow (10, level / 20); return db (size (play (tone (hz, a, a, 24000), one, late)[0], hz) / a); };
+        one.highs.hertz = 5000;
+        one.highs.threshold = -30;
+        check ("high limiter: 200 Hz is left alone, dB", std::abs (taken (200, -6)), 0.03);
+        check ("  a loud 10 kHz tone loses about 7 dB, error", std::abs (taken (10000, -6) + 7), 0.4);
+        check ("  below the threshold nothing happens, dB", std::abs (taken (10000, -36)), 1e-6);
+        one.highs.relative = true;
+        one.highs.range = 9;
+        check ("  relative: the same at any level, difference in dB", std::abs (taken (10000, -6) - taken (10000, -40)), 0.01);
+        check ("  relative: highs alone lose 4.9 dB at a range of 9 dB, error", std::abs (taken (10000, -6) + 4.9), 0.35);
+        check ("  relative: bass alone loses nothing, dB", std::abs (taken (100, -6)), 0.01);
+
+        double leak = 1e-30, moved = 99;
+        for (auto k : { Kind::compressor, Kind::high, Kind::clipper })
+        {
+            Settings p;
+            p.limit = false;
+            p.body.on = k == Kind::compressor;
+            p.highs.on = k == Kind::high;
+            p.clip = k == Kind::clipper;
+            p.body.apart = p.highs.apart = p.clipApart = true;
+            p.clipAt = -12;
+            p.body.threshold = p.highs.threshold = -24;
+            const double hz = k == Kind::high ? 12000 : 500;
+            auto x = tone (hz, 0.7, -0.7, 24000);
+            const auto centre = tone (300, 0.02, 0.02, 24000);
+            for (size_t c = 0; c < 2; ++c) for (size_t i = 0; i < x[c].size(); ++i) x[c][i] += centre[c][i];
+            const auto y = play (x, p, late);
+            std::vector<double> middle (y[0].size());
+            for (size_t i = 0; i < middle.size(); ++i) middle[i] = (y[0][i] + y[1][i]) / 2;
+            leak = std::max (leak, std::abs (db (size (middle, 300) / 0.02)));
+            moved = std::min (moved, -db (size (y[0], hz) / 0.7));
+        }
+        check ("  middle and sides apart: loud sides leave the middle alone, dB", leak, 0.01);
+        check ("    while the sides come down by 2 dB or more", 2 - moved, 0);
+
+        double wrong = 0;
+        for (auto k : { Kind::compressor, Kind::high, Kind::clipper })
+        {
+            Settings p;
+            p.gain = 3;
+            p.limit = false;
+            p.order = { k == Kind::compressor ? k : Kind::compressor, k == Kind::compressor ? Kind::high : k == Kind::high ? k : Kind::high, Kind::clipper, Kind::limiter };
+            p.body.on = k == Kind::compressor;
+            p.highs.on = k == Kind::high;
+            p.clip = k == Kind::clipper;
+            p.clipAt = 0;
+            const auto x = noise (0.08, 12000);
+            const auto y = play (x, p, late);
+            p.hear = (int) k;
+            const auto h = play (x, p, late);
+            const double raise = std::pow (10, 3 / 20.0);
+            for (size_t i = (size_t) late + 4000; i < x[0].size(); ++i)
+                if (std::abs (y[0][i]) < 0.7) wrong = std::max (wrong, std::abs (h[0][i] - (raise * x[0][i - (size_t) late] - y[0][i])));
+        }
+        check ("  hearing one stage gives what it takes away, dB", db (wrong + 1e-30), -30);
+
+        Settings bare;
+        bare.gain = 6;
+        bare.limit = false;
+        std::array<double, Master::blocks> deep {};
+        const auto caught = play (tone (1000, 0.9, 0.9, 24000), bare, late, &deep);
+        check ("limiter off: the ceiling takes what is over, error in dB", std::abs (deep[4] - (6 + db (0.9))), 0.1);
+        check ("  and holds the peaks, dB over", db (standardPeak (caught[0], 0)), 0.02);
+        bare.gain = 0;
+        bare.body.on = true;
+        bare.body.threshold = -20;
+        play (tone (1000, 0.9, 0.9, 48000), bare, late, &deep);
+        check ("compressor stage: 2:1 over -20 dB, error in dB", std::abs (deep[0] - (20 + db (0.9)) / 2), 0.4);
     }
 
     // Steady bass and sidechain
