@@ -94,23 +94,25 @@ Postponed:
 
 ## Openwork De-Esser
 
-Early version. The delay is the lookahead, 10 ms unless you change it.
+Early version. The delay is 15 ms, or none with lookahead off. Turning down only the highs in linear phase adds 4 ms.
 
 Compared with a leading de-esser on test signals at the same settings, with one band except where noted:
 
-- The amount taken away follows it to within 0.1 dB at every level and frequency tested when turning down the whole sound, and to within 0.8 dB when turning down only the highs
+- The amount taken away follows it to within 0.1 dB at every level and frequency tested when turning down the whole sound. When turning down only the highs in linear phase, the slope matches at eight frequencies to within 0.5 % of full scale
 - It reaches half its cut, and lets go of half, in the same time to within about 1 ms
 - In voice mode both switch at the same point on tones. On four recorded voices and three bands the cut differs by about 0.3 dB on average while either would act. On steady white noise ours takes away 0.3 to 0.9 dB more with a range of 12 dB, and 1.7 to 2.6 dB more with 24 dB. A slower switch brings some of those closer but follows voices less well
-- The reference listens to the middle only when both sides are linked. Ours listens to both sides, so it also catches an S that is only in the sides
+- The stereo link, and the way from linked to the middle or the sides only, follow it to within 0.1 dB on steady tones
 
 Second pass: a voice mode without a threshold, which looks only at how far the highs stand out from the sound of the same moment, so quiet and loud S sounds are treated alike (tested over 40 dB). A knob for how far they must stand out, a threshold that can be switched off, balances for input and output, the spectrum of what it hears, scales, the whole session at a glance and a compact window. The new mode was tried on tones only, not on recorded voices.
 
+Third pass: linear phase for the highs (the choice without delay stays), a stereo link that follows the middle as in the reference, a gradual way to the middle or the sides only, a lookahead switch that keeps its value, and P and T thumps. On four recorded voices with 76 made-up pops added, all pops were caught and got 5.5 to 6.9 dB weaker. Without pops, the lows of the voices were turned down by more than 1 dB for 0, 1.4, 3.6 and 10.6 % of the time, most in the deepest voice. No real pops were tried yet.
+
 Postponed:
 
-- P and T thumps
-- A gradual change from linked stereo to mid or side only
+- Changing the colour of an S instead of its level
+- Suggesting a threshold and a band after listening
 - Presets tuned by ear
-- Oversampling
+- Oversampling, where the reference showed no benefit
 - Checks with independent plugin validators and in more hosts
 
 ## Openwork Gate

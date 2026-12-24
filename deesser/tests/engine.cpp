@@ -119,7 +119,7 @@ int main()
     // Timing
 
     s.voice = true;
-    s.look = 12;
+    s.look = 15;
     const auto hit = tone ({ { 0.3, 9000, -80 }, { 0.2, 9000, -10 }, { 0.4, 9000, -80 } });
     run (hit, s);
     const double full = down[14400 + 5000];
@@ -131,7 +131,7 @@ int main()
     std::printf ("     half gone %.1f ms after the S\n", ((double) gone - 24000 - late) / 48);
     check ("and it lets go soon after, ms", ((double) gone - 24000 - late) / 48, 16);
     check ("silence between is untouched, dB", down.back(), 1e-9);
-    check ("the delay is the lookahead, samples off", std::abs (late - 576), 0);
+    check ("the delay with lookahead is 15 ms, samples off", std::abs (late - 720), 0);
 
     // Transparency
 
@@ -139,18 +139,18 @@ int main()
     std::normal_distribution<double> noise (0, 0.001);
     Sound quiet;
     for (int i = 0; i < 24000; ++i) for (auto& c : quiet) c.push_back (noise (random));
-    for (bool band : { false, true })
+    for (Cut cut : { Cut::whole, Cut::highs, Cut::highsNow })
     {
-        s.band = band;
+        s.cut = cut;
         const auto y = run (quiet, s);
         worst = 0;
         for (size_t i = (size_t) late; i < y[0].size(); ++i) worst = std::max (worst, std::abs (y[0][i] - quiet[0][i - (size_t) late]));
-        check (band ? "highs only: quiet sound is only delayed" : "whole sound: quiet sound is only delayed", worst, 1e-12);
+        check (cut != Cut::whole ? "highs only: quiet sound is only delayed" : "whole sound: quiet sound is only delayed", worst, 1e-12);
     }
 
     // Highs only
 
-    s.band = true;
+    s.cut = Cut::highs;
     s.low = 7000;
     const auto both = run (mix (tone ({ { 0.4, 8000, -10 } }), tone ({ { 0.4, 500, -30 } })), s);
     const auto at = [&] (const std::vector<double>& x, double hz) { double a = 0, b = 0; for (size_t i = 9600; i < 19200; ++i) { a += x[i] * std::cos (2 * std::numbers::pi * hz * (double) i / 48000); b += x[i] * std::sin (2 * std::numbers::pi * hz * (double) i / 48000); } return db (std::hypot (a, b) / 4800); };
@@ -158,15 +158,72 @@ int main()
     check ("highs only: most of the cut arrives in the band, missing dB", down.back() - (-10 - at (both[0], 8000)), 4);
     check ("highs only: a voice's body is nearly left alone, dB", std::abs (at (both[0], 500) + 30), 1.3);
 
+    {
+        s = {};
+        s.voice = false;
+        s.cut = Cut::highs;
+        s.low = 7000;
+        s.high = 14000;
+        s.range = 24;
+        const std::array<std::pair<double, double>, 8> measured { { { 120, 0.0047 }, { 500, 0.0755 }, { 900, 0.209 }, { 1300, 0.355 }, { 2500, 0.670 }, { 3500, 0.800 }, { 5000, 0.8907 }, { 11000, 0.975 } } };
+        double off = 0, turned = 0;
+        for (auto [hz, share] : measured)
+        {
+            const auto in = mix (tone ({ { 0.5, 8000, -6 } }), tone ({ { 0.5, hz, -60 } })), y = run (in, s);
+            const double gain = std::pow (10, -down.back() / 20);
+            double re = 0, im = 0;
+            for (size_t i = 14400; i < 24000; ++i)
+            {
+                const double angle = 2 * std::numbers::pi * hz * ((double) i - late) / 48000;
+                re += y[0][i] * std::sin (angle) / 4800;
+                im += y[0][i] * std::cos (angle) / 4800;
+            }
+            off = std::max (off, std::abs (std::hypot (re, im) * 1000 - (1 - (1 - gain) * share)));
+            turned = std::max (turned, std::abs (std::atan2 (im, re)) * 180 / std::numbers::pi);
+        }
+        check ("highs only: the same slope as measured in the reference", off, 0.01);
+        check ("highs only: the phase stays, degrees", turned, 0.1);
+    }
+
     // Stereo and extras
 
-    s.band = false;
+    {
+        s = {};
+        s.voice = false;
+        s.low = 7000;
+        s.high = 14000;
+        s.range = 24;
+        const auto loudSide = [&] (int kind)
+        {
+            auto in = tone ({ { 0.4, 8000, -20 } });
+            if (kind == 1) for (auto& v : in[1]) v = -v;
+            const auto y = run (in, s);
+            return -db (size (y[0], 14400, 19000) / size (in[0], 14400, 19000));
+        };
+        const double alone = loudSide (0);
+        double off = 0;
+        for (auto [link, share] : { std::pair { 0.0, 1.0 }, { 0.25, 0.75 }, { 0.5, 0.5 } }) { s.link = link; off = std::max (off, std::abs (loudSide (1) - (alone + 16 * std::log10 (share) * 20 / 24))); }
+        check ("link: what is only in the sides counts less, as measured, dB off", off, 0.4);
+        s.link = 1;
+        check ("full link: what is only in the sides counts for nothing", loudSide (1), 1e-9);
+        off = 0;
+        for (auto [only, middle, sides] : { std::tuple { 0.5, 13.4, 0.0 }, { -0.25, 7.0, 5.3 }, { -0.5, 3.5, 9.3 }, { -1.0, 0.0, 13.4 } })
+        {
+            s.only = only;
+            off = std::max ({ off, std::abs (loudSide (0) - middle), std::abs (loudSide (1) - sides) });
+        }
+        check ("sides or middle: as measured in the reference, dB off", off, 0.5);
+        s = {};
+        s.voice = false;
+    }
+
+    s.cut = Cut::whole;
     s.link = 0;
     auto x = tone ({ { 0.4, 9000, -10 } });
     for (auto& v : x[1]) v *= 0.001;
     auto y = run (x, s);
     check ("unlinked, the quiet side is untouched, dB", std::abs (db (size (y[1], 9600, 19000) / size (x[1], 9600, 19000))), 0.001);
-    s.target = Target::side;
+    s.only = -1;
     y = run (tone ({ { 0.4, 9000, -10 } }), s);
     check ("side only leaves the middle alone, dB", std::abs (db (size (y[0], 9600, 19000)) + 13.01), 0.01);
     check ("side only: a loud middle does not trigger it, dB", down.back(), 1e-9);
@@ -174,7 +231,8 @@ int main()
     for (auto& v : wide[1]) v = -v;
     run (wide, s);
     const double sides = down.back();
-    s.target = Target::stereo;
+    s.only = 0;
+    s.link = 0;
     run (wide, s);
     check ("side only: loud sides do, as much as in stereo, dB apart", sides > 1 ? std::abs (down.back() - sides) : 99, 1e-9);
     s = {};
@@ -186,6 +244,27 @@ int main()
     worst = 0;
     for (size_t i = (size_t) late; i < y[0].size(); ++i) worst = std::max (worst, std::abs (y[0][i] + z[0][i] - quiet[0][i - (size_t) late]));
     check ("output plus removed is the input", worst, 1e-12);
+    // Thumps
+
+    {
+        s = {};
+        s.thumps = 18;
+        const auto vowel = [&] (double hz) { std::vector<double> shares { 0.05, 0.08, 0.06, 0.05, 0.04, 0.03 }; auto v = tone ({ { 1.0, hz, 20 * std::log10 (shares[0]) } }); for (size_t k = 1; k < shares.size(); ++k) v = mix (v, tone ({ { 1.0, hz * (double) (k + 1), 20 * std::log10 (shares[k]) } })); return v; };
+        const auto sung = vowel (110);
+        auto y = run (sung, s);
+        double off = 0;
+        for (size_t i = (size_t) late + 4800; i < 48000; ++i) off = std::max (off, std::abs (y[0][i] - sung[0][i - (size_t) late]));
+        check ("thumps: a deep vowel is left as it is", off, 1e-9);
+        auto pop = tone ({ { 1.0, 40, -8 } });
+        for (auto& c : pop) for (size_t i = 0; i < c.size(); ++i) { const double t = (double) i / 48000 - 0.4; c[i] *= t < 0 ? 0 : std::min (1.0, t / 0.004) * std::exp (-t / 0.04); }
+        y = run (pop, s);
+        check ("thumps: a burst of lows is turned down, dB", db (size (y[0], 19200, 28800) / size (pop[0], 19200, 28800)), -12);
+        s.thumps = 0;
+        y = run (pop, s);
+        off = 0;
+        for (size_t i = (size_t) late; i < 48000; ++i) off = std::max (off, std::abs (y[0][i] - pop[0][i - (size_t) late]));
+        check ("thumps at zero: nothing changes", off, 1e-12);
+    }
     Sound loud;
     for (int i = 0; i < 48000 * 5; ++i) for (auto& c : loud) c.push_back (noise (random) * 100);
     s = {};
@@ -198,7 +277,8 @@ int main()
     s = {};
     s.voice = false;
     s.removed = false;
-    s.band = true;
+    s.cut = Cut::highs;
+    s.thumps = 12;
     const auto began = std::chrono::steady_clock::now();
     run (loud, s);
     check ("runs fast enough, percent of a core", std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count() / 5 * 100, 3);

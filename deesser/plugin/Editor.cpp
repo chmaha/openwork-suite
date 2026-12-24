@@ -120,15 +120,16 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
 // Editor
 
 DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
-    : Frame (p, "Softens sharp S sounds and harsh highs", { "De-ess", "Sidechain and balance" },
+    : Frame (p, "Softens sharp S sounds and harsh highs", { "De-ess", "Sidechain and balance", "Thumps" },
              { { "mode", "Mode", "Voice reacts only when the highs stand out, as they do in an S. Everything reacts to all highs. Voice at any level looks only at how far the highs stand out, so a whispered S counts like a shouted one", 0, 0 },
-               { "cut", "Turns down", "The whole sound stays natural on a single voice. Only the highs is better for a full mix", 0, 0 },
+               { "cut", "Turns down", "The whole sound stays natural on a single voice. Only the highs is better for a full mix. It keeps the phase as it is and adds 4 ms of delay, the choice without delay turns the phase a little", 0, 0 },
                { "input", "Input", "Level coming in, before the threshold", 3, 0 }, { "threshold", "Threshold", "Highs louder than this are turned down. The louder they are, the more. All the way down, every S is turned down alike", 0, 0 }, { "contrast", "Stands out", "Voice only: how far the highs must stand out from the vowels to count as an S. Turn it up for a bright voice, down for a dark one", 0, 0 }, { "range", "Range", "The most that is ever taken away", 2, 0 },
                { "low", "Low edge", "Where the band it listens to begins", 3, 0 }, { "high", "High edge", "Where that band ends. At 20 kHz it stays open", 3, 0 },
-               { "look", "Lookahead", "Starts turning down this much before the S. This is also the delay, which the host makes up for", 5, 0 }, { "output", "Output", "Level going out", 3, 0 },
+               { "look", "Lookahead", "Starts turning down this much before the S. Works when Look ahead is on", 5, 0 }, { "ahead", "Look ahead", "Lets it start before the S. Adds 15 ms of delay, which the host makes up for", 5, 0, Item::left }, { "output", "Output", "Level going out", 3, 0 },
                { "listen", "Hear band", "Hear only the highs it listens to", 3, 0 }, { "caught", "Hear caught", "Hear every sound that sets it off, at full level. Range must be above zero", 0, 0 }, { "removed", "Removed", "Hear only what is taken away", 2, 0 },
-               { "target", "Works on", "Which part of the stereo sound is turned down", 0, 1 }, { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, Item::left },
-               { "side", "Level", "Turns up what it listens to", 0, 1 }, { "link", "Stereo link", "At 100 % both sides always turn down together", 5, 1 }, { "inputbalance", "Input balance", "Turns down the left or right side on the way in", 3, 1 }, { "outputbalance", "Output balance", "Turns down the left or right side on the way out", 3, 1 } }),
+               { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, Item::left },
+               { "side", "Level", "Turns up what it listens to", 0, 1 }, { "link", "Stereo link", "At 100 % both sides hear the middle of the sound and always turn down together", 5, 1 }, { "only", "Sides or middle", "Turn it right to work more and more on the middle only, left for the sides only. In the centre it works on both", 5, 1 }, { "inputbalance", "Input balance", "Turns down the left or right side on the way in", 3, 1 }, { "outputbalance", "Output balance", "Turns down the left or right side on the way out", 3, 1 },
+               { "thumps", "Thumps", "The most the lows are turned down when a P or T blows into the microphone. At zero it is off. Made for a single voice: drums and bass set it off too", 2, 2 }, { "thumpsbelow", "Below", "Only sound below this is turned down", 3, 2 }, { "thumpsmargin", "Stands out", "How far the lows must stand out from the rest of the voice to count as a thump. Turn it up if a deep voice sets it off", 0, 2 } }),
       display (p)
 {
     add (display);
@@ -148,7 +149,8 @@ DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
 void DeEsserEditor::follow()
 {
     display.follow();
-    enable ("link", base.pick ("target") == 0);
+    enable ("link", std::abs (base.value ("only")) < 0.5f);
+    enable ("look", base.on ("ahead"));
     enable ("threshold", base.pick ("mode") != 2);
     enable ("contrast", base.pick ("mode") != 1);
     display.setVisible (! compact());
