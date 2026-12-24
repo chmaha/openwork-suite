@@ -60,6 +60,7 @@ int main (int argc, char** argv)
     juce::Random random (3);
     juce::AudioBuffer<float> buffer (2, 512);
     juce::MidiBuffer midi;
+    float loud = 1;
     const auto play = [&] (int blocks)
     {
         float low = 0;
@@ -68,7 +69,7 @@ int main (int argc, char** argv)
             for (int i = 0; i < 512; ++i)
             {
                 low += (random.nextFloat() - 0.5f) * 0.12f - low * 0.02f;
-                for (int c = 0; c < 2; ++c) buffer.setSample (c, i, low);
+                for (int c = 0; c < 2; ++c) buffer.setSample (c, i, low * loud);
             }
             p.processBlock (buffer, midi);
         }
@@ -885,7 +886,10 @@ int main (int argc, char** argv)
     if (argc > 1)
     {
         graph.choose (3);
+        loud = 0.3f;
         for (int i = 0; i < 40; ++i) { play (3); editor.tick(); }
+        p.restartMeters();
+        for (int i = 0; i < 20; ++i) { play (3); editor.tick(); }
         const auto start = juce::Time::getMillisecondCounterHiRes();
         for (int i = 0; i < 20; ++i) editor.createComponentSnapshot (editor.getLocalBounds());
         std::printf ("     full window draws in %.1f ms\n", (juce::Time::getMillisecondCounterHiRes() - start) / 20);
