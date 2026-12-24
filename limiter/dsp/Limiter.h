@@ -1,4 +1,5 @@
 #pragma once
+#include "Peaks.h"
 #include "Smooth.h"
 #include <algorithm>
 #include <array>
@@ -16,6 +17,10 @@ struct Style
 
 struct Settings
 {
+    static constexpr int bands = 4;
+    double share = 0;
+    std::array<double, bands - 1> edges { 150, 1200, 6000 };
+    int solo = -1;
     double gain = 0, ceiling = 0, look = 0.2, attack = 275, release = 400;
     double linkFast = 0.75, linkSlow = 1;
     bool steady = false, truePeak = true, removed = false, unity = false;
@@ -31,21 +36,6 @@ inline constexpr std::array<NamedStyle, 6> styles {{
     { "Smooth", "Low distortion with a gentle recovery", { 20, 1, 5 } },
     { "Glue", "Moves with the music and ties a mix together", { 60, 1, 10 } },
     { "Gentle", "The cleanest and the quietest", { 150, 1, 20 } } }};
-
-class Peaks
-{
-public:
-    static constexpr int phases = 8, taps = 96, delay = taps / 2;
-    Peaks();
-    void reset() { past.fill (0); head = 0; last = {}; }
-    double next (double x);
-
-private:
-    std::array<std::array<float, phases>, taps> filter {};
-    std::array<float, 2 * taps> past {};
-    std::array<double, 2> last {};
-    int head = 0;
-};
 
 class Limiter
 {

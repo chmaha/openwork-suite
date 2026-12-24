@@ -1,4 +1,6 @@
 #include "Editor.h"
+#include "Advisor.h"
+#include "Splitter.h"
 
 using juce::Colour;
 
@@ -546,18 +548,69 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p)
     levels.setVisible (false);
     addAndMakeVisible (meters);
     addAndMakeVisible (target);
+    addAndMakeVisible (smart);
+    smart.setTooltip ("Listens to your loudest part and shows what each Gain would do to loudness and dynamics");
+    smart.setColour (juce::TextButton::buttonOnColourId, Skin::glass (3));
+    smart.onClick = [this] { advise (! advising()); };
+    advisor = std::make_unique<Advisor> (p, skin);
+    advisor->close.onClick = [this] { advise (false); };
+    addChildComponent (*advisor);
+    addAndMakeVisible (bands);
+    bands.setTooltip ("Takes each peak mostly from the range that causes it, so a bass drum no longer pulls down the cymbals");
+    bands.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+    bands.onClick = [this] { divide (! dividing()); };
+    splitter = std::make_unique<Splitter> (p, skin);
+    splitter->close.onClick = [this] { divide (false); };
+    addChildComponent (*splitter);
     span.toFront (false);
     showsAll = true;
     slim = { 760, 420 };
     begin (1240, 660, 1080, 560);
 }
 
+LimiterEditor::~LimiterEditor() { end(); }
+
 void LimiterEditor::moved (double passed) { meters.refresh (passed); }
+
+void LimiterEditor::advise (bool on)
+{
+    if (on && dividing()) divide (false);
+    smart.setToggleState (on, juce::dontSendNotification);
+    advisor->setVisible (on);
+    resized();
+    if (on) advisor->toFront (false);
+}
+
+void LimiterEditor::divide (bool on)
+{
+    if (on && advising()) advise (false);
+    bands.setToggleState (on, juce::dontSendNotification);
+    splitter->setVisible (on);
+    resized();
+}
+
+bool LimiterEditor::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    for (const auto& f : files)
+        if (Advisor::readable (f)) return true;
+    return false;
+}
+
+void LimiterEditor::filesDropped (const juce::StringArray& files, int, int)
+{
+    if (compact()) return;
+    advise (true);
+    advisor->add (files);
+}
 
 void LimiterEditor::follow()
 {
     target.refresh();
     display.follow();
+    if (advisor->isVisible()) advisor->advance();
+    if (splitter->isVisible()) splitter->advance();
+    const float share = processor.value ("share");
+    bands.setButtonText (share > 0 ? "Bands: " + juce::String (juce::roundToInt (share)) + " %" : juce::String ("Bands: off"));
     enable ("shape", base.pick ("bits") > 0 && processor.canShape());
 }
 
@@ -566,15 +619,22 @@ juce::String LimiterEditor::note() { return openwork::limiter::styles[(size_t) j
 bool LimiterEditor::arrange (juce::Rectangle<int> area)
 {
     const bool small = compact();
-    display.setVisible (! small);
+    if (small && advising()) return advise (false), true;
+    if (small && dividing()) return divide (false), true;
+    bands.setVisible (! small);
+    display.setVisible (! small && ! advising() && ! dividing());
     span.setVisible (! small);
+    smart.setVisible (! small);
     notes.setVisible (! small);
     dock = small ? area.withTrimmedRight (318) : area.removeFromBottom (156);
     strip = {};
+    advisor->setBounds (area);
     meters.setBounds (area.removeFromRight (318));
     display.setBounds (area);
+    splitter->setBounds (area);
     target.setBounds (meters.getX() + 14, meters.getBottom() - 74, 290, 28);
     span.setBounds (meters.getRight() - 72, meters.getBottom() - 40, 58, 28);
+    smart.setBounds (meters.getX() + 160, meters.getBottom() - 40, 80, 28);
     if (small)
     {
         auto d = dock.reduced (16, 14);
@@ -599,7 +659,9 @@ bool LimiterEditor::arrange (juce::Rectangle<int> area)
     auto d = dock.reduced (18, 16);
     auto left = d.removeFromLeft (170);
     set ("style", left.removeFromTop (34));
-    left.removeFromTop (8);
+    left.removeFromTop (6);
+    bands.setBounds (left.removeFromBottom (30));
+    left.removeFromBottom (4);
     notes.setBounds (left.expanded (4, 0));
     d.removeFromLeft (12);
     auto end = d.removeFromRight (330);

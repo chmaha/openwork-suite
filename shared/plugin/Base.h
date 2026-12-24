@@ -57,7 +57,7 @@ public:
     virtual void match();
     void restartWithPlayback (bool on) { tree.state.setProperty ("view_fresh", on ? 1 : 0, nullptr); fresh = on; }
     bool restartsWithPlayback() const { return fresh; }
-    void restartMeters() { loudIn.restart(); loudOut.restart(); trace.story.restart(); deepest = 0; highest = 0; }
+    virtual void restartMeters() { loudIn.restart(); loudOut.restart(); trace.story.restart(); deepest = 0; highest = 0; }
     float peak (int which) { return peaks[(size_t) which].exchange (0, std::memory_order_relaxed); }
     int side() const { return state::Sides::now (tree); }
     void chooseSide (int s) { sides.choose (tree, s); }

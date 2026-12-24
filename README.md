@@ -11,12 +11,13 @@ Openwork is an original design built on published research. It is not affiliated
 | Plugin | State |
 |---|---|
 | Openwork EQ | Early version: 24 bands, ten shapes, any slope from flat to brickwall, up to 30 kHz, stereo, left, right, mid or side per band, dynamic and spectral bands, sidechain, zero latency, natural or linear phase, subtle and warm saturation, auto gain, gain scale, pan, a smart panel that matches a target and finds resonances, presets, A / B, analyser |
-| Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target and loudness range, a view of the whole session, a compact window, dither with three noise shaping curves, steady bass, sidechain input, oversampling, unity gain, hear what is removed, presets, A / B |
+| Openwork Limiter | Early version: six styles, true peak, separate linking for peaks and recovery, loudness meters with a target and loudness range, a view of the whole session, a compact window, a smart gain that forecasts loudness and dynamics, limiting in bands, dither with three noise shaping curves, steady bass, sidechain input, oversampling, unity gain, hear what is removed, presets, A / B |
 | Openwork Compressor | Early version: twelve styles, including upward and two-way, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with filters, ducking to the beat or MIDI notes, mid or side, three colours, oversampling, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side, sidechain input with low cut and high cut, dry level, hear the sidechain or what is removed, presets, A / B |
 | Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, the fading tail on display, 300 presets, A / B |
 | Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 12 to 48 dB/oct, lookahead, stereo link, mid or side, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
+| Openwork Meter | First version: large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono |
 
 Plugin settings may change before version 1.0.
 
@@ -115,6 +116,8 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - **Steady bass** holds the volume still on deep notes, so they stay clean. Without it the sound gets a little louder and rougher.
 - **Sidechain** also turns the sound down when the sidechain input passes the ceiling. The output still never passes the ceiling.
 - **Oversampling** allows a shorter lookahead. The limiter is clean without it, so most material needs none.
+- **Smart** listens to your loudest part and tries every Gain on it. You see how loud and how lively each would come out. Pick a goal, or add recordings you like, and press **Set Gain**. Nothing changes before that.
+- **Bands** takes each peak mostly from the range that causes it, so a bass drum pulls down the cymbals much less. It helps most on music with strong bass peaks and costs a little loudness. Drag the edges, and use **Hear** to listen to one range. It is off at first. On, it adds 24 ms of delay.
 - **Dither** is for exporting to a lower bit depth. Use it as the last step. **Shaping** moves its noise to where the ear hears it least.
 - The meters show peaks for left and right, then momentary (M), short-term (S) and integrated (I) loudness. Click the bars to change the scale, to read distances from the target, or to restart whenever playback starts.
 - **Loudness range** tells how far quiet and loud parts lie apart. **Measuring** means that the integrated value may still move. **Pause** holds the long readings.
@@ -124,6 +127,21 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - The biggest reductions carry a label. Right-click the display to switch the labels off, to change its height, or to count from K-12, K-14 or K-20. **Cut** shows the reduction for left and right.
 - The window size button has a **Compact** size without the graph.
 - Click a peak on the display to read how loud it was and how far it was turned down.
+
+## Using the meter
+
+![Openwork Meter](docs/img/openwork-meter.png)
+
+Put it last on your main output and play the whole piece. It never changes the sound.
+
+- The large number is the loudness of everything heard so far. Choose a **Goal** and it turns green when you meet it. The line of text below says what is still off.
+- **M**, **S** and **I** are momentary, short-term and integrated loudness. **Dynamics** is how far peaks usually stand above the short-term loudness. Livelier music has a higher number.
+- The map shows how loud and how lively the music is. The ring is everything so far, the dots are the last three minutes. **History** shows loudness over time instead.
+- Drop up to eight recordings you like on the window, and they become the goal and the target.
+- **Balance** compares the average spectrum with the usual range for a kind of music. Being outside is not a fault, only unusual.
+- **Width** is 0 % for mono and 50 % when both sides have nothing in common. **Correlation** below zero means that the sides cancel each other in mono.
+- **Mono loss** shows which frequencies get weaker on a single speaker. A deep, steady dip is worth a look.
+- The window size button has a **Compact** size with the numbers alone.
 
 ## Using the reverb
 

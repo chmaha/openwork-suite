@@ -1,0 +1,113 @@
+#pragma once
+#include "Frame.h"
+#include "Processor.h"
+
+class Shelf
+{
+public:
+    explicit Shelf (MeterProcessor&);
+    ~Shelf();
+    void add (const juce::StringArray& files);
+    bool collect();
+    void remove (int);
+    bool working() const { return pending > 0; }
+    static bool readable (const juce::String& file) { return juce::File (file).hasFileExtension ("wav;aif;aiff;flac;ogg;mp3"); }
+    std::vector<Record> records;
+    juce::String message;
+    int shown = 0;
+
+private:
+    void read (const juce::File&);
+    void store();
+    MeterProcessor& processor;
+    std::vector<std::pair<Record, bool>> finished;
+    std::mutex desk;
+    std::atomic<bool> quit { false };
+    int pending = 0;
+    juce::ThreadPool pool { juce::ThreadPoolOptions{}.withThreadName ("Openwork files").withNumberOfThreads (2).withDesiredThreadPriority (juce::Thread::Priority::low) };
+};
+
+struct Zone
+{
+    float low = 0, high = 0, least = 0, most = 0, peak = 0, middle = 0;
+    bool any = false, lively = false;
+};
+Zone zone (MeterProcessor&, const Shelf&);
+
+class Map : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    Map (MeterProcessor& p, Shelf& s) : processor (p), shelf (s) {}
+    void refresh();
+    void paint (juce::Graphics&) override;
+
+private:
+    void history (juce::Graphics&);
+    MeterProcessor& processor;
+    Shelf& shelf;
+    int seen = -1, wait = 0;
+};
+
+class Numbers : public juce::Component
+{
+public:
+    Numbers (MeterProcessor& p, Shelf& s) : processor (p), shelf (s) {}
+    void refresh (double passed);
+    void paint (juce::Graphics&) override;
+    juce::String verdict() const;
+
+private:
+    MeterProcessor& processor;
+    Shelf& shelf;
+    std::array<float, 2> level { -80, -80 }, hold { -80, -80 };
+};
+
+class Tone : public juce::Component
+{
+public:
+    Tone (MeterProcessor& p, Shelf& s) : processor (p), shelf (s) {}
+    void refresh();
+    void paint (juce::Graphics&) override;
+    void mouseMove (const juce::MouseEvent& e) override { hover = e.position; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = { -1, -1 }; repaint(); }
+    openwork::eq::Target target() const;
+    float apart (int range) const;
+    float slack (int range) const;
+    juce::String targetName() const;
+    juce::String verdict() const;
+    openwork::meter::Picture now;
+
+private:
+    MeterProcessor& processor;
+    Shelf& shelf;
+    juce::Point<float> hover { -1, -1 };
+    double by = 0;
+};
+
+class MeterEditor : public Frame, public juce::FileDragAndDropTarget
+{
+public:
+    explicit MeterEditor (MeterProcessor&);
+    ~MeterEditor() override { end(); }
+    Shelf shelf;
+    Map map;
+    Numbers numbers;
+    Tone tone;
+    bool isInterestedInFileDrag (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray& files, int, int) override { shelf.add (files); }
+
+private:
+    void place (juce::Rectangle<int>) override {}
+    bool arrange (juce::Rectangle<int>) override;
+    void moved (double passed) override;
+    void follow() override;
+    void goalMenu();
+    void targetMenu();
+    void filesMenu (juce::PopupMenu&);
+    void ask();
+    bool balances() const { return ! compact() && base.view ("page", 0) == 1; }
+    MeterProcessor& processor;
+    Tool restart { "Restart" }, pause { "Pause" }, history { "History" }, goal { "Goal" }, aim { "Target" }, ways[3] { { "Average" }, { "Live" }, { "Peaks" } }, mono { "Mono loss" };
+    std::unique_ptr<juce::AlertWindow> box;
+    std::unique_ptr<juce::FileChooser> chooser;
+};

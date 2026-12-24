@@ -16,6 +16,24 @@ Target line (double slope)
     return t;
 }
 
+Target like (const Style& s)
+{
+    Target t;
+    for (int i = 0; i < Listen::points; ++i)
+    {
+        const double at = std::log2 (Listen::hertz (i));
+        size_t k = 1;
+        while (k < styleHertz.size() - 1 && std::log2 (styleHertz[k]) < at) ++k;
+        const double a = std::log2 (styleHertz[k - 1]), b = std::log2 (styleHertz[k]), x = (at - a) / (b - a);
+        const auto before = k > 1 ? k - 2 : 0, after = std::min (k + 1, styleHertz.size() - 1);
+        const double p = s.level[k - 1], q = s.level[k], in = (q - s.level[before]) / 2, out = (s.level[after] - p) / 2;
+        const double inside = p + x * (in + x * (3 * (q - p) - 2 * in - out + x * (2 * (p - q) + in + out)));
+        t.level[(size_t) i] = (float) (x < 0 || x > 1 ? p + (q - p) * x : inside);
+        t.spread[(size_t) i] = (float) std::max (1.5, s.spread[k - 1] + (s.spread[k] - s.spread[k - 1]) * std::clamp (x, 0.0, 1.0));
+    }
+    return t;
+}
+
 Target average (const std::vector<Listen::Curve>& all)
 {
     Target t;

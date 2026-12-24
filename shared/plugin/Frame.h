@@ -160,7 +160,7 @@ protected:
     juce::Label notes;
     juce::OwnedArray<Tool> pages;
     Tool span { "10 s" };
-    bool showsAll = false;
+    bool showsAll = false, bare = false;
     juce::Point<int> slim;
 
 

@@ -82,12 +82,23 @@ private:
     std::unique_ptr<juce::AlertWindow> box;
 };
 
-class LimiterEditor : public Frame
+class Advisor;
+class Splitter;
+
+class LimiterEditor : public Frame, public juce::FileDragAndDropTarget
 {
 public:
     explicit LimiterEditor (LimiterProcessor&);
-    ~LimiterEditor() override { end(); }
+    ~LimiterEditor() override;
     Display display;
+    void advise (bool);
+    bool advising() const { return smart.getToggleState(); }
+    void divide (bool);
+    bool dividing() const { return bands.getToggleState(); }
+    Splitter& divider() { return *splitter; }
+    Advisor& helper() { return *advisor; }
+    bool isInterestedInFileDrag (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray&, int, int) override;
 
 private:
     void place (juce::Rectangle<int>) override {}
@@ -102,4 +113,8 @@ public:
 
 private:
     Target target;
+    Tool smart { "Smart" };
+    Tool bands { "Bands: off" };
+    std::unique_ptr<Advisor> advisor;
+    std::unique_ptr<Splitter> splitter;
 };

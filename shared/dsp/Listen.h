@@ -60,7 +60,26 @@ public:
     double sampleRate() const { return rate; }
     double spacing() const { return rate / length; }
 
-    Curve curve() const { return smooth (total, heard); }
+    Curve curve() const { return smooth (total, heard, spacing()); }
+
+    static Curve smooth (const std::vector<double>& power, int count, double spacing)
+    {
+        Curve out {};
+        std::vector<double> sums (power.size() + 1, 0);
+        for (size_t i = 0; i < power.size(); ++i) sums[i + 1] = sums[i] + power[i];
+        const auto upTo = [&] (double bin)
+        {
+            const double x = std::clamp (bin + 0.5, 0.0, (double) power.size() - 0.001);
+            const auto k = (size_t) x;
+            return sums[k] + (x - (double) k) * power[k];
+        };
+        for (int i = 0; i < points; ++i)
+        {
+            const double centre = hertz (i) / spacing, low = centre * std::exp2 (-1.0 / 12), high = std::max (centre * std::exp2 (1.0 / 12), low + 1);
+            out[(size_t) i] = (float) (10 * std::log10 ((upTo (high) - upTo (low)) / (high - low) * hertz (i) / std::max (1, count) + 1e-20));
+        }
+        return out;
+    }
     double levelAt (int bin) const { return 10 * std::log10 (total[(size_t) bin] / std::max (1, heard) + 1e-20); }
     double steadiness (int bin) const { return heard > 0 ? steady[(size_t) bin] / heard : 0; }
     int bins() const { return (int) total.size(); }
@@ -98,25 +117,6 @@ private:
         for (int i = 17; i < 150; ++i) apart += std::pow (now[(size_t) i] - earlier[(size_t) i] - mean, 2) / 133.0;
         drift = heard == every ? 100 : std::sqrt (apart);
         earlier = now;
-    }
-
-    Curve smooth (const std::vector<double>& power, int count) const
-    {
-        Curve out {};
-        std::vector<double> sums (power.size() + 1, 0);
-        for (size_t i = 0; i < power.size(); ++i) sums[i + 1] = sums[i] + power[i];
-        const auto upTo = [&] (double bin)
-        {
-            const double x = std::clamp (bin + 0.5, 0.0, (double) power.size() - 0.001);
-            const auto k = (size_t) x;
-            return sums[k] + (x - (double) k) * power[k];
-        };
-        for (int i = 0; i < points; ++i)
-        {
-            const double centre = hertz (i) / spacing(), low = centre * std::exp2 (-1.0 / 12), high = std::max (centre * std::exp2 (1.0 / 12), low + 1);
-            out[(size_t) i] = (float) (10 * std::log10 ((upTo (high) - upTo (low)) / (high - low) * hertz (i) / std::max (1, count) + 1e-20));
-        }
-        return out;
     }
 
     double rate = 48000, drift = 100;

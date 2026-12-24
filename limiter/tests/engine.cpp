@@ -1,8 +1,11 @@
 #include "Chain.h"
+#include "Bands.h"
 #include "Dither.h"
+#include "Dynamics.h"
 #include "Limiter.h"
 #include "Loudness.h"
 #include <chrono>
+#include <complex>
 #include <cstdio>
 #include <functional>
 #include <random>
@@ -235,6 +238,78 @@ int main()
         check (curve > 0 ? "shaped dither: average error, 16-bit steps" : "plain dither: average error, 16-bit steps", std::abs (bias / n), 0.01);
         check ("  distance from a 16-bit value", grid, 1e-9);
         check ("  noise, 16-bit steps rms", std::sqrt (power / n), std::array { 0.51, 1.2, 2.6, 6.0 }[(size_t) curve]);
+    }
+
+    // Dynamics
+
+    {
+        openwork::Dynamics d;
+        d.prepare (48000);
+        std::vector<double> x (48000 * 20);
+        for (size_t i = 0; i < x.size(); ++i) x[i] = 0.1 * std::sin (2 * std::numbers::pi * 997 * (double) i / 48000) + (i % 48000 == 0 ? 0.6 : 0);
+        const double* p[] { x.data(), x.data() };
+        for (size_t at = 0; at < x.size(); at += 1000) { const double* q[] { p[0] + at, p[1] + at }; d.process (q, 2, 1000); }
+        check ("dynamics: peak against short-term loudness, error in dB", std::abs (d.middle - (db (d.top) - d.loud.recent)), 0.06);
+        check ("  a click of 0.6 on a tone of -20 LUFS reads about 15.6", std::abs (d.middle - 15.6), 0.6);
+    }
+
+    // Bands
+
+    {
+        Settings s;
+        s.gain = 9;
+        s.ceiling = -1;
+        std::vector<double> x (48000 * 4), y (x.size());
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            const double t = (double) i / 48000, beat = std::exp (-std::fmod (t, 0.5) * 12);
+            x[i] = 0.75 * beat * std::sin (2 * std::numbers::pi * 60 * t) + 0.08 * std::sin (2 * std::numbers::pi * 9000 * t);
+        }
+        const auto run = [&] (Settings now, double scale, std::vector<double>& to)
+        {
+            Master m;
+            m.prepare (48000);
+            m.set (now, 0);
+            m.reset();
+            to = x;
+            for (auto& v : to) v *= scale;
+            double* p[] { to.data() };
+            m.process (p, nullptr, 1, (int) to.size(), [] (int, double) {});
+            return m.latency();
+        };
+        const auto highs = [&] (const std::vector<double>& v)
+        {
+            double least = 1e9, most = 0;
+            for (size_t at = 24000; at + 480 < v.size(); at += 480)
+            {
+                std::complex<double> z = 0;
+                for (size_t i = 0; i < 480; ++i) z += v[at + i] * std::polar (0.5 - 0.5 * std::cos (2 * std::numbers::pi * (double) i / 480), -2 * std::numbers::pi * 9000 * (double) i / 48000);
+                least = std::min (least, std::abs (z));
+                most = std::max (most, std::abs (z));
+            }
+            return db (most / least);
+        };
+        const int before = run (s, 1, y);
+        const double together = highs (y);
+        s.share = 1;
+        const int after = run (s, 1, y);
+        const double apart = highs (y);
+        check ("bands: a bass drum moves the highs, dB", apart, 1);
+        check ("  together they move by 3 dB or more", 3 - together, 0);
+        check ("  delay added, ms", std::abs ((after - before) / 48.0 - 24.33), 0.02);
+        openwork::Peaks watch;
+        double top = 0;
+        for (double v : y) top = std::max (top, watch.next (v));
+        check ("  true peak over the ceiling, dB", std::max (0.0, db (top) + 1), 0.05);
+        const int late = run (s, 0.1, y);
+        double worst = 0;
+        for (size_t i = (size_t) late + 4800; i < x.size(); ++i) worst = std::max (worst, std::abs (y[i] - 0.1 * std::pow (10, 9 / 20.0) * x[i - (size_t) late]));
+        check ("  quiet sound passes unchanged, dB", db (worst + 1e-30), -200);
+        s.removed = true;
+        run (s, 0.1, y);
+        worst = 0;
+        for (size_t i = (size_t) late + 4800; i < y.size(); ++i) worst = std::max (worst, std::abs (y[i]));
+        check ("  and nothing is removed from it, dB", db (worst + 1e-30), -200);
     }
 
     // Steady bass and sidechain

@@ -1,6 +1,7 @@
 #pragma once
 #include "Bands.h"
 #include "Listen.h"
+#include "Styles.h"
 #include <vector>
 
 namespace openwork::eq
@@ -29,6 +30,7 @@ struct Ends
 };
 
 Target line (double slope);
+Target like (const Style&);
 Target average (const std::vector<Listen::Curve>&);
 double offset (const Listen::Curve& heard, const Target&, double low, double high);
 std::vector<Band> match (const Listen::Curve& heard, const Target&, const Wish&, const std::vector<Band>& present, double rate);

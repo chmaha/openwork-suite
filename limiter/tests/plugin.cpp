@@ -1,8 +1,12 @@
 #include "Bench.h"
+#include "Advisor.h"
+#include "Splitter.h"
 #include "Editor.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <fstream>
 #include <memory>
 #include <vector>
 
@@ -275,6 +279,157 @@ int main (int argc, char** argv)
         editor.setCompact (false);
         check ("and the graph comes back", d.isVisible() && editor.getWidth() >= 1000);
         set (p, "gain", 3);
+    }
+
+    {
+        auto& a = editor.helper();
+        const auto settle = [&] { for (int k = 0; k < 3000; ++k) { juce::Thread::sleep (10); editor.tick(); if (! a.working()) break; } };
+        const auto music = [&] (int i) { const float beat = std::exp (-(float) (i % 24000) / 3000); return 0.09f * std::sin ((float) i * 0.031f) + 0.05f * std::sin ((float) i * 0.13f) + 0.42f * beat * std::sin ((float) i * 0.012f); };
+        const auto send = [&] (int blocks)
+        {
+            for (int k = 0; k < blocks; ++k)
+            {
+                for (int i = 0; i < 512; ++i, ++clock)
+                    for (int c = 0; c < 2; ++c) buffer.setSample (c, i, music (clock));
+                p.processBlock (buffer, midi);
+            }
+        };
+        set (p, "gain", 0);
+        set (p, "ceiling", -1);
+        editor.advise (true);
+        check ("the smart view takes the place of the graph", ! d.isVisible() && a.isVisible() && a.outcome().loudness < -99);
+        a.listen (true);
+        send (200);
+        a.listen (false);
+        editor.tick();
+        check ("two seconds are not enough to judge", ! a.working() && a.results().empty());
+        a.listen (true);
+        clock = 0;
+        send (1500);
+        const double heard = p.captured();
+        a.listen (false);
+        settle();
+        const auto& all = a.results();
+        bool falls = all.size() == 11;
+        for (size_t i = 1; i < all.size(); ++i) falls = falls && all[i].dynamics <= all[i - 1].dynamics + 0.05 && all[i].loudness > all[i - 1].loudness;
+        check ("more Gain is louder and less lively", std::abs (heard - 16) < 0.1 && falls);
+        const auto told = a.outcome();
+        const float kept = p.value ("gain");
+        a.keep();
+        set (p, "unity", 0);
+        const float now = p.value ("gain");
+        send (100);
+        p.restartMeters();
+        clock = 0;
+        send (1500);
+        std::printf ("     Gain %.1f: told %.2f LUFS and -%.1f dB, came out %.2f and -%.1f\n", told.gain, told.loudness, told.reduction, p.loudOut.whole.load(), p.deepest.load());
+        check ("the forecast is what comes out", now > 0.5f && std::abs (now - told.gain) < 0.06 && std::abs (told.loudness - p.loudOut.whole) < 0.15 && std::abs (told.reduction - p.deepest) < 0.3);
+        p.undo.undo();
+        check ("Set Gain can be undone", std::abs (p.value ("gain") - kept) < 0.01f);
+        a.choose (3);
+        const double loudest = a.outcome().gain;
+        a.choose (0);
+        check ("a livelier goal asks for less Gain", a.outcome().gain < loudest);
+        const double first = a.results()[8].loudness;
+        set (p, "ceiling", -6);
+        for (int k = 0; k < 12; ++k) editor.tick();
+        settle();
+        check ("changing the Ceiling works it out again", a.results().size() == 11 && a.results()[8].loudness < first - 1);
+        set (p, "ceiling", -1);
+
+        const auto file = juce::File::createTempFile (".wav");
+        {
+            juce::AudioBuffer<float> song (2, 480000);
+            for (int i = 0; i < song.getNumSamples(); ++i) for (int c = 0; c < 2; ++c) song.setSample (c, i, music (i));
+            std::unique_ptr<juce::OutputStream> to = file.createOutputStream();
+            juce::WavAudioFormat wav;
+            const auto writer = wav.createWriterFor (to, juce::AudioFormatWriterOptions{}.withSampleRate (48000).withNumChannels (2).withBitsPerSample (24));
+            writer->writeFromAudioSampleBuffer (song, 0, song.getNumSamples());
+        }
+        const auto broken = juce::File::createTempFile (".wav");
+        broken.replaceWithText ("not music");
+        a.add ({ file.getFullPathName(), broken.getFullPathName() });
+        for (int k = 0; k < 12; ++k) editor.tick();
+        settle();
+        check ("a recording becomes the goal, a broken file does not", a.recordings() == 1 && a.outcome().gain < loudest);
+        if (argc > 1)
+        {
+            juce::File shot (juce::File::getCurrentWorkingDirectory().getChildFile ("smart.png"));
+            a.choose (3);
+            shot.deleteFile();
+            juce::FileOutputStream out (shot);
+            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f), out);
+        }
+        file.deleteFile();
+        broken.deleteFile();
+        editor.advise (false);
+        set (p, "gain", 3);
+        check ("closing it brings the graph back", d.isVisible() && ! a.isVisible());
+    }
+
+    {
+        const int plain = p.getLatencySamples();
+        editor.divide (true);
+        auto& s = editor.divider();
+        for (int k = 0; k < 20; ++k) { p.processBlock (buffer, midi); editor.tick(); }
+        check ("the Bands view opens beside the meters and is off", s.isVisible() && ! d.isVisible() && editor.meters.isVisible() && p.getLatencySamples() == plain);
+        set (p, "share", 60);
+        buffer.clear();
+        p.processBlock (buffer, midi);
+        p.refreshLatency();
+        editor.tick();
+        check ("turning it on reports the longer delay", p.getLatencySamples() > plain + 1000);
+        const auto at = [&] (float x) { const juce::Point<float> to (x, (float) s.getHeight() / 2); const auto now = juce::Time::getCurrentTime(); return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), to, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &s, &s, now, to, now, 1, true); };
+        const float x = s.across (150);
+        s.mouseDown (at (x));
+        s.mouseDrag (at (s.across (300)));
+        s.mouseUp (at (s.across (300)));
+        check ("an edge follows the mouse", std::abs (p.value ("low") - 300) < 8);
+        s.mouseDoubleClick (at (s.across (p.value ("low"))));
+        check ("  and a double click puts it back", std::abs (p.value ("low") - 150) < 1);
+        float whole = 0, only = 0;
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            s.hear (pass == 0 ? -1 : 0);
+            for (int k = 0; k < 120; ++k)
+            {
+                for (int i = 0; i < 512; ++i, ++clock) for (int c = 0; c < 2; ++c) buffer.setSample (c, i, 0.8f * std::sin ((float) (clock % 48000) * 2 * juce::MathConstants<float>::pi * 3000 / 48000));
+                p.processBlock (buffer, midi);
+                if (k == 60) { editor.tick(); }
+            }
+            (pass == 0 ? whole : only) = buffer.getMagnitude (0, 512);
+        }
+        check ("Hear plays one range alone", whole > 0.5f && only < 0.001f);
+        if (argc > 1)
+        {
+            s.hear (-1);
+            std::ifstream in (argv[2], std::ios::binary);
+            in.seekg (2 * 4 * 48000 * 8);
+            std::vector<float> song (2 * 48000 * 4);
+            in.read ((char*) song.data(), (std::streamsize) (song.size() * 4));
+            const float was = p.value ("gain");
+            set (p, "gain", 6);
+            float most = 0.01f;
+            for (float v : song) most = juce::jmax (most, std::abs (v));
+            for (auto& v : song) v /= most;
+            for (size_t from = 0; from + 1024 <= song.size(); from += 1024)
+            {
+                for (int i = 0; i < 512; ++i) for (int c = 0; c < 2; ++c) buffer.setSample (c, i, song[from + (size_t) (2 * i + c)]);
+                p.processBlock (buffer, midi);
+                editor.tick();
+            }
+            set (p, "gain", was);
+            juce::File shot (juce::File::getCurrentWorkingDirectory().getChildFile ("bands.png"));
+            shot.deleteFile();
+            juce::FileOutputStream out (shot);
+            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f), out);
+        }
+        s.hear (2);
+        editor.divide (false);
+        check ("closing the view ends Hear and keeps the bands on", p.solo == -1 && p.value ("share") > 50 && d.isVisible());
+        set (p, "share", 0);
+        buffer.clear();
+        p.processBlock (buffer, midi);
     }
 
     juce::MemoryBlock state;

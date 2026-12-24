@@ -374,6 +374,8 @@ void Frame::begin (int width, int height, int leastWidth, int leastHeight)
     juce::AudioProcessorEditor::setScaleFactor ((float) own);
     setSize (base.view ("wide", juce::roundToInt (library.settings.number ("wide", width))), base.view ("tall", juce::roundToInt (library.settings.number ("tall", height))));
     begun = true;
+    if (bare)
+        for (auto* t : { &undo, &redo, &bypass, &back, &next, &sideA, &sideB, &copy, &preset, &midi }) t->setVisible (false);
     timerCallback();
     startTimerHz (20);
 }
@@ -817,20 +819,23 @@ void Frame::resized()
     auto bar = area.removeFromTop (54).reduced (14, 11);
     title.setBounds (bar.withWidth (title.idealWidth()));
     const auto right = [&] (juce::Component& c, int wide, int gap) { c.setBounds (bar.removeFromRight (wide)); bar.removeFromRight (gap); };
-    right (bypass, 34, 12);
+    if (! bare) right (bypass, 34, 12);
     header (bar);
     right (size, 34, 4);
-    right (midi, 48, 12);
-    right (sideB, 30, 2);
-    right (copy, 24, 2);
-    right (sideA, 30, 12);
-    right (redo, 34, 4);
-    right (undo, 34, 12);
-    const int wide = juce::jmin (320, bar.getRight() - title.getRight() - 24);
-    auto centre = juce::Rectangle<int> (wide, 32).withCentre ({ juce::jmin (getWidth() / 2 + 20, bar.getRight() - wide / 2 - 8), 27 });
-    back.setBounds (centre.removeFromLeft (32));
-    next.setBounds (centre.removeFromRight (32));
-    preset.setBounds (centre.reduced (4, 0));
+    if (! bare)
+    {
+        right (midi, 48, 12);
+        right (sideB, 30, 2);
+        right (copy, 24, 2);
+        right (sideA, 30, 12);
+        right (redo, 34, 4);
+        right (undo, 34, 12);
+        const int wide = juce::jmin (320, bar.getRight() - title.getRight() - 24);
+        auto centre = juce::Rectangle<int> (wide, 32).withCentre ({ juce::jmin (getWidth() / 2 + 20, bar.getRight() - wide / 2 - 8), 27 });
+        back.setBounds (centre.removeFromLeft (32));
+        next.setBounds (centre.removeFromRight (32));
+        preset.setBounds (centre.reduced (4, 0));
+    }
     learner.setBounds (getLocalBounds());
     away.setBounds (getLocalBounds());
     if (browser.isVisible()) browser.setBounds (room());

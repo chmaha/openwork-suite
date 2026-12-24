@@ -24,6 +24,10 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.flag ("offset", "DC Filter");
     c.flag ("unity", "Unity Gain");
     c.flag ("removed", "Hear Removed");
+    c.number ("share", "Bands", { 0, 100 }, 0, 0, "%");
+    c.number ("low", "Bass Edge", Controls::curved (60, 600, 150), 150, 0, "Hz");
+    c.number ("middle", "Middle Edge", Controls::curved (700, 3000, 1200), 1200, 0, "Hz");
+    c.number ("high", "Highs Edge", Controls::curved (3500, 14000, 6000), 6000, 0, "Hz");
     c.flag ("bypass", "Bypass");
     return std::move (c.all);
 }
@@ -33,6 +37,7 @@ static std::vector<Preset> factory()
     return { { "Default", {} },
              { "Streaming master", { { "gain", 4 }, { "ceiling", -1 }, { "style", 0 }, { "look", 1 } } },
              { "Loud master", { { "gain", 8 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.3f }, { "attack", 400 }, { "release", 250 }, { "steady", 0 } } },
+             { "Loud, clear highs", { { "gain", 7 }, { "ceiling", -1 }, { "style", 0 }, { "look", 0.5f }, { "share", 80 } } },
              { "Safety net", { { "ceiling", -1 }, { "style", 5 }, { "look", 3 } } },
              { "Drum bus", { { "gain", 5 }, { "ceiling", -0.5f }, { "style", 2 }, { "attack", 600 }, { "release", 120 } } },
              { "Mix glue", { { "gain", 3 }, { "ceiling", -1 }, { "style", 4 }, { "look", 3 }, { "attack", 100 }, { "release", 300 } } },
@@ -56,6 +61,9 @@ Settings LimiterProcessor::settings() const
     s.unity = on ("unity");
     s.removed = on ("removed");
     s.steady = on ("steady");
+    s.share = value ("share") / 100;
+    for (size_t i = 0; i < s.edges.size(); ++i) s.edges[i] = value (edgeNames[i]);
+    s.solo = s.share > 0 ? solo.load() : -1;
     s.style = styles[(size_t) juce::jlimit (0, (int) styles.size() - 1, pick ("style"))].style;
     return s;
 }
@@ -64,15 +72,55 @@ void LimiterProcessor::match()
 {
     if (! canMatch()) return;
     auto* gain = tree.getParameter ("gain");
+    tree.copyState();
     undo.beginNewTransaction();
     gain->beginChangeGesture();
     gain->setValueNotifyingHost (gain->convertTo0to1 (juce::jlimit (0.0f, 30.0f, value ("gain") + loudnessTarget() - loudnessNow())));
     gain->endChangeGesture();
+    tree.copyState();
     restartMeters();
+}
+
+void LimiterProcessor::capture (bool on)
+{
+    if (on)
+    {
+        std::vector<float> fresh ((size_t) (speed * longestCapture) * 2, 0.0f);
+        const juce::SpinLock::ScopedLockType lock (ringLock);
+        ring.swap (fresh);
+        kept = 0;
+    }
+    taking = on;
+}
+
+std::vector<float> LimiterProcessor::take()
+{
+    const juce::SpinLock::ScopedLockType lock (ringLock);
+    const auto room = roomFor();
+    const auto total = (size_t) kept.load();
+    if (room == 0) return {};
+    std::vector<float> out (2 * std::min (room, total));
+    const size_t from = total > room ? total % room : 0;
+    for (size_t i = 0; i < out.size() / 2; ++i)
+        for (size_t c = 0; c < 2; ++c) out[2 * i + c] = ring[2 * ((from + i) % room) + c];
+    return out;
+}
+
+void LimiterProcessor::record (const Block& b)
+{
+    if (! taking.load (std::memory_order_relaxed)) return;
+    const juce::SpinLock::ScopedTryLockType lock (ringLock);
+    if (! lock.isLocked() || ring.empty()) return;
+    const auto room = (long long) roomFor();
+    auto at = kept.load (std::memory_order_relaxed);
+    for (int i = 0; i < b.count; ++i, ++at)
+        for (int c = 0; c < 2; ++c) ring[(size_t) (2 * (at % room) + c)] = (float) b.audio[juce::jmin (c, b.channels - 1)][i];
+    kept = at;
 }
 
 void LimiterProcessor::begin (double rate, int)
 {
+    if (std::exchange (ringRate, rate) != rate) { taking = false; kept = 0; }
     limiter.prepare (rate);
     limiter.set (settings(), pick ("over"));
     limiter.reset();
@@ -111,6 +159,7 @@ void LimiterProcessor::work (const Block& b)
             b.audio[c][i] = x + block * (lastOut[k] - x);
         }
     }
+    record (b);
     limiter.process (b.audio, on ("trigger") ? b.side : nullptr, b.channels, b.count, [&] (int i, double down) { b.level[i] = down; });
     for (int c = 0; c < 2; ++c)
     {
@@ -118,6 +167,8 @@ void LimiterProcessor::work (const Block& b)
         const float v = c < b.channels ? (float) limiter.cut (c) : cuts[0].load (std::memory_order_relaxed);
         if (v > kept.load (std::memory_order_relaxed)) kept.store (v, std::memory_order_relaxed);
     }
+    for (size_t i = 0; i < shares.size(); ++i)
+        if (const float v = (float) limiter.cutOf ((int) i); v > shares[i].load (std::memory_order_relaxed)) shares[i].store (v, std::memory_order_relaxed);
     for (int c = 0; c < b.channels; ++c)
         for (int i = 0; i < b.count; ++i) b.audio[c][i] = dither[(size_t) c].next (b.audio[c][i], bits, curve);
     std::fill_n (b.extra, b.count, (double) loudOut.recent.load (std::memory_order_relaxed) + juce::Decibels::gainToDecibels (raise));

@@ -1,0 +1,51 @@
+#pragma once
+#include "Balance.h"
+#include "Base.h"
+#include "Dynamics.h"
+#include "Smart.h"
+#include <mutex>
+
+struct Goal { const char* name; float loudness, slack, peak; };
+inline constexpr std::array<Goal, 6> goals {{ { "None", 0, 1, 0 }, { "Streaming", -14, 1, -1 }, { "Quiet streaming", -16, 1, -1 }, { "Broadcast, Europe", -23, 0.5f, -1 }, { "Broadcast, US", -24, 2, -2 }, { "Loud release", -9, 1, -1 } }};
+
+struct Record
+{
+    juce::String name;
+    float loudness = -100, dynamics = -1;
+    openwork::Listen::Curve curve {};
+};
+
+class MeterProcessor : public Base
+{
+public:
+    static constexpr int own = (int) goals.size(), mine = own + 1;
+    MeterProcessor();
+    ~MeterProcessor() override;
+    juce::AudioProcessorEditor* createEditor() override;
+    void restartMeters() override;
+    void pause (bool);
+    bool paused() const { return dynamics.loud.paused; }
+    float highestPeak() const { return juce::Decibels::gainToDecibels (dynamics.top.load(), -100.0f); }
+    openwork::meter::Picture picture();
+    int pictures() const { return number; }
+    void digest();
+    openwork::Dynamics dynamics;
+
+private:
+    struct Worker : juce::Thread
+    {
+        explicit Worker (MeterProcessor& p) : Thread ("Openwork meter"), owner (p) {}
+        void run() override { while (! threadShouldExit()) { owner.digest(); wait (30); } }
+        MeterProcessor& owner;
+    };
+    void begin (double rate, int block) override;
+    int update() override { return 0; }
+    void work (const Block&) override;
+    openwork::meter::Balance balance;
+    std::mutex desk;
+    std::atomic<bool> again { false };
+    std::atomic<int> number { 0 };
+    int seen = 0;
+    std::array<std::vector<float>, 2> part;
+    Worker worker { *this };
+};

@@ -44,7 +44,7 @@ Smart panel: on a test sound with two known errors, a mastering equaliser we com
 
 ## Openwork Limiter
 
-Early version. It adds 6 ms of delay at 48 kHz.
+Early version. It adds 6 ms of delay at 48 kHz, and 24 ms more with Bands on.
 
 On a standard loudness meter the true peak stays within 0.05 dB of the ceiling in all our tests. Meters that use another filter can read more on very bright sound, by up to about 1 dB on white noise and 0.3 dB on music. Limiters in general share this.
 
@@ -54,6 +54,7 @@ Postponed:
 
 - Separate limiting for the middle and the width
 - A style that brings out the start of each hit
+- A view of the spectrum behind the Bands
 - Noise shaping above 48 kHz
 - Surround
 - Factory presets and styles tuned by ear
@@ -146,6 +147,18 @@ Still to do:
 - Surround
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts
+
+## Openwork Meter
+
+First version. On six recordings, integrated loudness, loudness range and true peak agree with FFmpeg's meter to the 0.1 it shows. The usual ranges are the same as in the EQ.
+
+Postponed:
+
+- Check against the full set of EBU test files
+- Surround
+- Saving a report
+- A scrolling spectrum and more displays
+- Listening alongside it on whole pieces
 
 ## The whole suite
 
