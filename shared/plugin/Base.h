@@ -57,6 +57,9 @@ public:
     virtual void match();
     void restartWithPlayback (bool on) { tree.state.setProperty ("view_fresh", on ? 1 : 0, nullptr); fresh = on; }
     bool restartsWithPlayback() const { return fresh; }
+    void bypassEvenly (bool on) { tree.state.setProperty ("view_even", on ? 1 : 0, nullptr); even = on; }
+    bool bypassesEvenly() const { return even; }
+    float evened() const { return evenedBy.load (std::memory_order_relaxed); }
     virtual void restartMeters() { loudIn.restart(); loudOut.restart(); trace.story.restart(); deepest = 0; highest = 0; }
     float peak (int which) { return peaks[(size_t) which].exchange (0, std::memory_order_relaxed); }
     int side() const { return state::Sides::now (tree); }
@@ -132,11 +135,13 @@ private:
     Links links;
     juce::String firstBand;
     std::vector<std::atomic<bool>> quiet;
-    std::atomic<bool> choosesPrograms { false }, fresh { false };
+    std::atomic<bool> choosesPrograms { false }, fresh { false }, even { false };
+    std::atomic<float> evenedBy { 0 };
+    double matched = 1, tallest = 0;
     bool played = false;
     std::atomic<int> program { -1 };
     int stride = 0, bank = 0;
     std::atomic<int> wanted { 0 };
     int head = 0;
-    juce::SmoothedValue<double> wet;
+    juce::SmoothedValue<double> wet, plain;
 };

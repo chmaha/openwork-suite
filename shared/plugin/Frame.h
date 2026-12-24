@@ -151,6 +151,7 @@ public:
     void setScaleFactor (float) override;
     bool keyPressed (const juce::KeyPress&) override;
     void midiMenu();
+    void bypassMenu();
     void sizeMenu();
     Base& base;
     Browser browser;

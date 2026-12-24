@@ -72,6 +72,47 @@ public:
         check ("bypass passes the input unchanged, only delayed", off == 0);
         fresh();
 
+        if (p().tree.getParameter ("output") != nullptr)
+        {
+            const auto turned = [&] (float output, double level)
+            {
+                fresh();
+                p().put ("output", output);
+                tone (400, 1000, level);
+                const float on = p().loudOut.recent;
+                p().put ("bypass", 1);
+                const float first = tone (20, 1000, level), later = tone (400, 1000, level);
+                return std::array<float, 4> { on, p().loudOut.recent, first, later };
+            };
+            const auto plainly = turned (-6, -20);
+            p().bypassEvenly (true);
+            const auto down = turned (-6, -20), up = turned (6, -20), loud = turned (12, -2);
+            std::printf ("     bypass at equal loudness: %.2f to %.2f, %.2f to %.2f, peak near full scale %.2f dB\n", down[0], down[1], up[0], up[1], loud[2]);
+            check ("normal bypass ignores loudness", std::abs (plainly[2] + 20) < 0.01f);
+            check ("bypass at equal loudness matches and holds still", std::abs (down[0] - down[1]) < 0.1f && std::abs (up[0] - up[1]) < 0.1f && std::abs (down[2] - down[3]) < 0.001f && std::abs (up[2] - up[3]) < 0.001f);
+            check ("bypass at equal loudness never clips", loud[2] <= 0.01f);
+            juce::MemoryBlock kept;
+            p().getStateInformation (kept);
+            p().bypassEvenly (false);
+            p().setStateInformation (kept.getData(), (int) kept.getSize());
+            check ("the session remembers how to bypass", p().bypassesEvenly());
+            p().bypassEvenly (false);
+            fresh();
+        }
+
+        for (auto* c : frame.getChildren())
+            if (auto* t = dynamic_cast<Tool*> (c); t != nullptr && t->getTitle() == "Bypass")
+            {
+                bool asked = false;
+                const auto menu = std::exchange (t->onMenu, [&asked] { asked = true; });
+                const auto now = juce::Time::getCurrentTime();
+                const auto press = [&] (int button) { const juce::Point<float> at (5, 5); return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys (button), 0, 0, 0, 0, 0, t, t, now, at, now, 1, false); };
+                t->mouseDown (press (juce::ModifierKeys::rightButtonModifier));
+                t->mouseUp (press (juce::ModifierKeys::rightButtonModifier));
+                check ("right-click on bypass opens its menu and does not bypass", menu != nullptr && asked && ! p().on ("bypass"));
+                t->onMenu = menu;
+            }
+
         const auto names = frame.library.factory();
         bool loaded = true;
         for (int i = 0; i < names.size(); ++i)

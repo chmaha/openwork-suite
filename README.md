@@ -35,6 +35,7 @@ Plugin settings may change before version 1.0.
 
 - **Presets:** save your own in folders, and give them an author, tags and notes. **Set as default** makes new instances open with your settings. **Copy** and **Paste** move all settings between two instances.
 - **MIDI:** link any knob, button or menu to a controller: click the control, then move the controller. In the EQ and the multiband, a link to a band's knob follows the band you choose. Program changes can choose presets.
+- **Bypass at equal loudness:** right-click the bypass button. The untouched sound then plays as loud as the processed one was over the last three seconds, so you compare the sound and not the volume. The level stays put while bypassed, and the untouched sound is not turned up past full scale.
 - **Window:** four sizes, scaling from 75 to 200 % and full screen. Escape leaves full screen. The size and scaling are remembered.
 
 ## Using the EQ

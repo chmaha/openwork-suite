@@ -34,6 +34,16 @@ public:
     Tool (const juce::String& name, Skin::Icon i = Skin::Icon::none) : juce::TextButton (name), icon (i) { setTitle (name); }
     Skin::Icon icon;
     bool dot = false;
+    std::function<void()> onMenu;
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (onMenu == nullptr || ! e.mods.isPopupMenu()) return juce::TextButton::mouseDown (e);
+        onMenu();
+    }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (onMenu == nullptr || ! e.mods.isPopupMenu()) juce::TextButton::mouseUp (e);
+    }
 };
 
 class Grip

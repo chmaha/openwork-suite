@@ -108,6 +108,32 @@ int main (int argc, char** argv)
     for (int i = 0; i < 512; ++i) off = juce::jmax (off, std::abs (buffer.getSample (0, i) - in[(size_t) (1536 + i - 384)]));
     check ("bypass passes the input unchanged, only delayed", off == 0);
     set (p, "bypass", 0);
+    {
+        std::unique_ptr<juce::AudioProcessor> other (createPluginFilter());
+        auto& q = dynamic_cast<LimiterProcessor&> (*other);
+        q.prepareToPlay (48000, 512);
+        q.bypassEvenly (true);
+        juce::AudioBuffer<float> two (2, 512);
+        int at = 0;
+        const auto heard = [&]
+        {
+            float top = 0;
+            for (int k = 0; k < 400; ++k)
+            {
+                for (int i = 0; i < 512; ++i, ++at)
+                    for (int c = 0; c < 2; ++c) two.setSample (c, i, 0.1f * (float) std::sin (2 * juce::MathConstants<double>::pi * 1000 * (at % 48000) / 48000));
+                q.processBlock (two, midi);
+                if (k > 380) top = juce::jmax (top, two.getMagnitude (0, 0, 512));
+            }
+            return juce::Decibels::gainToDecibels (top);
+        };
+        set (q, "gain", 9);
+        const float on = heard();
+        set (q, "bypass", 1);
+        const float even = heard();
+        std::printf ("     limiter +9 dB: %.2f dB, bypassed at equal loudness %.2f dB\n", on, even);
+        check ("bypass at equal loudness matches the limiter", std::abs (on + 11) < 0.1f && std::abs (on - even) < 0.1f);
+    }
 
     std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
     auto& editor = dynamic_cast<LimiterEditor&> (*window);

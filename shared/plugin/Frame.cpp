@@ -440,7 +440,8 @@ Frame::Frame (Base& b, juce::String purpose, juce::StringArray names, std::vecto
         if (i.id[0] != '*') link (c);
     }
     bypass.setClickingTogglesState (true);
-    bypass.setTooltip ("Bypass");
+    bypass.setTooltip ("Bypass. Right-click to compare at equal loudness");
+    bypass.onMenu = [this] { bypassMenu(); };
     bypass.setColour (juce::TextButton::buttonOnColourId, Skin::glass (2));
     bypassLink = std::make_unique<Tree::ButtonAttachment> (b.tree, "bypass", bypass);
     for (auto* t : { &undo, &redo, &back, &next, &sideA, &sideB, &copy, &midi, &size, &preset, &bypass }) addAndMakeVisible (*t);
@@ -678,6 +679,14 @@ void Frame::shrink()
 }
 
 // MIDI
+
+void Frame::bypassMenu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (&skin);
+    m.addItem ("Bypass at equal loudness", true, base.bypassesEvenly(), [this] { base.bypassEvenly (! base.bypassesEvenly()); });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (bypass));
+}
 
 void Frame::midiMenu()
 {
@@ -940,6 +949,12 @@ void Frame::timerCallback()
     {
         s->cover (title.about.isVisible() || browser.isVisible() || learning() || big != nullptr);
         s->dim (base.on ("bypass"));
+    }
+    if (const bool even = base.bypassesEvenly(), off = base.on ("bypass"); true)
+    {
+        bypass.dot = even;
+        const auto text = ! even ? juce::String ("Bypass. Right-click to compare at equal loudness") : ! off ? juce::String ("Bypass at equal loudness") : "Bypassed at equal loudness, " + Controls::write (base.evened(), 1, "dB");
+        if (bypass.getTooltip() != text) { bypass.setTooltip (text); bypass.repaint(); }
     }
     const int seconds = base.view ("seconds", 10);
     span.setButtonText (seconds == 0 ? juce::String ("All") : seconds < 60 ? juce::String (seconds) + " s" : juce::String (seconds / 60) + " min");

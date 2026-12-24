@@ -210,6 +210,11 @@ void Base::prepareToPlay (double rate, int block)
     head = 0;
     wet.reset (rate, 0.01);
     wet.setCurrentAndTargetValue (on ("bypass") ? 0 : 1);
+    plain.reset (rate, 0.02);
+    plain.setCurrentAndTargetValue (1);
+    matched = 1;
+    tallest = 0;
+    evenedBy = 0;
     wanted = late;
     setLatencySamples (late);
 }
@@ -225,7 +230,17 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     listen (midi);
     const int late = juce::jmin (update(), mask);
     if (wanted.exchange (late) != late) triggerAsyncUpdate();
-    wet.setTargetValue (on ("bypass") ? 0 : 1);
+    const bool resting = on ("bypass");
+    if (resting && wet.getTargetValue() > 0 && ! wet.isSmoothing())
+    {
+        const float in = loudIn.recent, out = loudOut.recent;
+        const double apart = ! soloed() && in > -70 && out > -70 ? juce::jlimit (-36.0f, 36.0f, out - in) : 0;
+        matched = juce::jmin (juce::Decibels::decibelsToGain (apart), juce::jmax (1.0, 1 / juce::jmax (1e-6, tallest)));
+        plain.setCurrentAndTargetValue (even ? matched : 1);
+        evenedBy = (float) juce::Decibels::gainToDecibels (matched);
+    }
+    plain.setTargetValue (even ? matched : 1);
+    wet.setTargetValue (resting ? 0 : 1);
     Clock clock;
     if (auto* playhead = getPlayHead())
         if (const auto at = playhead->getPosition())
@@ -258,6 +273,10 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
             for (int i = 0; i < n; ++i) key[(size_t) c][(size_t) i] = beside.getNumChannels() > 0 ? (double) beside.getReadPointer (juce::jmin (c, beside.getNumChannels() - 1))[at + i] : 0;
         const double* clean[] { dry[0].data(), dry[1].data() };
         loudIn.process (clean, channels, n);
+        double crest = 0;
+        for (int c = 0; c < channels; ++c)
+            for (int i = 0; i < n; ++i) crest = juce::jmax (crest, std::abs (clean[c][i]));
+        tallest = juce::jmax (crest, tallest * std::exp (-n / (10 * speed)));
         double* p[] { main[0].data(), main[1].data() };
         const double* k[] { key[0].data(), key[1].data() };
         std::fill_n (level.begin(), n, 0.0);
@@ -268,9 +287,9 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
         for (int i = 0; i < n; ++i)
         {
             const auto q = (size_t) i;
-            const double w = wet.getNextValue();
+            const double w = wet.getNextValue(), g = plain.getNextValue();
             if (w >= 1) continue;
-            for (size_t m = 0; m < (size_t) channels; ++m) main[m][q] = w <= 0 ? dry[m][q] : dry[m][q] + w * (main[m][q] - dry[m][q]);
+            for (size_t m = 0; m < (size_t) channels; ++m) main[m][q] = w <= 0 ? g * dry[m][q] : g * dry[m][q] + w * (main[m][q] - g * dry[m][q]);
         }
         high = juce::jmax (high, finish (block) * (float) raise);
         for (int i = 0; i < n; ++i)
@@ -322,5 +341,6 @@ void Base::setStateInformation (const void* data, int size)
         state::Sides::restore (tree, library.opened (*xml));
         readLinks (tree.state.getProperty ("view_midi").toString());
         fresh = view ("fresh", 0) != 0;
+        even = view ("even", 0) != 0;
     }
 }
