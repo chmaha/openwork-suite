@@ -498,7 +498,7 @@ int main (int argc, char** argv)
         tap (0, graph.handle (3));
         editor.tick();
         for (auto* c : editor.getChildren())
-            if (auto* s = dynamic_cast<Stepper*> (c))
+            if (auto* s = dynamic_cast<Stepper*> (c); s != nullptr && s->getTitle() == "Slope")
             {
                 const auto now2 = juce::Time::getCurrentTime();
                 const auto one = [&] (float dx, bool moved) { const auto b = s->getLocalBounds().toFloat().getCentre(); return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), b.translated (dx, 0), Keys (left), 0, 0, 0, 0, 0, s, s, now2, b, now2, 1, moved); };
@@ -930,6 +930,60 @@ int main (int argc, char** argv)
         std::printf ("     bands against the drawn line after a dynamic band was removed: %.1f pixels off at most\n", off);
         check ("a removed dynamic band leaves nothing behind in the picture", off < 16);
         for (int i = 1; i <= 60; ++i) { editor.tick(); if (i == 5 || i == 10 || i == 60) save ("sketch-" + juce::String (i == 5 ? 2 : i == 10 ? 3 : 4)); }
+    }
+    {
+        std::unique_ptr<juce::AudioProcessor> fresh (createPluginFilter());
+        auto& e = dynamic_cast<P&> (*fresh);
+        const auto turn = [&e] (const char* id, float v) { auto* q = e.tree.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+        const auto through = [&] (double hz, float middle, float sides)
+        {
+            e.prepareToPlay (48000, 512);
+            double m = 0, d = 0;
+            int at = 0;
+            for (int k = 0; k < 200; ++k)
+            {
+                for (int i = 0; i < 512; ++i, ++at)
+                {
+                    const float x = (float) std::sin (2 * juce::MathConstants<double>::pi * hz * at / 48000);
+                    buffer.setSample (0, i, x * (middle + sides));
+                    buffer.setSample (1, i, x * (middle - sides));
+                }
+                e.processBlock (buffer, midi);
+                if (k < 100) continue;
+                for (int i = 0; i < 512; ++i)
+                {
+                    const double a = buffer.getSample (0, i), b = buffer.getSample (1, i);
+                    m += (a + b) * (a + b) / 4;
+                    d += (a - b) * (a - b) / 4;
+                }
+            }
+            return std::array<double, 2> { 10 * std::log10 (m / 25600 / (middle * middle)), 10 * std::log10 (d / 25600 / (sides * sides)) };
+        };
+        bool low = true, crossed = true;
+        for (int mode = 0; mode < 3; ++mode)
+        {
+            turn ("mode", (float) mode);
+            turn ("lowmono", 120);
+            const auto deep = through (60, 0.2f, 0.2f), high = through (2000, 0.2f, 0.2f);
+            std::printf ("     low mono, phase mode %d: at 60 Hz middle %.2f, sides %.2f dB, at 2 kHz sides %.2f dB\n", mode, deep[0], deep[1], high[1]);
+            low = low && std::abs (deep[0]) < 0.1 && std::abs (deep[1] + 24.61) < 0.3 && std::abs (high[1]) < 0.1;
+            turn ("lowmono", 19);
+            set (e, 0, P::on, 1);
+            set (e, 0, P::place, 4);
+            set (e, 0, P::range, -12);
+            set (e, 0, P::threshold, -40);
+            set (e, 0, P::crossed, 1);
+            const auto loud = through (1000, 0.4f, 0.001f), calm = through (1000, 0.0001f, 0.4f);
+            std::printf ("     sides hear the middle, phase mode %d: loud middle %.2f, quiet middle %.2f dB\n", mode, loud[1], calm[1]);
+            crossed = crossed && std::abs (loud[1] + 12) < 0.3 && std::abs (loud[0]) < 0.05 && std::abs (calm[1]) < 0.05;
+            set (e, 0, P::on, 0);
+        }
+        check ("low mono lowers only the deep sides in every phase mode", low);
+        check ("a side band moved by the middle works in every phase mode", crossed);
+        turn ("mode", 0);
+        turn ("lowmono", 120);
+        e.prepareToPlay (48000, 512);
+        check ("low mono adds no delay", e.getLatencySamples() == 0);
     }
     if (argc > 1) return good ? 0 : 1;
     Bench b (true);

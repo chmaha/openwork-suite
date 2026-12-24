@@ -165,13 +165,14 @@ void Spectral::update()
         const double a = std::clamp (b.attack / 100, 0.0, 1.0), r = std::clamp (b.release / 100, 0.0, 1.0), full = tuning.fall * std::exp (tuning.span * std::pow (r, tuning.curve));
         const auto glide = [this] (double milliseconds) { return 1 - std::exp (-1000 * hop / (milliseconds * rate)); };
         const double attack = glide (tuning.quick + tuning.slow * std::pow (a, tuning.bend) * slowness), hold = glide (tuning.hold * full), release = glide (full), range = std::abs (b.range);
+        const auto from = heardPlace (b);
         for (size_t k = 0; k < (size_t) n; ++k)
         {
             double x = -140;
-            if (b.place == Place::stereo || b.place == Place::left) x = std::max (x, level[0][k]);
-            if (b.place == Place::stereo || b.place == Place::right) x = std::max (x, level[1][k]);
-            if (b.place == Place::mid) x = std::max (x, level[2][k]);
-            if (b.place == Place::side) x = std::max (x, level[3][k]);
+            if (from == Place::stereo || from == Place::left) x = std::max (x, level[0][k]);
+            if (from == Place::stereo || from == Place::right) x = std::max (x, level[1][k]);
+            if (from == Place::mid) x = std::max (x, level[2][k]);
+            if (from == Place::side) x = std::max (x, level[3][k]);
             if (b.sloped) x += 3 * std::log2 (std::max (1.0, (double) k) * rate / size / 1000);
             heard[k] = x;
         }

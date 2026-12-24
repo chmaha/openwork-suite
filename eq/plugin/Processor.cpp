@@ -71,6 +71,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
         number (*group, EqProcessor::id (b, EqProcessor::high), name + "Sidechain High", 10, 20000, 20000, 1, 1, "Hz");
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::moving), name + "Dynamics", true));
         group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::linked), name + "Linked Gain and Q", false));
+        group->addChild (std::make_unique<AudioParameterBool> (id (EqProcessor::crossed), name + "Hears Opposite Part", false));
         all.add (std::move (group));
     }
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "output", 1 }, "Output", NormalisableRange<float> (silence, 36, [] (float, float, float x) { return x < 0.5f ? silence * square (1 - 2 * x) : 36 * (2 * x - 1); }, [] (float, float, float v) { return v < 0 ? (1 - std::sqrt (v / silence)) / 2 : (1 + v / 36) / 2; }), 0.0f, AudioParameterFloatAttributes()
@@ -79,6 +80,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "pan", 1 }, "Pan", NormalisableRange<float> (-100, 100), 0.0f, AudioParameterFloatAttributes()
         .withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " %"; }).withValueFromStringFunction ([] (const String& t) { return typed (t, "%", { -100, 100 }); })));
     all.add (std::make_unique<AudioParameterBool> (ParameterID { "panside", 1 }, "Pan Mid/Side", false));
+    all.add (std::make_unique<AudioParameterFloat> (ParameterID { "lowmono", 1 }, "Low Mono", NormalisableRange<float> (19, 500, [] (float a, float z, float x) { return a * std::pow (z / a, x); }, [] (float a, float z, float v) { return std::log (v / a) / std::log (z / a); },
+        [] (float, float, float v) { return v < 20 ? 19.0f : jlimit (20.0f, 500.0f, std::round (v)); }), 19.0f, AudioParameterFloatAttributes()
+        .withStringFromValueFunction ([] (float v, int) { return v < 20 ? String ("Off") : String (roundToInt (v)) + " Hz"; }).withValueFromStringFunction ([] (const String& t) { return t.containsIgnoreCase ("off") ? 19.0f : typed (t, "Hz", { 19, 500 }); })));
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Phase", StringArray { "Zero latency", "Natural phase", "Linear phase" }, 0));
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "resolution", 1 }, "Resolution", StringArray { "Low", "Medium", "High", "Very high", "Highest" }, 1));
     all.add (std::make_unique<AudioParameterBool> (ParameterID { "auto", 1 }, "Auto Gain", false));
@@ -123,7 +127,7 @@ std::vector<Preset> factory()
 
 juce::String EqProcessor::id (int band, Field field)
 {
-    static const char* names[] { "on", "shape", "place", "slope", "freq", "gain", "q", "range", "threshold", "attack", "release", "ext", "spectral", "density", "sloped", "active", "ranged", "low", "high", "moving", "linked" };
+    static const char* names[] { "on", "shape", "place", "slope", "freq", "gain", "q", "range", "threshold", "attack", "release", "ext", "spectral", "density", "sloped", "active", "ranged", "low", "high", "moving", "linked", "crossed" };
     return "b" + juce::String (band + 1) + "_" + names[field];
 }
 
@@ -232,6 +236,7 @@ Band EqProcessor::band (int i) const
     b.spectral = value (i, spectral) > 0.5f;
     b.density = value (i, density);
     b.sloped = value (i, sloped) > 0.5f;
+    b.crossed = value (i, crossed) > 0.5f && b.place != Place::stereo;
     b.ranged = value (i, ranged) > 0.5f;
     b.low = std::min (value (i, low), value (i, high));
     b.high = std::max (value (i, low), value (i, high));
@@ -252,6 +257,7 @@ void EqProcessor::begin (double rate, int)
     spectra.prepare (rate);
     linear.prepare (rate);
     natural.prepare (rate);
+    lowMono.prepare (rate);
     character.prepare (rate);
     hearState = {};
     listenState = {};
@@ -286,6 +292,7 @@ int EqProcessor::update()
     spectra.setBands (bands);
     linear.setBands (bands);
     natural.setBands (bands);
+    linear.setLowMono (lowMonoAt());
     const auto gains = gainsOut();
     for (size_t i = 0; i < 3; ++i) level[i].setTargetValue (gains[i]);
     wanted = wantedMode();
@@ -296,6 +303,7 @@ int EqProcessor::update()
         engine.reset();
         spectra.reset();
         natural.reset();
+        lowMono.reset();
     }
     return latencyOf (mode);
 }
@@ -314,6 +322,7 @@ void EqProcessor::work (const Block& b)
         engine.process (l, r, n, sl, sr);
         if (mode & spectralMode) spectra.process (l, r, n, sl, sr, true);
         if (mode & naturalMode) natural.process (l, r, n, [this] (int i) { return engine.liveGain (i); });
+        lowMono.process (l, r, n, lowMonoAt());
     }
     else
     {
@@ -364,7 +373,11 @@ float EqProcessor::finish (const Block& b)
             if (solo >= 0 || sought > 0) x = listenState[k].tick (b.dry[c][i], ear);
             if (overheard < 0) continue;
             const auto& s = bands[(size_t) overheard];
-            x = hearState[k][0].tick (s.external ? b.side[c][i] : b.dry[c][i], keyhole[0]);
+            const auto* const* source = s.external ? b.side : b.dry;
+            const double a = source[0][i], z = source[b.channels - 1][i];
+            const auto part = heardPlace (s);
+            const double heard = ! s.crossed ? source[c][i] : part == Place::left ? a : part == Place::right ? z : part == Place::mid ? (a + z) / 2 : (a - z) / 2;
+            x = hearState[k][0].tick (heard, keyhole[0]);
             if (s.ranged) x = hearState[k][1].tick (x, keyhole[1]);
         }
     }

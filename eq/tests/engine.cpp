@@ -53,6 +53,36 @@ int main()
         }
     check ("sine level matches the drawn curve, dB", worst, 0.02);
     {
+        double still = 0, moved = 0, kept = 0;
+        for (auto place : { Place::left, Place::right, Place::mid, Place::side })
+            for (int way = 0; way < 4; ++way)
+            {
+                const bool crossed = (way & 1) != 0, ownLoud = (way & 2) != 0;
+                Engine e;
+                e.prepare (rate);
+                Band b;
+                b.on = true; b.range = -12; b.threshold = -30; b.place = place; b.crossed = crossed;
+                e.setBand (0, b);
+                const bool parts = place == Place::mid || place == Place::side, first = place == Place::left || place == Place::mid;
+                for (int i = 0; i < n; ++i)
+                {
+                    const double x = 0.5 * std::sin (2 * pi * 1000 * i / rate), quiet = 0.001 * x, one = first == ownLoud ? x : quiet, two = first == ownLoud ? quiet : x;
+                    l[(size_t) i] = parts ? one + two : one;
+                    r[(size_t) i] = parts ? one - two : two;
+                }
+                const auto part = [&] (bool one) { std::vector<double> v (n); for (size_t i = 0; i < v.size(); ++i) v[i] = parts ? (one ? l[i] + r[i] : l[i] - r[i]) / 2 : one ? l[i] : r[i]; return rms (v); };
+                const double ownBefore = part (first), farBefore = part (! first);
+                run (e);
+                const double change = 20 * std::log10 (part (first) / ownBefore);
+                kept = std::max (kept, std::abs (20 * std::log10 (part (! first) / farBefore)));
+                const bool loud = crossed != ownLoud;
+                (loud ? moved : still) = std::max (loud ? moved : still, std::abs (change + (loud ? 12 : 0)));
+            }
+        check ("a band moves when the part it hears is loud, dB from -12", moved, 0.1);
+        check ("a band rests when the part it hears is quiet, dB", still, 0.01);
+        check ("the part it only listens to stays, dB", kept, 1e-9);
+    }
+    {
         Engine e;
         e.prepare (rate);
         Band b;

@@ -55,7 +55,8 @@ void Linear::reset()
 
 bool Linear::refresh()
 {
-    bool changed = stale;
+    bool changed = stale || lowMono != usedMono;
+    usedMono = lowMono;
     const auto& offsets = history[(size_t) turn];
     for (size_t i = 0; i < bands.size(); ++i)
     {
@@ -107,6 +108,8 @@ void Linear::blend (int from, int to)
             if (place == Place::side) middle (k, 1, g);
         }
     }
+    if (usedMono > 0)
+        for (int k = from; k < to; ++k) middle ((size_t) k, 1, lowMonoGain (k * rate / size, usedMono));
     const auto& extra = spectra[(size_t) turn];
     bool any = false;
     for (const auto& c : extra)

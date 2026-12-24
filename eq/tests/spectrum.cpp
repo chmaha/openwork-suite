@@ -285,6 +285,68 @@ int main()
         check ("sidechain: a range around the key moves it, dB from -12", std::abs (level (a, 1000) - before + 12), 2);
     }
     {
+        const auto cut = [&] (bool crossed, bool middleLoud)
+        {
+            Spectral s;
+            s.prepare (rate);
+            std::array<Band, maxBands> one;
+            auto& b = one[0];
+            b.on = b.spectral = true; b.range = -12; b.threshold = -50; b.place = Place::side; b.crossed = crossed;
+            s.setBands (one);
+            for (int i = 0; i < n; ++i)
+            {
+                const double x = 0.5 * std::sin (2 * pi * 1000 * i / rate), m = middleLoud ? x : 0.0001 * x, d = middleLoud ? 0.0001 * x : x;
+                l[(size_t) i] = m + d;
+                r[(size_t) i] = m - d;
+            }
+            const auto sides = [&] { auto v = l; for (size_t i = 0; i < v.size(); ++i) v[i] = (l[i] - r[i]) / 2; return level (v, 1000); };
+            const double before = sides();
+            for (int i = 0; i + 256 <= n; i += 256) s.process (&l[(size_t) i], &r[(size_t) i], 256, nullptr, nullptr, true);
+            return sides() - before;
+        };
+        check ("spectral: a loud middle turns the sides down, dB from -12", std::abs (cut (true, true) + 12), 1);
+        check ("spectral: the sides themselves then do nothing, dB", std::abs (cut (true, false)), 0.05);
+        check ("spectral: without crossing the sides move themselves, dB from -12", std::abs (cut (false, true)) + std::abs (cut (false, false) + 12), 1);
+    }
+    {
+        double levels = 0, phases = 0, straight = 0;
+        const auto tone = [&] (const std::vector<double>& v, double hz)
+        {
+            Complex sum = 0;
+            for (int i = n / 2; i < n; ++i) sum += v[(size_t) i] * std::polar (0.5 - 0.5 * std::cos (4 * pi * (i - n / 2) / n), -2 * pi * hz * i / rate);
+            return sum * (8.0 / n);
+        };
+        for (double hz : { 30.0, 60.0, 120.0, 240.0, 1000.0, 8000.0 })
+        {
+            const auto fillBoth = [&] { for (int i = 0; i < n; ++i) { const double x = std::sin (2 * pi * hz * i / rate); l[(size_t) i] = 0.4 * x; r[(size_t) i] = 0.1 * x; } };
+            const auto part = [&] (double sign) { auto v = l; for (size_t i = 0; i < v.size(); ++i) v[i] = (l[i] + sign * r[i]) / 2; return tone (v, hz); };
+            LowMono m;
+            m.prepare (rate);
+            fillBoth();
+            for (int i = 0; i + 100 <= n; i += 100) m.process (&l[(size_t) i], &r[(size_t) i], 100, 120);
+            levels = std::max ({ levels, std::abs (20 * std::log10 (std::abs (part (1)) / 0.25)), std::abs (20 * std::log10 (std::abs (part (-1)) / 0.15 / lowMonoGain (hz, 120))) });
+            phases = std::max (phases, std::abs (std::arg (part (-1) / part (1))) * 180 / pi);
+            Linear f;
+            f.prepare (rate);
+            f.choose (2);
+            f.setLowMono (120);
+            fillBoth();
+            for (int i = 0; i + 256 <= n; i += 256) f.process (&l[(size_t) i], &r[(size_t) i], 256, none, nullptr);
+            straight = std::max (straight, std::abs (20 * std::log10 (std::abs (part (1)) / 0.25)));
+            if (hz >= 60) straight = std::max (straight, std::abs (20 * std::log10 (std::abs (part (-1)) / 0.15 / lowMonoGain (hz, 120))));
+            straight = std::max (straight, std::abs (std::arg (part (-1) / part (1))) * 180 / pi / 10);
+        }
+        check ("low mono: middle keeps its level, sides fall as drawn, dB", levels, 0.05);
+        check ("low mono: sides stay in phase with the middle, degrees", phases, 0.1);
+        check ("low mono in linear phase: levels as drawn from 60 Hz, dB", straight, 0.1);
+        LowMono off;
+        off.prepare (rate);
+        fill();
+        const auto same = l;
+        off.process (l.data(), r.data(), n, 0);
+        check ("low mono: nothing happens when it is off", l == same ? 0 : 1, 0);
+    }
+    {
         std::array<Band, maxBands> some;
         some[0].on = true; some[0].shape = Shape::highShelf; some[0].frequency = 20; some[0].gain = 6;
         check ("auto gain undoes a broad boost, dB from -6", std::abs (20 * std::log10 (autoGain (some, rate)) + 6), 0.5);

@@ -33,6 +33,8 @@ Linear phase is as accurate as the reference or better at Low, Medium and High, 
 
 Smart panel: on a test sound with two known errors, a mastering equaliser we compared with came within 0.51 dB on average using seven filters. Our fitting came within 0.32 dB with two bands. That is one artificial sound. Resonances are placed within 0.5 % in our test. Eleven recordings from organ to pop gave no false resonances, but the limits were chosen with those same recordings. The built-in styles differ too little from each other below 100 Hz, because the data behind them is coarse there. Country, blues, organ, harpsichord, lute and solo strings are missing: too few artists or composers.
 
+Low mono fades the sides out with 24 dB per octave. Without linear phase, the middle gets the same change of phase as the sides, as a matching crossover would.
+
 ### Left for the next round
 
 - Surround

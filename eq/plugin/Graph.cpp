@@ -81,6 +81,11 @@ std::vector<std::pair<Place, float>> Graph::linesAt (float x) const
         if (b.place == Place::stereo) sum += v;
         else { own[(size_t) b.place] += v; any[(size_t) b.place] = true; }
     }
+    if (const double at = processor.lowMonoAt(); at > 0)
+    {
+        own[(size_t) Place::side] += 20 * std::log10 (lowMonoGain (toHz (x), at) + 1e-6);
+        any[(size_t) Place::side] = true;
+    }
     std::vector<std::pair<Place, float>> all;
     const auto pair = [&] (Place a, Place b)
     {
@@ -236,6 +241,12 @@ void Graph::measure()
         {
             sum[c] += own[c] = lift (toHz ((float) c * 2));
         }
+    }
+    if (const double at = processor.lowMonoAt(); at > 0)
+    {
+        auto& sides = placed[(size_t) Place::side - 1];
+        any[(size_t) Place::side - 1] = true;
+        for (size_t c = 0; c < columns; ++c) sides[c] += 20 * std::log10 (lowMonoGain (toHz ((float) c * 2), at) + 1e-6);
     }
     for (size_t p = 0; p < 4; ++p) places[p] = any[p];
 }

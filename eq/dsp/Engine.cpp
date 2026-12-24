@@ -107,7 +107,7 @@ std::array<SvfCoefficients, 2> senseFilters (const Band& b, double rate)
 
 void Engine::follow (Slot& s, const double* a, const double* b, int n, bool encode) const
 {
-    const auto place = s.active.place;
+    const auto place = heardPlace (s.active);
     const bool useA = place != Place::right && place != Place::side, useB = place != Place::left && place != Place::mid;
     double peak = 0;
     const auto hear = [&s] (size_t c, double x)

@@ -3,12 +3,13 @@
 #include "Character.h"
 #include "Engine.h"
 #include "Linear.h"
+#include "LowMono.h"
 #include "Natural.h"
 
 class EqProcessor : public Base
 {
 public:
-    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, ranged, low, high, moving, linked, fields };
+    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, ranged, low, high, moving, linked, crossed, fields };
 
     EqProcessor();
     static juce::String id (int band, Field field);
@@ -20,6 +21,7 @@ public:
     double spectralGain (double hz) const;
     double gainScale() const { return value ("scale") / 100; }
     bool linearPhase() const { return value ("mode") > 1.5f; }
+    double lowMonoAt() const { const double hz = value ("lowmono"); return mono() || hz < 20 ? 0 : hz; }
     bool mono() const { return getMainBusNumOutputChannels() == 1; }
     bool usesSpectra() const;
     static juce::String slopeText (double slope);
@@ -48,6 +50,7 @@ private:
     openwork::eq::Spectral spectra;
     openwork::eq::Linear linear;
     openwork::eq::Natural natural;
+    openwork::eq::LowMono lowMono;
     openwork::eq::Character character;
     std::array<std::array<openwork::SvfState, 2>, 2> hearState;
     std::array<openwork::SvfState, 2> listenState;

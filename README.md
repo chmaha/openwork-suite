@@ -95,7 +95,8 @@ Turn **Range** away from zero to make a band move by up to that amount when the 
 
 - **Dynamics** turns that movement off and on without losing the range.
 - **Spectral** moves only the frequencies that pass the threshold, not the whole band. **Density** sets how narrow the cuts are, and **Tilt** makes highs react as readily as lows. **Resolution**, at the top, sets how finely it hears: Low, Medium and High add 48, 91 and 181 ms of latency at 48 kHz. Low reacts more tightly in time, High separates bass notes better.
-- **Sidechain** sets what a dynamic band listens to: the main signal or the sidechain input, around the band or in a range you drag on the graph. You can also hear what the band hears.
+- **Sidechain** sets what a dynamic band listens to: the main signal or the sidechain input, around the band or in a range you drag on the graph. A band on one part can also listen to the opposite one: the middle moves the sides, the left moves the right, or the other way round. You can also hear what the band hears.
+- **Low mono** fades out the sides below a frequency you choose, so the bass sits firmly in the middle. The middle is kept in step with the sides, and nothing is delayed.
 - **Headphones** let you hear only the part of the sound the band works on.
 - **Character**, next to Auto gain, adds saturation. **Subtle** rounds off peaks above full scale. **Warm** adds second harmonics, most in the bass. Neither adds latency.
 - **Natural phase** gives the phase of analogue filters right up to the highest frequencies, and adds 320 samples of latency.

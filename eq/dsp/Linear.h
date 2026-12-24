@@ -1,6 +1,7 @@
 #pragma once
 #include "Bands.h"
 #include "Fft.h"
+#include "LowMono.h"
 #include "Spectral.h"
 #include <algorithm>
 #include <array>
@@ -18,6 +19,7 @@ public:
     static constexpr int resolutions = 5;
     int latency (int resolution) const { const int n = sizeFor (resolution); return resolution < spread ? n / 8 + n * 7 / 16 : n / 8 + n * 15 / 32; }
     void setBands (const std::array<Band, maxBands>& all) { bands = all; }
+    void setLowMono (double hz) { lowMono = hz; }
 
     template <typename Offsets>
     void process (double* left, double* right, int count, const Offsets& offsets, const Spectral* spectral)
@@ -64,6 +66,7 @@ private:
     double rate = 48000;
     int size = 8192, hop = 1024, length = 7168, filled = 0, turn = 0, chosen = 1, delay = 4;
     bool stale = true, moving = false;
+    double lowMono = 0, usedMono = 0;
     std::vector<Unit> plan;
     size_t done = 0, cost = 0;
     std::array<Design, maxBands> designs;

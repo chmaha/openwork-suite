@@ -18,6 +18,7 @@ EqEditor::EqEditor (EqProcessor& p)
                { "scale", "Gain scale", "Strengthens or softens every band at once", 0, 0 }, { "output", "Output", "", 0, 0 }, { "pan", "Pan", "Turns one side down", 0, 0 }, { "panside", "M/S", "Pans between mid and side instead of left and right", 5, 0 },
                { "character", "Character", "Subtle rounds off peaks above full scale. Warm adds second harmonics, most in the bass", 0, 0 },
                { "auto", "Auto gain", "Balances the output level against the drawn curve", 3, 0 }, { "invert", "Invert phase", "Invert phase", 2, 0 },
+               { "lowmono", "Low mono", "Below this frequency the sides fade out, so the bass sits in the middle. The middle keeps in step with the sides, and nothing is delayed", 0, 0, Item::steps },
                { "mode", "Phase", "", 0, 0 }, { "resolution", "Resolution", "For linear phase and spectral bands. Higher settings are more exact in the bass and add more latency", 0, 0 } }, false, false),
       graph (p), helper (p, graph, skin), processor (p)
 {
@@ -29,6 +30,9 @@ EqEditor::EqEditor (EqProcessor& p)
     static_cast<Tool&> (control ("*active")).icon = Skin::Icon::power;
     static_cast<Tool&> (control ("*linked")).icon = Skin::Icon::link;
     auto& slope = static_cast<Stepper&> (control ("*slope"));
+    auto& low = static_cast<Stepper&> (control ("lowmono"));
+    low.steps = { 19, 60, 80, 100, 120, 150, 200, 300 };
+    low.words = [&low] { return low.getValue() < 20 ? juce::String ("Low mono off") : "Low mono " + low.getTextFromValue (low.getValue()); };
     slope.steps.assign (slopes.begin(), slopes.end());
     slope.fits = [this] (double v) { return graph.chosen() >= 0 && slopeFits (processor.band (graph.chosen()).shape, (float) v); };
     slope.words = [this] { return graph.chosen() < 0 ? juce::String() : P::slopeText (processor.band (graph.chosen()).order * 6); };
@@ -121,6 +125,17 @@ void EqEditor::sideMenu()
     m.addItem ("Listen to the main signal", true, ! outside, [toggle] { toggle (P::external, 0); });
     m.addItem ("Listen to the sidechain input", true, outside, [toggle] { toggle (P::external, 1); });
     m.addSeparator();
+    if (const auto place = (Place) (int) processor.value (b, P::place); place != Place::stereo && ! processor.mono())
+    {
+        static const char* const parts[] { "", "left side", "right side", "middle", "sides" };
+        const auto band = processor.band (b);
+        Band other = band;
+        other.crossed = true;
+        const bool across = band.crossed;
+        m.addItem ("Listen to the " + juce::String (parts[(size_t) place]) + ", like the band", true, ! across, [toggle] { toggle (P::crossed, 0); });
+        m.addItem ("Listen to the " + juce::String (parts[(size_t) heardPlace (other)]) + " instead", true, across, [toggle] { toggle (P::crossed, 1); });
+        m.addSeparator();
+    }
     m.addItem ("Only around the band", true, ! free, [toggle] { toggle (P::ranged, 0); });
     m.addItem ("Choose the range on the graph", true, free, [toggle] { toggle (P::ranged, 1); });
     m.addSeparator();
@@ -179,6 +194,7 @@ void EqEditor::follow()
     show ("*place", any && ! mono);
     enable ("pan", ! mono);
     enable ("panside", ! mono);
+    enable ("lowmono", ! mono);
     if (sides != pannedSides)
     {
         pannedSides = sides;
@@ -203,7 +219,7 @@ void EqEditor::follow()
     for (const char* id : { "*sloped", "*density" }) enable (id, narrow);
     enable ("*moving", moves && std::abs (processor.value (b, P::range)) > 0.01f);
     external.setEnabled (moves);
-    external.setToggleState (processor.value (b, P::external) > 0.5f || processor.value (b, P::ranged) > 0.5f || processor.hear == b, juce::dontSendNotification);
+    external.setToggleState (processor.value (b, P::external) > 0.5f || processor.value (b, P::ranged) > 0.5f || processor.band (b).crossed || processor.hear == b, juce::dontSendNotification);
     enable ("*slope", hasSlope (kind));
     control ("*slope").repaint();
     enable ("*linked", kind == Shape::bell);
@@ -244,6 +260,7 @@ bool EqEditor::arrange (juce::Rectangle<int> area)
     auto row = strip;
     for (auto [b, wide] : { std::pair { &analyser, 84 }, std::pair { &sketch, 72 }, std::pair { &keys, 60 }, std::pair { &smart, 66 } }) { b->setBounds (row.removeFromLeft (wide)); row.removeFromLeft (6); }
     height.setBounds (row.removeFromRight (60));
+    set ("lowmono", row.removeFromLeft (148));
     helper.setBounds (dock);
     auto d = dock.reduced (18, 16);
     auto end = d.removeFromRight (252);
