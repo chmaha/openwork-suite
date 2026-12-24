@@ -9,7 +9,7 @@ double Slice::weight (double hz) const
 {
     if (! on) return 0;
     const double f = std::max (hz, 1e-3);
-    return (low <= 20.5 ? 1 : 1 / (1 + std::pow (low / f, 2 * n))) * (high >= 19900 ? 1 : 1 / (1 + std::pow (f / high, 2 * n)));
+    return (low <= 20.5 ? 1 : 1 / (1 + std::pow (low / f, below))) * (high >= 19900 ? 1 : 1 / (1 + std::pow (f / high, above)));
 }
 
 void Slices::prepare (double r)

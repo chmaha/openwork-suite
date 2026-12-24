@@ -167,6 +167,10 @@ The voices and drums were partly the same ones used to choose the detector.
 
 Second pass: mid and sides in one band, a balance for each band, an input level, thresholds down to -90 dB, longer attack and release, scales for the graph, a choice of spectrum with a hold, and bands that get wider or narrower with Ctrl. In all three phase modes the middle and the sides move apart to within 0.01 dB of what is set.
 
+Third pass: each edge of a band has its own slope, from 6 to 48 dB per octave. In dynamic phase the sound follows the wanted curve to within 0.002 dB, or 0.07 dB with a 6 dB edge, for levels from -30 to +18 dB. Six such bands take 6 % of a core. One switch turns off the lookahead of every band.
+
+The reference uses the same curves in dynamic phase, to within 0.01 dB. Two things differ: its slope control bends, so its "12" is really 9.4 dB per octave there, and it never lets a band get narrower than 0.8 octave. In linear phase its 6 dB edges follow another curve than ours.
+
 Still to do:
 
 - A side by side comparison on finished music, and of lookahead, the free listening range and the sidechain input

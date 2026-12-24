@@ -64,14 +64,15 @@ int main (int count, char** words)
         s[1] = s[0];
         return s;
     };
-    const auto band = [] (double low, double high, double level = 0, int slope = 2)
+    const auto band = [] (double low, double high, double level = 0, int low4 = 2, int high4 = -1)
     {
         Band b;
         b.used = true;
         b.low = low;
         b.high = high;
         b.level = level;
-        b.slope = slope;
+        b.lowSlope = low4 == 0 ? 1 : 2 * low4;
+        b.highSlope = high4 < 0 ? b.lowSlope : high4 == 0 ? 1 : 2 * high4;
         b.range = 0;
         return b;
     };
@@ -115,6 +116,32 @@ int main (int count, char** words)
                     }
             check ((std::string (names[p]) + " phase follows the drawn curve, dB off at " + std::to_string ((int) rate)).c_str(), worst, 0.02);
         }
+    for (int p = 0; p < 3; ++p)
+    {
+        double even = 0, gentle = 0;
+        const double spots[] { 100, 300, 900, 2000, 5000, 12000 };
+        Sound chord = wave (0, 0, 0.5);
+        for (double hz : spots)
+        {
+            const auto one = wave (hz, -30, 0.5);
+            for (size_t c = 0; c < 2; ++c) for (size_t i = 0; i < chord[c].size(); ++i) chord[c][i] += one[c][i];
+        }
+        for (int low4 = 0; low4 <= 4; ++low4)
+            for (int high4 = 0; high4 <= 4; ++high4)
+                for (auto [low, high] : { std::pair { 20.0, 500.0 }, { 300.0, 3000.0 }, { 900.0, 1100.0 }, { 3000.0, 20000.0 } })
+                    for (double level : { -30.0, 18.0 })
+                    {
+                        if (low4 == high4 && low4 > 0) continue;
+                        Settings s;
+                        s.phase = phases[p];
+                        s.band[2] = band (low, high, level, low4, high4);
+                        const auto y = run (chord, s);
+                        double& worst = low4 > 0 && high4 > 0 ? even : gentle;
+                        for (double hz : spots) worst = std::max (worst, std::abs (db (std::abs (tone (y[0], 12000, 9600, hz, 48000))) + 30 - response (s, { 0, 0, level, 0, 0, 0 }, hz, 48000)));
+                    }
+        check ((std::string (names[p]) + " phase, a slope for each edge follows the drawn curve, dB off").c_str(), even, 0.02);
+        check ("  with 6 dB per octave at one or both edges", gentle, p == 0 ? 0.08 : 0.02);
+    }
     for (int p = 0; p < 3; ++p)
     {
         double worst = 0;
@@ -367,7 +394,8 @@ int main (int count, char** words)
             const auto turn = [&] (const std::function<void (Settings&)>& what) { auto other = s; what (other); const double v = rough (s, [other] (Multiband& m, size_t n) { if (n == 36000) m.set (other); }); std::printf (" %.0f", v); loudest = std::max (loudest, v); };
             turn ([] (Settings& q) { q.band[0].high = q.band[1].low = 250; });
             turn ([] (Settings& q) { q.band[0].high = 200; });
-            turn ([] (Settings& q) { q.band[1].slope = 4; });
+            turn ([] (Settings& q) { q.band[1].highSlope = 8; });
+            turn ([] (Settings& q) { q.band[1].lowSlope = 1; });
             turn ([] (Settings& q) { q.band[1].on = false; });
             turn ([] (Settings& q) { q.band[0].mute = true; });
             turn ([] (Settings& q) { q.band[1].solo = true; });
@@ -375,6 +403,23 @@ int main (int count, char** words)
             turn ([] (Settings& q) { q.band[3] = q.band[1]; q.band[3].low = 6000; q.band[3].high = 9000; });
             std::printf (" (still %.0f)\n", still);
             check ((std::string ("changes while playing are smooth, ") + names[p] + " phase, dB").c_str(), loudest, std::max (still + 20, -65.0));
+        }
+        {
+            Settings g;
+            g.band[0] = band (20, 500, 9, 0);
+            g.band[1] = band (500, 5000, -9, 0, 3);
+            const double still = rough (g, {});
+            double loudest = -200;
+            for (int k = 0; k < 4; ++k)
+            {
+                auto moved = g;
+                if (k == 0) moved.band[0].high = moved.band[1].low = 250;
+                if (k == 1) moved.band[1].high = 1500;
+                if (k == 2) moved.band[1].level = 12;
+                if (k == 3) moved.band[1].lowSlope = 2;
+                loudest = std::max (loudest, rough (g, [moved] (Multiband& m, size_t n) { if (n == 36000) m.set (moved); }));
+            }
+            check ("and with unequal slopes, dynamic phase, dB", loudest, std::max (still + 20, -65.0));
         }
         Settings s;
         s.band[0] = band (200, 2000, 9);
@@ -399,7 +444,8 @@ int main (int count, char** words)
                     q.high = 20 * std::pow (1000, flat (dice) + 0.5);
                     if (q.low > q.high) std::swap (q.low, q.high);
                     q.high = std::max (q.high, q.low * 1.05);
-                    q.slope = 1 + (int) (dice() % 4);
+                    q.lowSlope = std::array { 1, 2, 4, 6, 8 }[dice() % 5];
+                    q.highSlope = std::array { 1, 2, 4, 6, 8 }[dice() % 5];
                     q.level = 12 * flat (dice);
                     q.range = 48 * flat (dice);
                     q.expand = dice() % 2;
@@ -422,11 +468,13 @@ int main (int count, char** words)
 
     if (part ("cost"))
     {
-    for (int p = 0; p < 3; ++p)
+    for (int turn = 0; turn < 4; ++turn)
     {
+        const int p = turn % 3;
+        const bool uneven = turn == 3;
         Settings s;
         s.phase = phases[p];
-        for (size_t n = 0; n < 6; ++n) { s.band[n] = band (n == 0 ? 20 : 40 * std::pow (3, n), n == 5 ? 20000 : 40 * std::pow (3, n + 1)); s.band[n].range = -12; s.band[n].link = 0; }
+        for (size_t n = 0; n < 6; ++n) { s.band[n] = band (n == 0 ? 20 : 40 * std::pow (3, n), n == 5 ? 20000 : 40 * std::pow (3, n + 1)); s.band[n].range = -12; s.band[n].link = 0; if (uneven) { s.band[n].lowSlope = n % 2 ? 1 : 6; s.band[n].highSlope = n % 2 ? 8 : 1; } }
         Multiband m;
         m.set (s);
         m.prepare (48000);
@@ -441,7 +489,7 @@ int main (int count, char** words)
         }
         const double spent = std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count();
         std::printf ("     slowest block of 64 samples: %.0f %% of its time\n", 100 * longest / (64 / 48000.0));
-        check ((std::string ("share of one core with six bands, ") + names[p] + " phase, %").c_str(), 100 * spent / 2, 12);
+        check ((std::string ("share of one core with six bands, ") + names[p] + (uneven ? " phase, unequal slopes, %" : " phase, %")).c_str(), 100 * spent / 2, 12);
     }
     }
 

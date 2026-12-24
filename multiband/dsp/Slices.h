@@ -10,7 +10,7 @@ struct Slice
 {
     bool on = false;
     double low = 20, high = 20000;
-    int n = 2;
+    int below = 4, above = 4;
     bool operator== (const Slice&) const = default;
     double weight (double hz) const;
 };

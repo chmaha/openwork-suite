@@ -168,12 +168,12 @@ static void options (juce::PopupMenu& m, MultibandProcessor& p, int band, Graph:
     for (int k = 0; k < words.size(); ++k) m.addItem (words[k], true, k == (int) p.value (band, f), [&p, band, f, k] { p.undo.beginNewTransaction(); p.put (band, f, (float) k); });
 }
 
-void Graph::slopes (juce::Component& under)
+void Graph::slopes (juce::Component& under, P::Field f)
 {
     if (selected < 0) return;
     juce::PopupMenu m;
     m.setLookAndFeel (&getLookAndFeel());
-    options (m, processor, selected, P::slope);
+    options (m, processor, selected, f);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (under));
 }
 
@@ -190,13 +190,15 @@ void Graph::scales (juce::PopupMenu& m)
 
 void Graph::menu (int i)
 {
-    juce::PopupMenu m, slope, place, graph;
+    juce::PopupMenu m, lower, upper, place, graph;
     m.setLookAndFeel (&getLookAndFeel());
     options (m, processor, i, P::mode);
     m.addSeparator();
-    options (slope, processor, i, P::slope);
+    options (lower, processor, i, P::lowSlope);
+    options (upper, processor, i, P::highSlope);
     options (place, processor, i, P::place);
-    m.addSubMenu ("Slopes", slope);
+    m.addSubMenu ("Lower slope", lower, ! processor.band (i).fromBottom());
+    m.addSubMenu ("Upper slope", upper, ! processor.band (i).toTop());
     m.addSubMenu ("Works on", place);
     m.addSeparator();
     const auto flip = [this, i] (P::Field f) { return [this, i, f] { processor.undo.beginNewTransaction(); processor.put (i, f, processor.is (i, f) ? 0 : 1); }; };
@@ -469,8 +471,7 @@ void Graph::drawBand (juce::Graphics& g, int i)
     const float fade = ! b.on || b.mute || (any && ! b.solo) ? 0.3f : 1.0f, left = toX (b.low), right = toX (b.high), tall = (float) getHeight();
     g.setGradientFill (juce::ColourGradient (tint.withAlpha ((busy ? 0.15f : 0.06f) * fade), 0, 0, tint.withAlpha (0.0f), 0, tall, false));
     g.fillRect (left, 0.0f, right - left, tall);
-    const bool straight = sight.settings.phase == multiband::Phase::linear;
-    const auto curve = [&] (double db) { const double extra = std::pow (10, db / 20) - 1; return line ([&, extra] (double hz) { return 20 * std::log10 (1 + extra * multiband::weight (b, hz, straight ? 0 : rate())); }); };
+    const auto curve = [&] (double db) { return line ([&, db] (double hz) { return multiband::shape (b, db, hz, rate(), sight.settings.phase); }); };
     const auto rest = curve (b.level * sight.settings.mix), reach = curve ((b.level + b.range) * sight.settings.mix);
     auto fill = rest;
     std::vector<juce::Point<float>> back;

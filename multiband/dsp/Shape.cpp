@@ -14,33 +14,34 @@ void Shaper::reset()
 void Shaper::place (const Edges& e)
 {
     edges = e;
+    half = e.half();
     moved = true;
-    count = e.whole() ? 0 : e.fromBottom || e.toTop ? (e.n + 1) / 2 : e.n;
-    ratio = e.fromBottom || e.toTop ? 1 : std::pow (e.low / e.high, 2 * e.n);
-    const int pairs = e.n / 2;
+    count = e.whole() ? 0 : e.fromBottom || e.toTop ? (half + 1) / 2 : half;
+    ratio = e.fromBottom || e.toTop ? 1 : std::pow (e.low.at / e.high.at, 2 * half);
+    const int pairs = half / 2;
     for (auto& pass : cells)
     {
         if (e.fromBottom || e.toTop)
         {
-            const double corner = e.fromBottom ? e.high : e.low;
-            for (int i = 0; i < pairs; ++i) pass[(size_t) i].tune (corner, damping (e.n, i));
-            if (e.n % 2) pass[(size_t) pairs].tune (corner, 2);
+            const double corner = e.fromBottom ? e.high.at : e.low.at;
+            for (int i = 0; i < pairs; ++i) pass[(size_t) i].tune (corner, damping (half, i));
+            if (half % 2) pass[(size_t) pairs].tune (corner, 2);
             continue;
         }
         for (int i = 0; i < pairs; ++i)
         {
-            pass[(size_t) (2 * i)].tune (e.low, damping (e.n, i));
-            pass[(size_t) (2 * i + 1)].tune (e.high, damping (e.n, i));
+            pass[(size_t) (2 * i)].tune (e.low.at, damping (half, i));
+            pass[(size_t) (2 * i + 1)].tune (e.high.at, damping (half, i));
         }
-        const double middle = std::sqrt (e.low * e.high);
-        if (e.n % 2) pass[(size_t) (2 * pairs)].tune (middle, (e.low + e.high) / middle);
+        const double middle = std::sqrt (e.low.at * e.high.at);
+        if (half % 2) pass[(size_t) (2 * pairs)].tune (middle, (e.low.at + e.high.at) / middle);
     }
 }
 
 Shaper::Mix Shaper::solve (double gain) const
 {
     Mix all {};
-    const int n = edges.n, pairs = n / 2;
+    const int n = half, pairs = n / 2;
     const auto pole = [&] (size_t cell, double top, double middle, double bottom)
     {
         const double k = cells[0][cell].k;
@@ -82,7 +83,7 @@ Shaper::Mix Shaper::solve (double gain) const
     }
     if (n % 2)
     {
-        const double step = std::sqrt (edges.low / edges.high);
+        const double step = std::sqrt (edges.low.at / edges.high.at);
         pole ((size_t) (2 * pairs), 1, inside >= 0 ? step / first + first / step : 2 * std::cos (turn), 1);
     }
     return all;
@@ -152,11 +153,19 @@ static int fill (Cell* cells, int n, double corner, double top, double bottom)
     return at;
 }
 
-int lowPass (Cell* cells, int n, double corner) { return fill (cells, n, corner, 0, 1); }
-int highPass (Cell* cells, int n, double corner) { return fill (cells, n, corner, 1, 0); }
-
-int allPass (Cell* cells, int n, double corner)
+static int gentle (Cell* cells, double corner, double top, double bottom)
 {
+    cells[0].tune (corner, 2);
+    cells[0].shape (top, 1, bottom);
+    return 1;
+}
+
+int lowPass (Cell* cells, int order, double corner) { return order == 1 ? gentle (cells, corner, 0, 1) : fill (cells, order / 2, corner, 0, 1); }
+int highPass (Cell* cells, int order, double corner) { return order == 1 ? gentle (cells, corner, 1, 0) : fill (cells, order / 2, corner, 1, 0); }
+
+int allPass (Cell* cells, int order, double corner)
+{
+    const int n = order / 2;
     for (int i = 0; i < n / 2; ++i)
     {
         cells[i].tune (corner, damping (n, i));

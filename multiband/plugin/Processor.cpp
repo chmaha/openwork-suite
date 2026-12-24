@@ -16,7 +16,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
         c.flag (id (P::mute), name + "Mute");
         c.number (id (P::low), name + "From", Controls::even (20, 20000), 200, 1, "Hz");
         c.number (id (P::high), name + "To", Controls::even (20, 20000), 2000, 1, "Hz");
-        c.choice (id (P::slope), name + "Slopes", { "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct" }, 1);
+        c.choice (id (P::lowSlope), name + "Lower Slope", { "6 dB/oct", "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct" }, 2);
+        c.choice (id (P::highSlope), name + "Upper Slope", { "6 dB/oct", "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct" }, 2);
         c.number (id (P::level), name + "Level", { -30, 30 }, 0, 1, "dB");
         c.number (id (P::threshold), name + "Threshold", { (float) -multiband::deepest, 0 }, -24, 1, "dB");
         c.number (id (P::range), name + "Range", { -30, 30 }, -9, 1, "dB");
@@ -36,6 +37,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
         c.number (id (P::balance), name + "Balance", { -100, 100 }, 0, 0, "%");
     }
     c.choice ("phase", "Phase", { "Dynamic phase", "Minimum phase", "Linear phase" });
+    c.flag ("ahead", "Lookahead", true);
     c.number ("input", "Input", { -36, 36 }, 0, 1, "dB");
     c.number ("mix", "Mix", { 0, 200 }, 100, 0, "%");
     c.common();
@@ -44,7 +46,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
 
 juce::String P::id (int band, Field f)
 {
-    static const char* names[] { "used", "on", "solo", "mute", "low", "high", "slope", "level", "threshold", "range", "ratio", "knee", "attack", "release", "look", "link", "mode", "external", "ranged", "hear", "sidelow", "sidehigh", "place", "balance" };
+    static const char* names[] { "used", "on", "solo", "mute", "low", "high", "lowslope", "highslope", "level", "threshold", "range", "ratio", "knee", "attack", "release", "look", "link", "mode", "external", "ranged", "hear", "sidelow", "sidehigh", "place", "balance" };
     return prefix (band) + names[f];
 }
 
@@ -95,7 +97,7 @@ std::vector<Preset> factory()
 }
 }
 
-P::MultibandProcessor() : Base ("Multiband", layout(), factory(), true), phase (tree.getRawParameterValue ("phase")), mix (tree.getRawParameterValue ("mix")), output (tree.getRawParameterValue ("output")), input (tree.getRawParameterValue ("input"))
+P::MultibandProcessor() : Base ("Multiband", layout(), factory(), true), phase (tree.getRawParameterValue ("phase")), mix (tree.getRawParameterValue ("mix")), output (tree.getRawParameterValue ("output")), input (tree.getRawParameterValue ("input")), ahead (tree.getRawParameterValue ("ahead"))
 {
     bandsAre (prefix (0), prefix (1));
     for (int b = 0; b < bands; ++b)
@@ -116,7 +118,9 @@ multiband::Band P::band (int i) const
     b.mute = is (i, mute);
     b.low = juce::jmin (19000.0f, value (i, low));
     b.high = juce::jmax ((float) b.low * 1.05f, value (i, high));
-    b.slope = 1 + (int) value (i, slope);
+    constexpr std::array orders { 1, 2, 4, 6, 8 };
+    b.lowSlope = orders[(size_t) value (i, lowSlope)];
+    b.highSlope = orders[(size_t) value (i, highSlope)];
     b.level = value (i, level);
     b.threshold = value (i, threshold);
     b.range = value (i, range);
@@ -124,7 +128,7 @@ multiband::Band P::band (int i) const
     b.knee = value (i, knee);
     b.attack = value (i, attack);
     b.release = value (i, release);
-    b.look = value (i, look);
+    b.look = ahead->load() > 0.5f ? value (i, look) : 0;
     b.link = value (i, link) / 100;
     b.expand = is (i, mode);
     b.external = is (i, external);

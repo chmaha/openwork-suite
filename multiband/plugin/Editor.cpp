@@ -116,7 +116,7 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
                { "*attack", "Attack", "About the time to get 90 % of the way when the sound gets louder", 0, 0 }, { "*release", "Release", "About the time to recover 90 % when the sound gets quieter", 0, 0 }, { "*look", "Lookahead", "React before the sound arrives. Adds up to 20 ms of delay, only as much as needed: 1, 5 or 20 ms", 0, 0 }, { "*link", "Link", "At 100 % left and right, or mid and sides, move together", 0, 0 }, { "*balance", "Balance", "Turns down one side of the band: left or right, or the middle or the sides when they are handled apart", 0, 0 },
                { "*external", "External", "Listen to the sidechain input instead of this track", 6, 0 }, { "*ranged", "Free range", "Listen to a range of its own, set above, instead of the band itself", 6, 0 }, { "*hear", "Listen", "Hear what the band listens to", 6, 0 }, { "*place", "Works on", "The whole stereo sound, only what both sides share, or only what differs. Mid and sides handles both, each with its own movement when the link is low", 6, 0 },
                { "*solo", "Solo", "Hear only this band", 0, 0 }, { "*mute", "Mute", "Take this band out of the sound", 2, 0 }, { "*on", "On", "Switch the band on or off. Off, it leaves the sound untouched", 4, 0 },
-               { "input", "Input", "Level coming in, before the bands", 7, 0 }, { "mix", "Mix", "Scales everything the bands do, from nothing to double", 7, 0 }, { "output", "Output", "Level of everything", 7, 0 }, { "phase", "Phase", "Dynamic: no delay, and the phase turns only where a band is at work. Minimum: no delay, touching bands add up exactly. Linear: no phase change, adds 59 ms", 7, 0 } }, true, false),
+               { "input", "Input", "Level coming in, before the bands", 7, 0 }, { "mix", "Mix", "Scales everything the bands do, from nothing to double", 7, 0 }, { "output", "Output", "Level of everything", 7, 0 }, { "phase", "Phase", "Dynamic: no delay, and the phase turns only where a band is at work. Minimum: no delay, touching bands add up exactly. Linear: no phase change, adds 59 ms", 7, 0 }, { "ahead", "Lookahead", "Switches the lookahead of every band on or off, to work without delay", 7, 0 } }, true, false),
       graph (p), transfer (p), processor (p), values { Value (p), Value (p), Value (p), Value (p), Value (p) }
 {
     bind (P::prefix (0));
@@ -129,8 +129,10 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     split.onClick = [this] { graph.split (graph.chosen()); };
     split.setTooltip ("Cut this band in two at its middle");
     remove.onClick = [this] { graph.remove (graph.chosen()); };
-    slope.onClick = [this] { graph.slopes (slope); };
-    slope.setTooltip ("How steeply the band ends at both sides");
+    lowSlope.onClick = [this] { graph.slopes (lowSlope, P::lowSlope); };
+    lowSlope.setTooltip ("How steeply the band ends at its lower edge, in dB per octave");
+    highSlope.onClick = [this] { graph.slopes (highSlope, P::highSlope); };
+    highSlope.setTooltip ("How steeply the band ends at its upper edge, in dB per octave");
     for (auto* t : { &compress, &expand })
     {
         t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
@@ -153,7 +155,7 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     hint.setJustificationType (juce::Justification::centred);
     addChildComponent (hint);
     for (auto& v : values) addAndMakeVisible (v);
-    for (auto* c : std::initializer_list<juce::Component*> { &transfer, &slim, &split, &remove, &compress, &expand, &slope, &ring }) addAndMakeVisible (*c);
+    for (auto* c : std::initializer_list<juce::Component*> { &transfer, &slim, &split, &remove, &compress, &expand, &lowSlope, &highSlope, &ring }) addAndMakeVisible (*c);
     begin (1260, 740, 1260, 600);
     ring.toFront (false);
     follow();
@@ -172,7 +174,8 @@ bool MultibandEditor::arrange (juce::Rectangle<int> area)
     left (names[2], 26, 0);
     left (values[1], 76, 4);
     left (names[6], 52, 2);
-    left (slope, 92, 12);
+    left (lowSlope, 46, 4);
+    left (highSlope, 46, 12);
     left (names[3], 44, 0);
     left (values[2], 68, 6);
     left (names[4], 48, 0);
@@ -214,7 +217,8 @@ bool MultibandEditor::arrange (juce::Rectangle<int> area)
     knob ("input", out);
     knob ("mix", out + 73);
     knob ("output", out + 146);
-    set ("phase", { out + 30, top + 134, 160, 32 });
+    set ("phase", { out, top + 134, 130, 32 });
+    set ("ahead", { out + 136, top + 134, 84, 32 });
     slim.setBounds (getWidth() - 12 - Slim::wide, top - 6, Slim::wide, 176);
     return true;
 }
@@ -242,14 +246,18 @@ void MultibandEditor::follow()
     const bool own = any && processor.is (i, P::ranged);
     for (size_t n = 0; n < names.size(); ++n) names[n].setVisible (any && (own || (n != 4 && n != 5)));
     for (size_t n = 0; n < values.size(); ++n) values[n].setVisible (any && (own || n < 3));
-    for (auto* c : std::initializer_list<juce::Component*> { &split, &remove, &compress, &expand, &slope, &transfer, &ring }) c->setVisible (any);
+    for (auto* c : std::initializer_list<juce::Component*> { &split, &remove, &compress, &expand, &lowSlope, &highSlope, &transfer, &ring }) c->setVisible (any);
     hint.setVisible (! any);
     if (! any) return;
     enable ("*balance", (int) processor.value (i, P::place) % 3 == 0);
     split.setEnabled (graph.room());
     compress.setToggleState (! processor.is (i, P::mode), juce::dontSendNotification);
     expand.setToggleState (processor.is (i, P::mode), juce::dontSendNotification);
-    slope.setButtonText (processor.parameter (i, P::slope).getCurrentValueAsText());
+    lowSlope.setButtonText (processor.parameter (i, P::lowSlope).getCurrentValueAsText().upToFirstOccurrenceOf (" ", false, false));
+    highSlope.setButtonText (processor.parameter (i, P::highSlope).getCurrentValueAsText().upToFirstOccurrenceOf (" ", false, false));
+    lowSlope.setEnabled (! processor.band (i).fromBottom());
+    highSlope.setEnabled (! processor.band (i).toTop());
+    enable ("*look", base.on ("ahead"));
     names[0].setText ("Band " + juce::String (i + 1), juce::dontSendNotification);
     names[0].setColour (juce::Label::textColourId, Skin::glass (i));
     const auto b = processor.band (i);

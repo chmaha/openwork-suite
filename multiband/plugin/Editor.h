@@ -18,7 +18,7 @@ public:
     int add (double hz);
     void split (int band);
     void remove (int band);
-    void slopes (juce::Component& under);
+    void slopes (juce::Component& under, P::Field);
     bool room() const;
     Hit hitAt (juce::Point<float>) const;
     float toX (double hz) const { return hz <= 20.4 ? 0.0f : hz >= 19900 ? (float) getWidth() : analyser.toX (getLocalBounds().toFloat(), hz); }
@@ -125,7 +125,7 @@ private:
     void take (Frame& f) override { graph.choose (static_cast<MultibandEditor&> (f).graph.chosen()); }
     void paint (juce::Graphics&) override;
     MultibandProcessor& processor;
-    Tool split { "Split band" }, remove { "Remove band" }, compress { "Compress" }, expand { "Expand" }, slope { "24 dB/oct" };
+    Tool split { "Split band" }, remove { "Remove band" }, compress { "Compress" }, expand { "Expand" }, lowSlope { "24" }, highSlope { "24" };
     std::array<juce::Label, 7> names;
     std::array<Value, 5> values;
     juce::Label hint;

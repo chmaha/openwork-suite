@@ -36,25 +36,29 @@ double amount (const Band& b, double level)
 
 double change (const Band& b, double level) { return b.range < 0 ? -amount (b, level) : amount (b, level); }
 
-double weight (const Band& b, double hz, double rate)
+std::complex<double> weight (const Band& b, double hz, double rate, Phase phase)
 {
-    const auto bent = [rate] (double f) { return rate > 0 ? std::tan (std::numbers::pi * std::min (0.49, f / rate)) : f; };
+    using Complex = std::complex<double>;
+    const auto bent = [&] (double f) { return phase != Phase::linear ? std::tan (std::numbers::pi * std::min (0.49, f / rate)) : f; };
+    const auto edge = [&] (double r, int order) { return phase == Phase::minimum && order == 1 ? 1.0 / Complex (1, r) : Complex (1 / (1 + std::pow (std::abs (r), order))); };
     const double at = bent (hz);
-    return (b.fromBottom() ? 1 : 1 / (1 + std::pow (bent (b.low) / at, 2 * b.slope))) * (b.toTop() ? 1 : 1 / (1 + std::pow (at / bent (b.high), 2 * b.slope)));
+    return (b.fromBottom() ? 1.0 : edge (-bent (b.low) / at, b.lowSlope)) * (b.toTop() ? 1.0 : edge (at / bent (b.high), b.highSlope));
 }
+
+double shape (const Band& b, double db, double hz, double rate, Phase phase) { return decibels (std::abs (1.0 + (gainOf (db) - 1) * weight (b, hz, rate, phase))); }
 
 double response (const Settings& s, const std::array<double, bands>& gain, double hz, double rate)
 {
-    double sum = 1, product = 1;
+    std::complex<double> sum = 1, product = 1;
     for (size_t i = 0; i < bands; ++i)
     {
         const auto& b = s.band[i];
         if (! b.active()) continue;
-        const double part = ((b.mute ? 0 : gainOf (gain[i])) - 1) * weight (b, hz, s.phase == Phase::linear ? 0 : rate);
+        const auto part = ((b.mute ? 0 : gainOf (gain[i])) - 1) * weight (b, hz, rate, s.phase);
         sum += part;
-        product *= 1 + part;
+        product *= 1.0 + part;
     }
-    return decibels (std::max (1e-6, s.phase == Phase::dynamic ? product : sum));
+    return decibels (std::max (1e-6, std::abs (s.phase == Phase::dynamic ? product : sum)));
 }
 
 // Setup
@@ -64,6 +68,7 @@ void Multiband::prepare (double r)
     rate = r;
     for (size_t i = 0; i < rooms.size(); ++i) delays[i] = (int) std::ceil (rooms[i] * rate / 1000);
     slices.prepare (rate);
+    for (auto& p : paths) for (auto& b : p.blends) b.prepare();
     int size = 1;
     while (size < delays[3] + slices.latency() + 2) size *= 2;
     mask = size - 1;
@@ -93,7 +98,7 @@ void Multiband::set (const Settings& s)
         if (b.active()) look = std::max (look, b.look);
         attack[i] = pole (b.attack, rate);
         release[i] = pole (b.release, rate);
-        cut[i] = { b.active(), b.fromBottom() ? 20 : b.low, b.toTop() ? 20000 : b.high, b.slope };
+        cut[i] = { b.active(), b.fromBottom() ? 20 : b.low, b.toTop() ? 20000 : b.high, b.lowSlope, b.highSlope };
     }
     slices.set (cut);
     if (const int wanted = room (look); wanted != spot && taps >= 1)
@@ -139,6 +144,14 @@ void Multiband::reset()
     gliding = false;
 }
 
+int Multiband::kindOf (const Band& b) { return b.active() ? (b.fromBottom() ? 0 : b.lowSlope) + 16 * (b.toTop() ? 0 : b.highSlope) + busy + placing * (int) b.place : 0; }
+
+bool Multiband::blended (int kind)
+{
+    const int low = kind & 15, high = (kind >> 4) & 15;
+    return low != high ? low == 1 || high == 1 || (low > 0 && high > 0) : low == 1;
+}
+
 Multiband::Layout Multiband::layoutOf (const Settings& s) const
 {
     Layout l;
@@ -146,11 +159,9 @@ Multiband::Layout Multiband::layoutOf (const Settings& s) const
     l.twin.fill (-1);
     if (s.phase == Phase::linear) return l;
     for (size_t i = 0; i < bands; ++i)
-    {
-        const auto& b = s.band[i];
-        if (b.active()) l.kind[i] = b.slope + (b.fromBottom() ? 16 : 0) + (b.toTop() ? 32 : 0) + 64 * (1 + (int) b.place);
-    }
+        l.kind[i] = kindOf (s.band[i]);
     if (s.phase == Phase::dynamic) return l;
+    const auto slope = [&] (size_t e) { const auto& b = s.band[e / 2]; return e % 2 ? b.highSlope : b.lowSlope; };
     const auto hertz = [&] (size_t e) { const auto& b = s.band[e / 2]; return e % 2 ? b.high : b.low; };
     for (size_t a = 0; a < 2 * bands; ++a)
     {
@@ -158,7 +169,7 @@ Multiband::Layout Multiband::layoutOf (const Settings& s) const
         if (! b.active() || (a % 2 ? b.toTop() : b.fromBottom())) continue;
         l.twin[a] = (int) a;
         for (size_t c = 0; c < a; ++c)
-            if (l.twin[c] == (int) c && s.band[c / 2].slope == b.slope && std::abs (std::log (hertz (a) / hertz (c))) < 1e-4) { l.twin[a] = (int) c; break; }
+            if (l.twin[c] == (int) c && slope (c) == slope (a) && std::abs (std::log (hertz (a) / hertz (c))) < 1e-4) { l.twin[a] = (int) c; break; }
     }
     return l;
 }
@@ -171,12 +182,12 @@ void Multiband::build (Path& p, bool clear)
         if (clear)
             for (int i = 0; i < count; ++i) cells[(size_t) i].s1 = cells[(size_t) i].s2 = {};
     };
-    const auto slope = [&] (size_t band) { return p.layout.kind[band] & 15; };
+    const auto slope = [&] (size_t e) { return (p.layout.kind[e / 2] >> (e % 2 ? 4 : 0)) & 15; };
     const auto at = [&] (size_t e) { return corner (std::exp (glide[e])); };
     p.mains = 0;
     if (p.layout.phase == Phase::minimum)
         for (size_t e = 0; e < 2 * bands; ++e)
-            if (p.layout.twin[e] == (int) e) p.mains += allPass (p.main.data() + p.mains, slope (e / 2), at (e));
+            if (p.layout.twin[e] == (int) e) p.mains += allPass (p.main.data() + p.mains, slope (e), at (e));
     fill (p.main, p.mains);
     for (size_t b = 0; b < bands; ++b)
     {
@@ -185,19 +196,26 @@ void Multiband::build (Path& p, bool clear)
         if (kind == 0) continue;
         if (p.layout.phase == Phase::dynamic)
         {
-            if (clear) p.shapers[b].reset();
             const double low = at (2 * b);
-            p.shapers[b].place ({ (kind & 16) != 0, (kind & 32) != 0, kind & 15, low, std::max (low * 1.0001, at (2 * b + 1)) });
-            if (clear) p.shapers[b].aim (1, 1, true);
+            const int below = slope (2 * b), above = slope (2 * b + 1);
+            const Edges edges { below == 0, above == 0, { below, low }, { above, std::max (low * 1.0001, at (2 * b + 1)) } };
+            const auto start = [&] (auto& s)
+            {
+                if (clear) s.reset();
+                s.place (edges);
+                if (clear) s.aim (1, 1, true);
+            };
+            if (blended (kind)) start (p.blends[b]);
+            else start (p.shapers[b]);
             continue;
         }
         auto* cells = p.split[b].data();
         int n = 0;
         const int low = p.layout.twin[2 * b], high = p.layout.twin[2 * b + 1];
-        if (low >= 0) n += highPass (cells + n, slope (b), at ((size_t) low));
-        if (high >= 0) n += lowPass (cells + n, slope (b), at ((size_t) high));
+        if (low >= 0) n += highPass (cells + n, slope (2 * b), at ((size_t) low));
+        if (high >= 0) n += lowPass (cells + n, slope (2 * b + 1), at ((size_t) high));
         for (int e = 0; e < 2 * bands; ++e)
-            if (p.layout.twin[(size_t) e] == e && e != low && e != high) n += allPass (cells + n, slope ((size_t) e / 2), at ((size_t) e));
+            if (p.layout.twin[(size_t) e] == e && e != low && e != high) n += allPass (cells + n, slope ((size_t) e), at ((size_t) e));
         p.splits[b] = n;
         fill (p.split[b], n);
     }
@@ -210,11 +228,11 @@ void Multiband::keyFilters (bool clear)
         const auto& b = now.band[i];
         const double low = std::exp (sideGlide[2 * i]), high = std::exp (sideGlide[2 * i + 1]);
         const bool bottom = (b.ranged ? b.sideLow : b.low) <= lowest * 1.02, top = (b.ranged ? b.sideHigh : b.high) >= highest * 0.995;
-        const int kind = b.active() ? b.slope + (bottom ? 16 : 0) + (top ? 32 : 0) + (b.external ? 64 : 0) + 128 * (1 + (int) b.place) : 0;
+        const int kind = b.active() ? (bottom ? 0 : b.lowSlope) + 16 * (top ? 0 : b.highSlope) + busy + (b.external ? 512 : 0) + 1024 * (int) b.place : 0;
         auto* cells = keyCells[i].data();
         int n = 0;
-        if (kind && ! bottom) n += highPass (cells, b.slope, corner (low));
-        if (kind && ! top) n += lowPass (cells + n, b.slope, corner (high));
+        if (kind && ! bottom) n += highPass (cells, b.lowSlope, corner (low));
+        if (kind && ! top) n += lowPass (cells + n, b.highSlope, corner (high));
         keyCount[i] = n;
         if (! clear && kind == keyKind[i]) continue;
         for (auto& c : keyCells[i]) c.s1 = c.s2 = {};
@@ -230,8 +248,8 @@ void Multiband::soloFilters()
         const auto& b = now.band[i];
         auto* cells = soloCells[i].data();
         int n = 0;
-        if (b.active() && ! b.fromBottom()) n += highPass (cells, b.slope, corner (std::exp (glide[2 * i])));
-        if (b.active() && ! b.toTop()) n += lowPass (cells + n, b.slope, corner (std::exp (glide[2 * i + 1])));
+        if (b.active() && ! b.fromBottom()) n += highPass (cells, b.lowSlope, corner (std::exp (glide[2 * i])));
+        if (b.active() && ! b.toTop()) n += lowPass (cells + n, b.highSlope, corner (std::exp (glide[2 * i + 1])));
         soloCount[i] = n;
     }
 }
@@ -248,11 +266,16 @@ Multiband::Pair Multiband::run (Path& p, const Pair& in, const std::array<Pair, 
         {
             const int kind = p.layout.kind[b];
             if (kind == 0) continue;
-            const auto place = (Place) (kind / 64 - 1);
-            if (aim) p.shapers[b].aim (place == Place::side ? 1 : gain[b][0], place == Place::mid ? 1 : gain[b][1]);
-            auto x = turned (out, place);
-            p.shapers[b].tick (x);
-            out = place == Place::stereo ? x : Pair { x[0] + x[1], x[0] - x[1] };
+            const auto where = (Place) (kind / placing);
+            auto x = turned (out, where);
+            const auto play = [&] (auto& s)
+            {
+                if (aim) s.aim (where == Place::side ? 1 : gain[b][0], where == Place::mid ? 1 : gain[b][1]);
+                s.tick (x);
+            };
+            if (blended (kind)) play (p.blends[b]);
+            else play (p.shapers[b]);
+            out = where == Place::stereo ? x : Pair { x[0] + x[1], x[0] - x[1] };
         }
         return out;
     }

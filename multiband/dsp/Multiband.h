@@ -1,4 +1,5 @@
 #pragma once
+#include "Blend.h"
 #include "Shape.h"
 #include "Slices.h"
 #include <array>
@@ -17,7 +18,7 @@ struct Band
 {
     bool used = false, on = true, solo = false, mute = false;
     double low = 200, high = 2000;
-    int slope = 2;
+    int lowSlope = 4, highSlope = 4;
     double level = 0, threshold = -24, range = -9, ratio = 3, knee = 12, attack = 12, release = 120, look = 0, link = 1, balance = 0;
     bool expand = false, external = false, ranged = false, hear = false;
     double sideLow = 200, sideHigh = 2000;
@@ -39,7 +40,8 @@ struct Settings
 bool below (const Band&);
 double amount (const Band&, double level);
 double change (const Band&, double level);
-double weight (const Band&, double hz, double rate = 0);
+std::complex<double> weight (const Band&, double hz, double rate, Phase);
+double shape (const Band&, double db, double hz, double rate, Phase);
 double response (const Settings&, const std::array<double, bands>& gain, double hz, double rate);
 
 class Follower
@@ -92,11 +94,15 @@ private:
     {
         Layout layout;
         std::array<Shaper, bands> shapers;
+        std::array<Blend, bands> blends;
         std::array<std::array<Cell, 32>, bands> split;
         std::array<int, bands> splits {};
         std::array<Cell, 32> main;
         int mains = 0;
     };
+    static constexpr int busy = 256, placing = 512;
+    static int kindOf (const Band&);
+    static bool blended (int kind);
     Layout layoutOf (const Settings&) const;
     double corner (double hz) const;
     void build (Path&, bool clear);

@@ -41,14 +41,14 @@ struct Cell
 inline double angle (int n, int i) { return std::numbers::pi * (0.5 + (2 * i + 1) / (2.0 * n)); }
 inline double damping (int n, int i) { return -2 * std::cos (angle (n, i)); }
 
+struct Edge { int order = 4; double at = 0.1; };
+
 struct Edges
 {
     bool fromBottom = false, toTop = false;
-    int n = 2;
-    double low = 0.01, high = 0.1;
-
+    Edge low, high;
     bool whole() const { return fromBottom && toTop; }
-    double weight (double w) const { return (fromBottom ? 1 : 1 / (1 + std::pow (low / w, 2 * n))) * (toTop ? 1 : 1 / (1 + std::pow (w / high, 2 * n))); }
+    int half() const { return (fromBottom ? high.order : low.order) / 2; }
 };
 
 class Shaper
@@ -81,7 +81,7 @@ private:
     using Mix = std::array<std::array<double, 3>, 4>;
     Mix solve (double gain) const;
     Edges edges;
-    int count = 0;
+    int half = 2, count = 0;
     bool moved = true;
     double ratio = 1;
     std::array<double, 2> aimed { -1, -1 }, flat { 1, 1 }, flatStep {};
@@ -89,7 +89,7 @@ private:
     std::array<std::array<std::array<double, 2>, 3>, 4> change {};
 };
 
-int lowPass (Cell* cells, int n, double corner);
-int highPass (Cell* cells, int n, double corner);
-int allPass (Cell* cells, int n, double corner);
+int lowPass (Cell* cells, int order, double corner);
+int highPass (Cell* cells, int order, double corner);
+int allPass (Cell* cells, int order, double corner);
 }
