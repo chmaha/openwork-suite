@@ -33,6 +33,7 @@ int main (int argc, char** argv)
         }
         return juce::Decibels::gainToDecibels (buffer.getMagnitude (0, 512));
     };
+    set (p, "style", 8);
     set (p, "knee", 0);
     set (p, "ratio", 4);
     check ("a loud tone is turned down by the ratio", std::abs (play (100, 1) + 13.5f) < 0.05f);
@@ -141,6 +142,7 @@ int main (int argc, char** argv)
     check ("the ends of ratio, dry and link below have words", written ("ratio", 100) == "Inf:1" && written ("ratio", 4) == "4.00:1" && written ("dry", -36) == "Off" && written ("linkbelow", 20) == "Off" && std::abs (text ("ratio", "inf:1") - 100) < 0.01f && std::abs (text ("dry", "off") + 36) < 0.01f);
     fresh();
     set (p, "knee", 0);
+    set (p, "style", 8);
     set (p, "ratio", 100);
     check ("the top ratio is a true ceiling", std::abs (play (200, 1) + 18) < 0.05f);
     fresh();

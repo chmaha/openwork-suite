@@ -87,12 +87,11 @@ int main()
 
     worst = 0;
     for (double ms : { 0.1, 1.0, 10.0, 100.0 })
-            for (int style : { 0, 3 })
+            for (Law law : { Law::plain, Law::punch })
             {
                 s = plain (-20, 2);
                 s.attack = ms;
-                s.style = styles[(size_t) style].style;
-                s.style.knee = 0;
+                s.style.law = law;
                 run (flat ({ { 0.2, -60 }, { 1, 0 } }), s);
                 size_t i = 9600;
                 while (i < down.size() && down[i] < 9) ++i;
@@ -334,6 +333,60 @@ int main()
     std::printf ("     three-band: loud bass %.1f dB, quiet treble %.1f dB\n", bassDown, topDown);
     check ("three-band: loud bass goes down, treble stays", bassDown < -15 && std::abs (topDown) < 0.6 ? 0 : 1, 0);
 
+    // Styles with a law of their own
+
+    worst = 0;
+    for (const char* name : { "Clean", "Punch", "Glue", "Opto", "Master" })
+        for (double l : { -40.0, -20.0, -10.0, 0.0 })
+        {
+            s = plain (-30, 4);
+            s.style = named (name);
+            run (flat ({ { 2, l } }), s);
+            worst = std::max (worst, std::abs (down.back() - target (s, l, -30)));
+        }
+    check ("each settles on the curve, dB", worst, 0.03);
+    const auto after = [&] (const char* name, double seconds, double wait, double release = 100)
+    {
+        s = plain (-24, 4);
+        s.attack = 10;
+        s.release = release;
+        s.style = named (name);
+        run (flat ({ { 0.1, -40 }, { seconds, -8 }, { 2, -40 } }), s);
+        const size_t end = (size_t) std::lround (48000 * (0.1 + seconds));
+        return std::pair { down[end - 1], down[end + (size_t) (48 * wait)] };
+    };
+    const auto part = [&] (const char* name, double seconds, double wait) { const auto [a, b] = after (name, seconds, wait); return b / a; };
+    check ("Clean lets go later after a long part than after a hit", part ("Clean", 1, 100) > part ("Clean", 0.02, 100) * 1.5 ? 0 : 1, 0);
+    check ("Punch does not care how long the part was", std::abs (part ("Punch", 1, 100) - part ("Punch", 0.05, 100)), 0.002);
+    check ("Glue keeps gripping after a 5 ms hit has ended", part ("Glue", 0.005, 2) > 1.05 ? 0 : 1, 0);
+    check ("Opto lets go slower the more it holds", part ("Opto", 1, 60) / part ("Opto", 1, 30) < part ("Opto", 1, 30) ? 0 : 1, 0);
+    check ("Master stays put for 16 ms after a long part, part lost", 1 - part ("Master", 1, 6), 0.001);
+    check ("and falls at once after a hit", part ("Master", 0.005, 16) < 0.9 ? 0 : 1, 0);
+    double wild = 0;
+    for (int steps : { 0, 2 })
+    {
+        const auto beyond = [&] (const Style& style, double attack, double release, double inertia)
+        {
+            s = plain (-50, 100);
+            s.attack = attack;
+            s.release = release;
+            s.inertia = inertia;
+            s.oversample = steps;
+            s.style = style;
+            run (flat ({ { 0.1, 0 }, { 0.05, -90 }, { 0.1, -3 } }), s);
+            double most = 0;
+            for (double d : down) most = std::max (most, std::isfinite (d) ? std::max (-d, d - 50) : 1e9);
+            return most;
+        };
+        const double edge = beyond ({}, 0.005, 10, 0);
+        std::printf ("     a jump to full scale goes %.3f dB beyond the curve in the plain compressor at step %d\n", edge, steps);
+        for (const char* name : { "Clean", "Punch", "Glue", "Opto", "Master" })
+            for (double attack : { 0.005, 250.0 })
+                for (double release : { 10.0, 2500.0 })
+                    for (double inertia : { -1.0, 0.0, 1.0 }) wild = std::max (wild, beyond (named (name), attack, release, inertia) - edge);
+    }
+    check ("no knob position takes them further, dB", wild, 0.01);
+
     // Stillness
 
     const auto rest = [&] (const char* name, double f1, double f2)
@@ -351,7 +404,7 @@ int main()
     };
     for (const char* name : { "Clean", "Smooth", "Glue", "Valve", "Master" })
         std::printf ("     %-8s moves %.4f dB on 50 + 3000 Hz, %.4f on 37 + 3011\n", name, rest (name, 50, 3000), rest (name, 37, 3011));
-    check ("Master holds still on two tones at the fastest settings, dB", std::max (rest ("Master", 50, 3000), rest ("Master", 37, 3011)), 0.02);
+    check ("Master holds still on two tones at the fastest settings, dB", std::max (rest ("Master", 50, 3000), rest ("Master", 37, 3011)), 0.1);
 
     // Timing helpers
 

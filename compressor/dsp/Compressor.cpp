@@ -72,13 +72,14 @@ double total (const Settings& s, double down)
 
 // Timing
 
-static void push (Envelope::Speeds& s, double reduction)
+static double push (Envelope::Speeds& s, double reduction)
 {
-    if (s.inertia == 0) return;
+    if (s.inertia == 0) return 1;
     const double pace = std::exp2 (std::clamp (s.inertia * (std::abs (reduction) - 6) / 4, -3.0, 3.0));
     for (double* p : { &s.attack, &s.release, &s.slow })
         if (*p > 0) *p = std::pow (*p, pace);
     s.fall *= pace;
+    return pace;
 }
 
 double Envelope::keep (double v, int hold)
@@ -97,11 +98,89 @@ double Envelope::keep (double v, int hold)
     return highest;
 }
 
+// Laws of the single styles
+
+namespace
+{
+constexpr double natural = std::numbers::ln10;
+double bend (double q, double x) { return (1 - std::exp (-q * x)) / q; }
+double straighten (double q, double u) { return -std::log (std::max (1e-9, 1 - q * u)) / q; }
+}
+
+double Envelope::follow (double v, const Speeds& s, double pace)
+{
+    const double step = pace / s.ms, a = s.a, r = s.r;
+    const auto k = [&] (double ms) { return ms <= 1e-6 ? 1 : 1 - std::exp (-step / ms); };
+    const auto tail = [&] (double base, double left) { return (base + std::max (0.0, 50 - base / 5) * std::exp (-left)) / natural; };
+    switch (s.law)
+    {
+        case Law::punch:
+            first += k ((v >= first ? a : r + 40) / natural) * (v - first);
+            break;
+        case Law::clean:
+        {
+            const double quick = std::max (2.5, 0.793 * r + 17.4 - 81.35 * std::sqrt (a / 250)) / natural;
+            slow += k (v > slow ? (2000 + 100 * (a + 0.1)) / natural : quick + 200 / natural) * (v - slow);
+            if (v >= first) first += k (tail (a + 0.1, v - first)) * (v - first);
+            else first += k (quick) * (std::max (v, std::min (slow, first)) - first);
+            break;
+        }
+        case Law::opto:
+            if (v >= first)
+            {
+                first += k (tail (a + 1, v - first)) * (v - first);
+                turn = 0;
+            }
+            else
+            {
+                turn += k (4 / natural) * (1 - turn);
+                first += turn * k (std::max (0.3, 0.2078 * r + 0.1 - 0.49 * std::sqrt (a)) * std::sqrt (std::max (1.0, first - v))) * (v - first);
+            }
+            break;
+        case Law::bus:
+        {
+            constexpr double q = -0.0508, p = -0.0336;
+            const double aim = bend (p, v), kept = straighten (p, slow += k (aim > slow ? 135.6 : 351.6) * (aim - slow));
+            if (v >= middle) middle = v;
+            else middle = straighten (q, bend (q, middle) + k (std::hypot (14.11, 0.2987 * r)) * (bend (q, std::max (v, std::min (middle, kept))) - bend (q, middle)));
+            peak = middle >= peak ? middle : peak + k (2.939) * (middle - peak);
+            const double goal = std::max (peak, kept), left = goal - first;
+            first = left > 0 ? first + k ((a + 0.2) / (2 * natural) * (1 + left / 10)) * left : goal;
+            break;
+        }
+        case Law::master:
+        {
+            constexpr double q = 0.1504, p = 0.02274;
+            if (v >= peak) { peak = v; age = 0; }
+            else if ((age += step) > 6.9) peak = std::max (v, peak - s.slope * toLog * step / 0.9137);
+            const double held = bend (q, peak);
+            middle += k (held > middle ? std::max (24.0, 0.3844 * a) : std::max (100.0, 347.3 - 0.0358 * r)) * (held - middle);
+            slow += k (15.71) * (middle - slow);
+            const double calm = straighten (q, slow);
+            if (v >= turn)
+            {
+                const double goal = gain (-v), now = gain (-turn);
+                turn = -level (now + k ((a + 0.05) / (0.974 * natural)) * (goal - now));
+            }
+            else turn = straighten (p, bend (p, turn) + k (28 + 0.3574 * r) * (bend (p, std::max (v, calm)) - bend (p, turn)));
+            first = std::max (turn, calm);
+            break;
+        }
+        case Law::plain: break;
+    }
+    return first;
+}
+
 double Envelope::next (double wanted, Speeds s, bool frozen)
 {
     if (frozen && wanted < fast) return s.poles < 2 ? first : second;
-    push (s, first);
+    const double pace = push (s, first);
     wanted = keep (wanted, s.hold);
+    if (s.law != Law::plain)
+    {
+        fast = follow (wanted, s, pace);
+        return second = s.poles < 2 || fast < second ? fast : fast + (second - fast) * s.attack;
+    }
     if (s.present) return fast = first = wanted + (first - wanted) * (wanted >= first ? s.attack : s.release);
     if (wanted >= fast) fast = wanted;
     else fast = s.line ? std::max (wanted, fast - s.fall) : wanted + (fast - wanted) * s.release;
@@ -131,7 +210,19 @@ double Envelope::loop (const Settings& settings, double level, double threshold,
 double Envelope::recovery (Speeds s, bool loops, double goal) const
 {
     if (std::abs (first) <= goal) return 0;
-    push (s, first);
+    const double pace = push (s, first);
+    if (s.law != Law::plain)
+    {
+        Envelope copy = *this;
+        double passed = 0;
+        for (int i = 0; i < 4000 && copy.first > goal; ++i)
+        {
+            const double part = s.ms * std::max (0.5, 0.01 * passed / s.ms);
+            copy.follow (0, s, pace * part);
+            passed += part;
+        }
+        return s.hold + passed;
+    }
     const auto still = [&] (double keep) { return keep > 0 ? std::log (goal / std::abs (first)) / std::log (keep) : 0.0; };
     if (loops) return s.hold + still (s.release + (s.share > 0 ? std::clamp (slow / first, 0.0, 1.0) : 0) * (s.slow - s.release));
     if (s.line) return s.hold + (std::abs (first) - goal) / s.fall;
@@ -207,7 +298,7 @@ void Compressor::update()
     const double whole = s.autoRelease ? s.release * 0.5 : s.release, held = std::max (y.least, std::min (y.still, 0.6 * whole)), release = std::max (0.4 * whole, whole - held);
     const double calm = s.pauses ? 25 : 0;
     const double share = s.autoRelease ? std::max (0.6, y.share) : y.share, slow = s.autoRelease ? std::max (8.0, y.slow) : y.slow, charge = s.autoRelease ? std::max (2.0, y.charge) : y.charge;
-    speeds = { pole (s.attack, inner, y.poles > 1 ? 3.88972 : std::numbers::ln10), pole (release, inner), pole (release * slow, inner), pole (release * charge, inner), share, 20 / (std::max (1.0, release) * inner / 1000), (int) ((s.hold + held + calm) * inner / 1000), y.poles, y.line && ! s.autoRelease, s.inertia };
+    speeds = { pole (s.attack, inner, y.poles > 1 ? 3.88972 : std::numbers::ln10), pole (release, inner), pole (release * slow, inner), pole (release * charge, inner), share, 20 / (std::max (1.0, release) * inner / 1000), (int) ((s.hold + held + calm) * inner / 1000), y.poles, y.line && ! s.autoRelease, s.inertia, false, s.autoRelease ? Law::plain : y.law, inner / 1000, s.attack, s.release, s.ratio > endless ? 1 : 1 - 1 / s.ratio };
     steady = { pole (150 + 3 * s.attack, inner), pole (s.steady, inner), 0, 0, 0, 0, (int) ((s.hold + y.still + calm) * inner / 1000), 1, false, s.inertia, true };
     average = y.average > 0 ? 1 - pole (y.average, rate, 1) : 0;
     crestPace = 1 - pole (200, rate, 1);
@@ -537,7 +628,8 @@ void Compressor::sample (double* in, const double* key, int channels, Seen& seen
         usual += crestPace * (power - usual);
         tallest = std::max (power, tallest + (power - tallest) * crestPace);
         const double crest = usual > 1e-20 ? std::clamp (tallest / usual, 2.0, 24.0) : usualCrest;
-        speeds.attack = pole (now.attack * usualCrest / crest, inner, now.style.poles > 1 ? 3.88972 : std::numbers::ln10);
+        speeds.a = now.attack * usualCrest / crest;
+        speeds.attack = pole (speeds.a, inner, now.style.poles > 1 ? 3.88972 : std::numbers::ln10);
     }
     double a[2][16] {}, b[6][16] {};
     for (size_t c = 0; c < (size_t) channels; ++c)

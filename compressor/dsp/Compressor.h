@@ -12,6 +12,8 @@
 
 namespace openwork::compressor
 {
+enum class Law { plain, clean, punch, opto, bus, master };
+
 struct Style
 {
     double average = 0, knee = 0, rise = 0;
@@ -22,20 +24,21 @@ struct Style
     bool loop = false;
     double most = 0;
     bool dual = false, split = false;
+    Law law = Law::plain;
 };
 
 struct NamedStyle { const char* name; const char* purpose; Style style; };
 
 inline constexpr std::array<NamedStyle, 16> styles { {
-    { "Clean", "Exact and neutral. A good place to start.", { 0, 0, 0, 0, 1, 1, 1, false, 0, 1, 6 } },
+    { "Clean", "Exact and neutral. Recovers quickly from single hits, slower after long loud parts.", { .law = Law::clean } },
     { "Open", "Recovers quickly from single hits, slower after long loud parts.", { 0, 0, 0, 0.45, 4, 1.2, 1, false, 0, 1, 5 } },
     { "Smooth", "Follows the average level. Gentle on vocals and pads.", { 10, 6, 0, 0.3, 3, 1, 1, false, 0, 1, 6 } },
-    { "Punch", "Lets the front of each hit through before it clamps down.", { 0, 2, 0, 0, 1, 1, 2, false, 0, 1, 6 } },
-    { "Glue", "Average level with a two-stage recovery, for buses.", { 5, 8, 0, 0.5, 6, 3, 1, false, 0, 1, 6 } },
-    { "Opto", "Half the recovery is quick, the rest takes its time.", { 5, 10, 0.5, 0.5, 8, 1, 2, false, 0, 1, 6 } },
+    { "Punch", "One plain speed each way. Lets the front of each hit through and springs back evenly.", { .law = Law::punch } },
+    { "Glue", "Keeps gripping for a moment after a hit, then lets go slowly after long parts. For buses.", { .law = Law::bus } },
+    { "Opto", "Lets go slowly while it holds a lot, faster and faster as it nears rest.", { .law = Law::opto } },
     { "Tube", "The ratio grows as the sound gets louder.", { 8, 24, 1, 0.25, 3, 2, 1, false, 0, 1, 6 } },
     { "Vocal", "A very wide knee that evens out a performance.", { 4, 36, 0, 0.35, 3, 1.5, 1, false, 0, 1, 6 } },
-    { "Master", "Holds still between beats, so the mix does not pump or distort.", { 10, 12, 0, 0.7, 5, 2, 2, false, 0, 1, 12, 60 } },
+    { "Master", "Quick on hits, while a slow second path holds long parts still. For whole mixes.", { .law = Law::master } },
     { "Pump", "Recovers in a straight line, for an audible bounce.", { 0, 0, 0, 0, 1, 1, 1, true, 0, 1, 0 } },
     { "Lift", "Turns up what is below the threshold and leaves peaks alone.", { 10, 6, 0, 0, 1, 1, 1, false, 1, 0, 4 } },
     { "Two-way", "Lifts quiet parts and holds down loud ones.", { 5, 6, 0, 0, 1, 1, 1, false, 0.5, 1, 4 } },
@@ -79,8 +82,8 @@ double total (const Settings&, double down);
 class Envelope
 {
 public:
-    void reset() { fast = slow = first = second = 0; clear(); }
-    struct Speeds { double attack, release, slow, charge, share, fall; int hold, poles; bool line; double inertia; bool present = false; };
+    void reset() { fast = slow = first = second = middle = turn = peak = age = 0; clear(); }
+    struct Speeds { double attack, release, slow, charge, share, fall; int hold, poles; bool line; double inertia; bool present = false; Law law = Law::plain; double ms = 48, a = 0, r = 0, slope = 1; };
     double next (double wanted, Speeds, bool frozen);
     double loop (const Settings&, double level, double threshold, Speeds, bool frozen);
     double reduction() const { return first; }
@@ -91,7 +94,9 @@ private:
     static constexpr double nothing = -1e9;
     void clear() { recent.fill (nothing); older = newest = nothing; passed = slot = 0; }
     double keep (double, int hold);
+    double follow (double wanted, const Speeds&, double pace);
     double fast = 0, slow = 0, first = 0, second = 0, older = nothing, newest = nothing;
+    double middle = 0, turn = 0, peak = 0, age = 0;
     std::array<double, slots> recent = [] { std::array<double, slots> a; a.fill (nothing); return a; }();
     int passed = 0, slot = 0;
 };
