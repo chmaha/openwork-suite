@@ -12,7 +12,7 @@
 
 namespace openwork::compressor
 {
-enum class Law { plain, clean, punch, opto, bus, master };
+enum class Law { plain, clean, punch, opto, bus, master, pump };
 
 struct Style
 {
@@ -39,7 +39,7 @@ inline constexpr std::array<NamedStyle, 16> styles { {
     { "Tube", "The ratio grows as the sound gets louder.", { 8, 24, 1, 0.25, 3, 2, 1, false, 0, 1, 6 } },
     { "Vocal", "A very wide knee that evens out a performance.", { 4, 36, 0, 0.35, 3, 1.5, 1, false, 0, 1, 6 } },
     { "Master", "Quick on hits, while a slow second path holds long parts still. For whole mixes.", { .law = Law::master } },
-    { "Pump", "Recovers in a straight line, for an audible bounce.", { 0, 0, 0, 0, 1, 1, 1, true, 0, 1, 0 } },
+    { "Pump", "Holds on, then lets go in one swoop, for an audible bounce.", { .law = Law::pump } },
     { "Lift", "Turns up what is below the threshold and leaves peaks alone.", { 10, 6, 0, 0, 1, 1, 1, false, 1, 0, 4 } },
     { "Two-way", "Lifts quiet parts and holds down loud ones.", { 5, 6, 0, 0, 1, 1, 1, false, 0.5, 1, 4 } },
     { "Feedback", "Listens to its own output, like many classic units. Grips softly and lets go in its own time.", { .average = 1.5, .knee = 4, .slow = 4, .charge = 2, .still = 6, .loop = true } },
@@ -83,9 +83,11 @@ class Envelope
 {
 public:
     void reset() { fast = slow = first = second = middle = turn = peak = age = 0; clear(); }
-    struct Speeds { double attack, release, slow, charge, share, fall; int hold, poles; bool line; double inertia; bool present = false; Law law = Law::plain; double ms = 48, a = 0, r = 0, slope = 1; };
+    struct Speeds { double attack, release, slow, charge, share, fall; int hold, poles; bool line; double inertia; bool present = false; Law law = Law::plain; double ms = 48, a = 0, r = 0, slope = 1, start = 0; };
     double next (double wanted, Speeds, bool frozen);
     double loop (const Settings&, double level, double threshold, Speeds, bool frozen);
+    double heard (double level, const Speeds&, bool frozen);
+    double take (double wanted, const Speeds& s) { first = wanted; return second = s.poles < 2 || first < second ? first : first + (second - first) * s.attack; }
     double reduction() const { return first; }
     double recovery (Speeds, bool loop, double goal) const;
 

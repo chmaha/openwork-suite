@@ -336,7 +336,7 @@ int main()
     // Styles with a law of their own
 
     worst = 0;
-    for (const char* name : { "Clean", "Punch", "Glue", "Opto", "Master" })
+    for (const char* name : { "Clean", "Punch", "Glue", "Opto", "Master", "Pump" })
         for (double l : { -40.0, -20.0, -10.0, 0.0 })
         {
             s = plain (-30, 4);
@@ -362,6 +362,7 @@ int main()
     check ("Opto lets go slower the more it holds", part ("Opto", 1, 60) / part ("Opto", 1, 30) < part ("Opto", 1, 30) ? 0 : 1, 0);
     check ("Master stays put for 16 ms after a long part, part lost", 1 - part ("Master", 1, 6), 0.001);
     check ("and falls at once after a hit", part ("Master", 0.005, 16) < 0.9 ? 0 : 1, 0);
+    check ("Pump reaches zero, dB left after 150 ms", after ("Pump", 1, 150).second, 1e-9);
     double wild = 0;
     for (int steps : { 0, 2 })
     {
@@ -380,7 +381,7 @@ int main()
         };
         const double edge = beyond ({}, 0.005, 10, 0);
         std::printf ("     a jump to full scale goes %.3f dB beyond the curve in the plain compressor at step %d\n", edge, steps);
-        for (const char* name : { "Clean", "Punch", "Glue", "Opto", "Master" })
+        for (const char* name : { "Clean", "Punch", "Glue", "Opto", "Master", "Pump" })
             for (double attack : { 0.005, 250.0 })
                 for (double release : { 10.0, 2500.0 })
                     for (double inertia : { -1.0, 0.0, 1.0 }) wild = std::max (wild, beyond (named (name), attack, release, inertia) - edge);

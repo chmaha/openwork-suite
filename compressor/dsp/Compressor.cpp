@@ -166,9 +166,23 @@ double Envelope::follow (double v, const Speeds& s, double pace)
             first = std::max (turn, calm);
             break;
         }
+        case Law::pump:
         case Law::plain: break;
     }
     return first;
+}
+
+double Envelope::heard (double db, const Speeds& given, bool frozen)
+{
+    Speeds s = given;
+    const double x = gain (keep (db, s.hold));
+    if (frozen && x < turn) return level (turn);
+    const double step = push (s, first) / s.ms;
+    const auto k = [&] (double ms) { return ms <= 1e-6 ? 1 : 1 - std::exp (-step / ms); };
+    peak = x > peak ? x : peak + k (5.256 + 0.2659 * s.r) * (x - peak);
+    middle = peak > middle ? peak : middle + k (11.35 + 0.2342 * s.r) * (peak - middle);
+    turn = middle > turn ? turn + k ((s.a + 0.045) / natural) * (middle - turn) : middle;
+    return level (turn);
 }
 
 double Envelope::next (double wanted, Speeds s, bool frozen)
@@ -218,7 +232,16 @@ double Envelope::recovery (Speeds s, bool loops, double goal) const
         for (int i = 0; i < 4000 && copy.first > goal; ++i)
         {
             const double part = s.ms * std::max (0.5, 0.01 * passed / s.ms);
-            copy.follow (0, s, pace * part);
+            if (s.law == Law::pump)
+            {
+                Speeds wide = s;
+                wide.hold = 0;
+                wide.inertia = 0;
+                wide.ms = s.ms / (part * pace);
+                copy.clear();
+                copy.first = std::max (0.0, s.slope * (copy.heard (-140, wide, false) - s.start));
+            }
+            else copy.follow (0, s, pace * part);
             passed += part;
         }
         return s.hold + passed;
@@ -407,6 +430,7 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
     ++head;
 
     const double threshold = effectiveThreshold();
+    speeds.start = threshold;
     const auto linked = [&] (double* v)
     {
         if (! two || apart) return;
@@ -477,7 +501,8 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
             const auto path = [&] (const double* levels, double extra, std::array<Envelope, 2>& all, const Envelope::Speeds& pace)
             {
                 double wanted[2] {};
-                for (int c = 0; c < channels; ++c) wanted[c] = openwork::compressor::target (now, levels[c], floor[c] + extra);
+                const bool fades = pace.law == Law::pump;
+                for (int c = 0; c < channels; ++c) wanted[c] = openwork::compressor::target (now, fades ? all[(size_t) c].heard (levels[c], pace, frozen) : levels[c], floor[c] + extra);
                 wanted[1] *= soften;
                 if (linkLows && extra == 0)
                 {
@@ -486,7 +511,7 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
                 }
                 linked (wanted);
                 for (size_t c = 0; c < (size_t) channels; ++c)
-                    if (const double r = all[c].next (wanted[c], pace, frozen); &all == &envelopes || r > reduced[c]) reduced[c] = r;
+                    if (const double r = fades ? all[c].take (wanted[c], pace) : all[c].next (wanted[c], pace, frozen); &all == &envelopes || r > reduced[c]) reduced[c] = r;
             };
             path (db, style.dual ? now.margin : 0, envelopes, speeds);
             if (style.dual)
