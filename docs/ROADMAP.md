@@ -56,16 +56,17 @@ The high limiter follows a well-known limiter of this kind, measured with tones:
 
 Bands lets the ranges that make a peak take most of the reduction. One limiter looks at the whole sound and shares out what each peak needs over five ranges, so a bass drum leaves the highs alone. On four recordings driven 9 dB over, at 100 %, the highs moved 0.07, 0.24, 0.94 and 1.59 dB instead of 2.27, 2.20, 1.71 and 1.60, for 0.1 to 0.4 LU less loudness. On the last one, the densest, it did not help. No range falls by more than 1.25 times what the whole sound would need. It works in all eight styles, though Gentle gave up to 2.7 LU less on dense music in an earlier trial without that limit. Adds 9 ms of delay and uses about 5 to 7 % of one core. Off by default.
 
+The main limiter can also treat middle and sides apart, with the same shared ceiling: loud sides then leave a voice in the middle alone. Focus chooses which ranges give way first when Bands is up. Its panel shows the distortion in each range: how much of the sound can no longer be explained by a change of volume there. Oversampling goes up to 32x at 48 kHz (43 to 47 % of one core).
+
+At 88.2 kHz and above, noise shaping uses filters worked out from the threshold of hearing. At 96 kHz the noise from 2 to 5 kHz falls by 14, 22 or 29 dB, while all noise together rises by 2, 4 or 7 dB.
+
 The clipper flattens the tops of peaks, best in front of the limiter: behind it, nothing is left over the ceiling to clip, and the plugin says so. It has no attack or release, and sound below its level passes unchanged. On five recordings pushed 9 dB over, with the clip level at 3 dB, the most the limiter had to turn down fell from 9 dB to 3 or 4, and the result was 0.1 to 0.7 dB louder. Clipping always adds distortion. Clipping only the bass made almost no difference to the loudness of these recordings.
 
 Auto release adapts one setting to different sounds. On six recordings at the same loudness it moved the volume as much as a fixed release set to suit, not less.
 
 Postponed:
 
-- Middle and sides apart in the main limiter (the other stages have it)
-- Bands: listening to one range, middle and sides apart, and Oversampling together with Bands
-- A style that brings out the start of each hit
-- Noise shaping above 48 kHz
+- Bands and Middle and sides: listening to one range, and Oversampling together with them
 - Surround
 - Factory presets and styles tuned by ear
 - Checks with independent plugin validators and in more hosts

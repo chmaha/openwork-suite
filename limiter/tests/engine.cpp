@@ -1,4 +1,5 @@
 #include "Stages.h"
+#include "Damage.h"
 #include "Dither.h"
 #include "Dynamics.h"
 #include "Limiter.h"
@@ -644,6 +645,119 @@ int main()
             last = v;
         }
         check ("  moving the edges and the amount makes no click", jump, 0.03);
+    }
+
+    // Middle and sides, focus, high rates, distortion
+
+    {
+        const auto play = [] (Sound x, const Settings& s, int& late, int doublings = 0)
+        {
+            const auto m = std::make_unique<Master>();
+            m->prepare (48000);
+            m->set (s, doublings);
+            m->reset();
+            late = m->latency();
+            for (size_t i = 0; i < x[0].size(); i += 500)
+            {
+                double* p[] { x[0].data() + i, x[1].data() + i };
+                m->process (p, nullptr, 2, (int) std::min<size_t> (500, x[0].size() - i), [] (int, double) {});
+            }
+            return x;
+        };
+        const auto size = [] (const std::vector<double>& v, double hz) { std::complex<double> z = 0; for (size_t i = v.size() - 9600; i < v.size(); ++i) z += v[i] * std::polar (1.0, -2 * std::numbers::pi * hz * (double) i / 48000); return std::abs (z) / 4800; };
+        const auto mix = [] (double middle, double fm, double side, double fs) { Sound x; for (size_t c = 0; c < 2; ++c) { x[c].resize (24000); for (int i = 0; i < 24000; ++i) x[c][(size_t) i] = middle * std::sin (2 * std::numbers::pi * fm * i / 48000.0) + (c == 0 ? side : -side) * std::sin (2 * std::numbers::pi * fs * i / 48000.0); } return x; };
+        int late = 0;
+        double over = -999, between = -999, sum = 0, still = 0;
+        for (double share : { 0.0, 1.0 })
+        {
+            Settings s;
+            s.gain = 6;
+            s.apart = true;
+            s.share = share;
+            const auto y = play (mix (0.05, 500, 0.9, 200), s, late);
+            check ("middle and sides: loud sides leave the middle alone, dB", std::abs (db ((size (y[0], 500)) / 0.05) - 6), 0.75);
+            const auto loud = noise (24000, 0.25, 11), quiet = noise (24000, 0.0002, 11);
+            const auto a = play (loud, s, late), b = play (quiet, s, late);
+            s.removed = true;
+            const auto away = play (loud, s, late);
+            for (size_t c = 0; c < 2; ++c)
+            {
+                between = std::max (between, db (standardPeak (a[c], 0)));
+                for (size_t i = (size_t) late + 9600; i < a[c].size(); ++i)
+                {
+                    over = std::max (over, db (a[c][i]));
+                    sum = std::max (sum, std::abs (a[c][i] + away[c][i] - std::pow (10, 0.3) * loud[c][i - (size_t) late]));
+                    still = std::max (still, std::abs (b[c][i] - std::pow (10, 0.3) * quiet[c][i - (size_t) late]));
+                }
+            }
+        }
+        check ("  samples over the ceiling, dB", over, 1e-9);
+        check ("  true peak over the ceiling, white noise, dB", between, 0.06);
+        check ("  removed part and output add up", sum, 1e-9);
+        check ("  quiet sound passes unchanged, dB", db (still / 0.0002 + 1e-30), -200);
+
+        Settings f;
+        f.gain = 6;
+        f.share = 1;
+        std::array<double, 3> bass {}, voice {};
+        for (int i = 0; i < 3; ++i)
+        {
+            f.focus = i - 1;
+            const auto y = play (mix (0.5, 60, 0, 1), f, late);
+            auto x = mix (0.5, 60, 0, 1);
+            const auto v = mix (0.5, 1500, 0, 1);
+            for (size_t c = 0; c < 2; ++c) for (size_t k = 0; k < x[c].size(); ++k) x[c][k] += v[c][k];
+            const auto z = play (x, f, late);
+            bass[(size_t) i] = db (size (z[0], 60) / 0.5);
+            voice[(size_t) i] = db (size (z[0], 1500) / 0.5);
+        }
+        check ("focus: to the right the middle stays forward, by 1 dB or more", 1 - (voice[2] - voice[1]), 0);
+        check ("  to the left the bass does", 1 - (bass[0] - bass[1]), 0);
+
+        double wrong = 0, top = -999;
+        for (size_t k = 0; k < styles.size(); ++k)
+        {
+            const int d = k % 2 == 0 ? 5 : 4;
+            Settings s;
+            s.gain = 6;
+            s.style = styles[k].style;
+            const auto x = noise (9000, 0.25, 3), q = noise (9000, 0.0002, 3);
+            const auto y = play (x, s, late, d), z = play (q, s, late, d);
+            for (size_t i = (size_t) late + 4800; i < y[0].size(); ++i) { top = std::max (top, db (y[0][i])); wrong = std::max (wrong, std::abs (z[0][i] - std::pow (10, 0.3) * q[0][i - (size_t) late])); }
+        }
+        check ("16x and 32x: samples over the ceiling, dB", top, 1e-9);
+        check ("  quiet sound passes unchanged, dB", db (wrong / 0.0002 + 1e-30), -200);
+
+        Damage meter;
+        std::vector<float> in (Damage::length), out (Damage::length), clean (Damage::length);
+        for (int i = 0; i < Damage::length; ++i)
+        {
+            const double x = 0.5 * std::sin (2 * std::numbers::pi * 210.9375 * i / 48000), extra = 0.5 * std::sin (2 * std::numbers::pi * 3000 * i / 48000);
+            in[(size_t) i] = (float) (x + extra);
+            clean[(size_t) i] = (float) (0.4 * x + 0.9 * extra);
+            out[(size_t) i] = (float) (0.4 * x + 0.02 * std::sin (2 * std::numbers::pi * 421.875 * i / 48000) + 0.9 * extra);
+        }
+        const std::array<double, 4> edges { 120, 600, 2500, 8000 };
+        const auto none = meter.read (in.data(), clean.data(), 48000, edges), some = meter.read (in.data(), out.data(), 48000, edges);
+        check ("distortion: volume changes per range read as none", std::max (none[1], none[3]), 1e-3);
+        check ("  a tenth of an added tone reads 10 %, error", std::abs (some[1] - 0.1), 0.003);
+
+        for (double rate : { 96000.0, 192000.0 })
+            for (int curve = 1; curve <= 3; ++curve)
+            {
+                openwork::Dither d;
+                d.tune (rate);
+                const int n = 1 << 16;
+                double power = 0, heard = 0;
+                std::vector<std::complex<double>> w ((size_t) n);
+                for (int i = 0; i < n; ++i) { const double v = d.next (0.3 / 32768, 16, curve) * 32768 - 0.3; power += v * v; w[(size_t) i] = v; }
+                openwork::Fft fft (n);
+                fft.forward (w.data());
+                for (int i = (int) (2000 * n / rate); i < (int) (5000 * n / rate); ++i) heard += std::norm (w[(size_t) i]);
+                const double plain = 0.25 * n * (int) (3000 * n / rate);
+                check ("dither at 96 and 192 kHz: noise from 2 to 5 kHz against plain, dB", 10 * std::log10 (heard / plain), std::array { 0.0, -9.0, -16.0, -21.0 }[(size_t) curve]);
+                check ("  all noise together against plain, dB", 10 * std::log10 (power / n / 0.25), 8);
+            }
     }
 
     // Steady bass and sidechain

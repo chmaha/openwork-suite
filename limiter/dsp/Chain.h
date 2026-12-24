@@ -40,7 +40,8 @@ private:
 class Chain
 {
 public:
-    static constexpr int channels = Limiter::channels, most = 3;
+    static constexpr int channels = Limiter::channels, most = 5;
+    static constexpr double fastest = 1.6e6;
     void prepare (double rate);
     void reset();
     void set (const Settings&, int doublings);
@@ -72,7 +73,7 @@ private:
     std::array<std::vector<double>, channels> line;
     Settings settings;
     double level = 1, target = 1, glide = 0, ceiling = 1;
-    int over = 0, head = 0;
+    int over = 0, head = 0, top = most;
     bool banded = false;
 };
 }

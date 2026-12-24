@@ -1,4 +1,5 @@
 #pragma once
+#include "Damage.h"
 #include "Processor.h"
 #include "Skin.h"
 
@@ -75,6 +76,7 @@ private:
     Tool sides[2] { { "Left and right" }, { "Middle and sides" } };
     int kind = -1;
     float now = 0, held = 0;
-    std::array<float, openwork::limiter::Settings::ranges> cut {}, deep {};
+    std::array<float, openwork::limiter::Settings::ranges> cut {}, deep {}, rough {};
+    openwork::limiter::Damage damage;
     int age = 0;
 };

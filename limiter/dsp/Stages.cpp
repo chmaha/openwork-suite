@@ -72,7 +72,7 @@ int Master::latency() const
 
 bool Master::alike (const Settings& a, int x, const Settings& b, int y)
 {
-    const auto shape = [] (const Settings& s, int d) { return std::tuple (s.order, s.limit, s.body.on, s.highs.on, s.clip, s.clip ? s.clipWhere : 0, s.limit && s.share <= 0 ? d : 0, s.limit && s.share > 0, s.truePeak, s.style.draw, s.style.draw == Style::Draw::none ? 0.0 : s.style.extra); };
+    const auto shape = [] (const Settings& s, int d) { return std::tuple (s.order, s.limit, s.body.on, s.highs.on, s.clip, s.clip ? s.clipWhere : 0, s.limit && s.share <= 0 && ! s.apart ? d : 0, s.limit && (s.share > 0 || s.apart), s.limit && s.apart, s.truePeak, s.style.draw, s.style.draw == Style::Draw::none ? 0.0 : s.style.extra); };
     return shape (a, x) == shape (b, y);
 }
 

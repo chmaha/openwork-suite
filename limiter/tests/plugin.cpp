@@ -437,7 +437,14 @@ int main (int argc, char** argv)
             double sum[2] {};
             for (int i = 0; i < 480; ++i) for (int k = 0; k < 2; ++k) sum[k] += buffer.getSample (0, i) * std::cos ((float) i * 2 * juce::MathConstants<float>::pi * 9000 / 48000 + (float) k * juce::MathConstants<float>::halfPi);
             check ("  a loud bass leaves the highs at their level", std::abs (juce::Decibels::gainToDecibels (std::hypot (sum[0], sum[1]) / 240 / 0.05) - p.value ("gain")) < 1);
+            bool apart = true;
+            for (auto* x : s.getChildren()) for (auto* y : s.getChildren()) if (x->isVisible() && y->isVisible()) apart = apart && s.getLocalBounds().contains (x->getBounds()) && ! x->getBounds().isEmpty() && (x == y || ! x->getBounds().intersects (y->getBounds()));
+            check ("  with room for every control", apart);
             picture ("bands.png");
+            s.choose ("limitsides", 1);
+            editor.tick();
+            check ("  Middle and sides is one click away", p.settings().apart);
+            s.choose ("limitsides", 0);
             set (p, "limitbands", 0);
             p.press ("clip", 1);
         }

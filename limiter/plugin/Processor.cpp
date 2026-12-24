@@ -27,7 +27,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.flag ("true", "True Peak", true);
     c.choice ("bits", "Dither", { "No dither", "24 bit", "22 bit", "20 bit", "18 bit", "16 bit" });
     c.choice ("shape", "Noise Shaping", { "No shaping", "Mild", "Medium", "Strong" });
-    c.choice ("over", "Oversampling", { "Normal rate", "2x rate", "4x rate", "8x rate" });
+    c.choice ("over", "Oversampling", { "Normal rate", "2x rate", "4x rate", "8x rate", "16x rate", "32x rate" });
     c.flag ("steady", "Steady Bass", true);
     c.flag ("trigger", "Sidechain");
     c.flag ("offset", "DC Filter");
@@ -44,6 +44,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.choice ("clipsides", "Clip Channels", { "Left and right", "Middle and sides" });
     c.flag ("limit", "Limiter", true);
     c.number ("limitbands", "Limiter Bands", { 0, 100 }, 0, 0, "%");
+    c.number ("limitfocus", "Limiter Focus", { -100, 100 }, 0, 0, "%");
+    c.choice ("limitsides", "Limiter Channels", { "Left and right", "Middle and sides" });
     c.number ("limitedge1", "Limiter Edge 1", Controls::curved (80, 400, 150), 120, 0, "Hz");
     c.number ("limitedge2", "Limiter Edge 2", Controls::curved (300, 1500, 650), 600, 0, "Hz");
     c.number ("limitedge3", "Limiter Edge 3", Controls::curved (1200, 6000, 2700), 2500, 0, "Hz");
@@ -118,6 +120,8 @@ Settings LimiterProcessor::settings() const
     s.clipApart = on ("clipsides");
     s.limit = on ("limit");
     s.share = value ("limitbands") / 100;
+    s.focus = value ("limitfocus") / 100;
+    s.apart = on ("limitsides");
     s.edges = { value ("limitedge1"), value ("limitedge2"), value ("limitedge3"), value ("limitedge4") };
     s.body = { on ("comp"), on ("compsides"), pick ("compway"), value ("compdrive"), value ("compat"), value ("compratio"), value ("compattack"), value ("comprelease"), value ("compmix") / 100 };
     s.highs = { on ("high"), on ("highsides"), on ("highway"), value ("highat"), value ("highrange"), value ("highhertz"), value ("highmix") / 100 };
@@ -205,7 +209,7 @@ void LimiterProcessor::begin (double rate, int)
     limiter.set (settings(), pick ("over"));
     limiter.reset();
     for (auto& w : watch) w.reset();
-    for (auto& d : dither) d.reset();
+    for (auto& d : dither) d.tune (rate);
     lastIn = lastOut = {};
     blocker.reset (rate, 0.02);
     blocker.setCurrentAndTargetValue (on ("offset") ? 1 : 0);
@@ -225,7 +229,7 @@ void LimiterProcessor::work (const Block& b)
 {
     constexpr int depths[] { 0, 24, 22, 20, 18, 16 };
     const int bits = depths[juce::jlimit (0, 5, pick ("bits"))];
-    const int curve = canShape() ? pick ("shape") : 0;
+    const int curve = pick ("shape");
     const double pole = 1 - 2 * juce::MathConstants<double>::pi * 4 / speed;
     for (int i = 0; i < b.count; ++i)
     {
@@ -240,6 +244,7 @@ void LimiterProcessor::work (const Block& b)
         }
     }
     record (b);
+    for (int i = 0; i < b.count; ++i) waiting[(passed + (size_t) i) % waiting.size()] = (float) b.audio[0][i];
     limiter.process (b.audio, on ("trigger") ? b.side : nullptr, b.channels, b.count, [&] (int i, double down) { b.level[i] = down; });
     for (int c = 0; c < 2; ++c)
     {
@@ -251,6 +256,13 @@ void LimiterProcessor::work (const Block& b)
         if (const float v = (float) limiter.taken ((int) i); v > stripped[i].load (std::memory_order_relaxed)) stripped[i].store (v, std::memory_order_relaxed);
     for (size_t i = 0; i < ranged.size(); ++i)
         if (const float v = (float) limiter.cutOf ((int) i); v > ranged[i].load (std::memory_order_relaxed)) ranged[i].store (v, std::memory_order_relaxed);
+    const size_t late = (size_t) limiter.latency();
+    for (int i = 0; i < b.count; ++i)
+    {
+        before.add (waiting[(passed + (size_t) i + 2 * waiting.size() - late) % waiting.size()]);
+        after.add ((float) b.audio[0][i]);
+    }
+    passed = (passed + (size_t) b.count) % waiting.size();
     for (int c = 0; c < b.channels; ++c)
         for (int i = 0; i < b.count; ++i) b.audio[c][i] = dither[(size_t) c].next (b.audio[c][i], bits, curve);
     std::fill_n (b.extra, b.count, (double) loudOut.recent.load (std::memory_order_relaxed) + juce::Decibels::gainToDecibels (raise));

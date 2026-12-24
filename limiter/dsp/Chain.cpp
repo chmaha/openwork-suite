@@ -125,7 +125,9 @@ void Chain::prepare (double rate)
     bands.prepare (rate);
     trim.prepare (rate);
     glide = 1 - std::exp (-1 / (0.02 * rate));
-    for (size_t i = 0; i < stages.size(); ++i)
+    top = 0;
+    while (top < most && rate * (2 << top) <= fastest) ++top;
+    for (size_t i = 0; i < (size_t) top; ++i)
     {
         auto& s = stages[i];
         s.factor = 2 << i;
@@ -135,7 +137,7 @@ void Chain::prepare (double rate)
         follow (s);
     }
     for (auto& l : line) l.assign ((size_t) longest() + 1, 0);
-    set (settings, over);
+    set (settings, std::exchange (over, 0));
     reset();
 }
 
@@ -149,7 +151,7 @@ void Chain::follow (Stage& s)
 int Chain::longest() const
 {
     int most = std::max (plain.longest(), bands.longest());
-    for (const auto& s : stages) most = std::max (most, Resample::half + s.inner.longest() / s.factor + 1);
+    for (int i = 0; i < top; ++i) most = std::max (most, Resample::half + stages[(size_t) i].inner.longest() / stages[(size_t) i].factor + 1);
     return most + trim.latency();
 }
 
@@ -158,8 +160,9 @@ void Chain::reset()
     plain.reset();
     bands.reset();
     trim.reset();
-    for (auto& s : stages)
+    for (int i = 0; i < top; ++i)
     {
+        auto& s = stages[(size_t) i];
         s.inner.reset();
         for (auto* all : { &s.sound, &s.beside })
             for (auto& r : *all) r.reset();
@@ -176,9 +179,9 @@ void Chain::set (const Settings& s, int doublings)
     target = std::pow (10, s.gain / 20);
     ceiling = std::pow (10, s.ceiling / 20);
     trim.set (s.look, ceiling);
-    const int wanted = std::clamp (doublings, 0, most);
-    const bool split = banded != (s.share > 0);
-    banded = s.share > 0;
+    const int wanted = std::clamp (doublings, 0, top);
+    const bool split = banded != (s.share > 0 || s.apart);
+    banded = s.share > 0 || s.apart;
     const bool moved = wanted != std::exchange (over, wanted) || before != s.truePeak || split;
     auto inner = s;
     inner.drive = s.gain;

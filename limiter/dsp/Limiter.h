@@ -45,7 +45,8 @@ struct Settings
     std::array<Kind, 4> order { Kind::compressor, Kind::limiter, Kind::high, Kind::clipper };
     bool limit = true;
     static constexpr int ranges = 5;
-    double share = 0;
+    double share = 0, focus = 0;
+    bool apart = false;
     std::array<double, ranges - 1> edges { 120, 600, 2500, 8000 };
     int hear = -1;
     struct Body { bool on = false, apart = false; int way = 0; double drive = 0, threshold = -12, ratio = 2, attack = 30, release = 200, mix = 1; } body;
@@ -91,7 +92,7 @@ private:
         Highest highest, whole, recent, rests, sudden;
         Lines lines;
         Bell bell, ring;
-        std::array<double, 8> last {};
+        std::array<double, 32> last {};
         std::vector<double> line, needs, raw, beside, earlier, held;
         double fast = 0, slow = 0, extra = 0, brisk = 0, gain = 1;
         int quiet = 0;

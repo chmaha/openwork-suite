@@ -44,7 +44,11 @@ void Bands::set (const Settings& s)
     wanted = std::clamp (s.share, 0.0, 1.0);
     ceiling = std::pow (10, s.ceiling / 20);
     between = s.truePeak;
+    apart = s.apart;
+    cap = 1.25 + 0.75 * std::min (1.0, std::abs (s.focus));
+    for (size_t k = 0; k < count; ++k) weights[k] = std::pow (8, std::clamp (s.focus, -1.0, 1.0) * (k == 2 || k == 3 ? -0.5 : 0.5));
     auto inner = s;
+    if (apart) inner.linkFast = inner.linkSlow = 0;
     inner.gain = inner.ceiling = 0;
     inner.truePeak = inner.removed = inner.unity = false;
     for (auto& l : limits) l.set (inner);
@@ -66,32 +70,29 @@ void Bands::set (const Settings& s)
 
 // Shares out what a peak needs: the ranges that make the peak give the most, with the smallest sum of squares
 
-void Bands::spread (std::array<double, count>& taken, double need, int c, size_t then) const
+Bands::Parts Bands::spread (Parts part, const Parts& weight, double all, double need, double cap)
 {
-    const double most = std::min (0.999, 1 - std::pow (1 - need, cap));
-    std::array<double, count> part {};
-    double all = 0, sum = 0;
-    for (size_t k = 0; k < count; ++k) all += part[k] = parts[(size_t) c][k][then];
-    const double sign = all < 0 ? -1 : 1;
-    for (auto& p : part) { p = std::max (0.0, p * sign); sum += p * p; }
-    double left = std::abs (all) * need;
-    if (sum <= 1e-18) { taken.fill (need); return; }
-    for (int turn = 0; turn < count && sum > 1e-18; ++turn)
+    const double most = std::min (0.999, 1 - std::pow (1 - need, cap)), sign = all < 0 ? -1 : 1;
+    Parts taken {};
+    double sum = 0, left = std::abs (all) * need;
+    for (size_t k = 0; k < part.size(); ++k) { part[k] = std::max (0.0, part[k] * sign); sum += weight[k] * part[k] * part[k]; }
+    if (sum <= 1e-18) { taken.fill (need); return taken; }
+    for (size_t turn = 0; turn < part.size() && sum > 1e-18; ++turn)
     {
-        size_t full = count;
-        for (size_t k = 0; k < count; ++k)
+        size_t full = part.size();
+        for (size_t k = 0; k < part.size(); ++k)
             if (part[k] > 0)
             {
-                taken[k] = left * part[k] / sum;
-                if (taken[k] > most && (full == count || taken[k] > taken[full])) full = k;
+                taken[k] = left * weight[k] * part[k] / sum;
+                if (taken[k] > most && (full == part.size() || taken[k] > taken[full])) full = k;
             }
-        if (full == count) break;
+        if (full == part.size()) break;
         taken[full] = most;
         left = std::max (0.0, left - most * part[full]);
-        sum -= part[full] * part[full];
+        sum -= weight[full] * part[full] * part[full];
         part[full] = 0;
     }
-    for (auto& t : taken) t = need + (t - need) * share;
+    return taken;
 }
 
 double Bands::tick (std::array<double, channels>& x, const std::array<double, channels>* key, int used)
@@ -108,6 +109,8 @@ double Bands::tick (std::array<double, channels>& x, const std::array<double, ch
             if (far < 1e-9) { e.now = e.target; e.moving = false; }
         }
     std::array<std::array<double, channels>, count> levels {};
+    std::array<double, channels> peak {};
+    double other = 0;
     for (int c = 0; c < used; ++c)
     {
         const auto k = (size_t) c;
@@ -129,11 +132,55 @@ double Bands::tick (std::array<double, channels>& x, const std::array<double, ch
             before = low;
         }
         parts[k][count - 1][(size_t) spot] = whole - before;
-        const double exact = std::abs (line[k][at (delay + Peaks::delay)]), peak = std::max (exact, between ? peaks[k].next (whole) : 0) / ceiling;
-        std::array<double, count> taken {};
-        if (peak > 1) spread (taken, 1 - 1 / peak, c, then);
-        const double other = beside[k][at (delay + Peaks::delay)] / ceiling;
-        for (size_t i = 0; i < count; ++i) levels[i][k] = std::max (other, peak > 1 ? 1 / (1 - std::min (0.999, taken[i])) : peak);
+        const double exact = std::abs (line[k][at (delay + Peaks::delay)]);
+        peak[k] = std::max (exact, between ? peaks[k].next (whole) : 0) / ceiling;
+        other = std::max (other, beside[k][at (delay + Peaks::delay)] / ceiling);
+        if (! apart) levels[0][k] = beside[k][at (delay + Peaks::delay)] / ceiling;
+    }
+    const bool turned = apart && used == 2;
+    if (turned)
+        for (size_t i = 0; i < count; ++i)
+        {
+            double &l = parts[0][i][(size_t) spot], &r = parts[1][i][(size_t) spot];
+            const double m = (l + r) / 2;
+            r = (l - r) / 2;
+            l = m;
+        }
+    const std::array<double, channels> beyond { turned ? other : levels[0][0], turned ? other : levels[0][1] };
+    for (auto& l : levels) l = beyond;
+    for (int c = 0; c < used; ++c)
+    {
+        const double p = peak[(size_t) c], need = p > 1 ? 1 - 1 / p : 0;
+        Parts part {}, weight {}, taken {}, plain {};
+        const size_t first = turned ? 0 : (size_t) c, sides = turned ? 2 : 1;
+        if (p > 1)
+        {
+            double all = 0;
+            std::array<double, 2> sums {};
+            for (size_t j = 0; j < sides; ++j)
+                for (size_t i = 0; i < count; ++i)
+                {
+                    const double v = parts[first + j][i][then] * (j == 1 && c == 1 ? -1 : 1);
+                    part[j * count + i] = v;
+                    weight[j * count + i] = weights[i];
+                    sums[j] += v;
+                    all += v;
+                }
+            taken = spread (part, weight, all, need, cap);
+            plain.fill (need);
+            if (turned)
+            {
+                const auto two = spread ({ sums[0], sums[1] }, { 1, 1 }, all, need, 1.25);
+                for (size_t i = 0; i < count; ++i) { plain[i] = two[0]; plain[count + i] = two[1]; }
+            }
+        }
+        for (size_t j = 0; j < sides; ++j)
+            for (size_t i = 0; i < count; ++i)
+            {
+                const double off = plain[j * count + i] + (taken[j * count + i] - plain[j * count + i]) * share;
+                auto& to = levels[i][first + j];
+                to = std::max (to, p > 1 ? 1 / (1 - std::min (0.999, off)) : p);
+            }
     }
     x.fill (0);
     double least = 1;
@@ -151,6 +198,7 @@ double Bands::tick (std::array<double, channels>& x, const std::array<double, ch
             least = std::min (least, gain);
         }
     }
+    if (turned) x = { x[0] + x[1], x[0] - x[1] };
     head = (head + 1) % size;
     spot = (spot + 1) % room;
     return least < 1 ? -20 * std::log10 (std::max (1e-6, least)) : 0;

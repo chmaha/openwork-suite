@@ -14,7 +14,6 @@ public:
     float loudnessNow() const { return real (loudOut.whole); }
     bool canMatch() const override { return loudnessNow() > -70 && ! on ("bypass") && ! on ("removed") && heard() < 0; }
     void match() override;
-    bool canShape() const { return speed < 50000; }
     juce::AudioProcessorEditor* createEditor() override;
     void capture (bool on);
     bool capturing() const { return taking; }
@@ -23,6 +22,8 @@ public:
     double rate() const { return speed; }
     static constexpr int longestCapture = 60;
     float taken (int block) { return stripped[(size_t) block].exchange (0, std::memory_order_relaxed); }
+    Tap before, after;
+    bool canCompare() const { return ! on ("removed") && heard() < 0 && ! on ("bypass"); }
     float takenBy (int range) { return ranged[(size_t) range].exchange (0, std::memory_order_relaxed); }
     using Order = std::array<openwork::limiter::Kind, 4>;
     Order order() const;
@@ -35,6 +36,8 @@ private:
     std::array<std::atomic<float>, 2> cuts {};
     std::array<std::atomic<float>, openwork::limiter::Master::blocks> stripped {};
     std::array<std::atomic<float>, openwork::limiter::Settings::ranges> ranged {};
+    std::vector<float> waiting = std::vector<float> (32768);
+    size_t passed = 0;
     size_t roomFor() const { return ring.size() / 2; }
     void record (const Block&);
     std::vector<float> ring;

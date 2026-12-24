@@ -24,9 +24,9 @@ private:
         bool moving = false;
     };
     static constexpr int slow = 2;
-    static constexpr double cap = 1.25;
     int split() const { return bass[0][0].latency(); }
-    void spread (std::array<double, count>& taken, double need, int c, size_t then) const;
+    using Parts = std::array<double, 2 * count>;
+    static Parts spread (Parts part, const Parts& weight, double all, double need, double cap);
     std::array<std::array<Bass, slow>, channels> bass;
     std::array<Edge, count - 1 - slow> edges;
     std::array<double, count - 1> hertz {};
@@ -34,10 +34,11 @@ private:
     std::array<Peaks, channels> peaks;
     std::array<std::vector<double>, channels> line, beside;
     std::array<std::array<std::vector<double>, count>, channels> parts;
+    std::array<double, count> weights {};
     std::array<double, count> lowest;
     std::array<double, channels> sides { 1, 1 };
-    double rate = 48000, share = 0, wanted = 0, glide = 0, ceiling = 1;
+    double cap = 1.25, rate = 48000, share = 0, wanted = 0, glide = 0, ceiling = 1;
     int half = 36, head = 0, spot = 0;
-    bool between = true;
+    bool between = true, apart = false;
 };
 }

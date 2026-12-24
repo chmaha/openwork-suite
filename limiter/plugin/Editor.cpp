@@ -539,10 +539,10 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p)
                { "ceiling", "Ceiling", "The level the output never passes", 3, 0 },
                { "true", "True peak", "Also keeps peaks between samples under the ceiling", 3, 0 }, { "unity", "Unity gain", "Takes the gain back off, so loudness does not sway your judgement. Turn off before export", 0, 0 },
                { "removed", "Removed", "Hear only what the limiter takes away", 2, 0 }, { "offset", "DC filter", "Removes a constant offset below 4 Hz", 4, 0 },
-               { "bits", "Dither", "Adds a trace of noise when exporting to a lower bit depth. Use it last", 4, 0 }, { "shape", "Shaping", "Moves dither noise to where the ear is least sensitive. Strong moves the most, but adds the most noise in all. Works at 44.1 and 48 kHz", 5, 0 },
+               { "bits", "Dither", "Adds a trace of noise when exporting to a lower bit depth. Use it last", 4, 0 }, { "shape", "Shaping", "Moves dither noise to where the ear is least sensitive. Strong moves the most, but adds the most noise in all", 5, 0 },
                { "steady", "Steady bass", "Holds the volume still on deep notes, so bass stays clean. A little quieter", 3, 0 },
                { "trigger", "Sidechain", "Also turns down when the sidechain input passes the ceiling", 5, 0 },
-               { "over", "Oversampling", "Works out the limiting at a higher rate. Lowers distortion and peaks between samples when True peak is off, and changes little when it is on. Adds delay and uses more of the processor", 4, 0 } }),
+               { "over", "Oversampling", "Works out the limiting at a higher rate. Lowers distortion and peaks between samples when True peak is off, and changes little when it is on. Adds delay and uses more of the processor: 32x takes close to half a core", 4, 0 } }),
       display (p), processor (p), meters (p), target (p)
 {
     add (display);
@@ -612,9 +612,10 @@ void LimiterEditor::follow()
     if (advisor->isVisible()) advisor->advance();
     row->advance();
     if (panel->isVisible()) panel->advance (row->reading (opened));
-    for (const char* id : { "style", "attack", "release", "auto", "fast", "slow", "steady", "trigger" }) enable (id, processor.on ("limit"));
-    enable ("over", processor.on ("limit") && processor.value ("limitbands") <= 0);
-    enable ("shape", base.pick ("bits") > 0 && processor.canShape());
+    for (const char* id : { "style", "attack", "release", "auto", "steady", "trigger" }) enable (id, processor.on ("limit"));
+    enable ("over", processor.on ("limit") && processor.value ("limitbands") <= 0 && ! processor.on ("limitsides"));
+    for (const char* id : { "fast", "slow" }) enable (id, processor.on ("limit") && ! processor.on ("limitsides"));
+    enable ("shape", base.pick ("bits") > 0);
 }
 
 juce::String LimiterEditor::note() { return openwork::limiter::styles[(size_t) juce::jlimit (0, (int) openwork::limiter::styles.size() - 1, base.pick ("style"))].purpose; }
