@@ -7,21 +7,27 @@ void Limiter::prepare (double r, int f)
 {
     factor = f;
     rate = r;
-    reach = (int) std::ceil (0.005 * rate);
+    reach = brief = (int) std::ceil (0.005 * rate);
+    far = (int) std::ceil (0.055 * rate) + 2 * factor + 2;
     glide = 1 - std::exp (-1 / (0.02 * rate));
     repeat = std::max (1, (int) (0.014 * rate));
-    kernel.assign ((size_t) (reach + factor), 0);
+    kernel.assign ((size_t) (brief + factor), 0);
     for (auto& c : channel)
     {
-        c.line.assign ((size_t) (reach + Peaks::delay + 1), 0);
+        c.line.assign ((size_t) (far + Peaks::delay + 1), 0);
         c.beside.assign (c.line.size(), 0);
         c.earlier.assign ((size_t) repeat, 0);
         c.recent.prepare (repeat);
-        c.needs.assign ((size_t) (3 * reach + 2), 0);
+        c.needs.assign ((size_t) (2 * far + 2), 0);
+        c.lines.prepare (rate, 2 * far + 2);
+        c.rests.prepare (far);
+        c.sudden.prepare (far);
+        c.bell.prepare (far);
+        c.ring.prepare (far);
         c.raw.assign (c.needs.size(), 0);
         c.held.assign (2 * kernel.size(), 0);
-        c.highest.prepare (2 * reach + (int) (0.05 * rate));
-        c.whole.prepare (2 * reach);
+        c.highest.prepare (2 * brief);
+        c.whole.prepare (far);
     }
     window = 0;
     arrange();
@@ -37,6 +43,12 @@ void Limiter::reset()
         c.peaks.reset();
         c.highest.reset();
         c.whole.reset();
+        c.rests.reset();
+        c.sudden.reset();
+        c.lines.reset();
+        c.bell.reset();
+        c.ring.reset();
+        c.brisk = 0;
         c.fast = c.slow = c.extra = 0;
         c.gain = 1;
         c.quiet = 0;
@@ -50,8 +62,10 @@ void Limiter::reset()
 
 void Limiter::set (const Settings& s)
 {
+    const bool other = (s.style.draw != Style::Draw::none) != (settings.style.draw != Style::Draw::none);
     settings = s;
     arrange();
+    if (other) reset();
 }
 
 void Limiter::arrange()
@@ -59,15 +73,28 @@ void Limiter::arrange()
     const auto part = [this] (double ms) { return ms <= 0 ? 1.0 : 1 - std::exp (-1000 / (ms * rate)); };
     up = part (settings.attack * settings.style.attack);
     down = part (settings.release * settings.style.release);
-    quick = part (settings.style.fall);
+    brisk = part (settings.style.quickBack);
     extraUp = part (settings.style.extraAttack);
     extraDown = part (settings.style.extraRelease);
     crest = part (200);
     target = std::pow (10, settings.gain / 20);
     ceiling = std::pow (10, settings.ceiling / 20);
-    const int wanted = std::clamp ((int) std::ceil (settings.look * rate / 1000 - 1e-6), std::max (1, (int) ((settings.truePeak ? 0.0001 : 0.00005) * rate)), reach - factor);
+    int wanted = std::clamp ((int) std::ceil (settings.look * rate / 1000 - 1e-6), std::max (1, (int) ((settings.truePeak ? 0.0001 : 0.00005) * rate)), brief - factor);
+    const auto& style = settings.style;
+    const bool draws = style.draw != Style::Draw::none;
+    if (draws && ! style.rounded) wanted = 1;
+    reach = draws ? far : brief;
+    const double most = style.limit * (1 - std::min (1.0, std::pow (10, -settings.drive / 20)));
+    limit = style.limit <= 0 ? 1e9 : style.draw == Style::Draw::decibels ? -std::log (1 - most) : most;
+    for (auto& c : channel)
+    {
+        c.bell.set ((int) (style.soft * rate / 1000));
+        c.ring.set ((int) (style.quick * rate / 1000));
+    }
+    late = (int) (style.ahead * rate / 1000) + channel[0].bell.length() / 2;
+    sharp = (int) (style.quick * rate / 1000);
     const int holds = wanted + (factor > 1 ? 1 : 0);
-    if (wanted == window && holds == hold) return;
+    if (wanted == window && holds == hold && wait == reach - (hold + taps - 2) / 2) return;
     window = wanted;
     hold = holds;
     taps = window + factor - 1;
@@ -106,9 +133,40 @@ double Limiter::smoothed (const Channel& c) const
     return sum;
 }
 
+double Limiter::drawn (Channel& ch, double recover)
+{
+    const auto& s = settings.style;
+    const int room = 2 * far + 2;
+    const bool decibels = s.draw == Style::Draw::decibels;
+    const auto part = [&] (double ms) { return std::max (1, (int) (ms * rate / 1000)); };
+    const auto raw = [&] (const std::vector<double>& from, int ahead) { return from[(size_t) ((spot - wait + ahead + room) % room)]; };
+    const double line = ch.lines.at (wait);
+    double held = ch.highest.next (line, hold), sustained = raw (ch.raw, late);
+    const double now = ch.recent.next (line, repeat), before = std::exchange (ch.earlier[(size_t) turn], now);
+    if (settings.steady) { held = std::max (held, std::min (now, before)); sustained = std::max (sustained, std::min (now, before)); }
+    sustained = ch.whole.next (sustained, part (s.hold));
+    if (decibels && sustained > 0) sustained = -std::log (1 - sustained);
+    sustained = std::min (sustained, limit);
+    const double rest = ch.rests.next (sustained, part (s.wait));
+    const auto follow = [] (double& z, double to, double floor, double up, double down) { if (to > z) z += (to - z) * up; else if (floor < z) z += (floor - z) * down; if (z < 1e-12) z = 0; };
+    follow (ch.slow, sustained, rest, up, recover);
+    follow (ch.extra, sustained * s.extra, rest * s.extra, extraUp, extraDown);
+    double slow = ch.bell.next (std::max (ch.slow, ch.extra));
+    if (decibels) slow = slow > 0 ? 1 - std::exp (-slow) : 0;
+    if (s.quick > 0)
+    {
+        const double top = ch.sudden.next (raw (ch.needs, sharp - 1), sharp);
+        ch.brisk = top > ch.brisk ? top : ch.brisk + (top - ch.brisk) * brisk;
+        if (ch.brisk < 1e-12) ch.brisk = 0;
+        slow = std::max (slow, ch.ring.next (ch.brisk));
+    }
+    return std::max (held, std::min (0.9999, slow));
+}
+
 double Limiter::tick (double* const* audio, const double* const* key, int count, int n)
 {
-    const int size = reach + Peaks::delay + 1, room = 3 * reach + 2, longer = hold + (int) (settings.style.hold * rate / 1000);
+    const int size = reach + Peaks::delay + 1, room = 2 * far + 2;
+    const bool draws = settings.style.draw != Style::Draw::none;
     level += (target - level) * glide;
     std::array<double, channels> peak {};
     double most = 0, power = 0;
@@ -137,8 +195,16 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
         const double own = peak[(size_t) c];
         ch.needs[(size_t) spot] = away (own + (most - own) * settings.linkFast);
         ch.raw[(size_t) spot] = away (own + (most - own) * settings.linkSlow);
+        if (draws)
+        {
+            ch.lines.next (own + (most - own) * settings.linkFast, ch.needs[(size_t) spot], settings.style.draw == Style::Draw::decibels);
+            const double taken = drawn (ch, recover);
+            ch.quiet = taken > 0 ? 0 : std::min (ch.quiet + 1, taps);
+            ch.held[(size_t) at] = ch.held[(size_t) at + kernel.size()] = taken;
+            continue;
+        }
         const double linked = ch.needs[(size_t) ((spot - wait + room) % room)];
-        double held = ch.highest.next (linked, longer), sustained = settings.style.held ? ch.whole.next (ch.raw[(size_t) ((spot - wait + room) % room)], hold) : ch.raw[(size_t) ((spot - wait - hold + 1 + room) % room)];
+        double held = ch.highest.next (linked, hold), sustained = settings.style.held ? ch.whole.next (ch.raw[(size_t) ((spot - wait + room) % room)], hold) : ch.raw[(size_t) ((spot - wait - hold + 1 + room) % room)];
         const double now = ch.recent.next (linked, repeat), before = std::exchange (ch.earlier[(size_t) turn], now);
         if (settings.steady) { held = std::max (held, std::min (now, before)); sustained = std::max (sustained, std::min (now, before)); }
         const double brief = settings.style.extra * sustained;
@@ -147,9 +213,7 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
         ch.extra += (brief - ch.extra) * (brief > ch.extra ? extraUp : extraDown);
         if (ch.slow < 1e-12) ch.slow = 0;
         if (ch.extra < 1e-12) ch.extra = 0;
-        ch.fast = held > ch.fast ? held : ch.fast + (held - ch.fast) * quick;
-        if (ch.fast < 1e-12) ch.fast = 0;
-        const double taken = std::max (ch.fast, std::min (1.0, ch.slow + ch.extra));
+        const double taken = std::max (held, std::min (1.0, ch.slow + ch.extra));
         ch.quiet = taken > 0 ? 0 : std::min (ch.quiet + 1, taps);
         ch.held[(size_t) at] = ch.held[(size_t) at + kernel.size()] = taken;
     }

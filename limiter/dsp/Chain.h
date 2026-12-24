@@ -61,6 +61,7 @@ private:
         int factor = 2, latency = 0, pick = 0;
     };
 
+    static void follow (Stage&);
     double tick (double* const* audio, const double* const* key, int count, int n);
     Limiter plain;
     std::array<Stage, most> stages;

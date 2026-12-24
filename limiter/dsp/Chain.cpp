@@ -127,21 +127,26 @@ void Chain::prepare (double rate)
         auto& s = stages[i];
         s.factor = 2 << i;
         s.inner.prepare (rate * s.factor, s.factor);
-        const int late = s.inner.latency();
-        s.pick = late % s.factor;
         for (auto& r : s.sound) r.prepare (s.factor);
         for (auto& r : s.beside) r.prepare (s.factor);
-        s.latency = Resample::half + late / s.factor;
+        follow (s);
     }
     for (auto& l : line) l.assign ((size_t) longest() + 1, 0);
     set (settings, over);
     reset();
 }
 
+void Chain::follow (Stage& s)
+{
+    const int late = s.inner.latency();
+    s.pick = late % s.factor;
+    s.latency = Resample::half + late / s.factor;
+}
+
 int Chain::longest() const
 {
-    int most = plain.latency();
-    for (const auto& s : stages) most = std::max (most, s.latency);
+    int most = plain.longest();
+    for (const auto& s : stages) most = std::max (most, Resample::half + s.inner.longest() / s.factor + 1);
     return most + trim.latency();
 }
 
@@ -162,6 +167,7 @@ void Chain::reset()
 
 void Chain::set (const Settings& s, int doublings)
 {
+    const int was = latency();
     const bool before = std::exchange (settings, s).truePeak;
     target = std::pow (10, s.gain / 20);
     ceiling = std::pow (10, s.ceiling / 20);
@@ -169,11 +175,12 @@ void Chain::set (const Settings& s, int doublings)
     const int wanted = std::clamp (doublings, 0, most);
     const bool moved = wanted != std::exchange (over, wanted) || before != s.truePeak;
     auto inner = s;
+    inner.drive = s.gain;
     inner.gain = 0;
     inner.unity = inner.removed = false;
     if (over == 0) plain.set (inner);
-    else stages[(size_t) over - 1].inner.set (inner);
-    if (moved) reset();
+    else { stages[(size_t) over - 1].inner.set (inner); follow (stages[(size_t) over - 1]); }
+    if (moved || latency() != was) reset();
 }
 
 double Chain::cut (int c)

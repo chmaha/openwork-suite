@@ -167,7 +167,7 @@ void Master::prepare (double rate)
     clipper.prepare (rate);
     chain.prepare (rate);
     glide = 1 - std::exp (-1 / (0.02 * rate));
-    const auto room = (size_t) (0.05 * rate) + 256;
+    const auto room = (size_t) std::max (chain.longest(), clipper.latency()) + (size_t) (0.05 * rate) + 256;
     for (auto* all : { &lost, &beside })
         for (auto& l : *all) l.assign (room, 0);
     reset();

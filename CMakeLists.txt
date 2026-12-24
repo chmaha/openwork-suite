@@ -64,7 +64,7 @@ endfunction()
 
 enable_testing()
 openwork_plugin(eq OpenworkEQ "Openwork EQ" OwEq "equalizer" VST3 EQ DSP eq/dsp/Bands.cpp eq/dsp/Fit.cpp eq/dsp/Smart.cpp eq/dsp/Engine.cpp eq/dsp/Spectral.cpp eq/dsp/Linear.cpp eq/dsp/Natural.cpp)
-openwork_plugin(limiter OpenworkLimiter "Openwork Limiter" OwLm "limiter;mastering" VST3 Dynamics Mastering DSP limiter/dsp/Limiter.cpp limiter/dsp/Chain.cpp limiter/dsp/Clipper.cpp limiter/dsp/Forecast.cpp)
+openwork_plugin(limiter OpenworkLimiter "Openwork Limiter" OwLm "limiter;mastering" VST3 Dynamics Mastering DSP limiter/dsp/Limiter.cpp limiter/dsp/Lines.cpp limiter/dsp/Chain.cpp limiter/dsp/Clipper.cpp limiter/dsp/Forecast.cpp)
 openwork_plugin(compressor OpenworkCompressor "Openwork Compressor" OwCm "compressor" VST3 Dynamics DSP compressor/dsp/Compressor.cpp)
 openwork_plugin(deesser OpenworkDeEsser "Openwork De-Esser" OwDs "de-esser" VST3 Dynamics DSP deesser/dsp/DeEsser.cpp)
 openwork_plugin(gate OpenworkGate "Openwork Gate" OwGt "gate" VST3 Dynamics DSP gate/dsp/Gate.cpp)
