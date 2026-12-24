@@ -1,4 +1,4 @@
-#include "Reverb.h"
+#include "Match.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -351,6 +351,25 @@ int main()
         check ("focused ducking clears the frequencies of the sound, dB", only[0] - open[0], -12);
         check ("and leaves the rest alone, dB lost", open[1] - only[1], 1);
         check ("which plain ducking does not, dB", all[1] - open[1], -12);
+    }
+
+    // Settings from an impulse response
+
+    {
+        auto q = wet (Style::plate);
+        q.decay = 1.4;
+        q.distance = 0.75;
+        q.times[0] = { .on = true, .shape = eq::Shape::highShelf, .frequency = 4000, .gain = -6, .q = 0.7 };
+        const auto x = run (q, click (2.5));
+        const auto m = match (x[0], x[1], 48000, wet());
+        check ("a known reverb is found again, dB apart", m.error, 0.7);
+        check ("with its style and distance", std::abs (m.settings.distance - 0.75) + (m.settings.style == Style::plate ? 0 : 1), 0.13);
+        Shape one, two;
+        one.set (q, 48000);
+        two.set (m.settings, 48000);
+        check ("and its decay, % off", 100 * std::max (std::abs (two.seconds (500) / one.seconds (500) - 1), std::abs (two.seconds (6000) / one.seconds (6000) - 1)), 8);
+        const auto n = noise (2, 0.1);
+        check ("noise is refused", match (n[0], n[1], 48000, wet()).verdict == Matched::Verdict::unusable ? 0 : 1, 0);
     }
 
     // Reactions

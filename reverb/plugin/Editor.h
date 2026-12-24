@@ -1,6 +1,7 @@
 #pragma once
 #include "Frame.h"
 #include "Keys.h"
+#include "Match.h"
 #include "Processor.h"
 #include <mutex>
 
@@ -43,7 +44,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     bool keyPressed (const juce::KeyPress&) override;
-    std::function<void()> changed, typed;
+    std::function<void()> changed, typed, asked;
 
 private:
     using Set = std::array<bool, P::bands>;
@@ -109,11 +110,16 @@ private:
     int backdropMode = -1, backdropSpan = 0, backdropKeys = 0;
 };
 
-class ReverbEditor : public Frame
+class ReverbEditor : public Frame, public juce::FileDragAndDropTarget
 {
 public:
     explicit ReverbEditor (ReverbProcessor&);
-    ~ReverbEditor() override { end(); }
+    ~ReverbEditor() override { quit = true; pool.removeAllJobs (true, 10000); end(); }
+    bool isInterestedInFileDrag (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray&, int, int) override;
+    void match (const juce::File&);
+    bool matching() const { return working; }
+    juce::String told() const { return message; }
     Curves curves;
     Slim slim;
 
@@ -122,7 +128,7 @@ private:
     bool arrange (juce::Rectangle<int>) override;
     void follow() override;
     void moved (double passed) override { slim.feed (base, passed); }
-    juce::String note() override { if (const double r = base.value ("rate"); std::abs (r - 100) > 0.5) return "Lasts " + base.tree.getParameter ("rate")->getCurrentValueAsText() + " of Decay: " + juce::String (base.value ("decay") * r / 100, 2) + " s"; const int s = base.pick ("style"); return s == 0 ? "Dense and smooth. A good place to start." : s == 1 ? "Grainy, warm and drifting. Movement sets how much." : "Bright and dense at once. Good on voices and drums."; }
+    juce::String note() override { if (working) return "Listening to " + matched + "   " + juce::String (juce::jlimit (0, 100, percent.load())) + " %"; if (message.isNotEmpty()) return message; if (const double r = base.value ("rate"); std::abs (r - 100) > 0.5) return "Lasts " + base.tree.getParameter ("rate")->getCurrentValueAsText() + " of Decay: " + juce::String (base.value ("decay") * r / 100, 2) + " s"; const int s = base.pick ("style"); return s == 0 ? "Dense and smooth. A good place to start." : s == 1 ? "Grainy, warm and drifting. Movement sets how much." : "Bright and dense at once. Good on voices and drums."; }
     void paint (juce::Graphics&) override;
     ReverbProcessor& processor;
     Tool decay { "Decay" }, tone { "Tone" }, remove { "Remove point" }, tail { "Show tail" }, keys { "Keys" }, shape { "Bell" }, slope { "12 dB/oct" }, where { "Stereo" };
@@ -137,7 +143,17 @@ private:
     } holder { *this };
     juce::uint32 pressed = 0;
     bool wasFrozen = false;
-    Tool clean { "Clean" }, vintage { "Vintage" }, plate { "Plate" }, levelPage { "More" }, lock { "Lock mix" };
+    Tool clean { "Clean" }, vintage { "Vintage" }, plate { "Plate" }, levelPage { "More" }, lock { "Lock mix" }, fit { "Match" };
+    void askToMatch();
+    void collect();
+    juce::ThreadPool pool { juce::ThreadPoolOptions().withNumberOfThreads (1) };
+    std::atomic<bool> quit { false }, ready { false };
+    std::atomic<int> percent { 0 };
+    openwork::reverb::Matched found;
+    bool working = false;
+    juce::String matched, message;
+    juce::uint32 told_ = 0;
+    std::unique_ptr<juce::FileChooser> chooser;
     std::array<juce::Label, 4> names;
     Value hertz, amount, q;
     std::vector<int> dividers;

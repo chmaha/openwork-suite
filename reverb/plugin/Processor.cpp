@@ -121,6 +121,36 @@ reverb::Settings ReverbProcessor::settings() const
     return s;
 }
 
+void ReverbProcessor::take (const reverb::Settings& s)
+{
+    undo.beginNewTransaction();
+    Base::put ("style", (float) (int) s.style);
+    Base::put ("decay", (float) s.decay);
+    Base::put ("rate", (float) (100 * s.pace));
+    Base::put ("distance", (float) (100 * s.distance));
+    Base::put ("build", (float) (100 * s.build));
+    Base::put ("sync", 0);
+    Base::put ("predelay", (float) s.predelay);
+    Base::put ("brightness", (float) (100 * s.brightness));
+    Base::put ("body", (float) (100 * s.body));
+    Base::put ("width", (float) (100 * s.width));
+    Base::put ("centre", 20);
+    Base::put ("freeze", 0);
+    for (int g = 0; g < 2; ++g)
+        for (int i = 0; i < bands; ++i)
+        {
+            const auto& b = (g == time ? s.times : s.tones)[(size_t) i];
+            put (g, i, on, b.on ? 1 : 0);
+            put (g, i, off, 0);
+            if (! b.on) continue;
+            put (g, i, shape, b.shape == eq::Shape::lowShelf ? 1 : b.shape == eq::Shape::highShelf ? 2 : 0);
+            put (g, i, frequency, (float) b.frequency);
+            put (g, i, amount, (float) (g == time ? 100 * std::pow (10, b.gain / 20) : b.gain));
+            put (g, i, q, (float) b.q);
+            if (g == tone) put (g, i, place, 0);
+        }
+}
+
 double ReverbProcessor::getTailLengthSeconds() const
 {
     const auto s = settings();

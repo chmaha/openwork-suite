@@ -1,5 +1,6 @@
 #include "Editor.h"
 #include "Numbers.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 
 using namespace openwork;
 
@@ -36,6 +37,9 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
     tail.onClick = [this] { base.show ("tail", 1 - base.view ("tail", 1)); follow(); };
     remove.onClick = [this] { curves.removeGroup(); };
     curves.changed = [this] { follow(); };
+    curves.asked = [this] { askToMatch(); };
+    fit.setTooltip ("Pick the recording of a room, a hall or a device (an impulse response), and get settings that sound like it. You can also drop the file on the window");
+    fit.onClick = [this] { askToMatch(); };
     curves.typed = [this] { hertz.showEditor(); };
     hertz.next = [this] (bool back) { (back || ! amount.isVisible() ? q : amount).showEditor(); };
     amount.next = [this] (bool back) { (back ? hertz : q).showEditor(); };
@@ -61,7 +65,7 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
         names[i].setMinimumHorizontalScale (1);
         addAndMakeVisible (names[i]);
     }
-    for (auto* c : std::initializer_list<juce::Component*> { &decay, &tone, &remove, &tail, &keys, &shape, &slope, &where, &clean, &vintage, &plate, &levelPage, &lock, &hertz, &amount, &q, &slim }) addAndMakeVisible (*c);
+    for (auto* c : std::initializer_list<juce::Component*> { &decay, &tone, &remove, &tail, &keys, &shape, &slope, &where, &clean, &vintage, &plate, &levelPage, &lock, &fit, &hertz, &amount, &q, &slim }) addAndMakeVisible (*c);
     begin (1260, 740, 1200, 600);
 }
 
@@ -128,6 +132,7 @@ bool ReverbEditor::arrange (juce::Rectangle<int> area)
     knob ("focus", duck + 24);
     set ("gatebeat", { near + 6, top + 42, 76, 34 });
     set ("gatesync", { near, top + 134, 136, 32 });
+    fit.setBounds (near + 144, top + 134, 88, 32);
     knob ("centre", near + 156);
     k = 0;
     for (const char* id : { "input", "inputbalance", "level", "output" }) knob (id, sound + step * k++);
@@ -181,11 +186,75 @@ void ReverbEditor::follow()
     }
     const bool first = page == 0;
     notes.setVisible (true);
+    fit.setVisible (! first);
+    fit.setEnabled (! working);
+    if (working && ready) collect();
+    if (message.isNotEmpty() && juce::Time::getMillisecondCounter() - told_ > 15000) message = {};
     show ("predelay", first && ! base.on ("sync"));
     show ("beat", first && base.on ("sync"));
     show ("hold", ! first && ! base.on ("gatesync"));
     show ("gatebeat", ! first && base.on ("gatesync"));
     for (const char* id : { "decay", "mix", "gate", "freeze" }) show (id, true);
+}
+
+bool ReverbEditor::isInterestedInFileDrag (const juce::StringArray& files) { return files.size() == 1 && ! working && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;ogg"); }
+void ReverbEditor::filesDropped (const juce::StringArray& files, int, int) { match (juce::File (files[0])); }
+
+void ReverbEditor::askToMatch()
+{
+    if (working) return;
+    chooser = std::make_unique<juce::FileChooser> ("Impulse response", juce::File (library.settings.get ("matchFolder")), "*.wav;*.aif;*.aiff;*.flac;*.ogg");
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c)
+    {
+        const auto file = c.getResult();
+        if (! file.existsAsFile()) return;
+        library.settings.set ("matchFolder", file.getParentDirectory().getFullPathName());
+        match (file);
+    });
+}
+
+void ReverbEditor::match (const juce::File& file)
+{
+    if (working) return;
+    working = true;
+    ready = false;
+    percent = 0;
+    matched = file.getFileNameWithoutExtension();
+    pool.addJob ([this, file, now = processor.settings()]
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        found = {};
+        if (const std::unique_ptr<juce::AudioFormatReader> in (formats.createReaderFor (file)); in != nullptr && in->numChannels > 0 && in->sampleRate > 8000)
+        {
+            const int n = (int) std::min<double> ((double) in->lengthInSamples, 30 * in->sampleRate);
+            juce::AudioBuffer<float> b (2, juce::jmax (1, n));
+            b.clear();
+            in->read (&b, 0, n, 0, true, in->numChannels > 1);
+            if (in->numChannels == 1) b.copyFrom (1, 0, b, 0, 0, n);
+            double rate = in->sampleRate;
+            std::array<std::vector<double>, 2> x;
+            for (size_t c = 0; c < 2; ++c) x[c].assign (b.getReadPointer ((int) c), b.getReadPointer ((int) c) + n);
+            for (; rate > 100000; rate /= 2)
+                for (auto& c : x)
+                {
+                    for (size_t i = 0; 2 * i + 1 < c.size(); ++i) c[i] = (c[2 * i] + c[2 * i + 1]) / 2;
+                    c.resize (c.size() / 2);
+                }
+            found = reverb::match (x[0], x[1], rate, now, &quit, &percent);
+        }
+        ready = true;
+    });
+    follow();
+}
+
+void ReverbEditor::collect()
+{
+    using V = reverb::Matched::Verdict;
+    working = false;
+    told_ = juce::Time::getMillisecondCounter();
+    message = matched + (found.verdict == V::good ? ": matched" : found.verdict == V::unsure ? ": only a rough match" : ": this is not an impulse response");
+    if (found.verdict != V::unusable) processor.take (found.settings);
 }
 
 void ReverbEditor::hold (bool down)

@@ -262,6 +262,7 @@ void Curves::background()
     m.setLookAndFeel (&getLookAndFeel());
     m.addItem ("Paste points", juce::SystemClipboard::getTextFromClipboard().contains (mode == 0 ? "OpenworkReverbDecay" : "OpenworkReverbTone"), false, [this] { paste(); });
     m.addItem ("Select all", [this] { selectAll(); });
+    m.addItem (juce::String::fromUTF8 ("Match an impulse response\xe2\x80\xa6"), [this] { if (asked) asked(); });
     if (mode == 1)
     {
         m.addSectionHeader ("Scale");

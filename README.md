@@ -157,6 +157,7 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Distance** moves from close, with clear first reflections, to far, where the sound builds up slowly. **Build-up** makes the reverb arrive at once or swell slowly, without changing its length.
 - **Body** lifts the quiet parts of the reverb, or lets them fall away. **Movement** keeps the tail changing slowly.
 - **Ducking** turns the reverb down while you play or sing. **Auto gate** cuts it off a set time after the sound stops.
+- **Match**, under **More**, listens to the recording of a room, a hall or a device (an impulse response) and finds settings that sound like it: style, decay for each frequency, tone, distance, build-up, predelay and width. You can also drop the file on the window. It takes a few seconds, never plays the recording itself, and leaves Mix, Ducking and Movement as they are.
 - **Freeze** holds the tail, and **Movement** goes on in it. Keep the mouse down on the button to freeze only for that time.
 - **More** holds **Decay rate**, which makes the tail longer or shorter without changing how it starts, **Focus**, which lets Ducking turn down only the frequencies of the original sound, the gate time, the level going into the reverb, its balance, and **Mono below**, which keeps the bass of the reverb the same on both sides.
 - The presets are sorted by style and then by use. **Lock mix** keeps Mix where it is when you load another one.

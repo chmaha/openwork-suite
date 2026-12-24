@@ -1,5 +1,6 @@
 #include "Bench.h"
 #include "Editor.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -266,6 +267,40 @@ int main (int argc, char** argv)
         p.put ("rate", 100);
         c.selectAll();
         c.removeGroup();
+    }
+    {
+        b.fresh();
+        const auto file = juce::File::createTempFile (".wav");
+        const auto write = [&] (const std::function<float (int, int)>& sound)
+        {
+            file.deleteFile();
+            juce::AudioBuffer<float> x (2, 96000);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < 96000; ++i) x.setSample (c, i, sound (i, c));
+            std::unique_ptr<juce::OutputStream> to = file.createOutputStream();
+            const auto writer = juce::WavAudioFormat().createWriterFor (to, juce::AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (24));
+            writer->writeFromAudioSampleBuffer (x, 0, 96000);
+        };
+        const auto wait = [&] { for (int i = 0; i < 600 && editor.matching(); ++i) { juce::Thread::sleep (50); editor.tick(); } };
+        juce::Random r (4);
+        write ([&] (int i, int) { return (r.nextFloat() - 0.5f) * std::exp (-6.9f * (float) i / 48000 / 0.9f); });
+        p.put ("mix", 41);
+        p.tree.copyState();
+        editor.filesDropped ({ file.getFullPathName() }, 0, 0);
+        const bool began = editor.matching();
+        wait();
+        openwork::reverb::Shape made;
+        made.set (p.settings(), 48000);
+        b.check ("a dropped impulse response sets the decay", began && ! editor.matching() && std::abs (made.seconds (1000) / 0.9 - 1) < 0.1 && std::abs (made.seconds (4000) / 0.9 - 1) < 0.15);
+        b.check ("and leaves the mix alone", std::abs (p.value ("mix") - 41) < 0.1f && editor.told().contains ("matched"));
+        p.tree.copyState();
+        p.undo.undo();
+        b.check ("one undo brings the old settings back", std::abs (p.value ("decay") - 2.6f) < 0.01f);
+        write ([&] (int, int) { return r.nextFloat() - 0.5f; });
+        const float before = p.value ("decay");
+        editor.match (file);
+        wait();
+        b.check ("steady noise is refused", std::abs (p.value ("decay") - before) < 0.001f && editor.told().contains ("not an impulse"));
+        file.deleteFile();
     }
     b.fresh();
     b.check ("it opens as a hall of 2.6 seconds", std::abs (p.value ("decay") - 2.6f) < 0.01f && editor.library.name() == "Large Hall");

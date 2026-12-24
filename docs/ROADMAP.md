@@ -147,13 +147,15 @@ Third pass: a notch in the decay curve, and up to three narrow points that go ex
 
 Compared with a leading reverb: its notch has the same depth and shape, and a sharp one is heard equally deep (0.71 s there, 0.72 s here, from about 2.5 s). Its movement knob does not change the early sound, so ours does not either.
 
+It can read an impulse response and find settings that sound like it. On nine recordings of halls, rooms and plates, the level of each frequency and how it fades differ by 0.7 to 2.2 dB (rms). Music and noise are refused.
+
 Still to do:
 
 - Surround
 - Go through the 300 presets by ear. They were designed and matched in loudness by measurement
 - More than three narrow points at once: the others are drawn deeper than they sound
 - Less processor use for Clean: about 8 % of one core at 48 kHz now, against 2 % for Vintage and Plate
-- Impulse responses
+- Matching impulse responses by ear: so far only measured
 
 ## Openwork Multiband
 
