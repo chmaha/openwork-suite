@@ -117,6 +117,7 @@ void Multiband::reset()
         sideGlide[2 * i + 1] = std::log (b.ranged ? b.sideHigh : b.high);
         level[i].jump (b.level);
         open[i].jump (b.mute ? 0 : 1);
+        lean[i].jump (b.balance);
         soloed[i].jump (b.solo ? 1 : 0);
         gain[i] = { 1, 1 };
         awake[i] = b.active();
@@ -336,6 +337,7 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
             awake[i] = true;
             level[i].jump (b.level);
             open[i].jump (b.mute ? 0 : 1);
+            lean[i].jump (b.balance);
         }
         anySolo = anySolo || b.solo;
         if (b.hear && ! anyHear)
@@ -344,7 +346,8 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
             heard = (int) i;
         }
         Pair k = b.external ? other : in;
-        if (b.place != Place::stereo && channels > 1) k = b.place == Place::mid ? Pair { (k[0] + k[1]) / 2, (k[0] + k[1]) / 2 } : Pair { (k[0] - k[1]) / 2, (k[0] - k[1]) / 2 };
+        if (b.place == Place::apart && channels > 1) k = { (k[0] + k[1]) / 2, (k[0] - k[1]) / 2 };
+        else if (b.place != Place::stereo && channels > 1) k = b.place == Place::mid ? Pair { (k[0] + k[1]) / 2, (k[0] + k[1]) / 2 } : Pair { (k[0] - k[1]) / 2, (k[0] - k[1]) / 2 };
         for (int c = 0; c < keyCount[i]; ++c) keyCells[i][(size_t) c].tick (k);
         keys[i][at] = k;
         const auto& late = keys[i][(size_t) ((head - keyLate[i]) & mask)];
@@ -354,12 +357,13 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
         level[i].next (b.level, levelStep);
         open[i].next (b.mute ? 0 : 1, quick);
         soloed[i].next (b.solo ? 1 : 0, quick);
+        const double tilt = lean[i].next (b.place == Place::stereo || b.place == Place::apart ? b.balance : 0, levelStep) * std::min (1.0, mix.value);
         double furthest = 0;
         for (size_t c = 0; c < 2; ++c)
         {
             const double moved = std::copysign (followers[i][c].next (wanted[c] + b.link * (most - wanted[c]), under, under ? holdBelow : hold, attack[i], release[i]), b.range);
             if (std::abs (moved) > std::abs (furthest)) furthest = moved;
-            gain[i][c] = gainOf ((level[i].value + moved) * mix.value) * open[i].value;
+            gain[i][c] = gainOf ((level[i].value + moved) * mix.value) * open[i].value * (1 + (c == 0 ? -std::max (0.0, tilt) : std::min (0.0, tilt)));
         }
         seen.level[i] = std::max (loud[0], loud[1]);
         seen.moved[i] = furthest * mix.value;
@@ -400,13 +404,19 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
                 parts[i] = x;
                 for (int c = 0; c < soloCount[i]; ++c) soloCells[i][(size_t) c].tick (parts[i]);
             }
-            for (size_t c = 0; c < 2; ++c) only[c] += parts[i][c] * gain[i][c] * soloed[i].value;
+            Pair own = parts[i];
+            const bool apart = now.band[i].place == Place::apart;
+            if (apart) own = { (own[0] + own[1]) / 2, (own[0] - own[1]) / 2 };
+            for (size_t c = 0; c < 2; ++c) own[c] *= gain[i][c] * soloed[i].value;
+            only[0] += apart ? own[0] + own[1] : own[0];
+            only[1] += apart ? own[0] - own[1] : own[1];
         }
         for (size_t c = 0; c < 2; ++c) y[c] += (only[c] - y[c]) * solo.value;
     }
     if (hear.next (anyHear ? 1 : 0, quick) > 1e-5)
     {
-        const auto& k = keys[(size_t) heard][(size_t) ((head - latency()) & mask)];
+        auto k = keys[(size_t) heard][(size_t) ((head - latency()) & mask)];
+        if (now.band[(size_t) heard].place == Place::apart && channels > 1) k = { k[0] + k[1], k[0] - k[1] };
         for (size_t c = 0; c < 2; ++c) y[c] += (k[c] - y[c]) * hear.value;
     }
     ++head;

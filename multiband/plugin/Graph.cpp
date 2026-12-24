@@ -24,6 +24,9 @@ void Graph::follow()
     if (selected < 0 && held.band < 0)
         for (int i = P::bands; --i >= 0;)
             if (used (i)) selected = i;
+    reach = processor.view ("reach", 20);
+    shows = processor.view ("shows", 3);
+    keeps = processor.view ("keeps", 0) != 0;
     share();
 }
 
@@ -174,9 +177,20 @@ void Graph::slopes (juce::Component& under)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (under));
 }
 
+void Graph::scales (juce::PopupMenu& m)
+{
+    const auto put = [this] (const char* name, int v) { return [this, name, v] { processor.show (name, v); follow(); }; };
+    m.addSectionHeader ("Scale");
+    for (int db : { 5, 10, 20, 35 }) m.addItem (juce::String::fromUTF8 ("\xc2\xb1") + juce::String (db) + " dB", true, reach == db, put ("reach", db));
+    m.addSectionHeader ("Spectrum");
+    const char* words[] { "Sound going in", "Sound coming out", "Sidechain input" };
+    for (int k = 0; k < 3; ++k) m.addItem (words[k], true, (shows & (1 << k)) != 0, put ("shows", shows ^ (1 << k)));
+    m.addItem ("Hold the highest", true, keeps, put ("keeps", keeps ? 0 : 1));
+}
+
 void Graph::menu (int i)
 {
-    juce::PopupMenu m, slope, place;
+    juce::PopupMenu m, slope, place, graph;
     m.setLookAndFeel (&getLookAndFeel());
     options (m, processor, i, P::mode);
     m.addSeparator();
@@ -193,6 +207,9 @@ void Graph::menu (int i)
     m.addSeparator();
     m.addItem ("Split band", room(), false, [this, i] { split (i); });
     m.addItem ("Remove band", [this, i] { remove (i); });
+    m.addSeparator();
+    scales (graph);
+    m.addSubMenu ("Graph", graph);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }
 
@@ -261,7 +278,15 @@ void Graph::mouseDown (const juce::MouseEvent& e)
 {
     if (isShowing()) grabKeyboardFocus();
     const auto h = hitAt (e.position);
-    if (h.band < 0) return;
+    if (h.band < 0)
+    {
+        if (! e.mods.isPopupMenu()) return;
+        juce::PopupMenu m;
+        m.setLookAndFeel (&getLookAndFeel());
+        scales (m);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+        return;
+    }
     if (h.grip != Grip::either) choose (h.band);
     if (e.mods.isPopupMenu()) return menu (h.band);
     processor.undo.beginNewTransaction();
@@ -282,7 +307,7 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
         grab (next, origin);
     }
     const int i = held.band;
-    const double decibels = -moved.y * fine / (getHeight() * 0.0206);
+    const double decibels = -moved.y * fine / (getHeight() * per());
     const auto at = [&] (double start) { return juce::jlimit (20.0, 20000.0, start * toHz (moved.x * fine) / toHz (0)); };
     if (held.grip == Grip::range) processor.put (i, P::range, (float) juce::jlimit (-30.0, 30.0, startRange + decibels));
     if (held.grip == Grip::low)
@@ -301,10 +326,22 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
         processor.put (held.left, P::high, (float) hz);
         processor.put (held.right, P::low, (float) hz);
     }
-    if (held.grip == Grip::node)
+    if (held.grip == Grip::node && e.mods.isCommandDown())
+    {
+        const double wider = std::pow (toHz (moved.x * fine) / toHz (0), 0.5), least = std::sqrt (juce::jmin (1.0, startLow * 1.12 / startHigh));
+        processor.put (i, P::low, (float) juce::jmax (floor, startLow / juce::jmax (least, wider)));
+        processor.put (i, P::high, (float) juce::jmin (ceiling, startHigh * juce::jmax (least, wider)));
+    }
+    else if (held.grip == Grip::node)
     {
         processor.put (i, P::level, (float) juce::jlimit (-30.0, 30.0, startLevel + decibels));
-        const double times = e.mods.isAltDown() ? 1 : juce::jlimit (floor / startLow, juce::jmax (floor / startLow, ceiling / startHigh), toHz (moved.x * fine) / toHz (0));
+        const double least = floor / startLow, most = juce::jmax (least, ceiling / startHigh);
+        double times = e.mods.isAltDown() ? 1 : juce::jlimit (least, most, toHz (moved.x * fine) / toHz (0));
+        if (! e.mods.isAltDown() && std::abs (moved.x) > 6)
+        {
+            if (toX (startLow * times) - toX (floor) < 6) times = least;
+            else if (toX (ceiling) - toX (startHigh * times) < 6) times = most;
+        }
         processor.put (i, P::low, (float) (startLow * times));
         processor.put (i, P::high, (float) (startHigh * times));
     }
@@ -331,7 +368,19 @@ void Graph::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDet
 {
     const auto h = hitAt (e.position);
     const int i = h.band >= 0 ? h.band : selected;
-    if (i >= 0) processor.put (i, P::range, juce::jlimit (-30.0f, 30.0f, processor.value (i, P::range) + w.deltaY * (e.mods.isShiftDown() ? 1.0f : 6.0f)));
+    if (i < 0) return;
+    if (const auto time = juce::Time::getMillisecondCounter(); time - std::exchange (wheeled, time) > 500) processor.undo.beginNewTransaction();
+    if (e.mods.isCommandDown())
+    {
+        const auto b = processor.band (i);
+        const int left = neighbour (i, false), right = neighbour (i, true);
+        const double times = std::pow (2.0, w.deltaY * 0.5);
+        if (b.high * times < b.low / times * 1.12) return;
+        processor.put (i, P::low, (float) juce::jmax (left >= 0 ? processor.band (left).high : 20.0, b.low / times));
+        processor.put (i, P::high, (float) juce::jmin (right >= 0 ? processor.band (right).low : 20000.0, b.high * times));
+        return;
+    }
+    processor.put (i, P::range, juce::jlimit (-30.0f, 30.0f, processor.value (i, P::range) + w.deltaY * (e.mods.isShiftDown() ? 1.0f : 6.0f)));
 }
 
 bool Graph::keyPressed (const juce::KeyPress& k)
@@ -361,10 +410,13 @@ void Graph::advance (double passed)
     }
     const auto area = getLocalBounds().toFloat();
     const auto low = area.withTrimmedTop (area.getHeight() * 0.3f).withTrimmedBottom (38);
-    before.advance (processor.before, passed);
-    analyser.advance (processor.after, passed);
-    input = before.path (low, rate(), false, -90, 0);
-    result = analyser.path (low, rate(), false, -90, 0);
+    for (const auto& [bit, eye, tap, path] : { std::tuple { 1, &before, &processor.before, &input }, { 2, &analyser, &processor.after, &result }, { 4, &aside, &processor.outside, &outside } })
+    {
+        path->clear();
+        if ((shows & bit) == 0) continue;
+        eye->advance (*tap, passed, keeps);
+        *path = eye->path (low, rate(), false, -90, 0);
+    }
 }
 
 juce::Path Graph::line (const std::function<double (double)>& level) const
@@ -396,7 +448,9 @@ void Graph::drawBackdrop (float scale)
         g.setColour (Skin::faint);
         g.drawText (hz < 1000 ? juce::String (hz) : juce::String (hz / 1000) + "k", juce::Rectangle<float> (x - 20, a.getHeight() - 21, 40, 14), juce::Justification::centred);
     }
-    for (int db = -24; db <= 18; db += 6)
+    const int gap = reach < 8 ? 2 : reach < 15 ? 3 : reach < 25 ? 6 : 10;
+    drawn = reach;
+    for (int db = -4 * gap; db <= 3 * gap; db += gap)
     {
         g.setColour (Skin::rim.withAlpha (db == 0 ? 0.8f : 0.3f));
         g.fillRect (0.0f, toY (db), a.getWidth(), 1.0f);
@@ -532,9 +586,9 @@ void Graph::drawReadout (juce::Graphics& g, juce::Point<float> at, int i) const
 
 void Graph::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
 {
-    if (backdrop.isNull() || backdrop.getWidth() != juce::roundToInt (a.getWidth() * scale) || backdrop.getHeight() != juce::roundToInt (a.getHeight() * scale)) drawBackdrop (scale);
+    if (backdrop.isNull() || drawn != reach || backdrop.getWidth() != juce::roundToInt (a.getWidth() * scale) || backdrop.getHeight() != juce::roundToInt (a.getHeight() * scale)) drawBackdrop (scale);
     g.drawImage (backdrop, a);
-    for (const auto& [path, tint, solid, edge] : { std::tuple { &input, Skin::glass (1), 0.1f, 0.0f }, { &result, Skin::glass (6), 0.12f, 0.45f } })
+    for (const auto& [path, tint, solid, edge] : { std::tuple { &outside, Skin::glass (4), 0.05f, 0.5f }, { &input, Skin::glass (1), 0.1f, 0.0f }, { &result, Skin::glass (6), 0.12f, 0.45f } })
     {
         if (path->isEmpty()) continue;
         auto fill = *path;

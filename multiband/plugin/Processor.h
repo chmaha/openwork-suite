@@ -5,7 +5,7 @@
 class MultibandProcessor : public Base
 {
 public:
-    enum Field { used, on, solo, mute, low, high, slope, level, threshold, range, ratio, knee, attack, release, look, link, mode, external, ranged, hear, sideLow, sideHigh, place, fields };
+    enum Field { used, on, solo, mute, low, high, slope, level, threshold, range, ratio, knee, attack, release, look, link, mode, external, ranged, hear, sideLow, sideHigh, place, balance, fields };
     static constexpr int bands = openwork::multiband::bands;
 
     MultibandProcessor();
@@ -29,5 +29,6 @@ private:
     void work (const Block&) override;
     openwork::multiband::Multiband engine;
     std::array<std::array<std::atomic<float>*, fields>, bands> raw {};
-    std::atomic<float>*phase, *mix, *output;
+    std::atomic<float>*phase, *mix, *output, *input;
+    double gainIn = 1, gainOut = 1, ease = 1;
 };

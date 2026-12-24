@@ -279,6 +279,35 @@ int main (int count, char** words)
             const auto y = run (opposite, q), z = run (wave (1000, -10, 0.6), q);
             check ((std::string ("mid only leaves the sides alone, ") + names[p] + " phase, dB").c_str(), std::max (std::abs (db (std::abs (tone (y[0], 14400, 9600, 1000, 48000))) + 10), std::abs (db (std::abs (tone (z[0], 14400, 9600, 1000, 48000))) + 22)), 0.05);
         }
+        for (int p = 0; p < 3; ++p)
+        {
+            Settings q;
+            q.phase = phases[p];
+            q.band[0] = band (100, 10000);
+            auto& a = q.band[0];
+            a.place = Place::apart;
+            a.range = -12;
+            a.ratio = 100;
+            a.threshold = -40;
+            a.link = 0;
+            Sound both = wave (1000, -10, 0.8);
+            const auto thin = wave (1500, -60, 0.8);
+            for (size_t n = 0; n < thin[0].size(); ++n) { both[0][n] += thin[0][n]; both[1][n] -= thin[0][n]; }
+            const auto level = [&] (const Sound& y, double hz) { return db (std::abs (tone (y[0], 24000, 9600, hz, 48000))); };
+            const auto y = run (both, q);
+            check ((std::string ("mid and sides move apart, ") + names[p] + " phase, dB").c_str(), std::max (std::abs (level (y, 1000) + 22), std::abs (level (y, 1500) + 60)), 0.1);
+            a.solo = true;
+            const auto alone = run (both, q);
+            check ((std::string ("alone it sounds the same, ") + names[p] + " phase, dB").c_str(), std::max (std::abs (level (alone, 1000) + 22), std::abs (level (alone, 1500) + 60)), 0.1);
+            a.solo = false;
+            a.range = 0;
+            a.balance = 0.5;
+            const auto tilted = run (both, q);
+            check ((std::string ("balance turns down the middle only, ") + names[p] + " phase, dB").c_str(), std::max (std::abs (level (tilted, 1000) + 16.02), std::abs (level (tilted, 1500) + 60)), 0.1);
+            a.place = Place::stereo;
+            const auto right = run (wave (1000, -10, 0.8), q);
+            check ((std::string ("in stereo it turns down the left side, ") + names[p] + " phase, dB").c_str(), std::max (std::abs (level (right, 1000) + 16.02), std::abs (db (std::abs (tone (right[1], 24000, 9600, 1000, 48000))) + 10)), 0.1);
+        }
         Settings q;
         q.band[0] = band (100, 400);
         auto& k = q.band[0];
@@ -377,7 +406,8 @@ int main (int count, char** words)
                     q.attack = 0.1;
                     q.release = 10;
                     q.look = dice() % 2 ? 20 * (flat (dice) + 0.5) : 0;
-                    q.place = (Place) (dice() % 3);
+                    q.place = (Place) (dice() % 4);
+                    q.balance = 2 * flat (dice);
                 }
                 return s;
             };

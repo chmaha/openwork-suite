@@ -23,7 +23,9 @@ public:
     Hit hitAt (juce::Point<float>) const;
     float toX (double hz) const { return hz <= 20.4 ? 0.0f : hz >= 19900 ? (float) getWidth() : analyser.toX (getLocalBounds().toFloat(), hz); }
     double toHz (float x) const { return analyser.toHz (getLocalBounds().toFloat(), x); }
-    float toY (double db) const { return (float) getHeight() * (float) (0.42 - db * 0.0206); }
+    float toY (double db) const { return (float) getHeight() * (float) (0.42 - db * per()); }
+    double per() const { return 0.412 / reach; }
+    void scales (juce::PopupMenu&);
     juce::Point<float> node (int band) const;
     juce::Point<float> rangeGrip (int band) const;
 
@@ -57,8 +59,11 @@ private:
     void drawReadout (juce::Graphics&, juce::Point<float> at, int band) const;
     juce::Path line (const std::function<double (double)>&) const;
     P& processor;
-    Analyser before { 20 }, analyser { 20 };
+    Analyser before { 20 }, analyser { 20 }, aside { 20 };
     int selected = -1;
+    std::atomic<int> reach { 20 }, shows { 3 };
+    std::atomic<bool> keeps { false };
+    juce::uint32 wheeled = 0;
     Hit over, held;
     std::vector<P::Field> dragged;
     std::vector<int> draggedBands;
@@ -67,8 +72,9 @@ private:
     std::mutex guard;
     Look shared, now;
     Sight sight;
-    juce::Path input, result;
+    juce::Path input, result, outside;
     juce::Image backdrop;
+    int drawn = 0;
 };
 
 class Transfer : public juce::Component, public juce::SettableTooltipClient
@@ -84,8 +90,8 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
 
 private:
-    float toX (double db) const { return (float) ((db + 60) / 60 * getWidth()); }
-    float toY (double db) const { return (float) (-db / 60 * getHeight()); }
+    float toX (double db) const { return (float) ((db / openwork::multiband::deepest + 1) * getWidth()); }
+    float toY (double db) const { return (float) (-db / openwork::multiband::deepest * getHeight()); }
     MultibandProcessor& processor;
     int index = -1, held = 0;
     float from = 0;
@@ -99,7 +105,7 @@ public:
     void paint (juce::Graphics&) override;
 
 private:
-    float level = -60;
+    float level = -(float) openwork::multiband::deepest;
 };
 
 class MultibandEditor : public Frame

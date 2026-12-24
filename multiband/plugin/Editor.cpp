@@ -29,7 +29,7 @@ void Transfer::paint (juce::Graphics& g)
         const juce::Graphics::ScopedSaveState keep (g);
         g.reduceClipRegion (frame);
         g.setColour (Skin::rim.withAlpha (0.45f));
-        for (int db = -48; db < 0; db += 12)
+        for (int db = -(int) multiband::deepest + 18; db < 0; db += 18)
         {
             g.fillRect (toX (db), 0.0f, 1.0f, area.getHeight());
             g.fillRect (0.0f, toY (db), area.getWidth(), 1.0f);
@@ -45,8 +45,8 @@ void Transfer::paint (juce::Graphics& g)
             g.drawDashedLine ({ toX (b.threshold), 0, toX (b.threshold), area.getHeight() }, gaps, 2);
             const auto after = [&] (double db) { return db + b.level + multiband::change (b, db); };
             juce::Path curve;
-            for (int db = -60; db <= 0; ++db)
-                if (db == -60) curve.startNewSubPath (toX (db), toY (after (db)));
+            for (int db = -(int) multiband::deepest; db <= 0; ++db)
+                if (db == -(int) multiband::deepest) curve.startNewSubPath (toX (db), toY (after (db)));
                 else curve.lineTo (toX (db), toY (after (db)));
             g.setColour (Skin::ivory);
             g.strokePath (curve, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved));
@@ -96,12 +96,13 @@ void Transfer::mouseUp (const juce::MouseEvent&)
 
 void Ring::paint (juce::Graphics& g)
 {
-    if (level <= -59.5f) return;
+    constexpr float deep = (float) multiband::deepest;
+    if (level <= 0.5f - deep) return;
     const float from = -0.75f * juce::MathConstants<float>::pi, sweep = 1.5f * juce::MathConstants<float>::pi;
     const auto c = getLocalBounds().toFloat().getCentre().translated (0, 2);
     const float u = (float) juce::jmin (getWidth(), getHeight()) / 100;
     juce::Path p;
-    p.addCentredArc (c.x, c.y, 37.5f * u, 37.5f * u, 0, from, from + sweep * juce::jlimit (0.0f, 1.0f, (level + 60) / 60), true);
+    p.addCentredArc (c.x, c.y, 37.5f * u, 37.5f * u, 0, from, from + sweep * juce::jlimit (0.0f, 1.0f, level / deep + 1), true);
     g.setColour (Skin::glass (6));
     g.strokePath (p, juce::PathStrokeType (2.4f * u, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
@@ -112,10 +113,10 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     : Frame (p, "Compress or expand up to six bands, only where the sound needs it", { "Bands" },
              { { "*threshold", "Threshold", "Where the band starts to react. The blue ring shows the sound", 0, 0 },
                { "*range", "Range", "The most the band may move, down below zero, up above zero", 0, 0 }, { "*ratio", "Ratio", "How strongly the band moves once past the threshold", 0, 0 }, { "*knee", "Knee", "How gradually it starts around the threshold", 0, 0 },
-               { "*attack", "Attack", "About the time to get 90 % of the way when the sound gets louder", 0, 0 }, { "*release", "Release", "About the time to recover 90 % when the sound gets quieter", 0, 0 }, { "*look", "Lookahead", "React before the sound arrives. Adds up to 20 ms of delay, only as much as needed: 1, 5 or 20 ms", 0, 0 }, { "*link", "Link", "At 100 % left and right move together", 0, 0 },
-               { "*external", "External", "Listen to the sidechain input instead of this track", 6, 0 }, { "*ranged", "Free range", "Listen to a range of its own, set above, instead of the band itself", 6, 0 }, { "*hear", "Listen", "Hear what the band listens to", 6, 0 }, { "*place", "Works on", "The whole stereo sound, only what both sides share, or only what differs", 6, 0 },
+               { "*attack", "Attack", "About the time to get 90 % of the way when the sound gets louder", 0, 0 }, { "*release", "Release", "About the time to recover 90 % when the sound gets quieter", 0, 0 }, { "*look", "Lookahead", "React before the sound arrives. Adds up to 20 ms of delay, only as much as needed: 1, 5 or 20 ms", 0, 0 }, { "*link", "Link", "At 100 % left and right, or mid and sides, move together", 0, 0 }, { "*balance", "Balance", "Turns down one side of the band: left or right, or the middle or the sides when they are handled apart", 0, 0 },
+               { "*external", "External", "Listen to the sidechain input instead of this track", 6, 0 }, { "*ranged", "Free range", "Listen to a range of its own, set above, instead of the band itself", 6, 0 }, { "*hear", "Listen", "Hear what the band listens to", 6, 0 }, { "*place", "Works on", "The whole stereo sound, only what both sides share, or only what differs. Mid and sides handles both, each with its own movement when the link is low", 6, 0 },
                { "*solo", "Solo", "Hear only this band", 0, 0 }, { "*mute", "Mute", "Take this band out of the sound", 2, 0 }, { "*on", "On", "Switch the band on or off. Off, it leaves the sound untouched", 4, 0 },
-               { "mix", "Mix", "Scales everything the bands do, from nothing to double", 7, 0 }, { "output", "Output", "Level of everything", 7, 0 }, { "phase", "Phase", "Dynamic: no delay, and the phase turns only where a band is at work. Minimum: no delay, touching bands add up exactly. Linear: no phase change, adds 59 ms", 7, 0 } }, true, false),
+               { "input", "Input", "Level coming in, before the bands", 7, 0 }, { "mix", "Mix", "Scales everything the bands do, from nothing to double", 7, 0 }, { "output", "Output", "Level of everything", 7, 0 }, { "phase", "Phase", "Dynamic: no delay, and the phase turns only where a band is at work. Minimum: no delay, touching bands add up exactly. Linear: no phase change, adds 59 ms", 7, 0 } }, true, false),
       graph (p), transfer (p), processor (p), values { Value (p), Value (p), Value (p), Value (p), Value (p) }
 {
     bind (P::prefix (0));
@@ -123,7 +124,7 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     levels.setVisible (false);
     for (auto* page : pages) page->setVisible (false);
     slim.setTitle ("Output level");
-    for (const char* id : { "mix", "output" }) static_cast<juce::Slider&> (control (id)).setColour (juce::Slider::rotarySliderFillColourId, Skin::ivory);
+    for (const char* id : { "input", "mix", "output" }) static_cast<juce::Slider&> (control (id)).setColour (juce::Slider::rotarySliderFillColourId, Skin::ivory);
     graph.changed = [this] { follow(); };
     split.onClick = [this] { graph.split (graph.chosen()); };
     split.setTooltip ("Cut this band in two at its middle");
@@ -153,7 +154,7 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     addChildComponent (hint);
     for (auto& v : values) addAndMakeVisible (v);
     for (auto* c : std::initializer_list<juce::Component*> { &transfer, &slim, &split, &remove, &compress, &expand, &slope, &ring }) addAndMakeVisible (*c);
-    begin (1260, 740, 1200, 600);
+    begin (1260, 740, 1260, 600);
     ring.toFront (false);
     follow();
 }
@@ -187,7 +188,7 @@ bool MultibandEditor::arrange (juce::Rectangle<int> area)
     place ("*solo", 54);
 
     const int top = dock.getY() + 14;
-    const float room = (float) (getWidth() - 1200);
+    const float room = (float) (getWidth() - 1260);
     const auto spread = [room] (int at, float share) { return at + juce::roundToInt (room * share); };
     dividers.clear();
     hint.setBounds (dock.withTrimmedRight (240));
@@ -196,23 +197,24 @@ bool MultibandEditor::arrange (juce::Rectangle<int> area)
     const auto dial = skin.getSliderLayout (static_cast<juce::Slider&> (control ("*threshold"))).sliderBounds;
     ring.setBounds (dial + control ("*threshold").getPosition());
     dividers.push_back (spread (346, 0.2f));
-    const int move = spread (352, 0.25f), time = spread (614, 0.45f), out = spread (984, 0.85f);
-    const auto knob = [&] (const char* id, int at) { set (id, { at, top, 84, 116 }); };
+    const int move = spread (352, 0.25f), time = spread (610, 0.45f), out = spread (988, 0.85f);
+    const auto knob = [&] (const char* id, int at) { set (id, { at, top, 78, 116 }); };
     int k = 0;
-    for (const char* id : { "*range", "*ratio", "*knee" }) knob (id, move + 84 * k++);
+    for (const char* id : { "*range", "*ratio", "*knee" }) knob (id, move + 82 * k++);
     compress.setBounds (move + 26, top + 134, 98, 32);
     expand.setBounds (move + 130, top + 134, 92, 32);
-    dividers.push_back (spread (608, 0.35f));
+    dividers.push_back (spread (602, 0.35f));
     k = 0;
-    for (const char* id : { "*attack", "*release", "*look", "*link" }) knob (id, time + 88 * k++);
+    for (const char* id : { "*attack", "*release", "*look", "*link", "*balance" }) knob (id, time + 73 * k++);
     set ("*external", { time, top + 134, 80, 32 });
     set ("*ranged", { time + 86, top + 134, 92, 32 });
     set ("*hear", { time + 184, top + 134, 66, 32 });
-    set ("*place", { time + 256, top + 134, 102, 32 });
-    dividers.push_back (spread (978, 0.75f));
-    knob ("mix", out);
-    knob ("output", out + 84);
-    set ("phase", { out + 8, top + 134, 154, 32 });
+    set ("*place", { time + 256, top + 134, 112, 32 });
+    dividers.push_back (spread (982, 0.75f));
+    knob ("input", out);
+    knob ("mix", out + 73);
+    knob ("output", out + 146);
+    set ("phase", { out + 30, top + 134, 160, 32 });
     slim.setBounds (getWidth() - 12 - Slim::wide, top - 6, Slim::wide, 176);
     return true;
 }
@@ -229,20 +231,21 @@ void MultibandEditor::follow()
     {
         shown = i;
         bind (P::prefix (i));
-        for (const char* id : { "*threshold", "*range", "*ratio", "*knee", "*attack", "*release", "*look", "*link" })
+        for (const char* id : { "*threshold", "*range", "*ratio", "*knee", "*attack", "*release", "*look", "*link", "*balance" })
         {
             auto& s = static_cast<juce::Slider&> (control (id));
             s.setColour (juce::Slider::rotarySliderFillColourId, Skin::glass (i));
             s.repaint();
         }
     }
-    for (const char* id : { "*threshold", "*range", "*ratio", "*knee", "*attack", "*release", "*look", "*link", "*external", "*ranged", "*hear", "*place", "*solo", "*mute", "*on" }) show (id, any);
+    for (const char* id : { "*threshold", "*range", "*ratio", "*knee", "*attack", "*release", "*look", "*link", "*balance", "*external", "*ranged", "*hear", "*place", "*solo", "*mute", "*on" }) show (id, any);
     const bool own = any && processor.is (i, P::ranged);
     for (size_t n = 0; n < names.size(); ++n) names[n].setVisible (any && (own || (n != 4 && n != 5)));
     for (size_t n = 0; n < values.size(); ++n) values[n].setVisible (any && (own || n < 3));
     for (auto* c : std::initializer_list<juce::Component*> { &split, &remove, &compress, &expand, &slope, &transfer, &ring }) c->setVisible (any);
     hint.setVisible (! any);
     if (! any) return;
+    enable ("*balance", (int) processor.value (i, P::place) % 3 == 0);
     split.setEnabled (graph.room());
     compress.setToggleState (! processor.is (i, P::mode), juce::dontSendNotification);
     expand.setToggleState (processor.is (i, P::mode), juce::dontSendNotification);
@@ -272,5 +275,6 @@ void MultibandEditor::paint (juce::Graphics& g)
     g.setColour (Skin::night);
     g.fillRect (strip);
     g.setColour (Skin::rim.withAlpha (0.8f));
+    if (hint.isVisible()) return;
     for (int x : dividers) g.fillRect (x, dock.getY() + 20, 1, dock.getHeight() - 40);
 }

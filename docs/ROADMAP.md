@@ -152,12 +152,16 @@ First version. No delay until lookahead or linear phase is used. Compared with a
 
 The voices and drums were partly the same ones used to choose the detector.
 
+Second pass: mid and sides in one band, a balance for each band, an input level, thresholds down to -90 dB, longer attack and release, scales for the graph, a choice of spectrum with a hold, and bands that get wider or narrower with Ctrl. In all three phase modes the middle and the sides move apart to within 0.01 dB of what is set.
+
 Still to do:
 
 - A side by side comparison on finished music, and of lookahead, the free listening range and the sidechain input
 - 6 dB/oct slopes, and a different slope for each edge
 - Bands high up bend slightly towards the top at 48 kHz, compared with analogue filters. The graph shows it as it is
-- Pan for each band
+- Selecting several bands at once, and bands that push their neighbours
+- Zooming into the frequency axis
+- Presets for a single band
 - Surround
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts

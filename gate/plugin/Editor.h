@@ -33,6 +33,7 @@ private:
     History history;
     float ball = -100, moved = 0;
     int held = 0;
+    juce::uint32 wheeled = 0;
     std::atomic<int> over { 0 };
     std::atomic<bool> overlaid { false };
 };

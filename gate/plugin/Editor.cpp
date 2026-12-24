@@ -68,7 +68,9 @@ void Display::mouseDoubleClick (const juce::MouseEvent& e)
 
 void Display::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    if (e.position.x < split()) processor.put ("knee", juce::jlimit (0.0f, 30.0f, processor.value ("knee") + w.deltaY * (e.mods.isShiftDown() ? 2.0f : 8.0f)));
+    if (e.position.x >= split()) return;
+    if (const auto time = juce::Time::getMillisecondCounter(); time - std::exchange (wheeled, time) > 500) processor.undo.beginNewTransaction();
+    processor.put ("knee", juce::jlimit (0.0f, 30.0f, processor.value ("knee") + w.deltaY * (e.mods.isShiftDown() ? 2.0f : 8.0f)));
 }
 
 void Display::advance (double passed)

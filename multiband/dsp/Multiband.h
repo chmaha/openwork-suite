@@ -10,14 +10,15 @@ namespace openwork::multiband
 inline constexpr int bands = 6;
 inline constexpr double lowest = 20, highest = 20000;
 enum class Phase { dynamic, minimum, linear };
-enum class Place { stereo, mid, side };
+enum class Place { stereo, mid, side, apart };
+inline constexpr double deepest = 90;
 
 struct Band
 {
     bool used = false, on = true, solo = false, mute = false;
     double low = 200, high = 2000;
     int slope = 2;
-    double level = 0, threshold = -24, range = -9, ratio = 3, knee = 12, attack = 12, release = 120, look = 0, link = 1;
+    double level = 0, threshold = -24, range = -9, ratio = 3, knee = 12, attack = 12, release = 120, look = 0, link = 1, balance = 0;
     bool expand = false, external = false, ranged = false, hear = false;
     double sideLow = 200, sideHigh = 2000;
     Place place = Place::stereo;
@@ -114,7 +115,7 @@ private:
     std::array<double, 2 * bands> glide {}, sideGlide {};
     std::array<Pair, bands> gain {};
     std::array<bool, bands> awake {};
-    std::array<Ease, bands> level, open, soloed;
+    std::array<Ease, bands> level, open, soloed, lean;
     std::array<double, bands> attack {}, release {};
     std::array<std::array<Follower, 2>, bands> followers;
     std::array<Path, 2> paths;

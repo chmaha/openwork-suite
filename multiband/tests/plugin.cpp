@@ -19,6 +19,9 @@ int main (int argc, char** argv)
     p.put (0, P::threshold, -30);
     b.check ("a loud band is turned down", b.tone (120, 1000, -10) < -24);
     b.check ("sound outside the band is not", std::abs (b.tone (120, 12000, -10) + 10) < 0.2f);
+    p.put ("input", -10);
+    b.check ("the input level works before the bands", std::abs (b.tone (120, 12000, -10) + 20) < 0.2f);
+    p.put ("input", 0);
     p.put (0, P::on, 0);
     b.check ("a band switched off does nothing", std::abs (b.tone (60, 1000, -10) + 10) < 0.01f);
     p.put (0, P::on, 1);
@@ -97,6 +100,23 @@ int main (int argc, char** argv)
     for (int i = 0; i < count; ++i) used += p.is (i, P::used);
     b.check ("all of them can go", used == 0 && g.chosen() == -1);
 
+    click (1000, 200);
+    const auto spot = g.node (0);
+    const double width = high (0) / low (0);
+    g.mouseDown (press (g, spot));
+    g.mouseDrag (press (g, spot.translated (60, 0), juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier));
+    g.mouseUp (press (g, spot));
+    b.check ("dragging with Ctrl makes a band wider, not higher", high (0) / low (0) > width * 1.2 && near (low (0) * high (0), 1e6) && p.value (0, P::level) == 0);
+    p.show ("reach", 10);
+    p.put (0, P::level, 5);
+    editor.tick();
+    const float five = g.toY (0) - g.node (0).y;
+    p.show ("reach", 20);
+    editor.tick();
+    b.check ("the scale of the graph can be changed", std::abs (five / (g.toY (0) - g.node (0).y) - 2) < 0.01f);
+    g.remove (0);
+    editor.tick();
+
     // Curve
 
     click (1000, 200);
@@ -112,7 +132,7 @@ int main (int argc, char** argv)
         t.mouseUp (press (t, to));
     };
     slide (k, { 28, 0 });
-    b.check ("dragging the curve's handle sets the threshold", std::abs (p.value (0, P::threshold) - before - 10) < 0.2f);
+    b.check ("dragging the curve's handle sets the threshold", std::abs (p.value (0, P::threshold) - before - 15) < 0.2f);
     slide ({ 20, 20 }, { 0, 40 });
     b.check ("dragging the curve down raises the ratio", p.value (0, P::ratio) > ratio + 1);
     editor.library.load (1);

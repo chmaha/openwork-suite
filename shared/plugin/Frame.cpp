@@ -269,7 +269,7 @@ void History::draw (juce::Graphics& g, juce::Rectangle<float> area, bool raises,
 
 // Analyser
 
-void Analyser::advance (const Tap& tap, double passed)
+void Analyser::advance (const Tap& tap, double passed, bool keep)
 {
     static const openwork::Fft fft (length);
     const int end = tap.written();
@@ -278,7 +278,7 @@ void Analyser::advance (const Tap& tap, double passed)
     for (size_t i = 0; i < smooth.size(); ++i)
     {
         const float db = juce::Decibels::gainToDecibels ((float) std::abs (work[i]) * 4.0f / (float) length, -160.0f);
-        smooth[i] += (db - smooth[i]) * (float) (1 - std::exp (-passed / (db > smooth[i] ? 0.04 : 0.22)));
+        smooth[i] += (db - smooth[i]) * (float) (1 - std::exp (-passed / (db > smooth[i] ? 0.04 : 0.22))) * (keep && db < smooth[i] ? 0.0f : 1.0f);
     }
 }
 

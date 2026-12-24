@@ -51,7 +51,7 @@ class Analyser
 public:
     static constexpr int order = 12, length = 1 << order;
     explicit Analyser (double lowest = 20) : from (lowest) {}
-    void advance (const Tap&, double passed);
+    void advance (const Tap&, double passed, bool keep = false);
     juce::Path path (juce::Rectangle<float>, double rate, bool closed, float low = -84, float high = 0) const;
     float toX (juce::Rectangle<float> a, double hz) const { return a.getX() + (float) (std::log (hz / from) / std::log (22000 / from) * a.getWidth()); }
     double toHz (juce::Rectangle<float> a, float x) const { return from * std::pow (22000 / from, (x - a.getX()) / a.getWidth()); }
