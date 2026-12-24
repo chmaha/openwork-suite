@@ -1,7 +1,7 @@
 #pragma once
 #include "Engine.h"
-#include "Halfband.h"
 #include "Quadrature.h"
+#include "Steps.h"
 #include "Tone.h"
 #include <algorithm>
 #include <array>
@@ -102,8 +102,7 @@ public:
     void prepare (double rate);
     void set (const Settings&);
     void reset();
-    int latency() const { return delays[(size_t) spot] / factor + filtering[(size_t) stages]; }
-    static constexpr std::array<int, 5> filtering { 0, 3, 4, 5, 5 };
+    int latency() const { return delays[(size_t) spot] / factor + Steps::delay[(size_t) stages]; }
     static constexpr double usualCrest = 6;
     double programme() const { return heard > 0 ? 10 * std::log10 (heard) + 3.01 : -100; }
     double recovery() const;
@@ -176,14 +175,6 @@ private:
     eq::Engine bands;
     std::array<Section, 2> lowSections;
     Cook below;
-    struct Steps
-    {
-        Halfband<8> a { 0.05 }, b { 0.05 };
-        Halfband<4> c { 0.15 }, d { 0.15 };
-        Halfband<3> e { 0.2 }, f { 0.2 }, g { 0.22 }, h { 0.22 };
-        void up (double x, int stages, double* out);
-        double down (double* in, int stages);
-    };
     std::array<Steps, 2> audioSteps;
     std::array<Steps, 6> keySteps;
 };

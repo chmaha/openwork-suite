@@ -120,6 +120,7 @@ int main()
     // Lookahead, stereo, sidechain
 
     s = {};
+    s.ahead = true;
     s.look = 5;
     x = tone ({ { 0.3, 1000, -80 }, { 0.3, 1000, -10 } });
     auto y = run (x, s);
@@ -132,7 +133,8 @@ int main()
     for (auto& v : x[1]) v *= 0.001;
     y = run (x, s);
     check ("linked: the quiet side opens too", std::abs (db (size (y[1], 12000, 24000) / size (x[1], 12000, 24000))), 0.01);
-    s.link = 0;
+    s.firstHears = -1;
+    s.secondHears = 1;
     y = run (x, s);
     check ("not linked: it stays closed", db (size (y[1], 12000, 24000) / size (x[1], 12000, 24000)), -80);
     s = {};
@@ -147,7 +149,8 @@ int main()
     check ("side only leaves a mono sound alone", off, 1e-12);
     s = {};
     s.target = Target::apart;
-    s.link = 0;
+    s.firstHears = -1;
+    s.secondHears = 1;
     auto broad = tone ({ { 0.5, 1000, -10 } });
     for (size_t i = 0; i < broad[0].size(); ++i) { const double w = 0.001 * std::sin (2 * std::numbers::pi * 3000 * (double) i / 48000); broad[0][i] += w; broad[1][i] -= w; }
     y = run (broad, s);
@@ -155,7 +158,7 @@ int main()
     const auto middle = [&] (const Sound& v) { std::vector<double> d; for (size_t i = 0; i < v[0].size(); ++i) d.push_back ((v[0][i] + v[1][i]) / 2); return size (d, 12000, 24000); };
     check ("apart: quiet sides close", db (sides (y) / sides (broad)), -60);
     check ("apart: while the loud middle stays open, dB off", std::abs (db (middle (y) / middle (broad))), 0.01);
-    s.secondHears = 0;
+    s.secondHears = -1;
     y = run (broad, s);
     check ("apart: sides that hear the middle open with it, dB off", std::abs (db (sides (y) / sides (broad))), 0.01);
     s.secondHears = 1;
@@ -163,9 +166,8 @@ int main()
     y = run (broad, s);
     check ("a level of its own opens the second part, dB off", std::abs (db (sides (y) / sides (broad))), 0.01);
     s = {};
-    s.link = 0;
     s.firstHears = 1;
-    s.secondHears = 0;
+    s.secondHears = -1;
     x = tone ({ { 0.5, 1000, -10 } });
     for (auto& v : x[1]) v *= 0.001;
     y = run (x, s);
@@ -189,6 +191,56 @@ int main()
     off = 0;
     for (size_t i = 0; i < x[0].size(); ++i) off = std::max (off, std::abs (x[0][i] - y[0][i] - rest[0][i]));
     check ("output plus removed is the input", off, 1e-12);
+
+    for (double lean : { -0.75, -0.5, 0.25, 0.5 })
+    {
+        s = { .ratio = 2.75, .hold = 0, .release = 10, .firstHears = lean };
+        x = tone ({ { 0.8, 1000, -36 } });
+        for (auto& v : x[lean < 0 ? 0 : 1]) v *= 0.002;
+        y = run (x, s);
+        const double wantedDown = lean == -0.75 || lean == 0.75 ? -23.8 : lean == 0.25 ? -7.1 : -13.2;
+        const size_t near = 0;
+        check ("a partly turned trigger closes as far as the reference, dB off", std::abs (db (size (y[near], 28800, 38400) / size (x[near], 28800, 38400)) - wantedDown), 0.4);
+    }
+
+    // Lows and highs, oversampling
+
+    s = {};
+    s.lowShare = 0;
+    s.highShare = 0.25;
+    s.range = 40;
+    y = run (tone ({ { 0.6, 30, -40 } }), s);
+    check ("lows can stay while the rest is closed, dB off", std::abs (db (size (y[0], 14400, 28800)) + 43), 0.4);
+    y = run (tone ({ { 0.6, 900, -40 } }), s);
+    check ("the middle still closes", db (size (y[0], 14400, 28800)) + 43, -25);
+    x = tone ({ { 0.6, 18000, -40 } });
+    y = run (x, s);
+    check ("the highs close a quarter of the way, dB off", std::abs (db (size (y[0], 14400, 28800)) + 53), 0.5);
+    x = tone ({ { 0.5, 180, -10 } });
+    y = run (x, s);
+    off = 0;
+    for (size_t i = 4800; i < x[0].size(); ++i) off = std::max (off, std::abs (y[0][i] - x[0][i]));
+    check ("open, the split changes nothing", off, 1e-12);
+    s = { .style = 5 };
+    s.threshold = -20;
+    s.ratio = 3;
+    s.attack = 5;
+    x = tone ({ { 0.3, 700, -40 }, { 0.4, 700, -10 } });
+    run (x, s);
+    const auto usual = down;
+    for (int over : { 1, 2 })
+    {
+        s.oversample = over;
+        y = run (x, s);
+        worst = 0;
+        for (double ms : { 200.0, 310.0, 350.0, 690.0 }) worst = std::max (worst, std::abs (at (ms) - usual[(size_t) (ms * 48)]));
+        check ("oversampling keeps the same gain, dB off", worst, 0.3);
+        auto quiet = tone ({ { 0.3, 700, -40 } });
+        const auto z = run (quiet, s);
+        off = 0;
+        for (size_t i = 9600; i < 14000; ++i) off = std::max (off, std::abs (z[0][i + (size_t) late] - quiet[0][i]));
+        check ("and the reported delay is right", off / 0.01, 0.05);
+    }
 
     // Other styles
 
@@ -226,7 +278,7 @@ int main()
     {
         if (i % 700 == 0)
         {
-            s = {};
+            s = { .oversample = s.oversample };
             s.style = (int) (any (dice) * 6);
             s.threshold = -60 * any (dice);
             s.ratio = s.style == 4 ? 1 + 2 * any (dice) : 1 + 99 * any (dice);
@@ -235,11 +287,18 @@ int main()
             s.attack = 100 * any (dice);
             s.hold = 500 * any (dice);
             s.release = 1000 * any (dice);
-            s.look = any (dice) < 0.5 ? 0 : 10 * any (dice);
+            s.ahead = any (dice) < 0.5;
+            s.look = 10 * any (dice);
+            s.oversample = i % 7000 == 0 ? (int) (any (dice) * 3) : s.oversample;
+            s.lowShare = any (dice);
+            s.highShare = any (dice);
+            s.lowEdge = 20 + 900 * any (dice);
+            s.highEdge = 1000 + 9000 * any (dice);
             s.lowCut = 10 + 5000 * any (dice);
             s.highCut = 200 + 21000 * any (dice);
-            s.link = any (dice);
-            s.target = (Target) (int) (any (dice) * 3);
+            s.firstHears = 2 * any (dice) - 1;
+            s.secondHears = 2 * any (dice) - 1;
+            s.target = (Target) (int) (any (dice) * 4);
             g.set (s);
         }
         double io[2] { any (dice) - 0.5, any (dice) - 0.5 };

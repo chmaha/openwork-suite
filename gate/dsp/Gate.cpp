@@ -28,15 +28,24 @@ double curve (const Settings& s, double level, bool open)
 
 void Gate::prepare (double r)
 {
-    rate = r;
-    const auto most = (size_t) std::ceil (room * rate / 1000) + 2;
+    outer = r;
+    const auto most = (size_t) std::ceil (4 * room * outer / 1000) + 2;
     for (auto& c : channel)
     {
         c.line.assign (most, 0);
         c.keys.assign (most, 0);
-        c.highest.prepare ((int) std::ceil ((longestHold / 1000 + 0.01) * rate));
+        c.highest.prepare ((int) std::ceil (4 * (longestHold / 1000 + 0.01) * outer));
     }
-    shapedLow = 0;
+    arrange();
+}
+
+void Gate::arrange()
+{
+    stages = std::clamp (now.oversample, 0, 2);
+    factor = 1 << stages;
+    rate = outer * factor;
+    shapedLow = shapedFirst = 0;
+    steps = {};
     set (now);
     reset();
 }
@@ -49,6 +58,7 @@ void Gate::reset()
         std::fill (c.keys.begin(), c.keys.end(), 0.0);
         c.highest.reset();
         c.filter = {};
+        c.part = {};
         c.top = c.power = c.body = c.mild = c.slope = c.crisp = c.plain = c.last = c.long1 = c.long2 = 0;
         c.trail = -140;
         c.waiting = 0;
@@ -59,6 +69,7 @@ void Gate::reset()
         c.kept = c.second;
     }
     head = 0;
+    share = { now.lowShare, now.highShare };
     for (int c = 0; c < 2; ++c)
     {
         dry[(size_t) c] = part (now.dry, now.dryBalance, c);
@@ -73,7 +84,8 @@ void Gate::set (const Settings& s)
     now = s;
     now.style = std::clamp (now.style, 0, (int) styles.size() - 1);
     if (channel[0].line.empty()) return;
-    if (now.lowCut != shapedLow || now.highCut != shapedHigh) shape();
+    if (std::clamp (now.oversample, 0, 2) != stages) return arrange();
+    if (now.lowCut != shapedLow || now.highCut != shapedHigh || now.lowEdge != shapedFirst || now.highEdge != shapedLast) shape();
     const auto& y = styles[(size_t) now.style].style;
     if (shown >= 0 && shown != now.style)
     {
@@ -83,7 +95,7 @@ void Gate::set (const Settings& s)
                 for (auto* v : { &c.first, &c.second, &c.kept }) *v = was ? std::max (-140.0, decibels (*v)) : std::exp (*v * toLinear);
     }
     shown = now.style;
-    late = now.look > 0 ? (int) std::round (room * rate / 1000) : 0;
+    late = now.ahead ? (int) std::round (room * rate / 1000) : 0;
     early = std::min (late, (int) std::round (now.look * rate / 1000));
     window = std::max (1, (int) std::round ((y.peak + y.held * now.hold / 1000) * rate));
     stay = (int) std::round ((y.wait + (y.careful ? now.hold / 1000 : 0)) * rate);
@@ -108,6 +120,8 @@ void Gate::shape()
 {
     shapedLow = now.lowCut;
     shapedHigh = now.highCut;
+    shapedFirst = now.lowEdge;
+    shapedLast = now.highEdge;
     lows = now.lowCut > 10.01;
     highs = now.highCut < 21990;
     constexpr double q[] { 0.50979558, 0.60134489, 0.89997622, 2.56291545 };
@@ -117,12 +131,14 @@ void Gate::shape()
         if (lows) filters[i] = cook ({ 1, 0, 0, 1, 1 / q[i], 1 }, now.lowCut);
         if (highs) filters[4 + i] = cook ({ 0, 0, 1, 1, 1 / q[i], 1 }, now.highCut);
     }
+    parts[0] = cook ({ 0, 0, 1, 1, std::numbers::sqrt2, 1 }, now.lowEdge);
+    parts[1] = cook ({ 1, 0, 0, 1, std::numbers::sqrt2, 1 }, std::max (now.lowEdge, now.highEdge));
     const double g = std::pow (10, 26.1 / 60), c = std::sqrt (g);
     filters[8] = cook ({ g * c, g, c, 1 / c, 1, c }, 4000);
     filters[9] = cook ({ 0, g, c, 0, 1, c }, 4000);
 }
 
-double Gate::level (Channel& c, double key, bool forced)
+Gate::Heard Gate::level (Channel& c, double key, bool forced)
 {
     const auto& y = styles[(size_t) now.style].style;
     double v = key;
@@ -145,15 +161,15 @@ double Gate::level (Channel& c, double key, bool forced)
     if (y.average)
     {
         const double top = c.highest.next (c.top, window), square = top * top;
-        c.raw = decibels (top);
         c.power = square + (c.power - square) * mean;
-        return decibels (std::sqrt (c.power));
+        return { decibels (std::sqrt (c.power)), decibels (top) };
     }
-    return decibels (c.highest.next (c.top, window));
+    return { decibels (c.highest.next (c.top, window)), -140, c.slope, std::max (0.0, c.crisp - c.plain) };
 }
 
-double Gate::change (Channel& c, double level)
+double Gate::change (Channel& c, const Heard& heard)
 {
+    double level = heard.level;
     const auto& y = styles[(size_t) now.style].style;
     double goal = 0;
     if (y.kind == Kind::gate)
@@ -161,7 +177,7 @@ double Gate::change (Channel& c, double level)
         bool ringing = false;
         if (y.average)
         {
-            const double floor = std::min (c.trail, std::max (c.raw, now.threshold - 30));
+            const double floor = std::min (c.trail, std::max (heard.raw, now.threshold - 30));
             c.trail = std::max (level, floor + (c.trail - floor) * lag);
             const double full = std::exp (c.trail * toLinear);
             if (full < c.mild) c.body *= full / c.mild;
@@ -190,7 +206,7 @@ double Gate::change (Channel& c, double level)
     if (forward)
     {
         double p = up;
-        if (y.careful) p = pole (y.attack * now.attack / 1000 + 0.047 * std::pow (c.slope, 0.4) + 0.6 * std::max (0.0, c.crisp - c.plain), rate);
+        if (y.careful) p = pole (y.attack * now.attack / 1000 + 0.047 * std::pow (heard.slope, 0.4) + 0.6 * heard.crisp, rate);
         c.second = goal + (c.second - goal) * p;
         c.first = c.second;
         c.kept = c.second + (c.kept - c.second) * charge;
@@ -214,6 +230,31 @@ double Gate::change (Channel& c, double level)
 
 Gate::Seen Gate::next (double* io, const double* key, int channels, bool forced)
 {
+    if (stages == 0) return step (io, key, channels, forced);
+    double many[4][4];
+    for (int c = 0; c < channels; ++c)
+    {
+        steps[(size_t) c].up (io[c], stages, many[c]);
+        steps[(size_t) c + 2].up (key[c], stages, many[c + 2]);
+    }
+    Seen seen, one;
+    for (int i = 0; i < factor; ++i)
+    {
+        double x[2] { many[0][i], many[1][i] };
+        const double k[2] { many[2][i], many[3][i] };
+        one = step (x, k, channels, forced);
+        if (std::abs (one.down) >= std::abs (seen.down)) seen.down = one.down;
+        seen.level = std::max (seen.level, one.level);
+        for (int c = 0; c < channels; ++c) many[c][i] = x[c];
+    }
+    for (int c = 0; c < channels; ++c) io[c] = steps[(size_t) c].down (many[c], stages);
+    seen.open = one.open;
+    seen.ear = one.ear;
+    return seen;
+}
+
+Gate::Seen Gate::step (double* io, const double* key, int channels, bool forced)
+{
     Seen seen;
     double heard[2] {}, was[2] {}, out[2] {}, sound[2] {};
     const double drive = std::exp (now.side * toLinear);
@@ -235,12 +276,6 @@ Gate::Seen Gate::next (double* io, const double* key, int channels, bool forced)
         heard[0] = apart || now.target == Target::mid ? m : s;
         heard[1] = apart ? s : heard[0];
     }
-    if (channels == 2 && ! single)
-    {
-        const double a = heard[0], b = heard[1];
-        heard[0] = a + now.firstHears * (b - a);
-        heard[1] = (a + now.secondHears * (b - a)) * std::exp (now.second * toLinear);
-    }
     for (int i = 0; i < channels; ++i)
     {
         auto& c = channel[(size_t) i];
@@ -248,19 +283,31 @@ Gate::Seen Gate::next (double* io, const double* key, int channels, bool forced)
         for (size_t k = 4; k < 8 && highs; ++k) heard[i] = c.filter[k].tick (heard[i], filters[k]);
         sound[i] = heard[i];
     }
-    double db[2] {}, gain[2] {};
-    for (int i = 0; i < channels; ++i) db[i] = level (channel[(size_t) i], heard[i], forced);
-    if (channels == 2 && ! single && now.link > 0)
+    double gain[2] {};
+    std::array<Heard, 2> db;
+    for (int i = 0; i < channels; ++i) db[(size_t) i] = level (channel[(size_t) i], heard[i], forced);
+    if (channels == 2 && ! single)
     {
-        const double less = now.link >= 1 ? 0 : decibels (now.link), a = db[0], b = db[1];
-        db[0] = std::max (a, b + less);
-        db[1] = std::max (b, a + less);
+        const auto own = db;
+        const double own0 = sound[0], own1 = sound[1];
+        for (size_t i = 0; i < 2; ++i)
+        {
+            const double lean = i == 0 ? now.firstHears : now.secondHears, more = i == 0 ? 0 : now.second, left = std::min (1.0, 1 - lean), right = std::min (1.0, 1 + lean);
+            const double a = own[0].level + (left < 1 ? decibels (left) : 0), b = own[1].level + (right < 1 ? decibels (right) : 0);
+            const bool first = a >= b;
+            const double shift = (first ? a - own[0].level : b - own[1].level) + more, scale = shift == 0 ? 1 : std::exp (shift * toLinear);
+            const auto& from = own[first ? 0 : 1];
+            db[i] = { from.level + shift, from.raw + shift, from.slope * scale, from.crisp * scale };
+            if (forced) db[i].level = std::max (db[i].level, 0.0);
+            sound[i] = (own0 + (own1 - own0) * (1 + lean) / 2) * (more == 0 ? 1 : std::exp (more * toLinear));
+        }
     }
+    seen.ear = channels == 2 && std::abs (sound[1]) > std::abs (sound[0]) ? sound[1] : sound[0];
     for (int i = 0; i < channels; ++i)
     {
-        gain[i] = change (channel[(size_t) i], db[i]);
+        gain[i] = change (channel[(size_t) i], db[(size_t) i]);
         if (std::abs (gain[i]) >= std::abs (seen.down)) seen.down = gain[i];
-        seen.level = std::max (seen.level, db[i]);
+        seen.level = std::max (seen.level, db[(size_t) i].level);
         seen.open = seen.open || channel[(size_t) i].open;
         out[i] = was[i];
     }
@@ -270,7 +317,21 @@ Gate::Seen Gate::next (double* io, const double* key, int channels, bool forced)
         out[1] = (was[0] - was[1]) / 2;
         if (single) gain[now.target == Target::mid ? 1 : 0] = 0;
     }
-    for (int i = 0; i < channels; ++i) out[i] *= gain[i] == 0 ? 1 : std::exp (gain[i] * toLinear);
+    const auto near = [] (double& v, double to) { v = std::abs (to - v) < 1e-7 ? to : v + (to - v) * 0.002; };
+    near (share[0], now.lowShare);
+    near (share[1], now.highShare);
+    const bool parted = share[0] < 1 || share[1] < 1;
+    for (int i = 0; i < channels; ++i)
+    {
+        const double all = gain[i] == 0 ? 1 : std::exp (gain[i] * toLinear);
+        if (parted)
+        {
+            auto& f = channel[(size_t) i].part;
+            const double low = f[0].tick (out[i], parts[0]), high = f[1].tick (out[i], parts[1]);
+            if (gain[i] != 0) out[i] = out[i] * all + low * (std::exp (gain[i] * share[0] * toLinear) - all) + high * (std::exp (gain[i] * share[1] * toLinear) - all);
+        }
+        else out[i] *= all;
+    }
     if (coded)
     {
         const double m = out[0], s = out[1];
@@ -279,7 +340,6 @@ Gate::Seen Gate::next (double* io, const double* key, int channels, bool forced)
     }
     for (int c = 0; c < 2; ++c)
     {
-        const auto near = [] (double& v, double to) { v = std::abs (to - v) < 1e-7 ? to : v + (to - v) * 0.002; };
         near (dry[(size_t) c], part (now.dry, now.dryBalance, c));
         near (wet[(size_t) c], part (now.wet, now.wetBalance, c));
     }

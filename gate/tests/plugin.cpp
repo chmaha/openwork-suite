@@ -14,12 +14,16 @@ int main (int argc, char** argv)
     p.put ("input", 20);
     b.check ("the input level opens the gate", std::abs (b.tone (60, 1000, -50) + 30) < 0.1f);
     p.put ("input", 0);
+    b.check ("the lookahead knob does nothing while it is off", p.getLatencySamples() == 0);
+    p.put ("ahead", 1);
     p.put ("look", 2);
     b.tone (2, 1000, -10);
     p.refreshLatency();
     b.check ("lookahead is reported as delay", p.getLatencySamples() == 480);
     b.fresh();
-    p.put ("threshold", -60);
+    p.put ("upthreshold", -60);
+    p.put ("uprange", 24);
+    p.put ("upratio", 3);
     p.put ("style", 4);
     b.check ("the upward style never adds more than 24 dB", b.tone (120, 1000, -30) < -30 + 24.1f);
     b.fresh();
@@ -55,8 +59,33 @@ int main (int argc, char** argv)
     p.put ("style", 4);
     editor.tick();
     int ratios = 0;
-    for (const auto& [id, box] : editor.spots()) ratios += id == "upratio" || id == "uprange" ? 1 : id == "ratio" || id == "range" ? 10 : 0;
-    b.check ("the upward style has its own ratio and range", ratios == 2);
+    for (const auto& [id, box] : editor.spots()) ratios += id == "upratio" || id == "uprange" || id == "upthreshold" ? 1 : id == "ratio" || id == "range" || id == "threshold" ? 10 : 0;
+    b.check ("the upward style has its own threshold, ratio and range", ratios == 3);
+    b.fresh();
+    for (int page : { 1, 3 })
+    {
+        editor.turnTo (page);
+        editor.tick();
+        const char* one = page == 1 ? "lowcut" : "lowedge";
+        const char* two = page == 1 ? "highcut" : "highedge";
+        p.put (one, 200);
+        p.put (two, 4000);
+        editor.tick();
+        const auto a = d.grip (0), c = d.grip (1);
+        pull (d, a, a.translated (50, 0));
+        b.check ("dragging the low edge of the picture", std::abs (d.grip (0).x - a.x - 50) < 1.5f && p.value (one) > 250 && std::abs (p.value (two) - 4000) < 1);
+        pull (d, c, c.translated (-30, page == 3 ? 20 : 0));
+        b.check ("dragging the high edge", std::abs (d.grip (1).x - c.x + 30) < 1.5f && (page == 1 || p.value ("highshare") < 95));
+        const float ratio = p.value (two) / p.value (one), was = p.value (one);
+        const auto between = juce::Point<float> ((d.grip (0).x + d.grip (1).x) / 2, d.grip (0).y);
+        pull (d, between, between.translated (25, 0));
+        b.check ("dragging between them moves both", p.value (one) > was * 1.1f && std::abs (p.value (two) / p.value (one) / ratio - 1) < 0.03f);
+        const auto k = d.edge();
+        pull (d, k, k.translated (20, 0));
+        b.check ("the graph above still works", std::abs (d.edge().x - k.x - 20) < 1.5f);
+        b.fresh();
+    }
+    editor.turnTo (0);
     editor.setCompact (true);
     editor.tick();
     bool inside = ! d.isVisible();

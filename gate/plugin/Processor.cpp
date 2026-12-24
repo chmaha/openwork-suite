@@ -11,29 +11,35 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("threshold", "Threshold", { -60, 0 }, -36, 1, "dB");
     c.number ("ratio", "Ratio", Controls::even (1, 100), 8, 2, ":1");
     c.number ("range", "Range", Controls::curved (0, 100, 24), 60, 1, "dB");
+    c.number ("upthreshold", "Upward Threshold", { -60, 0 }, -12, 1, "dB");
     c.number ("upratio", "Upward Ratio", Controls::even (1, 3), 1.5f, 2, ":1");
     c.number ("uprange", "Upward Range", { 0, 24 }, 8, 1, "dB");
     c.number ("knee", "Knee", { 0, 30 }, 0, 1, "dB");
     c.number ("attack", "Attack", Controls::curved (0, 1000, 20), 0.5f, 2, "ms");
     c.number ("hold", "Hold", Controls::curved (0, 500, 50), 20, 1, "ms");
     c.number ("release", "Release", Controls::curved (0, 5000, 200), 120, 1, "ms");
-    c.number ("look", "Lookahead", { 0, 10 }, 0, 2, "ms");
+    c.number ("look", "Lookahead", Controls::curved (0, 10, 3), 1, 2, "ms");
+    c.flag ("ahead", "Lookahead Switch");
+    c.choice ("over", "Oversampling", { "No oversampling", "2x oversampling", "4x oversampling" });
+    c.number ("lowshare", "Lows Gated", { 0, 100 }, 100, 0, "%");
+    c.number ("lowedge", "Lows Below", Controls::even (20, 20000), 200, 0, "Hz");
+    c.number ("highshare", "Highs Gated", { 0, 100 }, 100, 0, "%");
+    c.number ("highedge", "Highs Above", Controls::even (20, 20000), 4000, 0, "Hz");
     c.choice ("target", "Works On", { "Stereo", "Mid only", "Side only", "Mid and sides apart" });
     c.flag ("external", "Sidechain Input");
     c.number ("side", "Sidechain Level", { -36, 36 }, 0, 1, "dB");
     c.number ("lowcut", "Sidechain Low Cut", Controls::even (10, 20000), 10, 1, "Hz");
     c.number ("highcut", "Sidechain High Cut", Controls::even (20, 22000), 22000, 1, "Hz");
-    c.number ("link", "Stereo Link", { 0, 100 }, 100, 0, "%");
-    c.number ("hears1", "Left or Mid Hears", { -100, 100 }, -100, 0, "%");
-    c.number ("hears2", "Right or Sides Hear", { -100, 100 }, 100, 0, "%");
+    c.number ("hears1", "Left or Mid Hears", { -100, 100 }, 0, 0, "%");
+    c.number ("hears2", "Right or Sides Hear", { -100, 100 }, 0, 0, "%");
     c.number ("side2", "Right or Sides Level", { -36, 36 }, 0, 1, "dB");
     c.flag ("notes", "Notes Open It");
     c.flag ("listen", "Hear Sidechain");
     c.number ("input", "Input", { -36, 36 }, 0, 1, "dB");
     c.number ("inputbalance", "Input Balance", { -100, 100 }, 0, 0, "%");
-    c.number ("wet", "Gated", { -60, 12 }, 0, 1, "dB", "Off");
+    c.number ("wet", "Gated", { -60, 36 }, 0, 1, "dB", "Off");
     c.number ("wetbalance", "Gated Balance", { -100, 100 }, 0, 0, "%");
-    c.number ("dry", "Dry", { -60, 12 }, -60, 1, "dB", "Off");
+    c.number ("dry", "Dry", { -60, 36 }, -60, 1, "dB", "Off");
     c.number ("drybalance", "Dry Balance", { -100, 100 }, 0, 0, "%");
     c.number ("outputbalance", "Output Balance", { -100, 100 }, 0, 0, "%");
     c.flag ("removed", "Hear Removed");
@@ -45,12 +51,12 @@ static std::vector<Preset> factory()
 {
     return { { "Default", {} },
              { "Kick, tight", { { "threshold", -26 }, { "range", 40 }, { "attack", 0.2f }, { "hold", 60 }, { "release", 90 }, { "lowcut", 40 }, { "highcut", 400 } } },
-             { "Snare, less bleed", { { "threshold", -24 }, { "range", 24 }, { "attack", 0.1f }, { "hold", 50 }, { "release", 110 }, { "lowcut", 180 }, { "highcut", 6000 }, { "look", 1 } } },
+             { "Snare, less bleed", { { "threshold", -24 }, { "range", 24 }, { "attack", 0.1f }, { "hold", 50 }, { "release", 110 }, { "lowcut", 180 }, { "highcut", 6000 }, { "ahead", 1 }, { "look", 1 } } },
              { "Toms ring out", { { "style", 1 }, { "threshold", -28 }, { "range", 30 }, { "hold", 120 }, { "release", 400 }, { "lowcut", 60 }, { "highcut", 1000 } } },
              { "Voice, quieter pauses", { { "style", 2 }, { "threshold", -42 }, { "ratio", 3 }, { "range", 12 }, { "hold", 80 }, { "release", 200 } } },
              { "Spoken word, room noise", { { "style", 1 }, { "threshold", -44 }, { "ratio", 2 }, { "range", 10 }, { "knee", 6 }, { "hold", 100 }, { "release", 250 } } },
              { "Guitar amp hiss", { { "style", 3 }, { "threshold", -50 }, { "ratio", 4 }, { "range", 50 }, { "attack", 1 }, { "release", 150 } } },
-             { "More punch on drums", { { "style", 4 }, { "threshold", -18 }, { "upratio", 1.4f }, { "uprange", 6 }, { "attack", 1 }, { "release", 40 } } },
+             { "More punch on drums", { { "style", 4 }, { "upthreshold", -18 }, { "upratio", 1.4f }, { "uprange", 6 }, { "attack", 1 }, { "release", 40 } } },
              { "Duck to the sidechain", { { "style", 5 }, { "external", 1 }, { "threshold", -30 }, { "ratio", 2 }, { "range", 10 }, { "attack", 5 }, { "hold", 40 }, { "release", 250 } } } };
 }
 
@@ -60,7 +66,7 @@ Settings GateProcessor::settings() const
 {
     Settings s;
     s.style = pick ("style");
-    s.threshold = value ("threshold");
+    s.threshold = value (threshold());
     s.ratio = value (ratio());
     s.range = value (raises() ? "uprange" : "range");
     s.knee = value ("knee");
@@ -68,19 +74,24 @@ Settings GateProcessor::settings() const
     s.hold = value ("hold");
     s.release = value ("release");
     s.look = value ("look");
+    s.ahead = on ("ahead");
+    s.oversample = pick ("over");
+    s.lowShare = value ("lowshare") / 100;
+    s.highShare = value ("highshare") / 100;
+    s.lowEdge = value ("lowedge");
+    s.highEdge = value ("highedge");
     s.target = (Target) pick ("target");
     s.side = value ("side");
     s.lowCut = value ("lowcut");
     s.highCut = value ("highcut");
-    s.link = value ("link") / 100;
     s.listen = on ("listen");
     s.dry = value ("dry");
     s.wet = value ("wet");
     s.wetBalance = value ("wetbalance") / 100;
     s.dryBalance = value ("drybalance") / 100;
     s.second = value ("side2");
-    s.firstHears = (value ("hears1") + 100) / 200;
-    s.secondHears = (value ("hears2") + 100) / 200;
+    s.firstHears = value ("hears1") / 100;
+    s.secondHears = value ("hears2") / 100;
     s.removed = on ("removed");
     return s;
 }
@@ -132,6 +143,7 @@ void GateProcessor::work (const Block& b)
         const auto seen = engine.next (x, k, b.channels, notes && sounding);
         for (int c = 0; c < b.channels; ++c) b.audio[c][n] = x[c] * gainOut[(size_t) c];
         b.level[n] = seen.down;
+        ear.add ((float) seen.ear);
         top = std::max (top, seen.level);
         opened = seen.open;
     }

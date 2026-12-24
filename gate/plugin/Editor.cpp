@@ -4,9 +4,9 @@ using namespace openwork::gate;
 
 // Display
 
-Display::Display (GateProcessor& p) : processor (p), history (p) { setTooltip ("Drag the round handle to set the threshold and the square one to set the ratio. The wheel changes the knee. Right-click for the scale"); }
+Display::Display (GateProcessor& p) : processor (p), history (p) { setTooltip ("Drag the round handle to set the threshold and the square one to set the ratio. The wheel changes the knee. Below the graph, drag the edges of the filter, or the space between them. Right-click for the scale"); }
 
-juce::Point<float> Display::edge() const { const float t = processor.value ("threshold"); return { toX (t), toY (t) }; }
+juce::Point<float> Display::edge() const { const float t = processor.value (processor.threshold()); return { toX (t), toY (t) }; }
 
 juce::Point<float> Display::slope() const
 {
@@ -16,8 +16,21 @@ juce::Point<float> Display::slope() const
     return { toX (s.threshold - fallen / s.ratio), toY (s.threshold - fallen) };
 }
 
+juce::Point<float> Display::grip (int which) const
+{
+    const auto a = lower();
+    const float share = picture == 2 ? processor.value (which == 0 ? "lowshare" : "highshare") / 100 : 0.55f;
+    return { juce::jlimit (a.getX() + 9, a.getRight() - 9, in.toX (a, processor.value (bound (which)))), juce::jmap (share, a.getBottom() - 26, a.getY() + 14) };
+}
+
 int Display::grabAt (juce::Point<float> p) const
 {
+    if (picture > 0 && p.y >= tall())
+    {
+        const float a = std::abs (p.x - grip (0).x), b = std::abs (p.x - grip (1).x);
+        if (juce::jmin (a, b) < 12) return a < b || (juce::approximatelyEqual (a, b) && p.x < grip (0).x) ? 3 : 4;
+        return p.x > grip (0).x && p.x < grip (1).x ? 5 : 0;
+    }
     if (p.x > split()) return 0;
     const float a = p.getDistanceFrom (edge()), b = p.getDistanceFrom (slope());
     if (juce::jmin (a, b) > 16) return 0;
@@ -27,7 +40,7 @@ int Display::grabAt (juce::Point<float> p) const
 void Display::mouseMove (const juce::MouseEvent& e)
 {
     over = grabAt (e.position);
-    setMouseCursor (over > 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+    setMouseCursor (over == 5 ? juce::MouseCursor::DraggingHandCursor : over > 2 && picture == 2 ? juce::MouseCursor::UpDownLeftRightResizeCursor : over > 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
 }
 
 void Display::mouseDown (const juce::MouseEvent& e)
@@ -44,31 +57,64 @@ void Display::mouseDown (const juce::MouseEvent& e)
     held = grabAt (e.position);
     if (held == 0) return;
     processor.undo.beginNewTransaction();
-    processor.tree.getParameter (held == 1 ? "threshold" : processor.ratio())->beginChangeGesture();
+    from = e.position;
+    low = in.toX (lower(), processor.value (bound (0)));
+    high = in.toX (lower(), processor.value (bound (1)));
+    shares[0] = processor.value ("lowshare");
+    shares[1] = processor.value ("highshare");
+    gesture (true);
+}
+
+void Display::gesture (bool begins)
+{
+    const auto mark = [&] (const char* id) { auto* p = processor.tree.getParameter (id); if (begins) p->beginChangeGesture(); else p->endChangeGesture(); };
+    if (held == 5) { mark (bound (0)); mark (bound (1)); }
+    else if (held > 0) mark (named (held));
+    if (picture == 2 && (held == 3 || held == 4)) mark (held == 3 ? "lowshare" : "highshare");
 }
 
 void Display::mouseDrag (const juce::MouseEvent& e)
 {
-    if (held == 1) processor.put ("threshold", (float) juce::jlimit ((double) bottom.load(), 0.0, toLevel (e.position.x)));
+    if (held > 2)
+    {
+        const auto a = lower();
+        const auto write = [&] (int which, float x)
+        {
+            const auto range = processor.tree.getParameterRange (bound (which));
+            processor.put (bound (which), juce::jlimit (range.start, range.end, (float) in.toHz (a, x)));
+        };
+        const float left = a.getX(), right = a.getRight(), gap = 14, x = e.position.x - from.x;
+        if (held == 3) write (0, juce::jlimit (juce::jmin (left, low), high - gap, low + x));
+        if (held == 4) write (1, juce::jlimit (low + gap, juce::jmax (right, high), high + x));
+        if (held == 5)
+        {
+            const float d = juce::jlimit (juce::jmin (0.0f, left - low), juce::jmax (0.0f, right - high), x);
+            write (0, low + d);
+            write (1, high + d);
+        }
+        else if (picture == 2) processor.put (held == 3 ? "lowshare" : "highshare", juce::jlimit (0.0f, 100.0f, shares[held - 3] - (e.position.y - from.y) / (a.getHeight() - 40) * 100));
+        return;
+    }
+    if (held == 1) processor.put (processor.threshold(), (float) juce::jlimit ((double) bottom.load(), 0.0, toLevel (e.position.x)));
     if (held != 2) return;
-    const double t = processor.value ("threshold"), fallen = juce::jmin ((double) reach, t - bottom - 3);
+    const double t = processor.value (processor.threshold()), fallen = juce::jmin ((double) reach, t - bottom - 3);
     if (fallen > 1) processor.put ("ratio", (float) juce::jlimit (1.0, 100.0, fallen / juce::jmax (0.01, t - toLevel (e.position.x))));
 }
 
 void Display::mouseUp (const juce::MouseEvent&)
 {
-    if (held > 0) processor.tree.getParameter (held == 1 ? "threshold" : processor.ratio())->endChangeGesture();
+    gesture (false);
     held = 0;
 }
 
 void Display::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (const int g = grabAt (e.position); g > 0) { auto* p = processor.tree.getParameter (g == 1 ? "threshold" : processor.ratio()); p->setValueNotifyingHost (p->getDefaultValue()); }
+    if (const int g = grabAt (e.position); g > 0 && g < 5) { auto* p = processor.tree.getParameter (named (g)); p->setValueNotifyingHost (p->getDefaultValue()); }
 }
 
 void Display::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    if (e.position.x >= split()) return;
+    if (e.position.x >= split() || e.position.y >= tall()) return;
     if (const auto time = juce::Time::getMillisecondCounter(); time - std::exchange (wheeled, time) > 500) processor.undo.beginNewTransaction();
     processor.put ("knee", juce::jlimit (0.0f, 30.0f, processor.value ("knee") + w.deltaY * (e.mods.isShiftDown() ? 2.0f : 8.0f)));
 }
@@ -76,9 +122,14 @@ void Display::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelD
 void Display::advance (double passed)
 {
     history.advance (passed, juce::jmax (10.0f, (float) getWidth() - past()));
-    const float in = processor.heard;
-    if (in > ball) ball = in;
-    else ball += (in - ball) * (float) (1 - std::exp (-passed / 0.06));
+    if (picture > 0)
+    {
+        in.advance (processor.before, passed);
+        ear.advance (picture == 1 ? processor.ear : processor.after, passed);
+    }
+    const float now = processor.heard;
+    if (now > ball) ball = now;
+    else ball += (now - ball) * (float) (1 - std::exp (-passed / 0.06));
     moved += (processor.now - moved) * (float) (1 - std::exp (-passed / 0.03));
 }
 
@@ -86,14 +137,70 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
 {
     g.setGradientFill (juce::ColourGradient (Skin::dusk, area.getCentreX(), 0, Skin::night, area.getCentreX(), area.getBottom(), false));
     g.fillRect (area);
+    const auto whole = area;
+    area = area.withHeight (tall());
     history.draw (g, area.withTrimmedLeft (past()), processor.kind() == Kind::raise, Skin::glass (4), Skin::glass (3), -bottom);
-    if (const float y = toY (processor.value ("threshold")); y < (float) getHeight())
+    if (const float y = toY (processor.value (processor.threshold())); y < tall())
     {
         const float gaps[] { 3, 5 };
         g.setColour (Skin::glass (0).withAlpha (0.6f));
         g.drawDashedLine ({ past(), y, area.getRight(), y }, gaps, 2, 1.0f);
     }
     drawCurve (g, area.withWidth (split()));
+    if (picture > 0) drawPicture (g, whole.withTrimmedTop (tall()));
+}
+
+void Display::drawPicture (juce::Graphics& g, juce::Rectangle<float> a)
+{
+    const juce::Graphics::ScopedSaveState keep (g);
+    g.reduceClipRegion (a.toNearestInt());
+    const double rate = juce::jmax (8000.0, processor.getSampleRate());
+    const auto s = processor.settings();
+    const bool parts = picture == 2;
+    g.setColour (Skin::night);
+    g.fillRect (a);
+    in.grid (g, a);
+    g.setColour (Skin::glass (4).withAlpha (0.3f));
+    g.fillPath (in.path (a, rate, true));
+    g.setColour (parts ? Skin::glass (3).withAlpha (0.35f) : Skin::glass (0).withAlpha (0.25f));
+    g.fillPath (ear.path (a, rate, true));
+
+    const auto height = [&] (double hz)
+    {
+        if (parts)
+        {
+            const double l = 1 / std::sqrt (1 + std::pow (hz / s.lowEdge, 4)), h = 1 / std::sqrt (1 + std::pow (juce::jmax (s.lowEdge, s.highEdge) / hz, 4));
+            return juce::jlimit (0.0, 1.0, 1 + (s.lowShare - 1) * l + (s.highShare - 1) * h);
+        }
+        double down = 0;
+        if (s.lowCut > 10.01) down += 10 * std::log10 (1 + std::pow (s.lowCut / hz, 16));
+        if (s.highCut < 21990) down += 10 * std::log10 (1 + std::pow (hz / s.highCut, 16));
+        return juce::jmax (0.0, 1 - down / 48);
+    };
+    const auto tint = Skin::glass (parts ? 2 : 0);
+    juce::Path band;
+    band.startNewSubPath (a.getX() - 2, a.getBottom() + 2);
+    for (float x = a.getX() - 2; x <= a.getRight() + 3; x += 3) band.lineTo (x, juce::jmap ((float) height (in.toHz (a, x)), a.getBottom() - (parts ? 26.0f : 0.0f), a.getY() + 14));
+    band.lineTo (a.getRight() + 3, a.getBottom() + 2);
+    band.closeSubPath();
+    const float push = parts ? juce::jlimit (0.0f, 1.0f, std::abs (moved) / juce::jmax (1.0f, (float) s.range)) : 0.0f;
+    g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.16f + 0.3f * push), 0, a.getY(), tint.withAlpha (0.03f), 0, a.getBottom(), false));
+    g.fillPath (band);
+    g.setColour (tint.withAlpha (0.9f));
+    g.strokePath (band, juce::PathStrokeType (1.4f));
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto p = grip (i);
+        g.setColour (tint.withAlpha (0.4f));
+        g.fillRect (p.x - 0.5f, a.getY() + 8, 1.0f, a.getHeight() - 8);
+        const auto shape = Skin::lozenge (p, 9);
+        g.setColour (Skin::night);
+        g.fillPath (shape);
+        g.setColour (over == 3 + i ? Skin::ivory : tint);
+        g.strokePath (shape, juce::PathStrokeType (2.2f));
+    }
+    g.setColour (Skin::rim);
+    g.fillRect (a.getX(), a.getY(), a.getWidth(), 1.0f);
 }
 
 void Display::drawCurve (juce::Graphics& g, juce::Rectangle<float> area)
@@ -179,20 +286,22 @@ void Display::drawCurve (juce::Graphics& g, juce::Rectangle<float> area)
 // Editor
 
 GateEditor::GateEditor (GateProcessor& p)
-    : Frame (p, "Keeps the sound you want and closes on the rest", { "Gate", "Sidechain", "Levels" },
+    : Frame (p, "Keeps the sound you want and closes on the rest", { "Gate", "Sidechain", "Levels", "Lows and highs" },
              { { "style", "Style", "How the gate opens and closes", 0, 0 },
                { "threshold", "Threshold", "The gate opens when the sound gets louder than this", 0, 0 }, { "ratio", "Ratio", "How fast the sound falls away below the threshold", 2, 0 }, { "range", "Range", "The most the volume may change. Lower it to leave some of the background", 2, 0 },
-               { "upratio", "Ratio", "How much louder the sound gets above the threshold", 2, 9 }, { "uprange", "Range", "The most it may be turned up", 2, 9 },
+               { "upthreshold", "Threshold", "Sound above this is turned up", 0, 9 }, { "upratio", "Ratio", "How much louder the sound gets above the threshold", 2, 9 }, { "uprange", "Range", "The most it may be turned up", 2, 9 },
                { "knee", "Knee", "How gently the change begins at the threshold", 0, 0 }, { "attack", "Attack", "Time to open", 4, 0 }, { "hold", "Hold", "Keeps the gate open longer before it closes", 4, 0 }, { "release", "Release", "Time to close", 4, 0 },
-               { "look", "Lookahead", "Opens this much before the sound arrives. Above zero it adds 10 ms of delay, which the host makes up for", 5, 0 },
+               { "look", "Lookahead", "How long before the sound it opens. Works when Look ahead is on", 5, 0 }, { "ahead", "Look ahead", "Lets the gate open before the sound arrives. Adds 10 ms of delay, which the host makes up for", 5, 0 },
                { "removed", "Removed", "Hear only what is taken away", 2, 0 },
                { "target", "Works on", "Which part of the stereo sound is gated, and listened to. Mid and sides apart gates both, each with its own trigger", 0, 1 }, { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, Item::left },
-               { "side", "Level", "Turns up what the gate listens to", 0, 1 }, { "side2", "Second level", "Turns up what the right side, or the sides, listen to", 0, 1 }, { "hears1", "Left hears", "What the left side, or the middle, reacts to: all the way left itself, all the way right the other one", 5, 1 }, { "hears2", "Right hears", "What the right side, or the sides, react to: all the way right itself, all the way left the other one", 5, 1 }, { "notes", "Notes open it", "A MIDI note holds the gate open, as if a very loud sound came in", 4, 1 }, { "lowcut", "Low cut", "The gate ignores what is below. The sound itself is not filtered", 3, 1 }, { "highcut", "High cut", "The gate ignores what is above. The sound itself is not filtered", 3, 1 },
-               { "link", "Stereo link", "At 100 % both sides always open together", 5, 1 }, { "listen", "Hear sidechain", "Hear what the gate listens to", 3, 1 },
+               { "side", "Level", "Turns up what the gate listens to", 0, 1 }, { "side2", "Second level", "Turns up what the right side, or the sides, listen to", 0, 1 }, { "hears1", "Left hears", "What the left side, or the middle, reacts to. In the middle of the knob it is the louder of both sides, all the way left only itself, all the way right only the other one. Hold Alt to turn both knobs apart", 5, 1 }, { "hears2", "Right hears", "What the right side, or the sides, react to. In the middle of the knob it is the louder of both, all the way right only itself, all the way left only the other one. Hold Alt to turn both knobs apart", 5, 1 }, { "notes", "Notes open it", "A MIDI note holds the gate open, as if a very loud sound came in", 4, 1 }, { "lowcut", "Low cut", "The gate ignores what is below. The sound itself is not filtered", 3, 1 }, { "highcut", "High cut", "The gate ignores what is above. The sound itself is not filtered", 3, 1 },
+               { "listen", "Hear sidechain", "Hear what the gate listens to", 3, 1 },
+               { "over", "Oversampling", "Runs at a higher rate, for very fast attacks. Adds 3 or 4 samples of delay and uses more of the processor", 4, 2 },
                { "input", "Input", "Level coming in, before the threshold", 3, 2 }, { "inputbalance", "Input balance", "Turns down the left or right side on the way in", 3, 2 },
                { "wet", "Gated", "Level of the gated sound", 0, 2 }, { "wetbalance", "Gated balance", "Turns down the left or right side of the gated sound", 0, 2 },
                { "dry", "Dry", "Adds the sound from before the gate. All the way down it is off", 5, 2 }, { "drybalance", "Dry balance", "Turns down the left or right side of the dry sound", 5, 2 },
-               { "output", "Output", "Level going out", 3, 2 }, { "outputbalance", "Output balance", "Turns down the left or right side on the way out", 3, 2 } }),
+               { "output", "Output", "Level going out", 3, 2 }, { "outputbalance", "Output balance", "Turns down the left or right side on the way out", 3, 2 },
+               { "lowedge", "Lows below", "Where the lows end", 3, 3 }, { "lowshare", "Lows gated", "How much of the change the lows get. At 0 % they always pass", 2, 3 }, { "highshare", "Highs gated", "How much of the change the highs get. At 0 % they always pass, so the air of the room stays", 2, 3 }, { "highedge", "Highs above", "Where the highs begin", 3, 3 } }),
       display (p)
 {
     add (display);
@@ -200,6 +309,9 @@ GateEditor::GateEditor (GateProcessor& p)
     overlay.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     overlay.onClick = [this] { base.show ("overlay", base.view ("overlay", 0) == 0); follow(); };
     addAndMakeVisible (overlay);
+    for (const auto& [own, other] : { std::pair { "hears1", "hears2" }, { "hears2", "hears1" } })
+        if (auto* knob = dynamic_cast<juce::Slider*> (&control (own)))
+            knob->onValueChange = [this, knob, id = juce::String (other)] { if (knob->isMouseButtonDown() && juce::ModifierKeys::currentModifiers.isAltDown()) base.put (id, -(float) knob->getValue()); };
     showsAll = true;
     slim = { 1040, 340 };
     begin (1120, 680);
@@ -218,8 +330,9 @@ void GateEditor::follow()
     overlay.setToggleState (base.view ("overlay", 0) != 0, juce::dontSendNotification);
     const int target = base.pick ("target");
     const bool both = target == 0 || target == 3, first = base.view ("page", 0) == 0, up = static_cast<GateProcessor&> (base).raises();
-    for (const char* id : { "link", "side2", "hears1", "hears2" }) enable (id, both);
-    for (const auto& [usual, raised] : { std::pair { "ratio", "upratio" }, { "range", "uprange" } })
+    for (const char* id : { "side2", "hears1", "hears2" }) enable (id, both);
+    enable ("look", base.on ("ahead"));
+    for (const auto& [usual, raised] : { std::pair { "threshold", "upthreshold" }, { "ratio", "upratio" }, { "range", "uprange" } })
     {
         set (raised, control (usual).getBounds().withTop (control (usual).getY() - 18));
         show (usual, first && ! up);
@@ -230,6 +343,6 @@ void GateEditor::follow()
     span.setVisible (! compact());
 }
 
-void GateEditor::moved (double) { ring ("threshold", static_cast<GateProcessor&> (base).heard); }
+void GateEditor::moved (double) { for (const char* id : { "threshold", "upthreshold" }) ring (id, static_cast<GateProcessor&> (base).heard); }
 
 juce::String GateEditor::note() { return styles[(size_t) base.pick ("style")].purpose; }

@@ -14,6 +14,8 @@ public:
     std::atomic<bool> open { false };
     bool raises() const { return kind() == openwork::gate::Kind::raise; }
     const char* ratio() const { return raises() ? "upratio" : "ratio"; }
+    const char* threshold() const { return raises() ? "upthreshold" : "threshold"; }
+    Tap ear;
 
 private:
     void begin (double rate, int) override;

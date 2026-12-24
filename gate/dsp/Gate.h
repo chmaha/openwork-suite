@@ -1,6 +1,7 @@
 #pragma once
 #include "Matched.h"
 #include "Smooth.h"
+#include "Steps.h"
 #include <array>
 #include <vector>
 
@@ -32,10 +33,12 @@ inline constexpr std::array<NamedStyle, 6> styles { {
 struct Settings
 {
     double threshold = -30, ratio = 8, range = 100, knee = 0;
-    double attack = 0.1, hold = 20, release = 150, look = 0, link = 1;
+    double attack = 0.1, hold = 20, release = 150, look = 0;
     double lowCut = 10, highCut = 22000, side = 0, dry = -60, wet = 0;
-    double second = 0, firstHears = 0, secondHears = 1, wetBalance = 0, dryBalance = 0;
-    bool listen = false, removed = false;
+    double second = 0, firstHears = 0, secondHears = 0, wetBalance = 0, dryBalance = 0;
+    double lowShare = 1, highShare = 1, lowEdge = 200, highEdge = 4000;
+    int oversample = 0;
+    bool ahead = false, listen = false, removed = false;
     Target target = Target::stereo;
     int style = 0;
 };
@@ -49,31 +52,38 @@ public:
     void prepare (double rate);
     void set (const Settings&);
     void reset();
-    int latency() const { return late; }
-    struct Seen { double down = 0, level = -100; bool open = false; };
+    int latency() const { return late / factor + Steps::delay[(size_t) stages]; }
+    struct Seen { double down = 0, level = -100, ear = 0; bool open = false; };
     Seen next (double* io, const double* key, int channels, bool forced = false);
 
 private:
     struct Channel
     {
         std::array<SvfState, 10> filter;
+        std::array<SvfState, 2> part;
         Highest highest;
         std::vector<double> line, keys;
-        double top = 0, power = 0, body = 0, mild = 0, trail = -140, raw = -140, slope = 0, crisp = 0, plain = 0, last = 0, long1 = 0, long2 = 0, first = 1, second = 1, kept = 1;
+        double top = 0, power = 0, body = 0, mild = 0, trail = -140, slope = 0, crisp = 0, plain = 0, last = 0, long1 = 0, long2 = 0, first = 1, second = 1, kept = 1;
         int waiting = 0;
         bool open = false;
     };
     void shape();
-    double level (Channel&, double key, bool forced);
-    double change (Channel&, double level);
+    struct Heard { double level = -140, raw = -140, slope = 0, crisp = 0; };
+    Heard level (Channel&, double key, bool forced);
+    double change (Channel&, const Heard&);
+    Seen step (double* io, const double* key, int channels, bool forced);
+    void arrange();
     std::array<Channel, 2> channel;
     std::array<SvfCoefficients, 10> filters;
+    std::array<SvfCoefficients, 2> parts;
+    std::array<Steps, 4> steps;
+    std::array<double, 2> share { 1, 1 };
     Settings now;
-    double rate = 48000, shapedLow = 0, shapedHigh = 0;
+    double outer = 48000, rate = 48000, shapedFirst = 0, shapedLast = 0, shapedLow = 0, shapedHigh = 0;
     double fall = 0, rise = 0, mean = 0, up = 0, down = 0, drag = 0, ring = 0, quick = 0, grow = 0, charge = 0, swell = 0, lag = 0;
     std::array<double, 2> dry {}, wet { 1, 1 };
     double part (double level, double balance, int channel) const;
     bool lows = false, highs = false;
-    int late = 0, early = 0, head = 0, window = 1, stay = 0, shown = -1;
+    int stages = 0, factor = 1, late = 0, early = 0, head = 0, window = 1, stay = 0, shown = -1;
 };
 }

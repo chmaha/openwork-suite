@@ -122,18 +122,19 @@ Compared with a leading gate at the same settings, on three recorded voices, mad
 - Classic, Clean and Ducking: 0.1 to 0.6 dB
 - Vocal: 0.1 to 1.0 dB
 - Guitar: 0 to 1 dB with a fast attack. With a slow attack it is further apart: 1.8 to 3.9 dB at 62 ms and 0.3 to 5.4 dB at 316 ms
-- Upward: 0.3 to 0.7 dB, and 0.1 to 0.9 dB with a slow attack. The reference has a separate threshold for it, ours uses the same one
+- Upward: 0.3 to 0.7 dB, and 0.1 to 0.9 dB with a slow attack
 - On steady tones most settings agree to within 0.2 dB. With a ratio of 100:1, Clean and Vocal close faster than the reference once the sound is already about 50 dB down
 
 Some of these sounds were also used for tuning Upward and Guitar. Two of the voices were kept out of the last tuning, and they came out about as close as the others.
 
-Second pass: mid and sides gated apart, each side choosing what it hears and with a level of its own, MIDI notes that hold the gate open, gated level, balances, a ratio and range of its own for Upward, the threshold on the moving display, scales, the whole session at a glance and a compact window. How the reference blends what each side hears, and how it responds to notes, was not measured.
+Second pass: mid and sides gated apart, each side choosing what it hears and with a level of its own, MIDI notes that hold the gate open, gated level, balances, a ratio and range of its own for Upward, the threshold on the moving display, scales, the whole session at a glance and a compact window.
+
+Third pass: each side hears the louder of both channels, and turning its knob fades one of them out, as measured in the reference (within 0.2 dB). A filter picture with edges to drag, a lookahead switch that keeps its value, 2x and 4x oversampling, a threshold of its own for Upward, and lows and highs that close less than the rest. In the reference, oversampling changes how fast the ducking style reacts with the shortest attack. In ours the gain stays the same. How the reference responds to notes was not measured.
 
 Postponed:
 
-- Oversampling
-- Dragging the low cut and high cut on a picture of the spectrum
-- A lookahead switch that keeps its value
+- Suggesting a threshold after listening
+- Opening only for a chosen instrument
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts
 
