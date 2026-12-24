@@ -5,10 +5,10 @@
 class ReverbProcessor : public Base
 {
 public:
-    enum Field { on, shape, frequency, amount, q, slope, fields };
+    enum Field { on, shape, frequency, amount, q, off, slope, place, fields };
     enum Graph { time, tone };
     static constexpr int bands = openwork::reverb::bands;
-    static constexpr std::array<double, 5> beats { 0.125, 0.25, 0.5, 1, 2 };
+    static constexpr std::array<double, 15> beats { 0.125, 0.25, 0.5, 1, 2, 0.1875, 0.375, 0.75, 1.5, 3, 1 / 12.0, 1 / 6.0, 1 / 3.0, 2 / 3.0, 4 / 3.0 };
 
     ReverbProcessor();
     static juce::String id (int graph, int band, Field);

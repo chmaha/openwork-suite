@@ -128,6 +128,44 @@ int main()
     const auto late = run (s, click (0.5));
     check ("nothing before the predelay", db (size (late[0], 0, 4799)), -290);
 
+    // Feeding it and its bass
+
+    s = wet();
+    const auto plain = run (s, noise (2, 0.1));
+    s.feed = 6;
+    const auto hotter = run (s, noise (2, 0.1));
+    check ("the input level feeds the reverb, dB off", std::abs (db (size (hotter[0], 48000, 96000) / size (plain[0], 48000, 96000)) - 6), 0.01);
+    s.feed = 0;
+    s.lean = 1;
+    auto leftOnly = noise (1, 0.1);
+    for (auto& v : leftOnly[1]) v = 0;
+    check ("balance to the right shuts the left side out, dB", db (size (run (s, leftOnly)[0], 0, 48000)), -200);
+    s.mix = 0.5;
+    const auto half = run (s, leftOnly);
+    off = 0;
+    for (size_t i = 0; i < leftOnly[0].size(); ++i) off = std::max (off, std::abs (half[0][i] - std::sqrt (0.5) * leftOnly[0][i]));
+    check ("and the original sound stays as it was", off, 1e-9);
+    s = wet();
+    s.centre = 200;
+    const auto firm = run (s, noise (4, 0.1));
+    const auto apart = [&] (const Sound& x, double hz)
+    {
+        const double g = std::tan (std::numbers::pi * hz / 48000);
+        std::array<SvfState, 4> f, h;
+        double side = 0, mid = 0;
+        for (size_t i = 0; i < x[0].size(); ++i)
+        {
+            double d = x[0][i] - x[1][i], m = x[0][i] + x[1][i];
+            for (auto& q : f) d = q.tick (d, { g, 0.5, 0, 0.5, 0 });
+            for (auto& q : h) m = q.tick (m, { g, 0.5, 0, 0.5, 0 });
+            side += d * d;
+            mid += m * m;
+        }
+        return 10 * std::log10 (side / mid);
+    };
+    check ("below its limit the bass is the same on both sides, dB", apart (firm, 60), -30);
+    check ("and above it nothing changes, dB off", std::abs (apart (firm, 2000) - apart (plain, 2000)), 0.5);
+
     // Freeze
 
     for (auto style : { Style::clean, Style::vintage, Style::plate })
@@ -187,7 +225,7 @@ int main()
         const auto pick = [&] (double low, double high) { return low + (high - low) * g.uniform(); };
         if (g.uniform() > 0.8) q.style = (Style) std::min (2, (int) (3 * g.uniform()));
         q.decay = 0.2 * std::pow (100, g.uniform());
-        q.distance = g.uniform(); q.build = pick (-1, 1); q.brightness = pick (-1, 1); q.body = pick (-1, 1); q.movement = g.uniform(); q.width = pick (0, 1.2);
+        q.distance = g.uniform(); q.build = pick (-1, 1); q.brightness = pick (-1, 1); q.body = pick (-1, 1); q.movement = g.uniform(); q.width = pick (0, 1.2); q.centre = g.uniform() > 0.5 ? pick (30, 500) : 0; q.lean = pick (-1, 1);
         q.predelay = pick (0, 500); q.ducking = pick (0, 48); q.gate = g.uniform() > 0.5; q.freeze = g.uniform() > 0.8;
         for (auto& p : q.times) p = { .on = g.uniform() > 0.4, .shape = g.uniform() > 0.5 ? eq::Shape::bell : eq::Shape::highShelf, .frequency = 30 * std::pow (500, g.uniform()), .gain = pick (-18, 6), .q = pick (0.1, 1.5) };
     });

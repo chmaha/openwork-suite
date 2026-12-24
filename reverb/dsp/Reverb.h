@@ -20,7 +20,7 @@ struct Settings
 {
     Style style = Style::clean;
     double decay = 2.5, distance = 0.5, build = 0, predelay = 0, brightness = 0, body = 0, movement = 0.3, width = 0.7;
-    double ducking = 0, hold = 250, mix = 0.3, wet = 0, dry = 0;
+    double ducking = 0, hold = 250, mix = 0.3, wet = 0, dry = 0, feed = 0, lean = 0, centre = 0;
     bool gate = false, freeze = false;
     std::array<eq::Band, bands> times, tones;
     bool operator== (const Settings&) const = default;
@@ -73,6 +73,9 @@ private:
     int mask = 0, at = 0, countdown = 0, delay = 0, nextDelay = 0;
     double fade = 1, held = -120, brief = 0, duck = 0, shut = 0, open = 0;
     std::array<double, 2> power {};
-    double dryNow = 1, wetNow = 0, sideNow = 1, matchNow = 1, matchGoal = 1, bodyNow = 0;
+    double dryNow = 1, wetNow = 0, sideNow = 1, matchNow = 1, matchGoal = 1, bodyNow = 0, centred = 0, centreNow = 100;
+    std::array<double, 2> feedNow { 1, 1 };
+    std::array<SvfState, 2> bass;
+    double feed (int side) const;
 };
 }

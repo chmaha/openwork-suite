@@ -15,7 +15,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Compressor | Early version: sixteen styles, including upward, two-way, feedback and three-band, knee, range, hold, lookahead, auto release, threshold that follows the level, sidechain input with six free filter bands, ducking to the beat or MIDI notes, mid, side or both apart, three colours, oversampling up to 16 times, parallel mix, loudness match, presets, A / B |
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, a mode for whispered and shouted voices alike, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, mid or side, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, stereo link, mid or side or both apart, each side choosing what it hears, sidechain input with low cut and high cut, MIDI notes that hold it open, dry and gated level with balances, hear the sidechain or what is removed, presets, A / B |
-| Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, the fading tail on display, 300 presets, A / B |
+| Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, bass kept in the middle, the fading tail on display, 300 presets, A / B |
 | Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 12 to 48 dB/oct, lookahead, stereo link, mid or side or both apart, a balance for each band, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
 | Openwork Meter | First version: large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono |
 
@@ -150,11 +150,13 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Clean** is dense and even from the start. **Vintage** starts grainy, is warmer, and drifts in pitch as you turn up **Movement**. **Plate** is bright and dense at once, with high notes arriving first, like a sheet of steel. It suits voices and drums.
 - **Decay** sets how long the reverb lasts. The white line in the graph shows it for every frequency, in seconds.
 - The graph works like the one in the EQ: click the line and drag to add a point and make those frequencies ring longer or shorter, turn the mouse wheel for the width, right-click for more. Selecting several points, Shift, Alt and the keyboard shortcuts are the same too.
-- **Tone** switches the graph to the tone of the reverb. The loudness is kept about the same.
+- **Tone** switches the graph to the tone of the reverb. The loudness is kept about the same. A tone point can work on the left, the right, the middle or the sides only. Right-click an empty spot to change the scale.
+- Alt-click a point to switch it off without losing it.
 - The bright moving line is the reverb right now. The lines rising behind it show how it sounded a moment ago.
 - **Distance** moves from close, with clear first reflections, to far, where the sound builds up slowly. **Build-up** makes the reverb arrive at once or swell slowly, without changing its length.
 - **Body** lifts the quiet parts of the reverb, or lets them fall away. **Movement** keeps the tail changing slowly.
 - **Ducking** turns the reverb down while you play or sing. **Auto gate** cuts it off a set time after the sound stops.
+- **Levels** holds the level going into the reverb, its balance, and **Mono below**, which keeps the bass of the reverb the same on both sides.
 - The presets are sorted by style and then by use. **Lock mix** keeps Mix where it is when you load another one.
 
 ## Using the multiband

@@ -78,8 +78,11 @@ void Reverb::reset()
     held = -120;
     brief = duck = shut = open = 0;
     power = {};
+    bass = {};
     fresh = true;
 }
+
+double Reverb::feed (int side) const { return gain (settings.feed) * (1 + (side == 0 ? -std::max (0.0, settings.lean) : std::min (0.0, settings.lean))); }
 
 void Reverb::set (const Settings& s)
 {
@@ -193,6 +196,9 @@ void Reverb::process (double* left, double* right, int count, float* tail)
                     sideNow = std::min (active.width / 0.7, 1.0);
                     matchNow = matchGoal;
                     bodyNow = active.body;
+                    feedNow = { feed (0), feed (1) };
+                    centred = active.centre > 0 ? 1 : 0;
+                    if (active.centre > 0) centreNow = active.centre;
                 }
                 fresh = false;
             }
@@ -251,11 +257,13 @@ void Reverb::block (double* left, double* right, int count, float* tail)
     std::array<double, chunk> x, y, level, heard;
     const double ease = 1 - std::exp (-1 / (0.01 * rate)), average = 1 - std::exp (-1 / (0.01 * rate)), fallBrief = std::exp (-1 / (0.003 * rate)), quick = 1 - std::exp (-1 / (0.016 * rate)), slow = 1 - std::exp (-1 / (0.107 * rate)), bodyFall = 90 / rate;
     const int wanted = (int) std::lround (std::min (s.predelay * 0.001 * rate, mask - 64.0));
+    const std::array<double, 2> fed { feed (0), feed (1) };
     for (int i = 0; i < count; ++i)
     {
         const auto n = (size_t) i;
-        line[0][(size_t) at] = left[i];
-        line[1][(size_t) at] = right[i];
+        for (size_t c = 0; c < 2; ++c) feedNow[c] += ease * (fed[c] - feedNow[c]);
+        line[0][(size_t) at] = feedNow[0] * left[i];
+        line[1][(size_t) at] = feedNow[1] * right[i];
         if (fade >= 1 && wanted != delay) { nextDelay = wanted; fade = 0; }
         const auto read = [&] (size_t c, int d) { return line[c][(size_t) ((at - d) & mask)]; };
         x[n] = read (0, delay);
@@ -325,14 +333,19 @@ void Reverb::block (double* left, double* right, int count, float* tail)
             y[n] += part.gain * (tR[n] + eR[n]);
         }
     }
+    if (s.centre > 0) centreNow += (1 - std::exp (-count / (0.03 * rate))) * (s.centre - centreNow);
+    const double corner = std::tan (std::numbers::pi * centreNow / rate);
     const double sideGoal = s.width <= 0.7 ? s.width / 0.7 : s.width <= 1 ? 1 : 1 + 2.4 * (s.width - 1);
     for (int i = 0; i < count; ++i)
     {
         const auto n = (size_t) i;
         sideNow += ease * (sideGoal - sideNow);
         const double l = x[n], r = y[n], even = std::sqrt (2 / (1 + sideNow * sideNow)), m = (l + r) / 2 * even, d = (l - r) / 2 * even * sideNow;
-        x[n] = m + d;
-        y[n] = m - d;
+        const double high = bass[1].tick (bass[0].tick (d, { corner, 1.8477590650, 1, -1.8477590650, -1 }), { corner, 0.7653668647, 1, -0.7653668647, -1 });
+        centred += ease * ((s.centre > 0 ? 1 : 0) - centred);
+        const double side = centred < 1e-6 ? d : d + centred * (high - d);
+        x[n] = m + side;
+        y[n] = m - side;
     }
     tone.process (x.data(), y.data(), count);
     const double dryGoal = gain (s.dry) * std::cos (s.mix * std::numbers::pi / 2), wetGoal = gain (s.wet) * std::sin (s.mix * std::numbers::pi / 2);

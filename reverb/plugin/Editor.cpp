@@ -21,6 +21,7 @@ void Curves::follow()
 {
     const int wanted = processor.view ("graph", 0);
     tail = processor.view ("tail", 1) != 0;
+    span = processor.view ("tonescale", 24);
     if (wanted != mode)
     {
         mode = wanted;
@@ -62,6 +63,7 @@ Curves::Scene Curves::scene (const reverb::Settings& settings) const
         {
             const auto& b = g == 0 ? settings.times[i] : settings.tones[i];
             s.on[g * P::bands + i] = b.on;
+            s.there[g * P::bands + i] = processor.value ((int) g, (int) i, P::on) > 0.5f;
             if (b.on) s.one[g * P::bands + i] = eq::prototype (b.shape, b.order, b.frequency, b.gain, b.q, rate());
         }
     return s;
@@ -80,14 +82,14 @@ double Curves::total (const Scene& s, int g, double hz, int without) const
 float Curves::toY (int g, double db) const
 {
     const float h = (float) getHeight() - 26;
-    if (g == 1) return h * (float) (0.5 - db / 48);
+    if (g == 1) return h * (float) (0.5 - db / (2 * span));
     return (float) juce::jmap (db, 20 * std::log10 (quickest), 20 * std::log10 (slowest), (double) h, 8.0);
 }
 
 double Curves::toLevel (int g, float y) const
 {
     const float h = (float) getHeight() - 26;
-    if (g == 1) return (0.5 - y / h) * 48;
+    if (g == 1) return (0.5 - y / h) * 2 * span;
     return juce::jmap ((double) y, (double) h, 8.0, 20 * std::log10 (quickest), 20 * std::log10 (slowest));
 }
 
@@ -134,7 +136,16 @@ int Curves::make (int shape, double hz, double gain)
     return -1;
 }
 
-int Curves::addOnLine (float x) { return make (0, toHz (x), 0); }
+int Curves::addOnLine (float x) { const double hz = toHz (x); return make (hz < 60 ? 1 : hz > 9000 ? 2 : 0, hz, 0); }
+
+void Curves::putAll (P::Field f, float v)
+{
+    processor.undo.beginNewTransaction();
+    for (int i = 0; i < P::bands; ++i)
+        if (inGroup (i) && used (i)) processor.put (mode, i, f, v);
+}
+
+void Curves::flip() { if (selected >= 0) putAll (P::off, processor.value (mode, selected, P::off) > 0.5f ? 0.0f : 1.0f); }
 
 int Curves::add (juce::Point<float> at)
 {
@@ -216,25 +227,35 @@ void Curves::paste()
     share();
 }
 
-void Curves::shapes (int i, juce::Component& under)
+void Curves::options (juce::PopupMenu& m, P::Field f)
 {
-    if (i < 0) return;
+    if (selected < 0) return;
+    const auto words = processor.tree.getParameter (P::id (mode, selected, f))->getAllValueStrings();
+    for (int k = 0; k < words.size(); ++k) m.addItem (words[k], true, k == (int) processor.value (mode, selected, f), [this, f, k] { putAll (f, (float) k); });
+}
+
+void Curves::options (P::Field f, juce::Component& under)
+{
     juce::PopupMenu m;
     m.setLookAndFeel (&getLookAndFeel());
-    const auto names = processor.tree.getParameter (P::id (mode, i, P::shape))->getAllValueStrings();
-    for (int k = 0; k < names.size(); ++k)
-        m.addItem (names[k], true, k == (int) processor.value (mode, i, P::shape), [this, g = mode, i, k] { processor.undo.beginNewTransaction(); processor.put (g, i, P::shape, (float) k); });
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (under));
+    options (m, f);
+    if (selected >= 0) m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (under));
 }
 
 void Curves::menu (int i)
 {
-    juce::PopupMenu m, kinds;
+    juce::PopupMenu m, kinds, steps, parts;
     m.setLookAndFeel (&getLookAndFeel());
-    const auto names = processor.tree.getParameter (P::id (mode, i, P::shape))->getAllValueStrings();
-    for (int k = 0; k < names.size(); ++k)
-        kinds.addItem (names[k], true, k == (int) processor.value (mode, i, P::shape), [this, g = mode, i, k] { processor.undo.beginNewTransaction(); processor.put (g, i, P::shape, (float) k); });
+    options (kinds, P::shape);
     m.addSubMenu ("Shape", kinds);
+    if (mode == 1)
+    {
+        options (steps, P::slope);
+        options (parts, P::place);
+        m.addSubMenu ("Slope", steps, ! hasGain (i) && processor.band (mode, i).shape != eq::Shape::notch);
+        m.addSubMenu ("Works on", parts);
+    }
+    m.addItem ("Switched on", true, processor.value (mode, i, P::off) < 0.5f, [this] { flip(); });
     m.addItem (mode == 0 ? "Reset decay" : "Reset gain", [this]
     {
         processor.undo.beginNewTransaction();
@@ -253,6 +274,11 @@ void Curves::background()
     m.setLookAndFeel (&getLookAndFeel());
     m.addItem ("Paste points", juce::SystemClipboard::getTextFromClipboard().contains (mode == 0 ? "OpenworkReverbDecay" : "OpenworkReverbTone"), false, [this] { paste(); });
     m.addItem ("Select all", [this] { selectAll(); });
+    if (mode == 1)
+    {
+        m.addSectionHeader ("Scale");
+        for (int db : { 6, 12, 24, 36 }) m.addItem (juce::String::fromUTF8 ("\xc2\xb1") + juce::String (db) + " dB", true, span == db, [this, db] { processor.show ("tonescale", db); follow(); });
+    }
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }
 
@@ -359,6 +385,7 @@ void Curves::mouseDrag (const juce::MouseEvent& e)
         share();
         return;
     }
+    if (moved.getDistanceFromOrigin() < 3 && e.mods.isAltDown()) return;
     const bool alone = std::count (group.begin(), group.end(), true) == 1;
     for (int i = 0; i < P::bands; ++i)
     {
@@ -376,11 +403,13 @@ void Curves::mouseDrag (const juce::MouseEvent& e)
 void Curves::mouseUp (const juce::MouseEvent& e)
 {
     lasso = {};
+    const bool tapped = dragged >= 0 && e.mods.isAltDown() && e.position.getDistanceFrom (origin) < 3;
     if (dragged >= 0)
         for (int i = 0; i < P::bands; ++i)
             if (inGroup (i) && used (i))
                 for (auto f : { P::frequency, P::amount }) processor.tree.getParameter (P::id (mode, i, f))->endChangeGesture();
     dragged = -1;
+    if (tapped) flip();
     look (e.position);
 }
 
@@ -395,7 +424,9 @@ void Curves::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDe
 {
     const int hit = bandAt (e.position), i = hit >= 0 ? hit : selected;
     if (i < 0) return;
-    processor.put (mode, i, P::q, juce::jlimit (0.1f, mode == 0 ? 2.0f : 18.0f, processor.value (mode, i, P::q) * std::pow (2.0f, w.deltaY * (e.mods.isShiftDown() ? 0.3f : 1.5f))));
+    if (const auto time = juce::Time::getMillisecondCounter(); time - std::exchange (wheeled, time) > 500) processor.undo.beginNewTransaction();
+    for (int k = 0; k < P::bands; ++k)
+        if (used (k) && (k == i || (inGroup (i) && inGroup (k)))) processor.put (mode, k, P::q, juce::jlimit (0.1f, mode == 0 ? 2.0f : 18.0f, processor.value (mode, k, P::q) * std::pow (2.0f, w.deltaY * (e.mods.isShiftDown() ? 0.3f : 1.5f))));
 }
 
 bool Curves::keyPressed (const juce::KeyPress& k)
@@ -456,6 +487,7 @@ void Curves::drawBackdrop (float scale)
 {
     const auto a = area();
     backdropMode = now.mode;
+    backdropSpan = span;
     backdrop = juce::Image (juce::Image::RGB, juce::roundToInt (a.getWidth() * scale), juce::roundToInt (a.getHeight() * scale), false);
     juce::Graphics g (backdrop);
     g.addTransform (juce::AffineTransform::scale (scale));
@@ -481,7 +513,11 @@ void Curves::drawBackdrop (float scale)
     if (now.mode == 0)
         for (double t : { 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0 }) line (20 * std::log10 (t), fixed (t, t < 0.5 ? 2 : t < 1 ? 1 : 0) + " s");
     else
-        for (int db : { -18, -12, -6, 0, 6, 12, 18 }) line (db, (db > 0 ? "+" : "") + juce::String (db) + " dB");
+        for (int k = -3; k <= 3; ++k)
+        {
+            const double db = k * backdropSpan / 4.0;
+            line (db, (db > 0 ? "+" : "") + fixed (db, backdropSpan < 12 ? 1 : 0) + " dB");
+        }
 }
 
 void Curves::drawReadout (juce::Graphics& g, juce::Point<float> at, int i) const
@@ -498,6 +534,8 @@ void Curves::drawReadout (juce::Graphics& g, juce::Point<float> at, int i) const
     }
     if (shape == eq::Shape::lowCut || shape == eq::Shape::highCut) words << "    " << text (P::slope);
     else words << "    Q " << text (P::q);
+    if (now.mode == 1 && processor.value (1, i, P::place) > 0.5f) words << "    " << text (P::place);
+    if (processor.value (now.mode, i, P::off) > 0.5f) words << "    Off";
     const auto font = Skin::font (13);
     const float wide = juce::GlyphArrangement::getStringWidth (font, words) + 26;
     auto box = juce::Rectangle<float> (wide, 28).withCentre ({ at.x, at.y - 36 });
@@ -514,7 +552,7 @@ void Curves::drawReadout (juce::Graphics& g, juce::Point<float> at, int i) const
 
 void Curves::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
 {
-    if (backdrop.isNull() || backdropMode != now.mode || backdrop.getWidth() != juce::roundToInt (a.getWidth() * scale) || backdrop.getHeight() != juce::roundToInt (a.getHeight() * scale)) drawBackdrop (scale);
+    if (backdrop.isNull() || backdropMode != now.mode || (now.mode == 1 && backdropSpan != span) || backdrop.getWidth() != juce::roundToInt (a.getWidth() * scale) || backdrop.getHeight() != juce::roundToInt (a.getHeight() * scale)) drawBackdrop (scale);
     g.drawImage (backdrop, a);
     measure();
 
@@ -604,11 +642,11 @@ void Curves::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
     for (int pass = 0; pass < 2; ++pass)
         for (int i = 0; i < P::bands; ++i)
         {
-            if (! s.on[(size_t) (now.mode * P::bands + i)] || (i == now.selected) != (pass == 1)) continue;
+            if (! s.there[(size_t) (now.mode * P::bands + i)] || (i == now.selected) != (pass == 1)) continue;
             any = true;
             const auto at = handle (s, now.mode, i);
             const bool chosenOne = i == now.selected, over = i == now.hovered, joined = now.group[(size_t) i];
-            const auto tint = Skin::glass (i);
+            const auto tint = Skin::glass (i).withMultipliedAlpha (s.on[(size_t) (now.mode * P::bands + i)] ? 1.0f : 0.4f);
             const float r = chosenOne ? 13.0f : over ? 12.0f : 10.5f;
             if (chosenOne || over)
             {
@@ -623,6 +661,12 @@ void Curves::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
             g.setColour (Skin::night);
             g.setFont (Skin::font (11.5f, Skin::bold));
             g.drawText (juce::String (i + 1), juce::Rectangle<float> (26, 16).withCentre (at), juce::Justification::centred);
+            const int part = now.mode == 1 ? (int) processor.value (1, i, P::place) : 0;
+            if (part == 0) continue;
+            g.setColour (tint);
+            g.setFont (Skin::font (12, Skin::bold));
+            const char* words[] { "", "Left", "Right", "Mid", "Side" };
+            g.drawText (words[part], juce::Rectangle<float> (50, 14).withCentre ({ at.x, at.y + 23 }), juce::Justification::centred);
         }
     if (! now.lasso.isEmpty())
     {
@@ -643,7 +687,7 @@ void Curves::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
         g.fillRect (juce::Rectangle<float> (7, 1.4f).withCentre (at));
         g.fillRect (juce::Rectangle<float> (1.4f, 7).withCentre (at));
     }
-    if (const int i = now.dragged >= 0 ? now.dragged : now.hovered; i >= 0 && s.on[(size_t) (now.mode * P::bands + i)]) drawReadout (g, handle (s, now.mode, i), i);
+    if (const int i = now.dragged >= 0 ? now.dragged : now.hovered; i >= 0 && s.there[(size_t) (now.mode * P::bands + i)]) drawReadout (g, handle (s, now.mode, i), i);
     if (! any)
     {
         g.setColour (Skin::muted);
@@ -657,11 +701,12 @@ void Curves::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
 ReverbEditor::ReverbEditor (ReverbProcessor& p)
     : Frame (p, "A dense, smooth reverb whose decay you can draw", { "Reverb", "Levels" },
              { { "decay", "Decay", "How long the reverb lasts. The curve in the graph shows it for every frequency", 0, 0 },
-               { "distance", "Distance", "Close: more of the first reflections. Far: the sound builds up slowly and sits further back", 2, 0 }, { "build", "Build-up", "Left: the reverb is there at once. Right: it swells slowly. Its length stays the same", 2, 0 }, { "predelay", "Predelay", "Time before the reverb starts", 2, 0 }, { "sync", "Sync to tempo", "Set the predelay as a note length at the tempo of the song", 2, 0 }, { "beat", "Predelay note", "Predelay as a note length", 2, 0 },
+               { "distance", "Distance", "Close: more of the first reflections. Far: the sound builds up slowly and sits further back", 2, 0 }, { "build", "Build-up", "Left: the reverb is there at once. Right: it swells slowly. Its length stays the same", 2, 0 }, { "predelay", "Predelay", "Time before the reverb starts", 2, 0 }, { "sync", "Sync to tempo", "Set the predelay as a note length at the tempo of the song", 2, 0 }, { "beat", "Predelay note", "Predelay as a note length. D is dotted, T is a triplet", 2, 0 },
                { "brightness", "Brightness", "Brighter and longer at the top, or darker", 1, 0 }, { "body", "Body", "Up: quiet parts of the reverb are lifted and warmed. Down: they fall away", 5, 0 }, { "movement", "Movement", "Slow changes inside the reverb that keep the tail alive. At zero it stands still", 4, 0 }, { "width", "Width", "0 % is mono. At 100 % each side only answers its own side", 6, 0 },
                { "freeze", "Freeze", "Hold the tail for as long as this is on. New sound is kept out", 6, 0 },
                { "ducking", "Ducking", "Turns the reverb down while the sound plays, so it opens up in the gaps", 3, 0 }, { "gate", "Auto gate", "Cuts the reverb off a set time after the sound stops", 3, 0 }, { "mix", "Mix", "Balance of the original sound and the reverb", 7, 0 },
-               { "hold", "Gate time", "How long the reverb rings after the sound stops, before the gate cuts it off", 3, 1 }, { "gatesync", "Gate to tempo", "Set the gate time as a note length at the tempo of the song", 3, 1 }, { "gatebeat", "Gate note", "Gate time as a note length", 3, 1 },
+               { "hold", "Gate time", "How long the reverb rings after the sound stops, before the gate cuts it off", 3, 1 }, { "gatesync", "Gate to tempo", "Set the gate time as a note length at the tempo of the song", 3, 1 }, { "gatebeat", "Gate note", "Gate time as a note length. D is dotted, T is a triplet", 3, 1 },
+               { "centre", "Mono below", "Below this the reverb is the same on both sides, for a firm bass", 6, 1 }, { "input", "Input", "Level going into the reverb. The original sound stays as it is", 1, 1 }, { "inputbalance", "Input balance", "Which side feeds the reverb", 1, 1 },
                { "level", "Reverb level", "Level of the reverb only", 1, 1 }, { "output", "Output", "Level of everything", 1, 1 } }, false, false),
       curves (p), processor (p), hertz (p), amount (p), q (p)
 {
@@ -683,18 +728,10 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
     tail.onClick = [this] { base.show ("tail", 1 - base.view ("tail", 1)); follow(); };
     remove.onClick = [this] { curves.removeGroup(); };
     curves.changed = [this] { follow(); };
-    shape.onClick = [this] { curves.shapes (curves.chosen(), shape); };
-    slope.onClick = [this]
-    {
-        const int i = curves.chosen();
-        if (i < 0) return;
-        const auto id = ReverbProcessor::id (1, i, ReverbProcessor::slope);
-        const auto options = base.tree.getParameter (id)->getAllValueStrings();
-        juce::PopupMenu m;
-        m.setLookAndFeel (&skin);
-        for (int k = 0; k < options.size(); ++k) m.addItem (options[k], true, k == base.pick (id), [this, id, k] { base.undo.beginNewTransaction(); base.put (id, (float) k); });
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (slope));
-    };
+    shape.onClick = [this] { curves.options (ReverbProcessor::shape, shape); };
+    slope.onClick = [this] { curves.options (ReverbProcessor::slope, slope); };
+    where.onClick = [this] { curves.options (ReverbProcessor::place, where); };
+    where.setTooltip ("Which part of the reverb this point changes");
     levelPage.onClick = [this] { turnTo (1 - base.view ("page", 0)); };
     lock.onClick = [this] { base.show ("lockmix", 1 - base.view ("lockmix", 0)); follow(); };
     clean.setTooltip ("Dense and even");
@@ -710,7 +747,7 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
         names[i].setMinimumHorizontalScale (1);
         addAndMakeVisible (names[i]);
     }
-    for (auto* c : std::initializer_list<juce::Component*> { &decay, &tone, &remove, &tail, &shape, &slope, &clean, &vintage, &plate, &levelPage, &lock, &hertz, &amount, &q, &slim }) addAndMakeVisible (*c);
+    for (auto* c : std::initializer_list<juce::Component*> { &decay, &tone, &remove, &tail, &shape, &slope, &where, &clean, &vintage, &plate, &levelPage, &lock, &hertz, &amount, &q, &slim }) addAndMakeVisible (*c);
     begin (1260, 740, 1200, 600);
 }
 
@@ -732,6 +769,8 @@ bool ReverbEditor::arrange (juce::Rectangle<int> area)
     left (amount, 124, 8);
     left (names[3], 24, 0);
     left (q, 56, 0);
+    row.removeFromLeft (10);
+    left (where, 84, 0);
     slope.setBounds (juce::Rectangle<int> (fourth).withWidth (100));
     tail.setBounds (row.removeFromRight (92));
     row.removeFromRight (8);
@@ -771,8 +810,9 @@ bool ReverbEditor::arrange (juce::Rectangle<int> area)
     knob ("hold", near + 10);
     set ("gatebeat", { near + 12, top + 42, 76, 34 });
     set ("gatesync", { near, top + 134, 136, 32 });
-    knob ("level", sound + step / 2);
-    knob ("output", sound + step / 2 + step * 2);
+    knob ("centre", near + 156);
+    k = 0;
+    for (const char* id : { "input", "inputbalance", "level", "output" }) knob (id, sound + step * k++);
     return true;
 }
 
@@ -799,6 +839,7 @@ void ReverbEditor::follow()
     for (auto* c : std::initializer_list<juce::Component*> { &names[2], &amount }) c->setVisible (any && ! cut && form != eq::Shape::notch);
     for (auto* c : std::initializer_list<juce::Component*> { &names[3], &q }) c->setVisible (any && ! cut);
     slope.setVisible (any && cut);
+    where.setVisible (any && g == 1);
     if (any)
     {
         const auto text = [&] (P::Field f) { return base.tree.getParameter (P::id (g, i, f))->getCurrentValueAsText(); };
@@ -807,7 +848,11 @@ void ReverbEditor::follow()
         remove.setButtonText (curves.several() ? "Remove points" : "Remove point");
         names[2].setText (g == 0 ? "Decay" : "Gain", juce::dontSendNotification);
         shape.setButtonText (text (P::shape));
-        if (g == 1) slope.setButtonText (text (P::slope));
+        if (g == 1)
+        {
+            slope.setButtonText (text (P::slope));
+            where.setButtonText (text (P::place));
+        }
         reverb::Shape made;
         made.set (processor.settings(), base.getSampleRate() > 0 ? base.getSampleRate() : 48000);
         const auto put = [] (Value& v, const juce::String& id, const juce::String& t) { v.bind (id); if (! v.isBeingEdited()) v.setText (t, juce::dontSendNotification); };

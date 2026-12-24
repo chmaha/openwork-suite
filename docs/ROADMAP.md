@@ -131,13 +131,18 @@ Postponed:
 
 ## Openwork Reverb
 
-First version, with the Clean, Vintage and Plate styles. Still to do:
+First version, with the Clean, Vintage and Plate styles.
+
+Second pass: tone points for left, right, mid or side only, points that can be switched off, tone slopes up to 96 dB/oct, dotted and triplet notes, an input level and balance that leave the original sound alone, bass of the reverb kept in the middle below a chosen frequency, scales for the tone, and edits that apply to every selected point.
+
+Still to do:
 
 - Surround
 - Go through the 300 presets by ear. They were designed and matched in loudness by measurement
 - Very deep narrow cuts in the decay curve do not go quite as deep as drawn
 - Less processor use for Clean: about 8 % of one core at 48 kHz now, against 2 % for Vintage and Plate
-- Tone points for left, right, mid or side only
+- Making room for the original sound only at its own frequencies
+- A notch in the decay curve
 - Impulse responses
 
 ## Openwork Multiband

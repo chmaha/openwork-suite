@@ -25,8 +25,11 @@ public:
     float ghostAt() const { return ghost; }
     int add (juce::Point<float>);
     int addOnLine (float x);
+    void flip();
     juce::Point<float> onLine (float x) const;
-    void shapes (int band, juce::Component& under);
+    void options (P::Field, juce::Component& under);
+    void options (juce::PopupMenu&, P::Field);
+    void putAll (P::Field, float);
     void mouseMove (const juce::MouseEvent& e) override { look (e.position); }
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -39,7 +42,7 @@ public:
 
 private:
     using Set = std::array<bool, P::bands>;
-    struct Scene { openwork::reverb::Shape decay; std::array<openwork::eq::Design, 2 * P::bands> one; std::array<bool, 2 * P::bands> on; };
+    struct Scene { openwork::reverb::Shape decay; std::array<openwork::eq::Design, 2 * P::bands> one; std::array<bool, 2 * P::bands> on, there; };
     struct Look { int mode = 0, selected = -1, dragged = -1, hovered = -1; float ghost = -1; Set group {}; juce::Rectangle<float> lasso; bool tail = true; };
     struct Layer { juce::Path line; double age = 0; };
     Scene scene (const openwork::reverb::Settings&) const;
@@ -79,6 +82,8 @@ private:
     juce::Point<float> origin;
     juce::Rectangle<float> lasso;
 
+    std::atomic<int> span { 24 };
+    juce::uint32 wheeled = 0;
     std::mutex guard;
     Look shared, now;
     std::vector<Layer> layers;
@@ -89,7 +94,7 @@ private:
     std::array<std::vector<double>, 2> sums;
     std::array<std::vector<double>, 2 * P::bands> single;
     juce::Image backdrop;
-    int backdropMode = -1;
+    int backdropMode = -1, backdropSpan = 0;
 };
 
 class ReverbEditor : public Frame
@@ -108,7 +113,7 @@ private:
     juce::String note() override { const int s = base.pick ("style"); return s == 0 ? "Dense and smooth. A good place to start." : s == 1 ? "Grainy, warm and drifting. Movement sets how much." : "Bright and dense at once. Good on voices and drums."; }
     void paint (juce::Graphics&) override;
     ReverbProcessor& processor;
-    Tool decay { "Decay" }, tone { "Tone" }, remove { "Remove point" }, tail { "Show tail" }, shape { "Bell" }, slope { "12 dB/oct" };
+    Tool decay { "Decay" }, tone { "Tone" }, remove { "Remove point" }, tail { "Show tail" }, shape { "Bell" }, slope { "12 dB/oct" }, where { "Stereo" };
     bool following = false;
     Tool clean { "Clean" }, vintage { "Vintage" }, plate { "Plate" }, levelPage { "Levels" }, lock { "Lock mix" };
     std::array<juce::Label, 4> names;

@@ -6,7 +6,7 @@ using namespace openwork;
 static juce::AudioProcessorValueTreeState::ParameterLayout layout()
 {
     Controls c;
-    const juce::StringArray notes { "1/32", "1/16", "1/8", "1/4", "1/2" };
+    const juce::StringArray notes { "1/32", "1/16", "1/8", "1/4", "1/2", "1/32 D", "1/16 D", "1/8 D", "1/4 D", "1/2 D", "1/32 T", "1/16 T", "1/8 T", "1/4 T", "1/2 T" };
     c.choice ("style", "Style", { "Clean", "Vintage", "Plate" });
     c.number ("decay", "Decay", Controls::even (0.2f, 20), 2.6f, 2, "s");
     c.number ("distance", "Distance", { 0, 100 }, 58, 0, "%");
@@ -26,6 +26,9 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.choice ("gatebeat", "Gate Note", notes, 2);
     c.number ("mix", "Mix", { 0, 100 }, 30, 0, "%");
     c.number ("level", "Reverb Level", { -36, 12 }, 0, 1, "dB");
+    c.number ("input", "Input to Reverb", { -36, 36 }, 0, 1, "dB");
+    c.number ("inputbalance", "Input Balance", { -100, 100 }, 0, 0, "%");
+    c.number ("centre", "Mono Below", Controls::even (20, 500), 20, 0, "Hz", "Off");
     for (int g = 0; g < 2; ++g)
         for (int b = 0; b < ReverbProcessor::bands; ++b)
         {
@@ -39,7 +42,9 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
             if (time) c.number (id (ReverbProcessor::amount), name + "Decay", Controls::even (12.5f, 400), bass ? 118 : 100, 0, "%");
             else c.number (id (ReverbProcessor::amount), name + "Gain", { -30, 30 }, 0, 1, "dB");
             c.number (id (ReverbProcessor::q), name + "Q", Controls::even (0.1f, time ? 2.0f : 18.0f), 0.71f, 2, "");
-            if (! time) c.choice (id (ReverbProcessor::slope), name + "Slope", { "6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct" }, 1);
+            c.flag (id (ReverbProcessor::off), name + "Bypassed");
+            if (! time) c.choice (id (ReverbProcessor::slope), name + "Slope", { "6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct", "72 dB/oct", "96 dB/oct" }, 1);
+            if (! time) c.choice (id (ReverbProcessor::place), name + "Works On", { "Stereo", "Left", "Right", "Mid", "Side" });
         }
     c.common();
     return std::move (c.all);
@@ -47,7 +52,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
 
 juce::String ReverbProcessor::id (int graph, int band, Field f)
 {
-    static const char* names[] { "on", "shape", "freq", "amount", "q", "slope" };
+    static const char* names[] { "on", "shape", "freq", "amount", "q", "off", "slope", "place" };
     return (graph == 0 ? "d" : "t") + juce::String (band + 1) + "_" + names[f];
 }
 
@@ -69,14 +74,15 @@ eq::Shape ReverbProcessor::shapeOf (int, int i)
 
 eq::Band ReverbProcessor::band (int g, int i) const
 {
-    constexpr double orders[] { 1, 2, 3, 4, 6, 8 };
+    constexpr double orders[] { 1, 2, 3, 4, 6, 8, 12, 16 };
     eq::Band b;
-    b.on = value (g, i, on) > 0.5f;
+    b.on = value (g, i, on) > 0.5f && value (g, i, off) < 0.5f;
+    if (g == tone) b.place = (eq::Place) juce::jlimit (0, 4, (int) value (g, i, place));
     b.shape = shapeOf (g, (int) value (g, i, shape));
     b.frequency = value (g, i, frequency);
     b.gain = g == time ? 20 * std::log10 (value (g, i, amount) / 100) : value (g, i, amount);
     b.q = value (g, i, q);
-    if (g == tone && (b.shape == eq::Shape::lowCut || b.shape == eq::Shape::highCut)) b.order = orders[juce::jlimit (0, 5, (int) value (g, i, slope))];
+    if (g == tone && (b.shape == eq::Shape::lowCut || b.shape == eq::Shape::highCut)) b.order = orders[juce::jlimit (0, 7, (int) value (g, i, slope))];
     return b;
 }
 
@@ -99,6 +105,9 @@ reverb::Settings ReverbProcessor::settings() const
     s.freeze = Base::on ("freeze");
     s.mix = value ("mix") / 100;
     s.wet = value ("level");
+    s.feed = value ("input");
+    s.lean = value ("inputbalance") / 100;
+    s.centre = value ("centre") > 20.5f ? value ("centre") : 0;
     for (int i = 0; i < bands; ++i)
     {
         s.times[(size_t) i] = band (time, i);

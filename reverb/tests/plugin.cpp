@@ -153,6 +153,25 @@ int main (int argc, char** argv)
         c.mouseDrag (press (c, from.translated (90, 30), alt));
         c.mouseUp (press (c, from));
         b.check ("Alt keeps the frequency", std::abs (p.value (graph, 0, P::frequency) / hz - 1) < 0.001f && c.handle (0).y > from.y + 25);
+        const auto here = c.handle (0);
+        c.mouseDown (press (c, here, alt));
+        c.mouseUp (press (c, here, alt));
+        const bool away = p.value (graph, 0, P::off) > 0.5f && ! p.band (graph, 0).on && c.bandCount() == 1;
+        c.mouseDown (press (c, c.handle (0), alt));
+        c.mouseUp (press (c, c.handle (0), alt));
+        b.check ("Alt-click switches a point off and on", away && p.band (graph, 0).on);
+        if (graph == 1)
+        {
+            p.put (1, 0, P::place, 4);
+            b.check ("a tone point can work on the sides only", p.settings().tones[0].place == openwork::eq::Place::side);
+            p.show ("tonescale", 12);
+            editor.tick();
+            const float y = c.handle (0).y, zero = (float) (c.getHeight() - 26) / 2;
+            p.show ("tonescale", 24);
+            editor.tick();
+            b.check ("the scale of the tone can be changed", std::abs ((y - zero) / (c.handle (0).y - zero) - 2) < 0.05f);
+            p.put (1, 0, P::place, 0);
+        }
         c.add ({ 800, 220 });
         pull (c, { 300, 5 }, { 900, 440 });
         b.check ("a box selects several points", c.inGroup (0) && c.inGroup (1));
