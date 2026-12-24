@@ -126,7 +126,7 @@ void Master::apply (const Settings& s, int d)
     if (s.body.on || pressed)
     {
         compressor::Settings c;
-        c.style = s.body.way == 0 ? compressor::Style { .still = 6 } : s.body.way == 1 ? compressor::Style { .average = 10, .knee = 12, .share = 0.7, .slow = 5, .charge = 2, .poles = 2, .still = 12, .least = 60 } : compressor::styles[15].style;
+        c.style = s.body.way == 0 ? compressor::Style { .still = 6 } : s.body.way == 1 ? compressor::Style { .average = 10, .knee = 12, .share = 0.7, .slow = 5, .charge = 2, .poles = 2, .still = 12, .least = 60 } : compressor::Style { .knee = 6, .lift = 0.5, .still = 6, .split = true };
         c.style.lift = 0;
         c.threshold = s.body.threshold;
         c.widthThreshold = s.body.threshold;

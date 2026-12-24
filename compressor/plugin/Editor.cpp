@@ -434,6 +434,7 @@ void CompressorEditor::follow()
     enable ("target", ! style.split);
     for (const char* id : { "margin", "steady" }) enable (id, style.dual);
     enable ("attackshape", ! style.loop);
+    for (const char* id : { "ratio", "knee" }) enable (id, style.law != Law::vocal);
     enable ("relief", stereo);
     for (const char* id : { "reliefhz", "reliefshare" }) enable (id, spares);
     enable ("link", target == Target::stereo);

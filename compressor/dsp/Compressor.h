@@ -12,7 +12,7 @@
 
 namespace openwork::compressor
 {
-enum class Law { plain, clean, punch, opto, bus, master, pump };
+enum class Law { plain, clean, punch, opto, bus, master, pump, open, smooth, electro, vocal, lift, classic, valve, three };
 
 struct Style
 {
@@ -29,23 +29,22 @@ struct Style
 
 struct NamedStyle { const char* name; const char* purpose; Style style; };
 
-inline constexpr std::array<NamedStyle, 16> styles { {
+inline constexpr std::array<NamedStyle, 15> styles { {
     { "Clean", "Exact and neutral. Recovers quickly from single hits, slower after long loud parts.", { .law = Law::clean } },
-    { "Open", "Recovers quickly from single hits, slower after long loud parts.", { 0, 0, 0, 0.45, 4, 1.2, 1, false, 0, 1, 5 } },
-    { "Smooth", "Follows the average level. Gentle on vocals and pads.", { 10, 6, 0, 0.3, 3, 1, 1, false, 0, 1, 6 } },
+    { "Open", "Springs back at once from hits, and lets go in a straight line after long parts.", { .law = Law::open } },
+    { "Smooth", "Starts right at the threshold with a gentle ratio that grows with the level.", { .law = Law::smooth } },
     { "Punch", "One plain speed each way. Lets the front of each hit through and springs back evenly.", { .law = Law::punch } },
     { "Glue", "Keeps gripping for a moment after a hit, then lets go slowly after long parts. For buses.", { .law = Law::bus } },
     { "Opto", "Lets go slowly while it holds a lot, faster and faster as it nears rest.", { .law = Law::opto } },
-    { "Tube", "The ratio grows as the sound gets louder.", { 8, 24, 1, 0.25, 3, 2, 1, false, 0, 1, 6 } },
-    { "Vocal", "A very wide knee that evens out a performance.", { 4, 36, 0, 0.35, 3, 1.5, 1, false, 0, 1, 6 } },
+    { "Electro", "Grips fast, settles slowly, and already leans in a little below the threshold.", { .law = Law::electro } },
+    { "Vocal", "Only needs a threshold. Quick after single words, calm after long phrases.", { .law = Law::vocal } },
     { "Master", "Quick on hits, while a slow second path holds long parts still. For whole mixes.", { .law = Law::master } },
     { "Pump", "Holds on, then lets go in one swoop, for an audible bounce.", { .law = Law::pump } },
-    { "Lift", "Turns up what is below the threshold and leaves peaks alone.", { 10, 6, 0, 0, 1, 1, 1, false, 1, 0, 4 } },
-    { "Two-way", "Lifts quiet parts and holds down loud ones.", { 5, 6, 0, 0, 1, 1, 1, false, 0.5, 1, 4 } },
-    { "Feedback", "Listens to its own output, like many classic units. Grips softly and lets go in its own time.", { .average = 1.5, .knee = 4, .slow = 4, .charge = 2, .still = 6, .loop = true } },
-    { "Valve", "Listens to its own output with a very wide knee, and never takes more than 20 dB.", { .average = 8, .knee = 30, .slow = 5, .charge = 2, .still = 6, .loop = true, .most = 20 } },
+    { "Lift", "Turns up what is below the threshold and leaves peaks alone.", { .lift = 1, .press = 0, .law = Law::lift } },
+    { "Classic", "Listens to its own output with a quick and a slow half, so long parts take their time.", { .loop = true, .law = Law::classic } },
+    { "Valve", "Listens to its own output. The ratio grows as the sound gets louder.", { .loop = true, .law = Law::valve } },
     { "Two-speed", "One detector for short peaks, one for the steady level. Each lets go at its own speed.", { .average = 15, .still = 6, .dual = true } },
-    { "Three-band", "Splits the sound in three, lifts what is quiet and holds down what is loud in each part.", { .knee = 6, .lift = 0.5, .still = 6, .split = true } } } };
+    { "Three-band", "Splits the sound in three, lifts what is quiet and holds down what is loud in each part.", { .lift = 0.5, .split = true, .law = Law::three } } } };
 
 enum class Target { stereo, mid, side, midToSide, sideToMid, apart };
 inline bool hearsMid (Target t) { return t == Target::mid || t == Target::midToSide; }
@@ -76,17 +75,19 @@ struct Settings
 
 double knee (double over, double width);
 double target (const Settings&, double level, double threshold);
+double bandTarget (const Settings&, double level, double threshold, int band);
 double automaticGain (const Settings&);
 double total (const Settings&, double down);
 
 class Envelope
 {
 public:
-    void reset() { fast = slow = first = second = middle = turn = peak = age = 0; clear(); }
-    struct Speeds { double attack, release, slow, charge, share, fall; int hold, poles; bool line; double inertia; bool present = false; Law law = Law::plain; double ms = 48, a = 0, r = 0, slope = 1, start = 0; };
+    void reset() { fast = slow = first = second = middle = turn = peak = age = lasting = 0; clear(); }
+    struct Speeds { double attack, release, slow, charge, share, fall; int hold, poles; bool line; double inertia; bool present = false; Law law = Law::plain; double ms = 48, a = 0, r = 0, slope = 1, start = 0, ratio = 1; bool automatic = false; std::array<double, 4> valve {}; };
     double next (double wanted, Speeds, bool frozen);
     double loop (const Settings&, double level, double threshold, Speeds, bool frozen);
     double heard (double level, const Speeds&, bool frozen);
+    double loudness (double level, const Speeds&, double rise, double fall, bool frozen);
     double take (double wanted, const Speeds& s) { first = wanted; return second = s.poles < 2 || first < second ? first : first + (second - first) * s.attack; }
     double reduction() const { return first; }
     double recovery (Speeds, bool loop, double goal) const;
@@ -97,8 +98,10 @@ private:
     void clear() { recent.fill (nothing); older = newest = nothing; passed = slot = 0; }
     double keep (double, int hold);
     double follow (double wanted, const Speeds&, double pace);
+    double listen (double level, const Speeds&, double pace);
+    double ease (Speeds&);
     double fast = 0, slow = 0, first = 0, second = 0, older = nothing, newest = nothing;
-    double middle = 0, turn = 0, peak = 0, age = 0;
+    double middle = 0, turn = 0, peak = 0, age = 0, lasting = 0;
     std::array<double, slots> recent = [] { std::array<double, slots> a; a.fill (nothing); return a; }();
     int passed = 0, slot = 0;
 };

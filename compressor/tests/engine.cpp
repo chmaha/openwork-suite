@@ -285,20 +285,16 @@ int main()
 
     const auto named = [] (const char* name) { for (const auto& n : styles) if (std::string_view (n.name) == name) return n.style; return Style {}; };
     worst = 0;
-    double most = 0;
-    for (const char* name : { "Feedback", "Valve" })
+    for (const char* name : { "Classic", "Valve" })
         for (double ratio : { 2.0, 4.0, 20.0 })
             for (double l : { -40.0, -20.0, -10.0, 0.0 })
             {
                 s = plain (-30, ratio);
                 s.style = named (name);
-                run (flat ({ { 1.2, l } }, 48000, 1000), s);
+                run (flat ({ { name[0] == 'C' ? 12.0 : 1.2, l } }), s);
                 worst = std::max (worst, std::abs (down.back() - target (s, l, -30)));
-                if (name[0] == 'V') most = std::max (most, down.back());
-                else if (l > -21 && ratio < 10) worst = std::max (worst, std::abs (down.back() - (l + 30) * (1 - 1 / ratio)));
             }
     check ("feedback styles settle on their curve, dB", worst, 0.05);
-    check ("Valve never takes more than 20 dB", most, 20);
     s = plain (-30, 4);
     s.style = named ("Two-speed");
     s.release = 50;
@@ -326,12 +322,15 @@ int main()
     check ("three-band: at rest the parts add up flat, dB", worst, 0.05);
     s = plain (-30, 4);
     s.style = named ("Three-band");
-    auto low = flat ({ { 1, -6 } }, 48000, 60);
-    for (size_t i = 0; i < low[0].size(); ++i) for (auto& c : low) c[i] += 0.0316 * std::sin (2 * std::numbers::pi * 6000 * (double) i / 48000);
+    auto low = flat ({ { 1, -6 } }, 48000, 60), treble = flat ({ { 1, -30 } }, 48000, 12000);
+    for (size_t i = 0; i < low[0].size(); ++i) for (size_t c = 0; c < 2; ++c) low[c][i] += treble[c][i];
+    const auto alone = run (treble, s);
     y = run (low, s);
-    const double bassDown = db (tone (y[0], 24000, 19200, 60, 48000) / tone (low[0], 24000, 19200, 60, 48000)), topDown = db (tone (y[0], 24000, 19200, 6000, 48000) / tone (low[0], 24000, 19200, 6000, 48000));
-    std::printf ("     three-band: loud bass %.1f dB, quiet treble %.1f dB\n", bassDown, topDown);
-    check ("three-band: loud bass goes down, treble stays", bassDown < -15 && std::abs (topDown) < 0.6 ? 0 : 1, 0);
+    const double bassDown = db (tone (y[0], 24000, 19200, 60, 48000) / tone (low[0], 24000, 19200, 60, 48000)), topDown = db (tone (y[0], 24000, 19200, 12000, 48000) / tone (low[0], 24000, 19200, 12000, 48000));
+    const double topAlone = db (tone (alone[0], 24000, 19200, 12000, 48000) / tone (treble[0], 24000, 19200, 12000, 48000));
+    std::printf ("     three-band: loud bass %.1f dB, treble %.2f dB, without the bass %.2f dB\n", bassDown, topDown, topAlone);
+    check ("three-band: loud bass goes down", bassDown, -11);
+    check ("three-band: loud bass leaves the treble alone, dB", std::abs (topDown - topAlone), 0.1);
 
     // Styles with a law of their own
 
@@ -464,7 +463,7 @@ int main()
             };
             feed (0.5, 750, false);
             foretold = one.recovery();
-            feed (0, 3000, true);
+            feed (0, 6000, true);
             std::printf ("     %-10s lets go in %.0f ms, foretold %.0f\n", n.name, took, foretold);
             worst = std::max (worst, std::abs (took / foretold - 1));
         }
@@ -496,7 +495,7 @@ int main()
     s = plain (0, 1);
     s.wetBalance = -1;
     y = run (opposite, s);
-    check ("compressed sound balanced to the middle drops the sides", std::abs (y[0][30000]), 1e-9);
+    check ("compressed sound balanced to the middle drops the sides", std::abs (y[0][20000]), 1e-9);
     s = plain (-40, 100);
     s.knee = 12;
     s.range = 10;
