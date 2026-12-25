@@ -211,7 +211,7 @@ void History::advance (double passed, float width)
     if (std::abs (deep) >= std::abs (strongest) || hold < 0) { strongest = deep; hold = 1; }
 }
 
-void History::draw (juce::Graphics& g, juce::Rectangle<float> area, bool raises, Colour one, Colour two, float depth)
+void History::draw (juce::Graphics& g, juce::Rectangle<float> area, bool raises, Colour one, Colour two, float depth, bool lit)
 {
     const juce::Graphics::ScopedSaveState keep (g);
     g.reduceClipRegion (area.toNearestInt());
@@ -250,6 +250,18 @@ void History::draw (juce::Graphics& g, juce::Rectangle<float> area, bool raises,
     g.fillPath (in);
     g.setGradientFill (juce::ColourGradient (two.withAlpha (0.62f), 0, top, one.withAlpha (0.03f), 0, base, false));
     g.fillPath (out);
+    if (lit)
+    {
+        juce::Path worked;
+        for (size_t i = 0; i < shown.size(); ++i)
+            if (const auto& m = shown[i]; m.down > 0.3f)
+            {
+                const float y = toY (area, juce::jmax (-depth, decibels (m.out)), depth);
+                worked.addRectangle (from + (float) i * wide, y, wide + 0.3f, base - y);
+            }
+        g.setGradientFill (juce::ColourGradient (Skin::glass (0).withAlpha (0.75f), 0, top, Skin::glass (0).withAlpha (0.12f), 0, base, false));
+        g.fillPath (worked);
+    }
     g.setColour (two.brighter (0.3f).withAlpha (0.8f));
     g.strokePath (rim, juce::PathStrokeType (1.1f));
     g.setGradientFill (juce::ColourGradient (Skin::glass (2).withAlpha (0.75f), 0, top, Skin::glass (0).withAlpha (0.5f), 0, top + tall * 0.4f, false));

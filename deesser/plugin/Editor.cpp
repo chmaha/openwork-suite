@@ -136,7 +136,7 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
 {
     g.setGradientFill (juce::ColourGradient (Skin::dusk, area.getCentreX(), 0, Skin::night, area.getCentreX(), area.getBottom(), false));
     g.fillRect (area);
-    history.draw (g, upper(), false, Skin::glass (4), Skin::glass (3), (float) processor.view ("depth", 60));
+    history.draw (g, upper(), false, Skin::glass (4), Skin::glass (3), (float) processor.view ("depth", 60), true);
 
     const auto a = lower();
     const double rate = juce::jmax (8000.0, processor.getSampleRate());

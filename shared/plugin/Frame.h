@@ -38,7 +38,7 @@ public:
     explicit History (Base& b) : base (b) {}
     void follow() { seconds = base.view ("seconds", 10); }
     void advance (double passed, float width);
-    void draw (juce::Graphics&, juce::Rectangle<float>, bool raises, juce::Colour in, juce::Colour out, float depth = 60);
+    void draw (juce::Graphics&, juce::Rectangle<float>, bool raises, juce::Colour in, juce::Colour out, float depth = 60, bool lit = false);
     static float toY (juce::Rectangle<float> area, double db, double depth = 60) { return (float) juce::jmap (db, -depth, 0.0, (double) area.getBottom(), (double) area.getY()); }
     std::vector<Moment> shown;
     float start = 0, wide = 2, strongest = 0;
