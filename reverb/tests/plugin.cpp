@@ -355,6 +355,38 @@ int main (int argc, char** argv)
     p.put ("style", 2);
     b.play (40, [&] (int i, int) { return i % 7 == 0 ? 0.2 : -0.03; });
     b.check ("Plate is heard", b.play (20, [] (int, int) { return 0.0; }) > -60);
+    {
+        p.put ("mix", 25);
+        b.suggest (editor.suggest, editor, [&] (std::vector<float>& s, double rate)
+        {
+            double fade = 0, phase = 0;
+            juce::Random dice (4);
+            double hz = 220;
+            for (size_t i = 0; i < s.size() / 2; ++i)
+            {
+                if (i % (size_t) (rate / 2) == 0) { fade = 1; hz = 110 * std::exp2 (dice.nextInt (24) / 12.0); }
+                fade *= std::exp (-6.9 / (0.15 * rate));
+                phase += hz / rate;
+                double v = 0;
+                for (int k = 1; k < 20; ++k) v += std::sin (2 * juce::MathConstants<double>::pi * k * phase) / k;
+                s[2 * i] = s[2 * i + 1] = (float) (0.2 * v * fade);
+            }
+        });
+        const auto& a = editor.suggest.result();
+        std::printf ("     %.1f notes a second, falls in %.2f s\n", a.pace, a.rings);
+        b.check ("  two notes a second are counted", std::abs (a.pace - 2) < 0.3);
+        b.check ("  a dry sound is heard as dry", a.heard && a.rings < 0.25);
+        editor.suggest.aim (0);
+        const auto close = editor.suggest.settings();
+        editor.suggest.aim (1);
+        const auto far = editor.suggest.settings();
+        b.check ("  far away is longer, sooner and has more reverb", far.decay > close.decay && far.predelay < close.predelay && far.mix > close.mix);
+        p.put ("mix", 100);
+        editor.suggest.turn (true);
+        editor.suggest.use();
+        b.check ("  a reverb on its own track keeps its mix", p.value ("mix") > 99.9f && std::abs (p.value ("decay") - far.decay) < 0.02);
+        p.put ("mix", 25);
+    }
     b.common (editor);
     b.extras ("decay");
     b.drawing (c);

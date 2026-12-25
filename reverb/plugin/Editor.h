@@ -3,6 +3,7 @@
 #include "Keys.h"
 #include "Match.h"
 #include "Processor.h"
+#include "Suggest.h"
 #include <mutex>
 
 class Curves : public Stage
@@ -122,16 +123,17 @@ public:
     juce::String told() const { return message; }
     Curves curves;
     Slim slim;
+    Suggest suggest;
 
 private:
     void place (juce::Rectangle<int>) override {}
     bool arrange (juce::Rectangle<int>) override;
     void follow() override;
-    void moved (double passed) override { slim.feed (base, passed); }
+    void moved (double passed) override { slim.feed (base, passed); suggest.advance(); }
     juce::String note() override { if (working) return "Listening to " + matched + "   " + juce::String (juce::jlimit (0, 100, percent.load())) + " %"; if (message.isNotEmpty()) return message; if (const double r = base.value ("rate"); std::abs (r - 100) > 0.5) return "Lasts " + base.tree.getParameter ("rate")->getCurrentValueAsText() + " of Decay: " + juce::String (base.value ("decay") * r / 100, 2) + " s"; const int s = base.pick ("style"); return s == 0 ? "Dense and smooth. A good place to start." : s == 1 ? "Grainy, warm and drifting. Movement sets how much." : "Bright and dense at once. Good on voices and drums."; }
     void paint (juce::Graphics&) override;
     ReverbProcessor& processor;
-    Tool decay { "Decay" }, tone { "Tone" }, remove { "Remove point" }, tail { "Show tail" }, keys { "Keys" }, shape { "Bell" }, slope { "12 dB/oct" }, where { "Stereo" };
+    Tool decay { "Decay" }, tone { "Tone" }, remove { "Remove" }, tail { "Show tail" }, keys { "Keys" }, shape { "Bell" }, slope { "12 dB/oct" }, where { "Stereo" };
     bool following = false;
     void hold (bool down);
     struct Hold : juce::MouseListener

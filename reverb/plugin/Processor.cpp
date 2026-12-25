@@ -136,19 +136,33 @@ void ReverbProcessor::take (const reverb::Settings& s)
     Base::put ("width", (float) (100 * s.width));
     Base::put ("centre", 20);
     Base::put ("freeze", 0);
-    for (int g = 0; g < 2; ++g)
-        for (int i = 0; i < bands; ++i)
-        {
-            const auto& b = (g == time ? s.times : s.tones)[(size_t) i];
-            put (g, i, on, b.on ? 1 : 0);
-            put (g, i, off, 0);
-            if (! b.on) continue;
-            put (g, i, shape, b.shape == eq::Shape::lowShelf ? 1 : b.shape == eq::Shape::highShelf ? 2 : 0);
-            put (g, i, frequency, (float) b.frequency);
-            put (g, i, amount, (float) (g == time ? 100 * std::pow (10, b.gain / 20) : b.gain));
-            put (g, i, q, (float) b.q);
-            if (g == tone) put (g, i, place, 0);
-        }
+    for (int g = 0; g < 2; ++g) draw (g, g == time ? s.times : s.tones);
+}
+
+void ReverbProcessor::suggest (const reverb::Settings& s, bool keepMix)
+{
+    Base::put ("decay", (float) s.decay);
+    Base::put ("rate", 100);
+    Base::put ("sync", 0);
+    Base::put ("predelay", (float) s.predelay);
+    if (! keepMix) Base::put ("mix", (float) (100 * s.mix));
+    draw (time, s.times);
+}
+
+void ReverbProcessor::draw (int g, const std::array<eq::Band, bands>& all)
+{
+    for (int i = 0; i < bands; ++i)
+    {
+        const auto& b = all[(size_t) i];
+        put (g, i, on, b.on ? 1 : 0);
+        put (g, i, off, 0);
+        if (! b.on) continue;
+        put (g, i, shape, b.shape == eq::Shape::lowShelf ? 1 : b.shape == eq::Shape::highShelf ? 2 : 0);
+        put (g, i, frequency, (float) b.frequency);
+        put (g, i, amount, (float) (g == time ? 100 * std::pow (10, b.gain / 20) : b.gain));
+        put (g, i, q, (float) b.q);
+        if (g == tone) put (g, i, place, 0);
+    }
 }
 
 double ReverbProcessor::getTailLengthSeconds() const
@@ -168,11 +182,13 @@ void ReverbProcessor::begin (double rate, int block)
     twin.assign ((size_t) block, 0);
     engine.set (settings());
     engine.prepare (rate);
+    caught.prepare (rate);
 }
 
 void ReverbProcessor::work (const Block& b)
 {
     tempo = b.clock.tempo;
+    caught.add (b.audio, b.channels, b.count);
     engine.set (settings());
     if (b.channels == 1) std::copy_n (b.audio[0], b.count, twin.data());
     auto* right = b.channels > 1 ? b.audio[1] : twin.data();

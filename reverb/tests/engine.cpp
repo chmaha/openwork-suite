@@ -1,3 +1,4 @@
+#include "Advise.h"
 #include "Match.h"
 #include <algorithm>
 #include <chrono>
@@ -420,6 +421,53 @@ int main()
     };
     check ("Plate lets high notes arrive first, 8 kHz less 500 Hz in ms", arrival (8000) - arrival (500), -4);
     check ("Plate is dense at once, echo density short of Clean", 1 - density (metal[0]) / density (tail[0]), 0.1);
+
+    // Suggestion
+
+    {
+        const std::atomic<int> turn { 0 };
+        const auto heard = [&] (double pace, double decay, double rate)
+        {
+            Random g { 5 };
+            Sound x;
+            for (auto& c : x) c.assign ((size_t) (16 * rate), 0);
+            double fade = 0, phase = 0, hz = 220;
+            for (size_t i = 0; i < x[0].size(); ++i)
+            {
+                if (i % (size_t) (rate / pace) == 0) { fade = 0.2; hz = 110 * std::exp2 (std::floor (24 * g.uniform()) / 12); }
+                fade *= std::exp (-6.9 / (0.12 * rate));
+                phase += hz / rate;
+                for (int k = 1; k < 24; ++k) x[0][i] += fade * std::sin (2 * std::numbers::pi * k * phase) / k;
+                x[1][i] = x[0][i];
+            }
+            if (decay > 0) { auto w = wet(); w.decay = decay; w.mix = 0.5; x = run (w, x, rate); }
+            std::vector<float> flat;
+            for (size_t i = 0; i < x[0].size(); ++i) { flat.push_back ((float) x[0][i]); flat.push_back ((float) x[1][i]); }
+            return advise (flat, rate, turn, 0);
+        };
+        const std::vector<std::array<double, 3>> cases { { 1, 0, 48000 }, { 3, 0, 48000 }, { 6, 0, 48000 }, { 2, 0, 96000 }, { 1, 0.5, 48000 }, { 1, 1, 48000 }, { 1.5, 1, 96000 } };
+        std::vector<std::future<Advice>> found;
+        for (const auto& c : cases) found.push_back (std::async (std::launch::async, [&heard, c] { return heard (c[0], c[1], c[2]); }));
+        double pace = 0, dry = 0, rings = 0;
+        for (size_t i = 0; i < cases.size(); ++i)
+        {
+            const auto a = found[i].get();
+            std::printf ("     %.1f notes a second, reverb %.1f s: heard %.1f and %.2f s\n", cases[i][0], cases[i][1], a.pace, a.rings);
+            if (cases[i][1] > 0) rings = std::max (rings, std::abs (a.rings / cases[i][1] - 1));
+            else dry = std::max (dry, a.rings);
+            pace = std::max (pace, std::abs (a.pace / cases[i][0] - 1));
+        }
+        check ("suggestion: notes are counted, share off", pace, 0.1);
+        check ("  a dry sound is dry, seconds", dry, 0.2);
+        check ("  reverb that is already there is heard, share off", rings, 0.3);
+        Advice slow, busy, wetter;
+        slow.pace = 1;
+        busy.pace = wetter.pace = 8;
+        slow.crest = busy.crest = wetter.crest = 16;
+        wetter.rings = 1;
+        check ("  dense music gets a shorter reverb, share of slow", busy.decay (0.5) / slow.decay (0.5), 0.6);
+        check ("  a recording with reverb gets less, share of dry", wetter.mix (0.5) / busy.mix (0.5), 0.7);
+    }
 
     for (auto style : { Style::clean, Style::vintage, Style::plate })
     {

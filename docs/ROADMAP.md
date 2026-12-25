@@ -155,6 +155,8 @@ Second pass: tone points for left, right, mid or side only, points that can be s
 
 Third pass: a notch in the decay curve, and up to three narrow points that go exactly as deep as drawn. A decay rate beside Decay that leaves the start alone. Movement goes on while frozen, by rotations that lose nothing: after 18 seconds the level is within 0.15 dB. Close settings are brighter. Ducking can work only at the frequencies of the original sound. Both curves can be edited without switching, points snap to notes, and a double-click asks for values.
 
+Third pass: suggestions after listening. On test notes one to six a second, the count is right within a tenth, also with a second of reverb on them. Half a second or a second of reverb behind separate notes is heard within about a quarter. A long, quiet reverb behind quick notes is heard as shorter than it is, and in music without gaps none is heard. For a dry instrument the figure is how fast its own notes die away. The proposed numbers have not been judged by ear.
+
 Compared with a leading reverb: its notch has the same depth and shape, and a sharp one is heard equally deep (0.71 s there, 0.72 s here, from about 2.5 s). Its movement knob does not change the early sound, so ours does not either.
 
 It can read an impulse response and find settings that sound like it. On nine recordings of halls, rooms and plates, the level of each frequency and how it fades differ by 0.7 to 2.2 dB (rms). Music and noise are refused.

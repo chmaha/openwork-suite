@@ -15,7 +15,7 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
                { "hold", "Gate time", "How long the reverb rings after the sound stops, before the gate cuts it off", 3, 1 }, { "gatesync", "Gate to tempo", "Set the gate time as a note length at the tempo of the song", 3, 1 }, { "gatebeat", "Gate note", "Gate time as a note length. D is dotted, T is a triplet", 3, 1 },
                { "centre", "Mono below", "Below this the reverb is the same on both sides, for a firm bass", 6, 1 }, { "input", "Input", "Level going into the reverb. The original sound stays as it is", 1, 1 }, { "inputbalance", "Input balance", "Which side feeds the reverb", 1, 1 },
                { "level", "Reverb level", "Level of the reverb only", 1, 1 }, { "output", "Output", "Level of everything", 1, 1 } }, false, false),
-      curves (p), processor (p), hertz (p), amount (p), q (p)
+      curves (p), suggest (p, skin), processor (p), hertz (p), amount (p), q (p)
 {
     add (curves);
     levels.setVisible (false);
@@ -66,6 +66,9 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
         addAndMakeVisible (names[i]);
     }
     for (auto* c : std::initializer_list<juce::Component*> { &decay, &tone, &remove, &tail, &keys, &shape, &slope, &where, &clean, &vintage, &plate, &levelPage, &lock, &fit, &hertz, &amount, &q, &slim }) addAndMakeVisible (*c);
+    addAndMakeVisible (suggest.door);
+    addChildComponent (suggest);
+    suggest.changed = [this] { follow(); };
     begin (1260, 740, 1200, 600);
 }
 
@@ -74,12 +77,13 @@ bool ReverbEditor::arrange (juce::Rectangle<int> area)
     dock = area.removeFromBottom (202);
     strip = area.removeFromBottom (46);
     curves.setBounds (area);
+    suggest.setBounds (area);
     auto row = strip.reduced (18, 8);
     const auto left = [&] (juce::Component& c, int wide, int gap) { c.setBounds (row.removeFromLeft (wide)); row.removeFromLeft (gap); };
     left (decay, 76, 6);
     left (tone, 70, 16);
     left (names[0], 58, 4);
-    left (shape, 92, 12);
+    left (shape, 92, 8);
     left (names[1], 74, 0);
     left (hertz, 84, 8);
     const auto fourth = row;
@@ -87,14 +91,16 @@ bool ReverbEditor::arrange (juce::Rectangle<int> area)
     left (amount, 124, 8);
     left (names[3], 24, 0);
     left (q, 56, 0);
-    row.removeFromLeft (10);
+    row.removeFromLeft (8);
     left (where, 84, 0);
     slope.setBounds (juce::Rectangle<int> (fourth).withWidth (100));
-    tail.setBounds (row.removeFromRight (92));
+    suggest.door.setBounds (row.removeFromRight (76));
+    row.removeFromRight (6);
+    tail.setBounds (row.removeFromRight (84));
     row.removeFromRight (6);
     keys.setBounds (row.removeFromRight (60));
     row.removeFromRight (8);
-    remove.setBounds (row.removeFromRight (112));
+    remove.setBounds (row.removeFromRight (74));
 
     const int top = dock.getY() + 14;
     int x = 18;
@@ -145,6 +151,7 @@ void ReverbEditor::follow()
     if (following) return;
     const juce::ScopedValueSetter<bool> once (following, true);
     curves.follow();
+    curves.setVisible (! suggest.open());
     clean.setToggleState (base.pick ("style") == 0, juce::dontSendNotification);
     vintage.setToggleState (base.pick ("style") == 1, juce::dontSendNotification);
     plate.setToggleState (base.pick ("style") == 2, juce::dontSendNotification);
@@ -169,7 +176,6 @@ void ReverbEditor::follow()
         const auto text = [&] (P::Field f) { return base.tree.getParameter (P::id (g, i, f))->getCurrentValueAsText(); };
         names[0].setText ("Point " + juce::String (i + 1), juce::dontSendNotification);
         names[0].setColour (juce::Label::textColourId, Skin::glass (i));
-        remove.setButtonText (curves.several() ? "Remove points" : "Remove point");
         names[2].setText (g == 0 ? "Decay" : "Gain", juce::dontSendNotification);
         shape.setButtonText (text (P::shape));
         if (g == 1)
