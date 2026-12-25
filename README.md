@@ -192,7 +192,7 @@ Click the empty graph to add the first band, and double-click for more, or use t
 - **Threshold** has a blue ring that shows the sound in the band. In the curve beside it, drag the handle for the threshold, or anywhere else, up or down, for the ratio.
 - **Compress** evens out the sound: loud parts go down when **Range** is below zero, quiet parts come up when it is above zero. **Expand** does the opposite: quiet parts go down, or loud parts come up.
 - **External** listens to the sidechain input. **Free range** listens to a range you set in the row above the knobs, or with the blue bar at the bottom of the graph. They work together too. **Listen** lets you hear it.
-- **Mid and sides** lets one band handle the middle and the sides, each with its own movement when **Link** is low. **Balance** turns down one of them, or the left or right side when the band works on stereo.
+- **Mid and sides** lets one band handle the middle and the sides, each with its own movement when **Link** is low. With only the middle or the sides, **Only that** sets how far the rest is left alone. **Balance** turns down one of them, or the left or right side when the band works on stereo.
 - **Mix** scales everything the bands do, from nothing at 0 % to double at 200 %.
 - **Dynamic phase** adds no latency and turns the phase only while a band is at work. **Minimum phase** adds none either, and bands that touch add up exactly. **Linear phase** keeps the phase intact and adds 59 ms at 48 kHz.
 - **Lookahead** adds 1, 5 or 20 ms of latency, whichever is just enough.
@@ -208,8 +208,9 @@ The left graph shows how loud each level comes out. The dot is the sound right n
 - **Auto release** lets go quickly after single hits and slowly after long loud parts.
 - **Follow level** moves the threshold with the overall level, so quiet and loud recordings are treated alike.
 - The **Sidechain** page sets what the compressor listens to: this track, the sidechain input, the host's beat or MIDI notes. The graph there changes only what it listens to, not the sound: double-click to add a band, drag it, turn the wheel for its Q and right-click for shape and slope. Up to six bands, each on stereo, mid or side.
-- **Works on** can also let the middle turn down the sides or the other way round. With **Mid and sides apart** both are compressed at once, the sides by how wide the sound is.
+- **Works on** can also let the middle turn down the sides or the other way round. With **Mid and sides apart** both are compressed at once, the sides by how wide the sound is. With the middle or the sides only, **Only that part** sets how far the rest is left alone.
 - The **Timing** page has **Auto attack**, which grips sooner on sudden hits, **Hold in pauses**, which keeps noise from coming up when the sound stops, and **Inertia**, which makes deep reductions faster than light ones or the other way round.
+- **Long parts linger**, on the same page, adds a slow recovery after long loud parts, while short hits still let go as fast as **Release** says. **Builds up** sets how long a part must last to count.
 - **Depth** scales the volume changes. **Mix** blends in the untouched sound, and **Dry** adds it on top.
 - **Colour** adds harmonics, more of them on loud parts with **Colour grows**. Use it with oversampling, which also helps very fast settings.
 - **Match** sets Output so that the result is as loud as the input, judged from what has been heard so far. Click the meters to restart the reading.

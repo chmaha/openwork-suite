@@ -89,13 +89,13 @@ Second pass, display: scales from 12 to 90 dB, the whole session at a glance, a 
 
 Third pass, started: a Smart page. It hears the loudest part, or opens a recording, and you say how many dB to take off and how alive it should stay. It then runs the compressor over the sound until the loudest 5 % lose that much, usually in under a second. On a test sound it was within 0.05 dB for six different wishes. It does not guess the instrument. A slow level control before the compressor evens out passages by up to a set amount and leaves differences under 1 dB alone.
 
+Third pass, stereo and recovery: with middle or sides only, Only that part fades from everything turning down together to the rest being left alone. The gain of both parts and what is heard follow the law measured in the leading compressor, within 0.03 dB on tones in all four modes. Long parts linger adds a second, slower recovery with its own time to build up and to let go, for every style. After a long part a tenth of the reduction is left at the set time, and a 10 ms hit hardly charges it. It is our own law, not matched to another product, and was tried on tones only.
+
 Third pass, styles: all fourteen styles of a leading compressor now have a counterpart here that reacts like it, compared on 45 recordings each of steps, hits, a tone and noise. Typical difference in the reduction: Clean, Punch and Opto up to 0.02 dB; Pump, Glue, Master, Vocal, Open and Valve 0.04 to 0.12 dB; Smooth, Lift and Electro 0.2 to 0.3 dB; Classic 0.5 dB, up to 1.1 with the fastest attack; Three-band 0.1 to 0.35 dB on tones in each band. Two-speed is our own. Known differences: with a soft knee, Clean and Opto of the reference take up to 0.6 dB more at the loudest levels, Knee does little in Classic, Lift and Three-band stop lifting further below -72 dB, and automatic release is our own rule: it starts at half the set time and grows with how long the sound has lasted. In Lift the first tenth of a second is left out of the figure, because the reference starts from another state there. The styles were tuned on these same recordings, so other material may differ more. Not compared on whole songs, in stereo, or with oversampling.
 
 Postponed:
 
-- Times of its own for the second stage of the recovery
 - Selecting several sidechain bands at once, and copying them between instances
-- A gradual change from linked stereo to mid or side only. Today it is a switch
 - Surround
 - Factory presets and styles tuned by ear
 - Checks with independent plugin validators and in more hosts

@@ -218,6 +218,39 @@ int main()
     y = run (both, s);
     check ("sides turn down mid: by the sides' 10.5 dB", std::abs (gainOf (both, y, false) + 10.5), 0.15);
     check ("sides turn down mid: sides untouched, dB", std::abs (gainOf (both, y, true)), 1e-9);
+    for (auto way : { Target::mid, Target::side, Target::midToSide, Target::sideToMid })
+    {
+        s = plain (-40, 4);
+        s.target = way;
+        double off = 0;
+        for (double u : { 0.0, 0.25, 0.5, 0.75, 1.0 })
+        {
+            s.only = u;
+            const double middle = std::abs (tone (both[0], 14400, 9600, 1000, 48000) + tone (both[1], 14400, 9600, 1000, 48000)) / 2, sides = middle / 10;
+            const double loud = hearsMid (way) ? middle + (1 - u) * sides : sides + (1 - u) * middle, taken = 0.75 * (db (loud) + 40), rest = db (std::pow (10, -taken / 20) * (1 - u) + u);
+            y = run (both, s);
+            off = std::max ({ off, std::abs (gainOf (both, y, movesSide (way)) + taken), std::abs (gainOf (both, y, ! movesSide (way)) - rest) });
+        }
+        check ("only that part: both gains follow the measured law, dB", off, 0.15);
+    }
+    {
+        const auto left = [&] (double length, bool lingers, double after, double build = 200)
+        {
+            auto z = flat ({ { length, -6 }, { 1.5, -60 } }, 48000, 1000);
+            auto q = plain (-26, 4);
+            q.release = 50;
+            q.linger = lingers;
+            q.build = build;
+            q.letGo = 1000;
+            run (z, q);
+            return down[(size_t) ((length + after) * 48000)];
+        };
+        const double full = left (2, true, -0.01);
+        check ("lingering: after a long part, a tenth is left at the set time, dB", std::abs (left (2, true, 1) - full / 10), 0.1);
+        check ("  half way it is a third, dB", std::abs (left (2, true, 0.5) - full / std::sqrt (10)), 0.3);
+        check ("  a short hit still lets go quickly, dB", left (0.01, true, 0.15, 500), 0.05 * full);
+        check ("  without it, everything lets go quickly, dB", left (2, false, 0.15), 0.02 * full);
+    }
     s = plain (0, 4);
     s.target = Target::apart;
     s.widthThreshold = -32;

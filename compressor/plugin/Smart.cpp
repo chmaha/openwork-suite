@@ -266,7 +266,7 @@ void Smart::compare (bool on)
 juce::String Smart::others() const
 {
     juce::String s;
-    for (const char* id : { "style", "range", "hold", "autorelease", "autoattack", "attackshape", "inertia", "pauses", "margin", "steady", "look", "follow", "source", "target", "link", "side", "difference", "linkbelow", "width", "input", "depth" }) s << processor.value (id) << "/";
+    for (const char* id : { "style", "range", "hold", "autorelease", "autoattack", "attackshape", "inertia", "pauses", "margin", "steady", "look", "follow", "source", "target", "link", "side", "difference", "linkbelow", "width", "input", "depth", "only", "linger", "build", "letgo" }) s << processor.value (id) << "/";
     for (int b = 0; b < CompressorProcessor::bands; ++b)
         for (int f = 0; f < CompressorProcessor::fields; ++f) s << processor.value (b, (CompressorProcessor::Field) f) << "/";
     return s;

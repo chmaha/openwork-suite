@@ -5,7 +5,7 @@
 class MultibandProcessor : public Base
 {
 public:
-    enum Field { used, on, solo, mute, low, high, lowSlope, highSlope, level, threshold, range, ratio, knee, attack, release, look, link, mode, external, ranged, hear, sideLow, sideHigh, place, balance, fields };
+    enum Field { used, on, solo, mute, low, high, lowSlope, highSlope, level, threshold, range, ratio, knee, attack, release, look, link, mode, external, ranged, hear, sideLow, sideHigh, place, balance, only, fields };
     static constexpr int bands = openwork::multiband::bands;
 
     MultibandProcessor();

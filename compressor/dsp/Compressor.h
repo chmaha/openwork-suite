@@ -69,6 +69,9 @@ struct Settings
     double reliefHz = 120, reliefShare = 0;
     bool ride = false, rideKey = true;
     double rideMost = 4;
+    double only = 1;
+    bool linger = false;
+    double build = 500, letGo = 1500;
     Target target = Target::stereo;
     Style style;
 };
@@ -158,8 +161,10 @@ private:
     void sample (double* in, const double* key, int channels, Seen&);
     void tick (double* io, const double* sense, int channels, Seen&);
     void relieve (double* pair, double reduction);
+    struct Memory { double near = 0, kept = 0; };
+    double linger (Memory&, double reduction) const;
 
-    struct Glide { double input[2] { 1, 1 }, output[2] { 1, 1 }, middle = 1, sides = 1, dry = 0, mix = 1, depth = 1; };
+    struct Glide { double input[2] { 1, 1 }, output[2] { 1, 1 }, middle = 1, sides = 1, dry = 0, mix = 1, depth = 1, only = 1; };
     static constexpr int glides = sizeof (Glide) / sizeof (double);
     struct Parts
     {
@@ -185,6 +190,8 @@ private:
     std::array<std::vector<double>, 6> keys;
     std::array<Envelope, 2> envelopes, steadies;
     std::array<std::array<Envelope, 2>, 3> partly;
+    std::array<std::array<Memory, 2>, 3> lasting {};
+    double buildPace = 0, letGoPace = 0;
     std::array<Tone, 2> tones;
     std::array<Parts, 2> audioParts, keyParts;
     std::array<Cook, 4> edges;

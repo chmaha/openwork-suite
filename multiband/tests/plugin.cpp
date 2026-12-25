@@ -302,6 +302,7 @@ int main (int argc, char** argv)
             if (mode == "band") g.mouseMove (press (g, { g.node (1).x, 36 }));
             if (mode == "type") g.type (Graph::Typed::centre, 1);
             if (mode == "zoom") g.zoom (200, 3000);
+            if (mode == "mid") p.put (g.chosen(), P::place, 1);
         }
     }
     b.picture (editor, juce::jmin (argc, 4), argv);

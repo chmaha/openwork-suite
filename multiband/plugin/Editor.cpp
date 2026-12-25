@@ -113,7 +113,7 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     : Frame (p, "Compress or expand up to six bands, only where the sound needs it", { "Bands" },
              { { "*threshold", "Threshold", "Where the band starts to react. The blue ring shows the sound", 0, 0 },
                { "*range", "Range", "The most the band may move, down below zero, up above zero", 0, 0 }, { "*ratio", "Ratio", "How strongly the band moves once past the threshold", 0, 0 }, { "*knee", "Knee", "How gradually it starts around the threshold", 0, 0 },
-               { "*attack", "Attack", "About the time to get 90 % of the way when the sound gets louder", 0, 0 }, { "*release", "Release", "About the time to recover 90 % when the sound gets quieter", 0, 0 }, { "*look", "Lookahead", "React before the sound arrives. Adds up to 20 ms of delay, only as much as needed: 1, 5 or 20 ms", 0, 0 }, { "*link", "Link", "At 100 % left and right, or mid and sides, move together", 0, 0 }, { "*balance", "Balance", "Turns down one side of the band: left or right, or the middle or the sides when they are handled apart", 0, 0 },
+               { "*attack", "Attack", "About the time to get 90 % of the way when the sound gets louder", 0, 0 }, { "*release", "Release", "About the time to recover 90 % when the sound gets quieter", 0, 0 }, { "*look", "Lookahead", "React before the sound arrives. Adds up to 20 ms of delay, only as much as needed: 1, 5 or 20 ms", 0, 0 }, { "*link", "Link", "At 100 % left and right, or mid and sides, move together", 0, 0 }, { "*only", "Only that", "How far the rest is left alone. At 0 % middle and sides turn down together", 0, 0 }, { "*balance", "Balance", "Turns down one side of the band: left or right, or the middle or the sides when they are handled apart", 0, 0 },
                { "*external", "External", "Listen to the sidechain input instead of this track", 6, 0 }, { "*ranged", "Free range", "Listen to a range of its own, set above, instead of the band itself", 6, 0 }, { "*hear", "Listen", "Hear what the band listens to", 6, 0 }, { "*place", "Works on", "The whole stereo sound, only what both sides share, or only what differs. Mid and sides handles both, each with its own movement when the link is low", 6, 0 },
                { "*solo", "Solo", "Hear only this band", 0, 0 }, { "*mute", "Mute", "Take this band out of the sound", 2, 0 }, { "*on", "On", "Switch the band on or off. Off, it leaves the sound untouched", 4, 0 },
                { "input", "Input", "Level coming in, before the bands", 7, 0 }, { "mix", "Mix", "Scales everything the bands do, from nothing to double", 7, 0 }, { "output", "Output", "Level of everything", 7, 0 }, { "phase", "Phase", "Dynamic: no delay, and the phase turns only where a band is at work. Minimum: no delay, touching bands add up exactly. Linear: no phase change, adds 59 ms", 7, 0 }, { "ahead", "Lookahead", "Switches the lookahead of every band on or off, to work without delay", 7, 0 } }, true, false),
@@ -208,6 +208,7 @@ bool MultibandEditor::arrange (juce::Rectangle<int> area)
     dividers.push_back (spread (602, 0.35f));
     k = 0;
     for (const char* id : { "*attack", "*release", "*look", "*link", "*balance" }) knob (id, time + 73 * k++);
+    set ("*only", { time + 73 * 3, top, 78, 116 });
     set ("*external", { time, top + 134, 80, 32 });
     set ("*ranged", { time + 86, top + 134, 92, 32 });
     set ("*hear", { time + 184, top + 134, 66, 32 });
@@ -234,14 +235,14 @@ void MultibandEditor::follow()
     {
         shown = i;
         bind (P::prefix (i));
-        for (const char* id : { "*threshold", "*range", "*ratio", "*knee", "*attack", "*release", "*look", "*link", "*balance" })
+        for (const char* id : { "*threshold", "*range", "*ratio", "*knee", "*attack", "*release", "*look", "*link", "*only", "*balance" })
         {
             auto& s = static_cast<juce::Slider&> (control (id));
             s.setColour (juce::Slider::rotarySliderFillColourId, Skin::glass (i));
             s.repaint();
         }
     }
-    for (const char* id : { "*threshold", "*range", "*ratio", "*knee", "*attack", "*release", "*look", "*link", "*balance", "*external", "*ranged", "*hear", "*place", "*solo", "*mute", "*on" }) show (id, any);
+    for (const char* id : { "*threshold", "*range", "*ratio", "*knee", "*attack", "*release", "*look", "*link", "*only", "*balance", "*external", "*ranged", "*hear", "*place", "*solo", "*mute", "*on" }) show (id, any);
     const bool own = any && processor.is (i, P::ranged);
     for (size_t n = 0; n < names.size(); ++n) names[n].setVisible (any && (own || (n != 4 && n != 5)));
     for (size_t n = 0; n < values.size(); ++n) values[n].setVisible (any && (own || n < 3));
@@ -251,6 +252,9 @@ void MultibandEditor::follow()
     for (int n = 0; n < P::bands; ++n) some = some || processor.is (n, P::used);
     hint.setText (some ? "Click a band to change it. Drag across several, or Ctrl-click, to change them together." : "Click the graph to add a band, or pick a preset to start from.", juce::dontSendNotification);
     if (! any) return;
+    const bool single = (int) processor.value (i, P::place) % 3 != 0;
+    show ("*only", single);
+    show ("*link", ! single);
     enable ("*balance", (int) processor.value (i, P::place) % 3 == 0);
     split.setEnabled (graph.room());
     remove.setButtonText (graph.picked() > 1 ? "Remove bands" : "Remove band");

@@ -507,6 +507,9 @@ double Compressor::recovery() const
     for (const auto& [e, s] : all) most = std::max (most, std::abs (e->reduction()));
     if (most < 0.05) return 0;
     for (const auto& [e, s] : all) longest = std::max (longest, e->recovery (*s, now.style.loop, 0.1 * most));
+    double kept = 0;
+    for (const auto& part : lasting) for (const auto& m : part) kept = std::max (kept, m.kept);
+    if (now.linger && kept > 0.1 * most) longest = std::max (longest, now.letGo * inner / 1000 * std::log10 (kept / (0.1 * most)));
     return longest * 1000 / inner + 2.5 * now.style.average;
 }
 
@@ -532,6 +535,8 @@ void Compressor::update()
     speeds.automatic = s.autoRelease;
     speeds.valve = valve (s);
     steady = { pole (150 + 3 * s.attack, inner), pole (s.steady, inner), 0, 0, 0, 0, (int) ((s.hold + y.still + calm) * inner / 1000), 1, false, s.inertia, true };
+    buildPace = 1 - pole (s.build, inner, 3.88972);
+    letGoPace = 1 - pole (s.letGo, inner);
     average = y.average > 0 ? 1 - pole (y.average, rate, 1) : 0;
     crestPace = 1 - pole (200, rate, 1);
     pausePace = 1 - pole (3, rate, 1);
@@ -567,6 +572,7 @@ void Compressor::update()
     aim.sides = wet[1];
     aim.dry = s.dry > -36 ? gain (s.dry) : 0;
     aim.mix = s.mix;
+    aim.only = s.only;
     aim.depth = s.depth;
 }
 
@@ -587,6 +593,7 @@ void Compressor::reset()
     square = {};
     spread = {};
     lifted = near = far = known = 0;
+    lasting = {};
     heard = warm = recent = tallest = usual = 0;
     frozen = false;
     head = 0;
@@ -615,6 +622,20 @@ void Compressor::relieve (double* pair, double reduction)
         else if (now.relief == 2) pair[c] = x + k * (a * a - 1) * v1;
         else pair[c] = a * a * x + k * (1 - a) * a * v1 + (1 - a * a) * v2;
     }
+}
+
+double Compressor::linger (Memory& m, double reduction) const
+{
+    const double wanted = std::max (0.0, reduction);
+    if (now.linger)
+    {
+        if (wanted > m.near) m.near += buildPace * (wanted - m.near);
+        else if (! frozen) m.near = wanted;
+        if (m.near > m.kept) m.kept += buildPace * (m.near - m.kept);
+        else if (! frozen) m.kept += letGoPace * (wanted - m.kept);
+    }
+    else if (m.kept > 0 || m.near > 0) m = { 0, m.kept < 1e-5 ? 0 : m.kept * (1 - blend) };
+    return reduction + std::max (0.0, m.kept - wanted);
 }
 
 void Compressor::tick (double* io, const double* sense, int channels, Seen& seen)
@@ -668,7 +689,7 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
             linked (wanted[b]);
             for (size_t c = 0; c < (size_t) channels; ++c)
             {
-                const double r = std::clamp ((style.law == Law::three ? partly[b][c].take (wanted[b][c], speeds) : partly[b][c].next (wanted[b][c], speeds, frozen)) * glide.depth, -60.0, 120.0);
+                const double r = std::clamp (linger (lasting[b][c], style.law == Law::three ? partly[b][c].take (wanted[b][c], speeds) : partly[b][c].next (wanted[b][c], speeds, frozen)) * glide.depth, -60.0, 120.0);
                 pair[c] += parts[c][b] * gain (-r);
                 if (std::abs (r) > std::abs (reduced[c])) reduced[c] = r;
             }
@@ -730,7 +751,7 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
                 path (calm, 0, steadies, steady);
             }
         }
-        for (double& r : reduced) r = std::clamp (r * glide.depth, -60.0, 120.0);
+        for (size_t c = 0; c < (size_t) channels; ++c) reduced[c] = std::clamp (linger (lasting[0][c], reduced[c]) * glide.depth, -60.0, 120.0);
         for (int c = 0; c < 2; ++c) pair[c] = delayed[c];
     }
     for (int c = 0; c < channels; ++c)
@@ -742,10 +763,11 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
         for (size_t c = 0; c < (size_t) channels; ++c) pair[c] = tones[c].next (pair[c], now.colour, gain (now.drive - 6 + (now.colourGrows ? std::clamp (reduced[c], 0.0, 24.0) : 0)));
     };
     if (now.colourFirst) colour();
+    const auto rest = [&] (double g) { return 1 + (g - 1) * (1 - glide.only); };
     if (coded)
     {
-        const double m = (pair[0] + pair[1]) / 2, s = (pair[0] - pair[1]) / 2;
-        const double a = movesMid (now.target) ? m * gain (-reduced[0]) : m, b = movesSide (now.target) ? s * gain (-reduced[1]) : s;
+        const double m = (pair[0] + pair[1]) / 2, s = (pair[0] - pair[1]) / 2, first = gain (-reduced[0]), second = gain (-reduced[1]);
+        const double a = m * (movesMid (now.target) ? first : rest (second)), b = s * (movesSide (now.target) ? second : rest (first));
         pair[0] = a + b;
         pair[1] = a - b;
     }
@@ -759,7 +781,7 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
     double raised[2] { pair[0] * glide.middle, pair[1] * glide.middle };
     if (two && (coded || glide.middle != glide.sides))
     {
-        const double m = (pair[0] + pair[1]) / 2, s = (pair[0] - pair[1]) / 2, a = ! coded || movesMid (now.target) ? m * glide.middle : m, b = ! coded || movesSide (now.target) ? s * glide.sides : s;
+        const double m = (pair[0] + pair[1]) / 2, s = (pair[0] - pair[1]) / 2, a = m * (! coded || movesMid (now.target) ? glide.middle : rest (glide.sides)), b = s * (! coded || movesSide (now.target) ? glide.sides : rest (glide.middle));
         raised[0] = a + b;
         raised[1] = a - b;
     }
@@ -816,7 +838,12 @@ void Compressor::hear (const double* const* side, int channels, int count)
         const double m = (l[i] + r[i]) / 2, s = (l[i] - r[i]) / 2;
         if (now.target == Target::stereo) { l[i] = m + s * now.difference; r[i] = m - s * now.difference; }
         else if (now.target == Target::apart) { l[i] = m; r[i] = s; }
-        else l[i] = r[i] = hearsMid (now.target) ? m : s;
+        else
+        {
+            const double part = hearsMid (now.target) ? m : s, other = (1 - glide.only) * (m + s - part);
+            l[i] = part + other;
+            r[i] = part - other;
+        }
     }
 }
 

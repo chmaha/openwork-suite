@@ -19,7 +19,7 @@ struct Band
     bool used = false, on = true, solo = false, mute = false;
     double low = 200, high = 2000;
     int lowSlope = 4, highSlope = 4;
-    double level = 0, threshold = -24, range = -9, ratio = 3, knee = 12, attack = 12, release = 120, look = 0, link = 1, balance = 0;
+    double level = 0, threshold = -24, range = -9, ratio = 3, knee = 12, attack = 12, release = 120, look = 0, link = 1, balance = 0, only = 1;
     bool expand = false, external = false, ranged = false, hear = false;
     double sideLow = 200, sideHigh = 2000;
     Place place = Place::stereo;
@@ -121,7 +121,7 @@ private:
     std::array<double, 2 * bands> glide {}, sideGlide {};
     std::array<Pair, bands> gain {};
     std::array<bool, bands> awake {};
-    std::array<Ease, bands> level, open, soloed, lean;
+    std::array<Ease, bands> level, open, soloed, lean, aside;
     std::array<double, bands> attack {}, release {};
     std::array<std::array<Follower, 2>, bands> followers;
     std::array<Path, 2> paths;

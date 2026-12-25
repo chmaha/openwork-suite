@@ -305,6 +305,7 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
                { "difference", "Difference", "How much it hears of what differs between left and right. At 0 % only what both sides share sets it off", 5, 1 },
                { "linkbelow", "Link below", "Sound below this always turns both sides down together, whatever the stereo link says. All the way down is off", 5, 1 },
                { "width", "Width threshold", "With mid and sides apart: how wide the sound may be before the sides are turned down, as side level against mid level", 6, 1 },
+               { "only", "Only that part", "With mid or sides only: how far the rest is left alone. At 0 % everything turns down together, as with full stereo link", 6, 1 },
                { "*place", "Hears", "Which part of the stereo sound this band changes for the compressor", 6, 9 },
                { "*active", "On", "Switch this band on or off", 4, 9 },
                { "beat", "Beat interval", "How often it ducks when it follows the beat", 4, 1, Item::row },
@@ -319,6 +320,9 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
                { "ridemost", "Ride at most", "The most the level may be moved before the compressor", 0, 2 },
                { "margin", "Peak margin", "Two-speed only: how far above the threshold short peaks have to rise before they count", 0, 2 },
                { "steady", "Steady release", "Two-speed only: recovery after steady loud sound. Release sets the recovery after short peaks", 4, 2 },
+               { "linger", "Long parts linger", "A second, slower recovery. Long loud parts charge it, short hits hardly do. Works with every style", 4, 2 },
+               { "build", "Builds up", "How long the sound must be held down before the slow recovery has charged to 90 %", 4, 2 },
+               { "letgo", "Slow release", "Time to recover 90 % of the way after long parts. Release sets the recovery after short hits", 4, 2 },
                { "colour", "Colour", "Adds harmonics", 4, 3 },
                { "over", "Oversampling", "Runs at a higher rate to keep fast settings and Colour clean. Uses more of the processor", 4, 3 },
                { "first", "Colour first", "Puts Colour before the compression", 2, 3 },
@@ -440,6 +444,8 @@ void CompressorEditor::follow()
     enable ("link", target == Target::stereo);
     enable ("linkbelow", target == Target::stereo && base.value ("link") < 99.5f);
     enable ("difference", target == Target::stereo && hears);
+    enable ("only", target != Target::stereo && target != Target::apart && ! style.split);
+    for (const char* id : { "build", "letgo" }) enable (id, base.on ("linger"));
     enable ("width", target == Target::apart && hears);
     for (const char* id : { "drive", "first", "grows" }) enable (id, colours);
     overlay.setToggleState (processor.overlaid(), juce::dontSendNotification);

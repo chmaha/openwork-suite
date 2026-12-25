@@ -123,6 +123,7 @@ void Multiband::reset()
         level[i].jump (b.level);
         open[i].jump (b.mute ? 0 : 1);
         lean[i].jump (b.balance);
+        aside[i].jump (b.only);
         soloed[i].jump (b.solo ? 1 : 0);
         gain[i] = { 1, 1 };
         awake[i] = b.active();
@@ -270,7 +271,7 @@ Multiband::Pair Multiband::run (Path& p, const Pair& in, const std::array<Pair, 
             auto x = turned (out, where);
             const auto play = [&] (auto& s)
             {
-                if (aim) s.aim (where == Place::side ? 1 : gain[b][0], where == Place::mid ? 1 : gain[b][1]);
+                if (aim) s.aim (gain[b][0], gain[b][1]);
                 s.tick (x);
             };
             if (blended (kind)) play (p.blends[b]);
@@ -293,7 +294,7 @@ Multiband::Pair Multiband::run (Path& p, const Pair& in, const std::array<Pair, 
     {
         const auto place = now.band[b].place;
         const auto x = turned (parts[b], place);
-        const Pair d { place == Place::side ? 0 : (gain[b][0] - 1) * x[0], place == Place::mid ? 0 : (gain[b][1] - 1) * x[1] };
+        const Pair d { (gain[b][0] - 1) * x[0], (gain[b][1] - 1) * x[1] };
         out[0] += place == Place::stereo ? d[0] : d[0] + d[1];
         out[1] += place == Place::stereo ? d[1] : d[0] - d[1];
     }
@@ -361,6 +362,7 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
             level[i].jump (b.level);
             open[i].jump (b.mute ? 0 : 1);
             lean[i].jump (b.balance);
+            aside[i].jump (b.only);
         }
         anySolo = anySolo || b.solo;
         if (b.hear && ! anyHear)
@@ -368,9 +370,15 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
             anyHear = true;
             heard = (int) i;
         }
+        const bool single = b.place == Place::mid || b.place == Place::side;
+        const double away = aside[i].next (b.only, levelStep);
         Pair k = b.external ? other : in;
         if (b.place == Place::apart && channels > 1) k = { (k[0] + k[1]) / 2, (k[0] - k[1]) / 2 };
-        else if (b.place != Place::stereo && channels > 1) k = b.place == Place::mid ? Pair { (k[0] + k[1]) / 2, (k[0] + k[1]) / 2 } : Pair { (k[0] - k[1]) / 2, (k[0] - k[1]) / 2 };
+        else if (single && channels > 1)
+        {
+            const double m = (k[0] + k[1]) / 2, s = (k[0] - k[1]) / 2, part = b.place == Place::mid ? m : s, other = (1 - away) * (m + s - part);
+            k = { part + other, part - other };
+        }
         for (int c = 0; c < keyCount[i]; ++c) keyCells[i][(size_t) c].tick (k);
         keys[i][at] = k;
         const auto& late = keys[i][(size_t) ((head - keyLate[i]) & mask)];
@@ -384,10 +392,11 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
         double furthest = 0;
         for (size_t c = 0; c < 2; ++c)
         {
-            const double moved = std::copysign (followers[i][c].next (wanted[c] + b.link * (most - wanted[c]), under, under ? holdBelow : hold, attack[i], release[i]), b.range);
+            const double moved = std::copysign (followers[i][c].next (wanted[c] + (single ? 1 : b.link) * (most - wanted[c]), under, under ? holdBelow : hold, attack[i], release[i]), b.range);
             if (std::abs (moved) > std::abs (furthest)) furthest = moved;
             gain[i][c] = gainOf ((level[i].value + moved) * mix.value) * open[i].value * (1 + (c == 0 ? -std::max (0.0, tilt) : std::min (0.0, tilt)));
         }
+        if (single) gain[i][b.place == Place::mid ? 1 : 0] = 1 + (gain[i][0] - 1) * (1 - away);
         seen.level[i] = std::max (loud[0], loud[1]);
         seen.moved[i] = furthest * mix.value;
     }
@@ -428,7 +437,7 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
                 for (int c = 0; c < soloCount[i]; ++c) soloCells[i][(size_t) c].tick (parts[i]);
             }
             Pair own = parts[i];
-            const bool apart = now.band[i].place == Place::apart;
+            const bool apart = now.band[i].place != Place::stereo;
             if (apart) own = { (own[0] + own[1]) / 2, (own[0] - own[1]) / 2 };
             for (size_t c = 0; c < 2; ++c) own[c] *= gain[i][c] * soloed[i].value;
             only[0] += apart ? own[0] + own[1] : own[0];

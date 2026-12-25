@@ -27,6 +27,9 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("ridemost", "Ride At Most", { 1, 12 }, 4, 1, "dB");
     c.number ("margin", "Peak Margin", { 0, 24 }, 5, 1, "dB");
     c.number ("steady", "Steady Release", Controls::even (10, 5000), 300, 1, "ms");
+    c.flag ("linger", "Long Parts Linger");
+    c.number ("build", "Builds Up", Controls::even (10, 5000), 500, 0, "ms");
+    c.number ("letgo", "Slow Release", Controls::even (50, 10000), 1500, 0, "ms");
     c.number ("look", "Lookahead", Controls::curved (0, 20, 3), 0, 2, "ms");
     c.choice ("source", "Listens To", { "This track", "Sidechain input", "The beat", "MIDI notes" });
     c.choice ("target", "Works On", { "Stereo", "Mid only", "Side only", "Mid turns down sides", "Sides turn down mid", "Mid and sides apart" });
@@ -52,6 +55,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     }
     c.flag ("listen", "Hear Sidechain");
     c.choice ("beat", "Beat Interval", { "4 beats", "2 beats", "1 beat", "1/2 beat", "1/4 beat" }, 2);
+    c.number ("only", "Only That Part", { 0, 100 }, 100, 0, "%");
     c.number ("speed", "Beat Speed", Controls::even (50, 200), 100, 0, "%");
     c.number ("shift", "Beat Shift", { -50, 50 }, 0, 0, "%");
     c.number ("length", "Beat Length", { 1, 100 }, 10, 0, "%");
@@ -223,6 +227,10 @@ Settings CompressorProcessor::settings() const
     s.margin = value ("margin");
     s.steady = value ("steady");
     s.colourGrows = on ("grows");
+    s.only = value ("only") / 100;
+    s.linger = on ("linger");
+    s.build = value ("build");
+    s.letGo = value ("letgo");
     s.relief = pick ("relief");
     s.reliefHz = value ("reliefhz");
     s.reliefShare = value ("reliefshare") / 100;

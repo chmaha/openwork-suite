@@ -35,6 +35,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
         c.number (id (P::sideHigh), name + "Hears To", Controls::even (20, 20000), 2000, 1, "Hz");
         c.choice (id (P::place), name + "Works On", { "Stereo", "Mid only", "Side only", "Mid and sides" });
         c.number (id (P::balance), name + "Balance", { -100, 100 }, 0, 0, "%");
+        c.number (id (P::only), name + "Only That Part", { 0, 100 }, 100, 0, "%");
     }
     c.choice ("phase", "Phase", { "Dynamic phase", "Minimum phase", "Linear phase" });
     c.flag ("ahead", "Lookahead", true);
@@ -46,7 +47,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
 
 juce::String P::id (int band, Field f)
 {
-    static const char* names[] { "used", "on", "solo", "mute", "low", "high", "lowslope", "highslope", "level", "threshold", "range", "ratio", "knee", "attack", "release", "look", "link", "mode", "external", "ranged", "hear", "sidelow", "sidehigh", "place", "balance" };
+    static const char* names[] { "used", "on", "solo", "mute", "low", "high", "lowslope", "highslope", "level", "threshold", "range", "ratio", "knee", "attack", "release", "look", "link", "mode", "external", "ranged", "hear", "sidelow", "sidehigh", "place", "balance", "only" };
     return prefix (band) + names[f];
 }
 
@@ -138,6 +139,7 @@ multiband::Band P::band (int i) const
     b.sideHigh = juce::jmax ((float) b.sideLow * 1.05f, value (i, sideHigh));
     b.place = (multiband::Place) juce::jlimit (0, 3, (int) value (i, place));
     b.balance = value (i, balance) / 100;
+    b.only = value (i, only) / 100;
     return b;
 }
 

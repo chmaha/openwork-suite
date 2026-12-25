@@ -206,7 +206,7 @@ float Graph::along (P::Field f, float from, float to, float own)
         case P::knee:
         case P::look:
         case P::link:
-        case P::balance: return own + to - from;
+        case P::balance: case P::only: return own + to - from;
         default: return to;
     }
 }

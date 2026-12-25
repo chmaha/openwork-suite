@@ -308,6 +308,35 @@ int main (int count, char** words)
         }
         for (int p = 0; p < 3; ++p)
         {
+            double off = 0;
+            Sound mixed = wave (1000, -10, 0.8);
+            for (double& v : mixed[1]) v *= 0.6;
+            const auto parts = [&] (const Sound& y, int sign) { return std::abs (tone (y[0], 24000, 9600, 1000, 48000) + (double) sign * tone (y[1], 24000, 9600, 1000, 48000)) / 2; };
+            const double middle = parts (mixed, 1), sides = parts (mixed, -1);
+            for (auto place : { Place::mid, Place::side })
+                for (double u : { 0.0, 0.25, 0.5, 1.0 })
+                    for (bool alone : { false, true })
+                    {
+                        Settings q;
+                        q.phase = phases[p];
+                        q.band[0] = band (100, 10000);
+                        auto& a = q.band[0];
+                        a.place = place;
+                        a.only = u;
+                        a.solo = alone;
+                        a.range = -60;
+                        a.ratio = 2;
+                        a.knee = 0;
+                        a.threshold = -50;
+                        const auto y = run (mixed, q);
+                        const double m = parts (y, 1) / middle, s = parts (y, -1) / sides, g = place == Place::mid ? m : s, rest = place == Place::mid ? s : m;
+                        const double loud = place == Place::mid ? middle + (1 - u) * sides : sides + (1 - u) * middle;
+                        off = std::max ({ off, std::abs (db (rest) - db (g + (1 - g) * u)), std::abs (db (g) + 0.5 * (db (loud) + 50)) });
+                    }
+            check ((std::string ("only that part: both gains follow the measured law, ") + names[p] + " phase, dB").c_str(), off, 0.3);
+        }
+        for (int p = 0; p < 3; ++p)
+        {
             Settings q;
             q.phase = phases[p];
             q.band[0] = band (100, 10000);
