@@ -830,6 +830,30 @@ void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
         return p;
     };
     const float zero = toY (0);
+    if (scene.listen >= 0 && used (scene.listen))
+    {
+        const auto b = processor.band (scene.listen);
+        const bool low = b.shape == Shape::lowShelf || b.shape == Shape::lowCut, high = b.shape == Shape::highShelf || b.shape == Shape::highCut;
+        const double q = low || high ? 0.7071 : std::max (0.5, b.q);
+        juce::Path heard;
+        heard.startNewSubPath (0, h);
+        for (float x = 0; x <= w + 4; x += 4)
+        {
+            const double t = toHz (x) / b.frequency, whole = std::hypot (1 - t * t, t / q);
+            heard.lineTo (x, h - 0.5f * h * (float) ((low ? 1 : high ? t * t : t / q) / whole));
+        }
+        heard.lineTo (w + 4, h);
+        heard.closeSubPath();
+        g.setGradientFill (juce::ColourGradient (Skin::glass (scene.listen).withAlpha (0.34f), 0, h / 2, Skin::glass (scene.listen).withAlpha (0.08f), 0, h, false));
+        g.fillPath (heard);
+        if (scene.holding && hasGain (b.shape))
+        {
+            g.setColour (Skin::ivory);
+            g.setFont (Skin::font (14, Skin::bold));
+            const double loud = 20 * std::log10 (std::max (1e-3f, processor.loudness.load (std::memory_order_relaxed)));
+            g.drawText ("Listening level " + juce::String (loud > 0.05 ? "+" : "") + juce::String (std::abs (loud) < 0.05 ? 0.0 : loud, 1) + " dB", juce::Rectangle<float> (w / 2 - 120, h / 2 - 30, 240, 20), juce::Justification::centred);
+        }
+    }
     for (int pass = 0; pass < 2; ++pass)
         for (int i = 0; i < maxBands; ++i)
         {

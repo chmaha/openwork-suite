@@ -17,6 +17,7 @@ public:
     void setBand (int index, const Band& band);
     void process (double* left, double* right, int count, const double* sideLeft = nullptr, const double* sideRight = nullptr);
     void sense (const double* left, const double* right, int count, const double* sideLeft, const double* sideRight);
+    double heardLevel (int index) const { return heard[(size_t) index].load (std::memory_order_relaxed); }
     double liveGain (int index) const { return live[(size_t) index].load (std::memory_order_relaxed); }
 
 private:
@@ -44,6 +45,6 @@ private:
 
     double rate = 48000;
     std::array<Slot, maxBands> slots;
-    std::array<std::atomic<double>, maxBands> live {};
+    std::array<std::atomic<double>, maxBands> live {}, heard {};
 };
 }

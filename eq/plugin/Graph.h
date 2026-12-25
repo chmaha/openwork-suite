@@ -62,6 +62,7 @@ public:
     juce::Point<float> handle (int band) const;
     juce::Point<float> onLine (float x) const;
     int chosen() const { return selected; }
+    bool quiet() const { return drag == Drag::none; }
     bool restChosen() const { return restPicked; }
     void chooseRest (bool);
     juce::Point<float> restSpot() const;
@@ -148,6 +149,7 @@ private:
     bool keys() const { return processor.view ("keys", 0) != 0; }
     std::vector<std::pair<openwork::eq::Place, float>> linesAt (float x) const;
     static openwork::eq::Shape shapeAt (double hz);
+    static openwork::eq::Shape shapeOnLine (double hz);
     void drawBackdrop (float scale);
     int edgeAt (juce::Point<float>) const;
     void drawRange (juce::Graphics&) const;
@@ -157,6 +159,8 @@ private:
     void drawPanel (juce::Graphics&) const;
 
     EqProcessor& processor;
+    std::pair<juce::Point<float>, juce::uint32> madeAt { { -100, -100 }, 0 };
+    double soloFrom = 0;
     struct Scene
     {
         int selected = -1, dragged = -1, hovered = -1;

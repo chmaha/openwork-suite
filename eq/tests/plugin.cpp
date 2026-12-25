@@ -554,6 +554,14 @@ int main (int argc, char** argv)
         const bool heard = p.listen == 1;
         graph.mouseUp (event (from.translated (60, 0), from, 1));
         check ("holding the headphones and dragging searches by ear", heard && p.listen < 0 && p.value (1, P::frequency) > was * 1.2f);
+        {
+            const float q = p.value (1, P::q);
+            const auto at = press (1, Graph::Part::solo, { 0, -48 }, false);
+            const bool louder = std::abs (p.soloLevel() - 6) < 0.3 && p.value (1, P::q) == q;
+            graph.mouseUp (event (at.translated (0, -48), at, 1));
+            p.setSoloLevel (0);
+            check ("dragging the headphones up listens louder and leaves the band alone", louder);
+        }
         press (1, Graph::Part::solo, {});
         const bool latched = p.listen == 1;
         press (1, Graph::Part::solo, {});
@@ -589,6 +597,30 @@ int main (int argc, char** argv)
         graph.removeGroup();
         graph.mouseDoubleClick (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), empty, Keys (left | alt | sh), 0, 0, 0, 0, 0, &graph, &graph, now, empty, now, 2, false));
         check ("Alt and Shift with a double-click make a spectral band", is (1, P::gain, 0) && p.value (1, P::range) > 3 && is (1, P::spectral, 1));
+        graph.choose (1);
+        graph.removeGroup();
+        const auto stands = [&] (juce::Point<float> at, auto&& go)
+        {
+            graph.choose (-1);
+            std::array<bool, openwork::eq::maxBands> old {};
+            for (int i = 0; i < openwork::eq::maxBands; ++i) old[(size_t) i] = p.value (i, P::on) > 0.5f;
+            go (at);
+            int fresh = -1, many = 0;
+            for (int i = 0; i < openwork::eq::maxBands; ++i) if (! old[(size_t) i] && p.value (i, P::on) > 0.5f) { fresh = i; ++many; }
+            const auto kind = many == 1 ? (int) p.band (fresh).shape : -1;
+            const bool moving = fresh >= 0 && std::abs (p.value (fresh, P::range)) > 1;
+            if (fresh >= 0) set (p, fresh, P::on, 0);
+            return std::pair { kind, moving };
+        };
+        const auto twice = [&] (juce::Point<float> at) { graph.mouseDoubleClick (event (at, at, 2)); };
+        const auto deep = juce::Point<float> ((float) graph.getWidth() * 0.62f, (float) graph.getHeight() * 0.88f);
+        check ("a double-click far down makes a notch", stands (deep, twice).first == (int) openwork::eq::Shape::notch);
+        check ("Ctrl and Alt with a click make a dynamic band", stands (empty, [&] (juce::Point<float> at) { tap (ctrl | alt, at); }).second);
+        const auto once = [&] (juce::Point<float> at) { graph.mouseDown (event (at, at, 1)); graph.mouseUp (event (at, at, 1)); };
+        check ("with nothing chosen, one click makes a band, and a second one changes nothing", stands (empty, [&] (juce::Point<float> at) { once (at); twice (at); }).first == (int) openwork::eq::Shape::bell && graph.typing() < 0);
+        graph.choose (2);
+        check ("with a band chosen, one click only lets it go", stands (empty, [&] (juce::Point<float> at) { graph.choose (2); once (at); }).first == -1);
+        graph.choose (2);
         // Graph
 
         for (auto* q : p.getParameters()) q->setValueNotifyingHost (q->getDefaultValue());
@@ -1115,6 +1147,14 @@ int main (int argc, char** argv)
                             }
                 }
         b.check ("a band reaches exactly its speakers, in every phase mode, spectral or not", right);
+        for (const auto& [set, group] : { std::pair { Set::create5point1(), (int) Speakers::notLfe }, std::pair { Set::stereo(), 0 } })
+        {
+            Surround fresh (set);
+            std::unique_ptr<juce::AudioProcessorEditor> window (fresh.p().createEditor());
+            auto& own = dynamic_cast<EqEditor&> (*window);
+            own.graph.mouseDoubleClick (press (own.graph, own.graph.getLocalBounds().toFloat().getCentre()));
+            b.check ("a new band leaves the LFE out", dynamic_cast<P&> (fresh.p()).value (0, P::on) > 0.5f && dynamic_cast<P&> (fresh.p()).group (0) == group);
+        }
         Surround s (Set::create5point1());
         lift (dynamic_cast<P&> (s.p()), 0, 2, 0, 0);
         const auto rights = s.tones (60, std::vector<double> (6, -12));

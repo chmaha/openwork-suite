@@ -45,8 +45,8 @@ Plugin settings may change before version 1.0.
 
 | Action | Result |
 |---|---|
-| Click the line and drag | Add a bell and shape it in one move. Hold Alt to make it dynamic, Alt and Shift for spectral |
-| Double-click the graph | Add a band. The shape depends on where you click. Alt makes it dynamic, Alt and Shift spectral |
+| Click the line and drag | Add a bell and shape it in one move, or a shelf at the far left or right. Hold Alt to make it dynamic, Alt and Shift for spectral |
+| Double-click the graph | Add a band. The shape depends on where you click: far down makes a notch. While no band is selected, one click is enough. Alt makes it dynamic, Alt and Shift spectral |
 | Drag a band | Frequency and gain. Hold Shift for fine moves, Alt to keep to one direction |
 | Ctrl-drag a band | Q |
 | Drag the small mark of a dynamic band | Range |
@@ -55,7 +55,7 @@ Plugin settings may change before version 1.0.
 | Alt-click a band | Turn it on or off. With Ctrl the next shape, with Shift the next slope |
 | Click a coloured area | Select that band |
 | Ctrl-click, Shift-click, or drag a box | Add to the selection, select a run, or select what is in the box |
-| Ctrl-click the background | Add a band and keep the others selected |
+| Ctrl-click the background | Add a band and keep the others selected. Alt and Shift work here too |
 | Drag a peak in the spectrum | Point at the spectrum to see its peaks, then pull one up or down to make a bell that fits it |
 | Drag the frequency scale | Sideways to move along it, up or down to zoom. The mouse wheel zooms too, and a double-click shows everything |
 | Right-click the frequency scale | Piano keys and tuning, from 392 to 466 Hz |
@@ -68,7 +68,7 @@ Plugin settings may change before version 1.0.
 
 When several bands are selected, every knob, button and menu changes all of them, and gains keep their proportion.
 
-Point at a band to see its controls beside it. Drag its values, or double-click one to type. Hold the headphones and drag sideways to search by ear; a short click keeps them on. Right-click the background to hide these controls.
+Point at a band to see its controls beside it. Drag its values, or double-click one to type. Hold the headphones and drag sideways to search by ear, up or down for the listening level, or with Ctrl for the Q. A short click keeps them on. Right-click the background to hide these controls.
 
 **Sketch** lets you draw the curve you want in one stroke. Go back while drawing to erase. When you let go, it becomes a few ordinary bands, and one undo removes them all.
 
@@ -104,7 +104,8 @@ Turn **Range** away from zero to make a band move by up to that amount when the 
 - **Sidechain** sets what a dynamic band listens to: the main signal or the sidechain input, around the band or in a range you drag on the graph. A band on one part can also listen to the opposite one: the middle moves the sides, the left moves the right, or the other way round. You can also hear what the band hears.
 - **Low mono** fades out the sides below a frequency you choose, so the bass sits firmly in the middle. The middle is kept in step with the sides, and nothing is delayed.
 - **Speakers**, on a surround track, sets which speakers a band works on: all, all but the LFE, or one group such as the centre or the tops. Click a speaker in the picture, or right-click the band. If a later track doesn't have those speakers, the band rests and keeps its choice.
-- **Headphones** let you hear only the part of the sound the band works on.
+- **Headphones** let you hear only the part of the sound the band works on. The graph shows that part.
+- The ring of **Threshold** shows the level the band hears, and the yellow line on **Range** shows how far the gain moves right now.
 - **Character**, next to Auto gain, adds saturation. **Subtle** rounds off peaks above full scale. **Warm** adds second harmonics, most in the bass. Neither adds latency.
 - **Natural phase** gives the phase of analogue filters right up to the highest frequencies, and adds 320 samples of latency.
 - **Linear phase** keeps the phase intact and adds latency: 48, 96, 192, 405 or 811 ms at 48 kHz, from Low to Highest. The longer settings are for narrow bands in deep bass.

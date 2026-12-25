@@ -155,11 +155,13 @@ void Engine::sense (const double* left, const double* right, int count, const do
         {
             s.offset = s.held = 0;
             live[k].store (0, std::memory_order_relaxed);
+            heard[k].store (-120, std::memory_order_relaxed);
             continue;
         }
         const bool side = s.active.external && sideLeft != nullptr, mid = s.active.place == Place::mid || s.active.place == Place::side;
         for (int at = 0; at < count; at += step) follow (s, (side ? sideLeft : left) + at, (side ? sideRight : right) + at, std::min (step, count - at), mid);
         live[k].store (s.offset * s.active.range, std::memory_order_relaxed);
+        heard[k].store (s.level, std::memory_order_relaxed);
     }
 }
 
@@ -260,6 +262,11 @@ void Engine::run (Slot& s, double* left, double* right, int count, const double*
 
 void Engine::process (double* left, double* right, int count, const double* sideLeft, const double* sideRight)
 {
-    for (int i = 0; i < maxBands; ++i) run (slots[(size_t) i], left, right, count, sideLeft, sideRight, live[(size_t) i]);
+    for (int i = 0; i < maxBands; ++i)
+    {
+        const auto& s = slots[(size_t) i];
+        run (slots[(size_t) i], left, right, count, sideLeft, sideRight, live[(size_t) i]);
+        heard[(size_t) i].store (s.loaded && s.dynamic ? s.level : -120, std::memory_order_relaxed);
+    }
 }
 }

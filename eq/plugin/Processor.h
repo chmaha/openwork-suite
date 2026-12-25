@@ -21,6 +21,9 @@ public:
     int group (int band) const { return (int) value (band, reach); }
     bool shows (int band) const;
     double liveGain (int band) const;
+    double heardLevel (int band) const;
+    double soloLevel() const { return view ("sololevel", 0) / 10.0; }
+    void setSoloLevel (double db) { show ("sololevel", juce::roundToInt (juce::jlimit (-24.0, 24.0, db) * 10)); loudness = (float) std::pow (10, soloLevel() / 20); }
     double spectralGain (double hz) const;
     openwork::eq::Rest::Wish restOf() const;
     double restGain() const;
@@ -36,7 +39,8 @@ public:
     bool attempting (int band) const { return trials[(size_t) band].on.load (std::memory_order_relaxed) && value (band, on) < 0.5f; }
     juce::AudioProcessorEditor* createEditor() override;
     std::atomic<int> listen { -1 }, hear { -1 };
-    std::atomic<float> probe { 0 };
+    std::atomic<float> probe { 0 }, loudness { 1 };
+    double ear = 1;
     std::atomic<bool> onlyChange { false };
 
 private:

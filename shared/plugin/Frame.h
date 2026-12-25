@@ -181,7 +181,7 @@ protected:
     void add (Stage& s) { stages.push_back (&s); addAndMakeVisible (s); }
     juce::Component& control (const juce::String& id);
     void enable (const juce::String& id, bool on) { control (id).setEnabled (on); }
-    void ring (const juce::String& id, float value);
+    void ring (const juce::String& id, float value, const char* kind = "level");
     virtual bool touched (int) const { return false; }
     Skin skin;
     Levels levels;

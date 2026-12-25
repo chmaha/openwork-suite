@@ -199,6 +199,7 @@ int Graph::add (Shape shape, double hz, double gain)
     set (i, P::shape, (float) shape);
     set (i, P::frequency, (float) hz);
     set (i, P::gain, (float) (gain / std::max (0.1, processor.gainScale())));
+    if (processor.speakers().has (Speakers::lfe)) set (i, P::reach, Speakers::notLfe);
     set (i, P::on, 1);
     choose (i);
     return i;
@@ -260,7 +261,7 @@ void Graph::makeStill()
     state::begin (processor.tree);
     for (int i = 0; i < maxBands; ++i)
         if (inGroup (i) && used (i))
-            for (auto f : { P::range, P::spectral, P::moving, P::threshold }) { auto& p = processor.parameter (i, f); p.setValueNotifyingHost (p.getDefaultValue()); }
+            for (auto f : { P::range, P::spectral, P::moving, P::threshold, P::attack, P::release }) { auto& p = processor.parameter (i, f); p.setValueNotifyingHost (p.getDefaultValue()); }
 }
 
 bool Graph::canSplit() const
@@ -499,6 +500,7 @@ void Graph::look (juce::Point<float> at)
 
 // Scale, notes and sketching
 
+Shape Graph::shapeOnLine (double hz) { return hz < 60 ? Shape::lowShelf : hz > 9000 ? Shape::highShelf : Shape::bell; }
 Shape Graph::shapeAt (double hz) { return hz < 40 ? Shape::lowCut : hz > 14000 ? Shape::highCut : hz < 110 ? Shape::lowShelf : hz > 7000 ? Shape::highShelf : Shape::bell; }
 
 void Graph::zoom (double lower, double upper)
@@ -722,6 +724,8 @@ void Graph::press (Part p, const juce::MouseEvent&)
     {
         drag = Drag::solo;
         soloed = processor.listen;
+        soloFrom = processor.soloLevel();
+        processor.setSoloLevel (soloFrom);
         pressed = juce::Time::getMillisecondCounter();
         open (at, { P::frequency, P::q }, true);
         processor.listen = at;
@@ -823,7 +827,7 @@ void Graph::mouseDown (const juce::MouseEvent& e)
     {
         ghost = -1;
         const double hz = toHz (e.position.x);
-        const int made = m.isAltDown() ? addMoving (Shape::bell, hz, 0, m.isShiftDown()) : add (Shape::bell, hz, 0);
+        const int made = m.isAltDown() ? addMoving (shapeOnLine (hz), hz, 0, m.isShiftDown()) : add (shapeOnLine (hz), hz, 0);
         if (made < 0) return;
         if (line != Place::stereo) set (made, P::place, (float) line);
         panel = made;
@@ -906,7 +910,9 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
     else if (drag == Drag::solo)
     {
         pull (P::frequency, slide (P::frequency));
-        pull (P::q, from (P::q) * std::exp2 (-moved.y / 50));
+        const bool plain = hasGain (processor.band (leader).shape) && ! m.isCommandDown();
+        if (plain) processor.setSoloLevel (soloFrom - moved.y / 8);
+        else pull (P::q, from (P::q) * std::exp2 (-moved.y / 50));
     }
     else if (drag == Drag::value)
     {
@@ -968,13 +974,19 @@ void Graph::mouseUp (const juce::MouseEvent& e)
         if (m.isCommandDown())
         {
             auto all = group;
-            if (const int made = create (e.position, false, false); made >= 0)
+            if (const int made = create (e.position, m.isAltDown(), m.isAltDown() && m.isShiftDown()); made >= 0)
             {
                 all[(size_t) made] = true;
                 chooseGroup (made, all);
             }
         }
-        else if (! m.isShiftDown()) choose (areaAt (e.position));
+        else if (! m.isShiftDown())
+        {
+            const int hit = areaAt (e.position);
+            const bool blank = hit < 0 && selected < 0 && ! restPicked && e.getNumberOfClicks() < 2;
+            if (! blank) choose (hit);
+            else if (create (e.position, m.isAltDown(), false) >= 0) madeAt = { e.position, juce::Time::getMillisecondCounter() };
+        }
     }
     look (e.position);
 }
@@ -983,13 +995,14 @@ int Graph::create (juce::Point<float> at, bool moving, bool narrow)
 {
     const double hz = toHz (at.x);
     if (moving) return addMoving (hz < 110 ? Shape::lowShelf : hz > 7000 ? Shape::highShelf : Shape::bell, hz, toDb (at.y), narrow);
-    const auto kind = shapeAt (hz);
+    const auto kind = shapeAt (hz) == Shape::bell && at.y > toY (-0.8 * span) && at.y < foot() ? Shape::notch : shapeAt (hz);
     return add (kind, hz, hasGain (kind) ? toDb (at.y) : 0);
 }
 
 void Graph::mouseDoubleClick (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu() || sketching || restPicked) return;
+    if (madeAt.first.getDistanceFrom (e.position) < 6 && juce::Time::getMillisecondCounter() - madeAt.second < 700) return;
     const auto over = partAt (e.position);
     if (over == Part::hz || over == Part::level || (over == Part::width && fieldOf (over) == P::q)) return type (over);
     if (over != Part::none) return;

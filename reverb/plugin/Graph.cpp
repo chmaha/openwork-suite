@@ -116,6 +116,7 @@ int Curves::make (int shape, double hz, double gain)
         processor.put (mode, i, P::frequency, (float) juce::jlimit (20.0, 20000.0, hz));
         processor.put (mode, i, P::q, 0.71f);
         setGain (i, gain);
+        if (processor.speakers().has (Speakers::lfe)) processor.put (mode, i, P::reach, Speakers::notLfe);
         processor.put (mode, i, P::on, 1);
         choose (i);
         return i;

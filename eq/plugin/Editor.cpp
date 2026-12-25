@@ -92,6 +92,8 @@ EqEditor::EqEditor (EqProcessor& p)
     addAndMakeVisible (slim);
     addChildComponent (helper);
     graph.changed = [this] { follow(); };
+    if (auto* narrow = dynamic_cast<juce::Button*> (&control ("*spectral")))
+        narrow->onClick = [this, narrow] { if (narrow->getToggleState() && narrow->isMouseOver() && shown >= 0 && graph.chosen() == shown) processor.parameter (graph.chosen(), P::sloped).setValueNotifyingHost (1); };
     begin (1180, 740, 1040, 580);
 }
 
@@ -209,6 +211,7 @@ void EqEditor::follow()
         repaint (dock);
     }
     listen.setToggleState (any && processor.listen == b, juce::dontSendNotification);
+    if (processor.listen >= 0 && graph.quiet()) processor.setSoloLevel (processor.soloLevel());
     for (const char* id : dials) show (id, any);
     for (const char* id : { "*shape", "*slope", "*active", "*moving", "*spectral", "*sloped", "*linked" }) show (id, any);
     const bool mono = processor.mono(), sides = (processor.value ("panside") > 0.5f);
@@ -249,6 +252,9 @@ void EqEditor::follow()
     enable ("*slope", hasSlope (kind));
     control ("*slope").repaint();
     enable ("*linked", kind == Shape::bell);
+    const bool runs = moves && std::abs (processor.band (b).range) > 0.01;
+    ring ("*threshold", runs && ! narrow ? (float) processor.heardLevel (b) : -120.0f);
+    ring ("*range", runs ? (float) (narrow ? processor.spectralGain (processor.value (b, P::frequency)) : processor.liveGain (b)) : 0.0f, "now");
 }
 
 void EqEditor::paint (juce::Graphics& g)

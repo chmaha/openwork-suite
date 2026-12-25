@@ -943,12 +943,12 @@ void Frame::show (const juce::String& id, bool visible)
         }
 }
 
-void Frame::ring (const juce::String& id, float value)
+void Frame::ring (const juce::String& id, float value, const char* kind)
 {
     auto& c = control (id);
-    const float to = juce::jlimit (0.0f, 1.0f, base.tree.getParameter (id)->convertTo0to1 (value)), was = c.getProperties().getWithDefault ("level", 0.0f);
+    const float to = juce::jlimit (0.0f, 1.0f, base.tree.getParameter (id[0] == '*' ? prefix + id.substring (1) : id)->convertTo0to1 (value)), was = c.getProperties().getWithDefault (kind, 0.0f);
     if (std::abs (to - was) < 0.004f) return;
-    c.getProperties().set ("level", to);
+    c.getProperties().set (kind, to);
     c.repaint();
 }
 

@@ -168,6 +168,7 @@ void Skin::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, floa
         g.setColour (glass (3).withMultipliedAlpha (fade));
         g.strokePath (p, juce::PathStrokeType (2 * u));
     }
+    if (const float now = s.getProperties().getWithDefault ("now", -1.0f); now >= 0 && std::abs (now - zero) > 0.004f) arc (juce::jmin (zero, now), juce::jmax (zero, now), glass (0), 2.5f * u);
     const auto face = juce::Rectangle<float> (66 * u, 66 * u).withCentre (c);
     g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.55f * fade), c.x, c.y + 6 * u, juce::Colours::transparentBlack, c.x, c.y + 46 * u, true));
     g.fillEllipse (face.expanded (9 * u).translated (0, 5 * u));

@@ -201,6 +201,16 @@ bool EqProcessor::shows (int i) const
     return Speakers::covers (attempting (i) ? 0 : group (i), speakers().lead (watching()));
 }
 
+double EqProcessor::heardLevel (int i) const
+{
+    double most = -120;
+    if (std::abs (band (i).range) <= 1e-6) return most;
+    const int own = attempting (i) ? 0 : group (i);
+    for (int v = 0; v < sounding; ++v)
+        if (const auto& one = *voices[(size_t) v]; Speakers::covers (own, one.pair)) most = std::max (most, one.engine.heardLevel (i));
+    return most;
+}
+
 double EqProcessor::liveGain (int i) const
 {
     if (std::abs (band (i).range) <= 1e-6) return 0;
@@ -476,17 +486,18 @@ void EqProcessor::play (Voice& v, double* l, double* r, const double* dryLeft, c
 float EqProcessor::finish (const Block& b)
 {
     const int solo = listen.load (std::memory_order_relaxed), overheard = hear.load (std::memory_order_relaxed);
-    openwork::SvfCoefficients ear;
+    openwork::SvfCoefficients keep;
     std::array<openwork::SvfCoefficients, 2> keyhole;
     if (solo >= 0)
     {
         const auto& s = bands[(size_t) solo];
         const auto shape = s.shape == Shape::lowShelf || s.shape == Shape::lowCut ? Shape::highCut : s.shape == Shape::highShelf || s.shape == Shape::highCut ? Shape::lowCut : Shape::bandPass;
-        ear = openwork::SvfCoefficients::from (design (shape, 2, s.frequency, 0, shape == Shape::bandPass ? std::max (0.5, s.q) : 0.7071, speed).digital[0]);
+        keep = openwork::SvfCoefficients::from (design (shape, 2, s.frequency, 0, shape == Shape::bandPass ? std::max (0.5, s.q) : 0.7071, speed).digital[0]);
     }
     const float sought = probe.load (std::memory_order_relaxed);
-    if (sought > 0) ear = openwork::SvfCoefficients::from (design (Shape::bandPass, 2, sought, 0, 9, speed).digital[0]);
+    if (sought > 0) keep = openwork::SvfCoefficients::from (design (Shape::bandPass, 2, sought, 0, 9, speed).digital[0]);
     if (overheard >= 0) keyhole = senseFilters (bands[(size_t) overheard], speed);
+    const double louder = solo >= 0 && sought <= 0 ? loudness.load (std::memory_order_relaxed) : 1, before = ear, soften = 1 - std::exp (-1 / (0.02 * speed));
     const double fade = (wanted == mode ? 1 : -1) / (0.008 * speed), start = modeFade;
     const bool around = b.channels > 2;
     const auto& pairs = speakers().pairs;
@@ -497,16 +508,18 @@ float EqProcessor::finish (const Block& b)
         const int chosen = overheard >= 0 ? overheard : sought > 0 ? -1 : solo;
         const bool silent = around && chosen >= 0 && ! Speakers::covers (attempting (chosen) ? 0 : group (chosen), one.pair);
         modeFade = start;
+        ear = before;
         for (int i = 0; i < b.count; ++i)
         {
             modeFade = std::clamp (modeFade + fade, 0.0, 1.0);
+            ear += soften * (louder - ear);
             for (int c = first, k = 0;; c = last, ++k)
             {
                 const auto h = (size_t) k;
                 auto& x = b.audio[c][i];
                 x *= modeFade;
                 if (silent) x = 0;
-                if (solo >= 0 || sought > 0) x = silent ? 0 : one.listenState[h].tick (b.dry[c][i], ear);
+                if (solo >= 0 || sought > 0) x = silent ? 0 : one.listenState[h].tick (b.dry[c][i], keep) * ear;
                 if (overheard >= 0 && ! silent)
                 {
                     const auto& s = bands[(size_t) overheard];
