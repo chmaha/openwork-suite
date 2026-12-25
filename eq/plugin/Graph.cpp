@@ -250,7 +250,93 @@ void Graph::measure()
         any[(size_t) Place::side - 1] = true;
         for (size_t c = 0; c < columns; ++c) sides[c] += 20 * std::log10 (lowMonoGain (toHz ((float) c * 2), at) + 1e-6);
     }
+    restLine.clear();
+    if (processor.Base::on ("rest"))
+    {
+        const auto bands = processor.seenBands();
+        if (bands != restBands || restRate != r || restWeight[0].size() != columns)
+        {
+            restBands = bands;
+            restRate = r;
+            const auto shares = Rest::shares (bands, r);
+            for (auto& w : restWeight) w.assign (columns, 0);
+            for (size_t i = 0; i < bands.size(); ++i)
+                if (shares[i] > 0)
+                    for (size_t c = 0; c < columns; ++c) restWeight[(size_t) bands[i].place][c] += (float) (shares[i] * Rest::cover (bands[i], toHz ((float) c * 2), r));
+        }
+        const double live = processor.restGain();
+        restLine.resize (columns);
+        for (size_t c = 0; c < columns; ++c) total[c] += restLine[c] = live * (1 - restWeight[0][c]);
+        for (size_t p = 0; p < 4; ++p)
+            for (size_t c = 0; c < columns; ++c) placed[p][c] -= live * restWeight[p + 1][c];
+    }
     for (size_t p = 0; p < 4; ++p) places[p] = any[p];
+}
+
+// The dot for everything else
+
+juce::Point<float> Graph::restSpot() const
+{
+    const float range = processor.value ("restrange") * (processor.pick ("restkind") == 1 ? 1.0f : -1.0f);
+    return { (float) getWidth() - 22, juce::jlimit (16.0f, foot() - 14, toY (range)) };
+}
+
+void Graph::chooseRest (bool yes)
+{
+    if (yes) choose (-1);
+    restPicked = yes && processor.Base::on ("rest");
+    show();
+    if (changed) changed();
+}
+
+void Graph::pullRest (float y)
+{
+    const bool up = processor.pick ("restkind") == 1;
+    processor.put ("restrange", (float) juce::jlimit (0.0, 30.0, toDb (y) * (up ? 1 : -1)));
+}
+
+juce::String Graph::restCovers() const
+{
+    const auto bands = processor.seenBands();
+    const auto shares = Rest::shares (bands, rate());
+    juce::StringArray parts;
+    int from2 = -1;
+    constexpr int steps = 90;
+    const auto hz = [] (int i) { return 20 * std::pow (1000.0, i / (double) steps); };
+    const auto word = [] (double v) { return v < 1000 ? juce::String (juce::roundToInt (v / 10) * 10) + " Hz" : juce::String (v / 1000, v < 9950 ? 1 : 0) + " kHz"; };
+    for (int i = 0; i <= steps + 1; ++i)
+    {
+        double taken = i > steps ? 1 : 0;
+        for (size_t b = 0; b < bands.size() && i <= steps; ++b) if (shares[b] > 0 && bands[b].place == Place::stereo) taken += shares[b] * Rest::cover (bands[b], hz (i), rate());
+        if (taken < 0.5 && from2 < 0) from2 = i;
+        if (taken < 0.5 || from2 < 0) continue;
+        parts.add (from2 == 0 && i > steps ? "everything" : from2 == 0 ? "up to " + word (hz (i)) : i > steps ? "above " + word (hz (from2)) : word (hz (from2)) + " to " + word (hz (i)));
+        from2 = -1;
+    }
+    return parts.isEmpty() ? "Nothing is left over" : "Covers " + parts.joinIntoString (", ");
+}
+
+void Graph::drawRest (juce::Graphics& g) const
+{
+    if (! processor.Base::on ("rest")) return;
+    const auto tint = Skin::glass (3);
+    const auto at = restSpot();
+    const bool strong = restPicked || restOver;
+    if (strong)
+    {
+        g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.5f), at.x, at.y, tint.withAlpha (0.0f), at.x + 32, at.y, true));
+        g.fillEllipse (juce::Rectangle<float> (64, 64).withCentre (at));
+    }
+    const float r = restPicked ? 13.0f : restOver ? 12.0f : 10.5f;
+    const auto pane = Skin::lozenge (at, r);
+    g.setGradientFill (juce::ColourGradient (tint.brighter (0.45f), at.x, at.y - r, tint.darker (0.12f), at.x, at.y + r, false));
+    g.fillPath (pane);
+    g.setColour (restPicked ? Skin::ivory : Skin::night.withAlpha (0.85f));
+    g.strokePath (pane, juce::PathStrokeType (restPicked ? 2.0f : 1.5f));
+    g.setColour (tint);
+    g.setFont (Skin::font (13, Skin::bold));
+    const bool low = at.y > (float) getHeight() / 2 && at.y + 32 < foot();
+    g.drawText ("Everything else", juce::Rectangle<float> (140, 16).withPosition (at.x - 128, low ? at.y + 15 : at.y - 31), juce::Justification::right);
 }
 
 void Graph::show()
@@ -267,6 +353,7 @@ void Graph::follow()
 {
     if (panel >= 0 && ! used (panel)) { panel = -1; entry = {}; }
     if (selected >= 0 && ! used (selected)) choose (-1);
+    if (restPicked && ! processor.Base::on ("rest")) restPicked = false;
     show();
 }
 
@@ -286,6 +373,7 @@ void Graph::advance (double passed)
     double most = 0;
     for (int i = 0; i < maxBands; ++i)
         if (const auto b = processor.band (i); b.on && hasGain (b.shape)) most = std::max ({ most, std::abs (b.gain), std::abs (b.gain + b.range) });
+    if (processor.Base::on ("rest")) most = std::max (most, (double) processor.value ("restrange"));
     if (scene.span > 0) wantedSpan = scene.span * 1.2;
     else if (! scene.holding) wantedSpan = most > 13.5 ? 36 : 14.4;
     else if (most > 13.2) wantedSpan = 36;
@@ -781,6 +869,19 @@ void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
             }
         }
 
+    if (restLine.size() == total.size())
+    {
+        auto p = curve ([&] (size_t c) { return restLine[c]; });
+        const auto line2 = p;
+        p.lineTo (w + 4, zero);
+        p.lineTo (0, zero);
+        p.closeSubPath();
+        g.setColour (Skin::glass (3).withAlpha (0.2f));
+        g.fillPath (p);
+        g.setColour (Skin::glass (3).withAlpha (0.75f));
+        g.strokePath (line2, juce::PathStrokeType (1.3f));
+    }
+
     // Curve
 
     bool spectral = false;
@@ -824,6 +925,7 @@ void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
     }
     drawPreview (g);
     drawPeaks (g);
+    drawRest (g);
 
     // Handles
 

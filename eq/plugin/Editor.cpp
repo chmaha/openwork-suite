@@ -4,6 +4,7 @@ using namespace openwork::eq;
 using juce::Colour;
 using P = EqProcessor;
 
+static const char* const others[] { "restthreshold", "restratio", "restrange", "restattack", "restrelease" };
 static const char* const dials[] { "*freq", "*gain", "*q", "*range", "*threshold", "*attack", "*release", "*density" };
 
 EqEditor::EqEditor (EqProcessor& p)
@@ -15,6 +16,11 @@ EqEditor::EqEditor (EqProcessor& p)
                { "*moving", "Dynamics", "Turns the band's movement off without losing its range", 0, 0 },
                { "*spectral", "Spectral", "Moves only the frequencies that pass the threshold, not the whole band. Adds latency", 0, 0 },
                { "*sloped", "Tilt", "Lowers the spectral threshold by 3 dB per octave, so highs react as readily as lows", 0, 0 },
+               { "rest", "Everything else", "One more dot, at the right edge, for all that no other dynamic band covers. Bands with a range keep their own settings, and the rest is held together", 3, 0 },
+               { "restkind", "Works", "Turn down holds loud parts back. Turn up lifts quiet parts. Expand turns quiet parts further down", 3, 0 },
+               { "restthreshold", "Threshold", "Turn down acts above this level, Turn up and Expand below it. It counts only what the other dynamic bands leave", 3, 0 },
+               { "restratio", "Ratio", "How strongly", 3, 0 }, { "restrange", "Range", "The most it may change", 3, 0 },
+               { "restattack", "Attack", "Time to reach 90 % when the sound gets louder", 3, 0 }, { "restrelease", "Release", "Time to reach 90 % when the sound gets quieter", 3, 0 },
                { "scale", "Gain scale", "Strengthens or softens every band at once", 0, 0 }, { "output", "Output", "", 0, 0 }, { "pan", "Pan", "Turns one side down", 0, 0 }, { "panside", "M/S", "Pans between mid and side instead of left and right", 5, 0 },
                { "character", "Character", "Subtle rounds off peaks above full scale. Warm adds second harmonics, most in the bass", 0, 0 },
                { "auto", "Auto gain", "Balances the output level against the drawn curve", 3, 0 }, { "invert", "Invert phase", "Invert phase", 2, 0 },
@@ -77,6 +83,12 @@ EqEditor::EqEditor (EqProcessor& p)
     hint.setColour (juce::Label::textColourId, Skin::muted);
     hint.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (hint);
+    covers.setFont (Skin::font (13.5f));
+    covers.setColour (juce::Label::textColourId, Skin::muted);
+    covers.setJustificationType (juce::Justification::topLeft);
+    covers.setMinimumHorizontalScale (1);
+    addChildComponent (covers);
+    static_cast<juce::Button&> (control ("rest")).onClick = [this] { graph.chooseRest (processor.Base::on ("rest")); follow(); };
     addAndMakeVisible (slim);
     addChildComponent (helper);
     graph.changed = [this] { follow(); };
@@ -210,7 +222,12 @@ void EqEditor::follow()
         static_cast<juce::Slider&> (control ("pan")).updateText();
     }
     for (auto* t : { &external, &listen, &remove, &earlier, &later }) t->setVisible (any);
-    hint.setVisible (! any);
+    const bool rest = ! any && graph.restChosen();
+    for (const char* id : others) show (id, rest);
+    show ("restkind", rest);
+    covers.setVisible (rest);
+    if (rest) covers.setText (graph.restCovers(), juce::dontSendNotification);
+    hint.setVisible (! any && ! rest);
     sketch.setToggleState (graph.sketching, juce::dontSendNotification);
     smart.setToggleState (helper.isVisible(), juce::dontSendNotification);
     keys.setToggleState (processor.view ("keys", 0) != 0, juce::dontSendNotification);
@@ -270,6 +287,8 @@ bool EqEditor::arrange (juce::Rectangle<int> area)
     for (auto [b, wide] : { std::pair { &analyser, 84 }, std::pair { &sketch, 72 }, std::pair { &keys, 60 }, std::pair { &smart, 66 } }) { b->setBounds (row.removeFromLeft (wide)); row.removeFromLeft (6); }
     height.setBounds (row.removeFromRight (60));
     set ("lowmono", row.removeFromLeft (148));
+    row.removeFromLeft (6);
+    set ("rest", row.removeFromLeft (120));
     helper.setBounds (dock);
     auto d = dock.reduced (18, 16);
     auto end = d.removeFromRight (252);
@@ -289,6 +308,17 @@ bool EqEditor::arrange (juce::Rectangle<int> area)
     dividers[1] = d.getRight() - 8;
     d.removeFromRight (22);
     hint.setBounds (d);
+
+    {
+        auto one = d.withSizeKeepingCentre (juce::jmin (d.getWidth(), 760), d.getHeight());
+        auto words = one.removeFromLeft (230);
+        set ("restkind", words.removeFromTop (38).withTrimmedBottom (6));
+        words.removeFromTop (6);
+        covers.setBounds (words);
+        one.removeFromLeft (20);
+        const int wide = one.getWidth() / 5;
+        for (const char* id : others) set (id, one.removeFromLeft (wide).reduced (0, 6));
+    }
 
     auto left = d.removeFromLeft (190);
     auto head = left.removeFromTop (38);

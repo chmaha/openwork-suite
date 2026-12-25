@@ -5,6 +5,7 @@
 #include "Linear.h"
 #include "LowMono.h"
 #include "Natural.h"
+#include "Rest.h"
 
 class EqProcessor : public Base
 {
@@ -21,6 +22,9 @@ public:
     bool shows (int band) const;
     double liveGain (int band) const;
     double spectralGain (double hz) const;
+    openwork::eq::Rest::Wish restOf() const;
+    double restGain() const;
+    std::array<openwork::eq::Band, openwork::eq::maxBands> seenBands() const;
     double gainScale() const { return value ("scale") / 100; }
     bool linearPhase() const { return value ("mode") > 1.5f; }
     double lowMonoAt() const { const double hz = value ("lowmono"); return mono() || hz < 20 ? 0 : hz; }
@@ -54,6 +58,7 @@ private:
         openwork::eq::Spectral spectra;
         openwork::eq::Linear linear;
         openwork::eq::Natural natural;
+        openwork::eq::Rest rest;
         openwork::eq::LowMono lowMono;
         openwork::eq::Character character;
         std::array<std::array<openwork::SvfState, 2>, 2> hearState;

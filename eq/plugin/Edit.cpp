@@ -10,6 +10,7 @@ static juce::String nameOf (P::Field f) { return P::id (0, f).fromFirstOccurrenc
 
 void Graph::choose (int band)
 {
+    if (band >= 0) restPicked = false;
     watch (band);
     selected = band;
     group = {};
@@ -674,7 +675,13 @@ void Graph::settle()
 
 // Mouse
 
-void Graph::mouseMove (const juce::MouseEvent& e) { look (e.position); }
+void Graph::mouseMove (const juce::MouseEvent& e)
+{
+    restOver = processor.Base::on ("rest") && restSpot().getDistanceFrom (e.position) < 15;
+    if (! restOver) return look (e.position);
+    mouseExit (e);
+    setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+}
 
 void Graph::mouseExit (const juce::MouseEvent&)
 {
@@ -731,6 +738,16 @@ void Graph::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
     if (entry.part != Part::none) finish (true);
+    if (processor.Base::on ("rest") && restSpot().getDistanceFrom (e.position) < 15)
+    {
+        chooseRest (true);
+        processor.undo.beginNewTransaction();
+        processor.tree.getParameter ("restrange")->beginChangeGesture();
+        slid = e.position.y - restSpot().y;
+        restHeld = true;
+        return;
+    }
+    if (restPicked && ! e.mods.isPopupMenu()) chooseRest (false);
     look (e.position);
     drag = Drag::none;
     last = e.position;
@@ -821,6 +838,7 @@ void Graph::mouseDown (const juce::MouseEvent& e)
 
 void Graph::mouseDrag (const juce::MouseEvent& e)
 {
+    if (restHeld) { if (e.mouseWasDraggedSinceMouseDown()) pullRest (e.position.y - slid); return show(); }
     if (drag == Drag::none || (! e.mouseWasDraggedSinceMouseDown() && drag != Drag::solo)) return;
     const auto& m = e.mods;
     if (drag == Drag::bound)
@@ -903,6 +921,7 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
 
 void Graph::mouseUp (const juce::MouseEvent& e)
 {
+    if (std::exchange (restHeld, false)) return processor.tree.getParameter ("restrange")->endChangeGesture();
     grip.release (*this, e);
     const auto was = std::exchange (drag, Drag::none);
     const auto& m = e.mods;
@@ -970,7 +989,7 @@ int Graph::create (juce::Point<float> at, bool moving, bool narrow)
 
 void Graph::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu() || sketching) return;
+    if (e.mods.isPopupMenu() || sketching || restPicked) return;
     const auto over = partAt (e.position);
     if (over == Part::hz || over == Part::level || (over == Part::width && fieldOf (over) == P::q)) return type (over);
     if (over != Part::none) return;
@@ -1126,6 +1145,8 @@ bool Graph::keyPressed (const juce::KeyPress& k)
     if (entry.part != Part::none) return write (k);
     const auto command = juce::ModifierKeys::commandModifier;
     if (sketching && k == juce::KeyPress::escapeKey) { sketching = false; stroke.clear(); drag = Drag::none; if (changed) changed(); }
+    else if (restPicked && (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey)) { processor.undo.beginNewTransaction(); processor.put ("rest", 0); chooseRest (false); }
+    else if (restPicked && k == juce::KeyPress::escapeKey) chooseRest (false);
     else if (selected >= 0 && (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey)) removeGroup();
     else if (k == juce::KeyPress::escapeKey && selected >= 0) choose (-1);
     else if (k == juce::KeyPress::leftKey) step (-1);

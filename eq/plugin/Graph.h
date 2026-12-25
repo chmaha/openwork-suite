@@ -62,6 +62,10 @@ public:
     juce::Point<float> handle (int band) const;
     juce::Point<float> onLine (float x) const;
     int chosen() const { return selected; }
+    bool restChosen() const { return restPicked; }
+    void chooseRest (bool);
+    juce::Point<float> restSpot() const;
+    juce::String restCovers() const;
     std::function<void()> changed;
     void overlay (Overlay o) { smart = std::move (o); show(); }
     juce::Point<float> markSpot (int i) const { return { toX (smart.marks[(size_t) i].hz), toHeard (smart.marks[(size_t) i].level) - 18 }; }
@@ -120,6 +124,8 @@ private:
     void advance (double passed) override;
     void draw (juce::Graphics&, juce::Rectangle<float>, float scale) override;
     void measure();
+    void drawRest (juce::Graphics&) const;
+    void pullRest (float y);
     void analyse (const Tap&, const Tap*, Spectrum&, double passed);
     void resolve (int order);
     double levelAt (const Spectrum&, double hz) const;
@@ -199,7 +205,12 @@ private:
     Spectrum pre, post, rest, side;
     double sincePeaks = 0;
     std::vector<Peak> peaks;
-    std::vector<double> total;
+    std::vector<double> total, restLine;
+    std::array<openwork::eq::Band, openwork::eq::maxBands> restBands;
+    std::array<std::vector<float>, 5> restWeight;
+    double restRate = 0;
+    std::atomic<bool> restPicked { false }, restOver { false };
+    bool restHeld = false;
     std::array<std::vector<double>, 4> placed;
     std::array<std::atomic<bool>, 4> places {};
     juce::Point<float> pointer { -1, -1 }, last, wheeledAt;

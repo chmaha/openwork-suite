@@ -59,6 +59,7 @@ Plugin settings may change before version 1.0.
 | Drag the frequency scale | Sideways to move along it, up or down to zoom. The mouse wheel zooms too, and a double-click shows everything |
 | Right-click the frequency scale | Piano keys and tuning, from 392 to 466 Hz |
 | Right-click a band | Shape, slope, placement, dynamics, splitting and more |
+| **Everything else** button | Adds a dot at the right edge for all that no other dynamic band covers. Turn down holds it back when it gets loud, Turn up lifts it when it is quiet, Expand turns quiet parts further down. Bands with a range keep their own settings. Drag the dot for its range |
 | Left and right arrow keys | Previous and next band |
 | Ctrl+C, Ctrl+V, Ctrl+A | Copy, paste and select all |
 | Ctrl+Z, Ctrl+Shift+Z | Undo and redo |

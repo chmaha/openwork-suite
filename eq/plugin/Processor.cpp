@@ -25,6 +25,7 @@ juce::String written (float v, int places, const juce::String& unit)
 {
     if (unit == "Hz") return v < 1000 ? fixed (v, v < 100 ? 1 : 0) + " Hz" : fixed (v / 1000, 2) + " kHz";
     if (unit == "dB" && std::abs (v) < 0.005f) v = 0;
+    if (unit == ":1") return fixed (v, places) + ":1";
     return (unit == "dB" && v > 0 ? "+" : "") + fixed (v, places) + (unit.isEmpty() ? "" : " " + unit);
 }
 
@@ -32,13 +33,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
 {
     using namespace juce;
     AudioProcessorValueTreeState::ParameterLayout all;
-    const auto number = [] (auto& group, const String& id, const String& name, float low, float high, float start, float centre, int places, const String& unit)
+    const auto number = [] (auto& into, const String& id, const String& name, float low, float high, float start, float centre, int places, const String& unit)
     {
         NormalisableRange<float> range (low, high);
         if (centre > 0)
             range = { low, high, [] (float a, float b, float x) { return a * std::pow (b / a, x); }, [] (float a, float b, float v) { return std::log (v / a) / std::log (b / a); } };
-        group.addChild (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, start, AudioParameterFloatAttributes()
-            .withStringFromValueFunction ([places, unit] (float v, int) { return written (v, places, unit); }).withValueFromStringFunction ([unit, range] (const String& t) { return typed (t, unit, range); })));
+        auto made = std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, name, range, start, AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([places, unit, low] (float v, int) { const auto text = written (v, places, unit); return low >= 0 && text.startsWithChar ('+') ? text.substring (1) : text; }).withValueFromStringFunction ([unit, range] (const String& t) { return typed (t, unit, range); }));
+        if constexpr (requires { into.addChild (std::move (made)); }) into.addChild (std::move (made));
+        else into.add (std::move (made));
     };
     for (int b = 0; b < maxBands; ++b)
     {
@@ -89,6 +92,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Phase", StringArray { "Zero latency", "Natural phase", "Linear phase" }, 0));
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "resolution", 1 }, "Resolution", StringArray { "Low", "Medium", "High", "Very high", "Highest" }, 1));
     all.add (std::make_unique<AudioParameterBool> (ParameterID { "auto", 1 }, "Auto Gain", false));
+    all.add (std::make_unique<AudioParameterBool> (ParameterID { "rest", 1 }, "Everything Else", false));
+    all.add (std::make_unique<AudioParameterChoice> (ParameterID { "restkind", 1 }, "Everything Else Works", StringArray { "Turn down", "Turn up", "Expand" }, 0));
+    number (all, "restthreshold", "Everything Else Threshold", -80, 0, -28, 0, 1, "dB");
+    number (all, "restratio", "Everything Else Ratio", 1, 20, 3, 1, 2, ":1");
+    number (all, "restrange", "Everything Else Range", 0, 30, 12, 0, 1, "dB");
+    number (all, "restattack", "Everything Else Attack", 0.1f, 500, 20, 1, 1, "ms");
+    number (all, "restrelease", "Everything Else Release", 5, 3000, 200, 1, 0, "ms");
     all.add (std::make_unique<AudioParameterFloat> (ParameterID { "scale", 1 }, "Gain Scale", NormalisableRange<float> (0, 200), 100.0f, AudioParameterFloatAttributes()
         .withStringFromValueFunction ([] (float v, int) { return String (juce::roundToInt (v)) + " %"; }).withValueFromStringFunction ([] (const String& t) { return typed (t, "%", { 0, 200 }); })));
     all.add (std::make_unique<AudioParameterChoice> (ParameterID { "character", 1 }, "Character", StringArray { "Clean", "Subtle", "Warm" }, 0));
@@ -214,6 +224,28 @@ double EqProcessor::spectralGain (double hz) const
     return spectra.shown (low) + f * (spectra.shown (low + 1) - spectra.shown (low));
 }
 
+// Everything no dynamic band covers
+
+Rest::Wish EqProcessor::restOf() const
+{
+    return { Base::on ("rest"), (Rest::Kind) pick ("restkind"), value ("restthreshold"), value ("restratio"), value ("restrange") * gainScale(), value ("restattack"), value ("restrelease") };
+}
+
+double EqProcessor::restGain() const
+{
+    double most = 0;
+    for (int v = 0; v < sounding; ++v)
+        if (const double now = voices[(size_t) v]->rest.shown(); std::abs (now) > std::abs (most)) most = now;
+    return most;
+}
+
+std::array<Band, maxBands> EqProcessor::seenBands() const
+{
+    std::array<Band, maxBands> all;
+    for (int i = 0; i < maxBands; ++i) { all[(size_t) i] = band (i); all[(size_t) i].on = all[(size_t) i].on && shows (i); }
+    return all;
+}
+
 void EqProcessor::attempt (int i, const Band* b)
 {
     auto& t = trials[(size_t) i];
@@ -308,6 +340,7 @@ void EqProcessor::begin (double rate, int block)
         one.spectra.prepare (rate);
         one.linear.prepare (rate);
         one.natural.prepare (rate);
+        one.rest.prepare (rate, block);
         one.lowMono.prepare (rate);
         one.character.prepare (rate);
         one.hearState = {};
@@ -364,11 +397,13 @@ int EqProcessor::update()
         one.spectra.setBands (own);
         one.linear.setBands (own);
         one.natural.setBands (own);
+        one.rest.set (restOf(), own);
         one.linear.setLowMono (one.single ? 0 : lowMonoAt());
         if (! turns) continue;
         one.engine.reset();
         one.spectra.reset();
         one.natural.reset();
+        one.rest.reset();
         one.lowMono.reset();
     }
     const auto gains = gainsOut();
@@ -406,9 +441,11 @@ void EqProcessor::play (Voice& v, double* l, double* r, const double* dryLeft, c
     const bool useSpectra = v.spectra.active();
     if (useSpectra && ! v.spectralRan && (mode & linearMode)) v.spectra.reset();
     v.spectralRan = useSpectra;
+    v.rest.sense (l, r, n);
     if (! (mode & linearMode))
     {
         v.engine.process (l, r, n, sl, sr);
+        v.rest.process (l, r, n);
         if (mode & spectralMode) v.spectra.process (l, r, n, sl, sr, true);
         if (mode & naturalMode) v.natural.process (l, r, n, [&v] (int i) { return v.engine.liveGain (i); });
         v.lowMono.process (l, r, n, v.single ? 0 : lowMonoAt());
@@ -417,7 +454,7 @@ void EqProcessor::play (Voice& v, double* l, double* r, const double* dryLeft, c
     {
         v.engine.sense (l, r, n, sl, sr);
         if (useSpectra) v.spectra.process (l, r, n, sl, sr, false);
-        v.linear.process (l, r, n, [&v] (int i) { return v.engine.liveGain (i); }, useSpectra ? &v.spectra : nullptr);
+        v.linear.process (l, r, n, [&v] (int i) { return v.engine.liveGain (i); }, useSpectra ? &v.spectra : nullptr, &v.rest);
     }
     if (parts)
         for (int i = 0; i < n; ++i)

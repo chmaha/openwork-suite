@@ -37,6 +37,8 @@ Width in the smart panel: between 17 pairs of recordings, each time one made as 
 
 Low mono fades the sides out with 24 dB per octave. Without linear phase, the middle gets the same change of phase as the sides, as a matching crossover would.
 
+Everything else: one dynamic gain for all that no other dynamic band covers, with threshold, ratio, range, attack and release, adding no delay. With two bands placed, their centres stay within 0.1 dB while the rest is held back by 12 to 16 dB. Where two bands overlap, the place is exempt only once. It listens only to what the bands leave, within 1.4 dB of the true level in the test. The drawn curve differs from the sound by up to 0.6 dB at 17 dB of reduction, because the shape of a bell changes a little with its depth. Tilt bands do not count as covering anything. It has no sidechain input of its own. Nobody has listened yet.
+
 Surround from LCR to 9.1.6: each band works on all speakers, all but the LFE, or one group (front, centre, wide, sides, rear, tops, LFE, the three in front, all surrounds, or the front, middle or rear tops), and within each pair on both, left, right, middle or sides. The curve and the analyser show the chosen group. A dynamic or spectral band listens to each pair on its own. In stereo every sample is the same as before. Not tried in a host yet.
 
 ### Left for the next round

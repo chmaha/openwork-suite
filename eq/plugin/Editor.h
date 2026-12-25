@@ -27,7 +27,7 @@ private:
     void sideMenu();
     EqProcessor& processor;
     Tool analyser { "Analyser" }, height { "Auto" }, sketch { "Sketch" }, keys { "Keys" }, smart { "Smart" }, external { "Sidechain" }, listen { "Listen", Skin::Icon::listen }, remove { "Remove band", Skin::Icon::remove }, earlier { "Previous band", Skin::Icon::back }, later { "Next band", Skin::Icon::next };
-    juce::Label hint;
+    juce::Label hint, covers;
     Slim slim;
     juce::Rectangle<int> badge;
     std::array<int, 2> dividers {};

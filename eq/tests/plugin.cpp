@@ -927,6 +927,63 @@ int main (int argc, char** argv)
         editor.tick();
     }
 
+    {
+        std::vector<float> kept;
+        for (auto* q : p.getParameters()) kept.push_back (q->getValue());
+        for (auto* q : p.getParameters()) q->setValueNotifyingHost (q->getDefaultValue());
+        editor.tick();
+        graph.chooseRest (true);
+        check ("everything else cannot be chosen before it is added", ! graph.restChosen());
+        p.put ("rest", 1);
+        graph.chooseRest (true);
+        editor.tick();
+        check ("once added, it covers everything", graph.restChosen() && graph.restCovers() == "Covers everything");
+        set (p, 0, P::frequency, 200); set (p, 0, P::range, -4); set (p, 0, P::q, 1); set (p, 0, P::on, 1);
+        set (p, 1, P::frequency, 3000); set (p, 1, P::range, 4); set (p, 1, P::q, 0.7f); set (p, 1, P::on, 1);
+        std::printf ("     %s\n", graph.restCovers().toRawUTF8());
+        check ("beside two bands it covers three parts", graph.restCovers().containsChar (',') && graph.restCovers().startsWith ("Covers up to"));
+        const auto at = graph.restSpot(), to = at.translated (0, -40);
+        const float before = p.value ("restrange");
+        graph.mouseDown (event (at, at, 1));
+        graph.mouseDrag (event (to, at, 1));
+        graph.mouseUp (event (to, at, 1));
+        check ("dragging the dot sets its range", graph.restSpot().getDistanceFrom (to) < 1.5f && p.value ("restrange") < before - 1 && graph.chosen() < 0);
+        graph.mouseDown (event (graph.handle (0), graph.handle (0), 1));
+        graph.mouseUp (event (graph.handle (0), graph.handle (0), 1));
+        check ("choosing a band lets go of it", ! graph.restChosen() && graph.chosen() == 0);
+        graph.chooseRest (true);
+        check ("and the other way round", graph.restChosen() && graph.chosen() < 0);
+        p.put ("restthreshold", -40);
+        p.put ("restattack", 1);
+        loud = 1;
+        std::array<double, 3> down {};
+        for (int mode = 0; mode < 3; ++mode)
+        {
+            p.put ("mode", (float) mode);
+            play (60);
+            for (int k = 0; k < 40; ++k) { play (1); down[(size_t) mode] += p.restGain() / 40; }
+        }
+        std::printf ("     everything else by phase mode: %.2f, %.2f, %.2f dB\n", down[0], down[1], down[2]);
+        check ("it does the same in every phase mode", down[0] < -3 && std::abs (down[0] - down[1]) < 1 && std::abs (down[0] - down[2]) < 1);
+        p.put ("mode", 0);
+        play (4);
+        p.refreshLatency();
+        check ("and adds no delay", p.getLatencySamples() == 0);
+        if (argc > 1)
+        {
+            for (int i = 0; i < 40; ++i) { play (3); editor.tick(); }
+            const auto f = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[1])).getSiblingFile ("rest.png");
+            f.deleteFile();
+            juce::FileOutputStream out (f);
+            juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds()), out);
+        }
+        graph.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
+        check ("Delete removes it", ! p.Base::on ("rest") && ! graph.restChosen());
+        size_t next = 0;
+        for (auto* q : p.getParameters()) q->setValueNotifyingHost (kept[next++]);
+        editor.tick();
+    }
+
     if (argc > 1)
     {
         graph.choose (3);

@@ -1,4 +1,6 @@
 #include "Engine.h"
+#include "Linear.h"
+#include "Rest.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -195,6 +197,97 @@ int main()
         const auto t = std::chrono::steady_clock::now();
         run (e);
         check ("24 dynamic bands, percent of one core", 100 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count(), 15);
+    }
+
+    // Everything else
+
+    {
+        const auto level = [&] (const std::vector<double>& v, double hz)
+        {
+            double a = 0, b = 0;
+            for (int i = n / 2; i < n; ++i) { a += v[(size_t) i] * std::cos (2 * pi * hz * i / rate); b += v[(size_t) i] * std::sin (2 * pi * hz * i / rate); }
+            return 20 * std::log10 (std::hypot (a, b) / (n / 4) + 1e-12);
+        };
+        std::array<Band, maxBands> bands;
+        bands[0].on = bands[1].on = true;
+        bands[0].frequency = 200; bands[0].range = -4; bands[0].q = 1;
+        bands[1].frequency = 3000; bands[1].range = 4; bands[1].q = 0.7;
+        const std::vector<double> tones { 40, 200, 800, 3000, 12000 };
+        const auto play = [&] (Rest& e, const Rest::Wish& w, std::vector<double> sizes, const std::array<Band, maxBands>& with)
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                l[(size_t) i] = 0;
+                for (size_t t = 0; t < tones.size(); ++t) l[(size_t) i] += sizes[t] * std::sin (2 * pi * tones[t] * i / rate);
+                r[(size_t) i] = l[(size_t) i];
+            }
+            const auto before = l;
+            e.prepare (rate, 480);
+            for (int i = 0; i < n; i += 480) { e.set (w, with); e.sense (&l[(size_t) i], &r[(size_t) i], 480); e.process (&l[(size_t) i], &r[(size_t) i], 480); }
+            std::vector<double> change;
+            for (double hz : tones) change.push_back (level (l, hz) - level (before, hz));
+            return change;
+        };
+        const auto rest = std::make_unique<Rest>();
+        const auto off = play (*rest, {}, { 0.1, 0.1, 0.1, 0.1, 0.1 }, bands);
+        double most = 0;
+        for (double x : off) most = std::max (most, std::abs (x));
+        check ("everything else, off: nothing changes", most, 0);
+        Rest::Wish w { true, Rest::Kind::down, -30, 4, 24, 5, 100 };
+        const auto plain = play (*rest, w, { 0, 0, 0.5, 0, 0 }, {});
+        check ("alone it is a compressor, dB", std::abs (plain[2] + (30 - 6.02) * 0.75), 0.15);
+        const auto around = play (*rest, w, { 0.02, 0.02, 0.5, 0.02, 0.02 }, bands);
+        std::printf ("     change at 40, 200, 800, 3000, 12000 Hz: %.1f %.1f %.1f %.1f %.1f dB\n", around[0], around[1], around[2], around[3], around[4]);
+        check ("the bands keep their own frequencies, dB", std::max (std::abs (around[1]), std::abs (around[3])), 0.4);
+        check ("the rest is heard as loud as it is, dB", std::abs (rest->shown() + (30 - 6.02) * 0.75), 2.5);
+        const double gain = rest->shown();
+        const auto s = Rest::shares (bands, rate);
+        std::array<std::vector<double>, 4> curves;
+        for (auto& c : curves) c.assign (4097, 0);
+        rest->add (curves);
+        double apart = 0, drawn = 0;
+        for (size_t t = 0; t < tones.size(); ++t)
+        {
+            const double at = gain * (1 - s[0] * Rest::cover (bands[0], tones[t], rate) - s[1] * Rest::cover (bands[1], tones[t], rate));
+            drawn = std::max (drawn, std::abs (around[t] - at));
+            if (tones[t] > 100) apart = std::max (apart, std::abs (curves[0][(size_t) std::lround (tones[t] / rate * 8192)] - at));
+        }
+        check ("the drawn curve is what is heard, dB", drawn, 0.7);
+        check ("linear phase gets the same curve, dB", apart, 0.3);
+        const auto inside = play (*rest, w, { 0, 0.5, 0, 0, 0 }, bands);
+        check ("what a band covers does not set it off, dB", std::abs (rest->shown()) + std::abs (inside[1]), 0.5);
+        bands[2] = bands[0];
+        const auto twice = play (*rest, w, { 0.02, 0.02, 0.5, 0.02, 0.02 }, bands);
+        check ("two bands in one place exempt it only once, dB", std::abs (twice[1]), 0.4);
+        w.kind = Rest::Kind::up;
+        const auto up = play (*rest, w, { 0, 0, 0.005, 0, 0 }, {});
+        check ("turning up lifts what is quiet, dB", std::abs (up[2] - (46.02 - 30) * 0.75), 0.15);
+        w.kind = Rest::Kind::expand;
+        w.ratio = 2;
+        const auto expand = play (*rest, w, { 0, 0, 0.01, 0, 0 }, {});
+        check ("expanding turns quiet parts further down, dB", std::abs (expand[2] + 10), 0.15);
+        for (int k = 0; k < n; ++k) l[(size_t) k] = r[(size_t) k] = 0.3 * flat (random);
+        rest->prepare (rate, 480);
+        double peak = 0;
+        for (int at = 0; at < n; at += 48)
+        {
+            if (at % 960 == 0)
+            {
+                for (auto& b : bands) { b.on = flat (random) > 0; b.shape = (Shape) (int) (3 * std::abs (flat (random))); b.place = (Place) (int) (5 * std::abs (flat (random))); b.range = 5 * flat (random); b.frequency = 20 * std::pow (1000, std::abs (flat (random))); b.order = 1 + (int) (6 * std::abs (flat (random))); }
+                w = { flat (random) > -0.7, (Rest::Kind) (int) (3 * std::abs (flat (random))), -40 * std::abs (flat (random)), 1 + 5 * std::abs (flat (random)), 20 * std::abs (flat (random)), 5, 50 };
+            }
+            rest->set (w, bands);
+            rest->sense (&l[(size_t) at], &r[(size_t) at], 48);
+            rest->process (&l[(size_t) at], &r[(size_t) at], 48);
+        }
+        for (double x : l) peak = std::isfinite (x) ? std::max (peak, std::abs (x)) : 1e9;
+        check ("random changes stay finite and bounded", peak, 8);
+        w.on = true;
+        for (size_t k = 0; k < 8; ++k) { bands[k].on = true; bands[k].range = -3; bands[k].order = 2; bands[k].frequency = 50 * std::pow (2.2, (double) k); }
+        rest->prepare (rate, 480);
+        const auto t = std::chrono::steady_clock::now();
+        for (int i = 0; i < n; i += 480) { rest->set (w, bands); rest->sense (&l[(size_t) i], &r[(size_t) i], 480); rest->process (&l[(size_t) i], &r[(size_t) i], 480); }
+        check ("everything else beside many bands, percent of one core", 100 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count(), 10);
     }
     return good ? 0 : 1;
 }

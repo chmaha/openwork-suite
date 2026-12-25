@@ -2,6 +2,7 @@
 #include "Bands.h"
 #include "Fft.h"
 #include "LowMono.h"
+#include "Rest.h"
 #include "Spectral.h"
 #include <algorithm>
 #include <array>
@@ -22,7 +23,7 @@ public:
     void setLowMono (double hz) { lowMono = hz; }
 
     template <typename Offsets>
-    void process (double* left, double* right, int count, const Offsets& offsets, const Spectral* spectral)
+    void process (double* left, double* right, int count, const Offsets& offsets, const Spectral* spectral, const Rest* rest = nullptr)
     {
         for (int i = 0; i < count; ++i)
         {
@@ -41,6 +42,7 @@ public:
             for (size_t c = 0; c < 4; ++c)
                 if (spectral != nullptr) spectra[(size_t) turn][c] = spectral->gain ((int) c);
                 else std::fill (spectra[(size_t) turn][c].begin(), spectra[(size_t) turn][c].end(), 0);
+            if (rest != nullptr && rest->active()) rest->add (spectra[(size_t) turn]);
             turn = (turn + 1) % delay;
             begin();
             if (chosen < spread) deliver();
