@@ -232,6 +232,7 @@ void Base::prepareToPlay (double rate, int block)
     for (auto* all : { &line, &held })
         for (size_t c = 0; c < most; ++c) (*all)[c].assign (c < channels ? (size_t) juce::nextPowerOfTwo (juce::jmax (late, longest(), (int) (0.1 * rate)) + 16) : 0, 0);
     for (auto* l : { &loudIn, &loudOut }) l->weigh (places.weights);
+    for (size_t g = 0; g < mixes.size(); ++g) mixes[g] = places.mix ((int) g);
     loudIn.prepare (rate);
     loudOut.prepare (rate);
     trace.prepare (rate);
@@ -285,17 +286,9 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     if (! (clock.tempo > 1)) clock.tempo = 120;
     clock.step = clock.tempo / 60 / speed;
     std::array<float, 4> top {};
-    std::array<float, most> loudest {};
-    std::array<bool, most> shown;
-    shown.fill (channels < 3);
-    if (channels > 2)
-    {
-        const int group = places.offers (watching()) ? watching() : 0;
-        for (const auto& pair : places.pairs)
-            for (int c : { pair.a, pair.b }) if (c >= 0) shown[(size_t) c] = Speakers::covers (group, pair.row);
-    }
-    std::array<int, most> hand {};
-    for (const auto& pair : places.pairs) if (pair.b >= 0) { hand[(size_t) pair.a] = 1; hand[(size_t) pair.b] = -1; }
+    std::array<float, most> loudest {}, arriving {};
+    std::array<Speakers::Share, most> shares {};
+    for (size_t g = (size_t) (places.offers (watching()) ? watching() : 0), c = 0; c < mixes[g].size(); ++c) shares[c] = mixes[g][c];
     float deep = 0, high = 0;
     for (int at = 0; at < total; at += room)
     {
@@ -309,6 +302,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 line[k][(size_t) (head & mask)] = x;
                 dry[k][(size_t) i] = line[k][(size_t) ((head - late) & mask)];
                 if (k < 2) top[k] = juce::jmax (top[k], (float) std::abs (x));
+                arriving[k] = juce::jmax (arriving[k], (float) std::abs (x));
             }
         for (int c = 0; c < 2; ++c)
             for (int i = 0; i < n; ++i) key[(size_t) c][(size_t) i] = beside.getNumChannels() > 0 ? (double) beside.getReadPointer (juce::jmin (c, beside.getNumChannels() - 1))[at + i] : 0;
@@ -352,12 +346,10 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 const double d = dry[m][q], x = main[m][q];
                 in = juce::jmax (in, (float) std::abs (d));
                 out = juce::jmax (out, (float) std::abs (x));
-                if (shown[m])
-                {
-                    sumIn += (float) d / (float) juce::jmin (2, channels);
-                    sumOut += (float) x / (float) juce::jmin (2, channels);
-                    if (channels > 1) { wideIn += (float) (hand[m] * d) / 2; wideOut += (float) (hand[m] * x) / 2; }
-                }
+                sumIn += (float) (shares[m].middle * d);
+                sumOut += (float) (shares[m].middle * x);
+                wideIn += (float) (shares[m].sides * d);
+                wideOut += (float) (shares[m].sides * x);
                 loudest[m] = juce::jmax (loudest[m], (float) (std::abs (x) * raise));
                 audio.getWritePointer (c)[at + i] = (Sample) x;
             }
@@ -375,7 +367,12 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     top[2] = loudest[0];
     top[3] = loudest[1];
     for (size_t c = 0; c < (size_t) channels; ++c)
-        if (loudest[c] > tops[c].load (std::memory_order_relaxed)) tops[c].store (loudest[c], std::memory_order_relaxed);
+    {
+        const auto keep = [c] (auto& all, float v) { if (v > all[c].load (std::memory_order_relaxed)) all[c].store (v, std::memory_order_relaxed); };
+        keep (tops, loudest[c]);
+        keep (outs, loudest[c]);
+        keep (ins, arriving[c]);
+    }
     if (channels == 1) { top[1] = top[0]; top[3] = top[2]; }
     for (size_t c = 0; c < 4; ++c)
         if (top[c] > peaks[c].load (std::memory_order_relaxed)) peaks[c].store (top[c], std::memory_order_relaxed);

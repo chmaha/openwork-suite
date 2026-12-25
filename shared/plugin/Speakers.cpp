@@ -1,4 +1,5 @@
 #include "Speakers.h"
+#include <numbers>
 
 using Set = juce::AudioChannelSet;
 
@@ -97,6 +98,23 @@ Speakers Speakers::of (const Set& given)
         if (b < 0) continue;
         all.weights[(size_t) b] = weight;
         all.labels.set (b, p.b);
+    }
+    return all;
+}
+
+// Middle and sides of the chosen speakers. All of them are mixed to stereo as in ITU-R BS.775, without the LFE
+
+std::vector<Speakers::Share> Speakers::mix (int group) const
+{
+    std::vector<Share> all ((size_t) std::max (2, count));
+    const bool whole = group < 2;
+    for (const auto& p : pairs)
+    {
+        if (surround() && (whole ? p.row == lfe : ! covers (group, p.row))) continue;
+        const double part = whole && surround() && p.azimuth != 30 ? std::numbers::sqrt2 / 2 : 1;
+        if (p.single()) { all[(size_t) p.a] = { part, 0 }; continue; }
+        all[(size_t) p.a] = { part / 2, part / 2 };
+        all[(size_t) p.b] = { part / 2, -part / 2 };
     }
     return all;
 }

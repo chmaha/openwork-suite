@@ -59,7 +59,9 @@ public:
 private:
     MeterProcessor& processor;
     Shelf& shelf;
-    std::array<float, 2> level { -80, -80 }, hold { -80, -80 };
+    std::array<float, Speakers::most> level = quiet(), hold = level;
+    static std::array<float, Speakers::most> quiet() { std::array<float, Speakers::most> a; a.fill (-80); return a; }
+    size_t many = 2;
 };
 
 class Tone : public juce::Component

@@ -260,12 +260,17 @@ void LimiterProcessor::work (const Block& b)
         for (auto& l : limiters) most = std::max (most, (double) what (l));
         return (float) most;
     };
-    for (int c = 0; c < 2; ++c)
+    const auto keep = [this] (int c, float v) { if (auto& kept = cuts[(size_t) c]; v > kept.load (std::memory_order_relaxed)) kept.store (v, std::memory_order_relaxed); };
+    if (speakers().surround())
     {
-        auto& kept = cuts[(size_t) c];
-        const float v = c < b.channels ? deepest ([c] (Master& l) { return l.cut (c); }) : cuts[0].load (std::memory_order_relaxed);
-        if (v > kept.load (std::memory_order_relaxed)) kept.store (v, std::memory_order_relaxed);
+        for (size_t g = 0; g < speakers().pairs.size(); ++g)
+        {
+            const auto& p = speakers().pairs[g];
+            keep (p.a, (float) limiters[g].cut (0));
+            if (! p.single()) keep (p.b, (float) limiters[g].cut (1));
+        }
     }
+    else for (int c = 0; c < 2; ++c) keep (c, c < b.channels ? deepest ([c] (Master& l) { return l.cut (c); }) : cuts[0].load (std::memory_order_relaxed));
     for (size_t i = 0; i < stripped.size(); ++i)
         if (const float v = deepest ([i] (Master& l) { return l.taken ((int) i); }); v > stripped[i].load (std::memory_order_relaxed)) stripped[i].store (v, std::memory_order_relaxed);
     for (size_t i = 0; i < ranged.size(); ++i)

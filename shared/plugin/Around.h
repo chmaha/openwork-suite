@@ -15,6 +15,7 @@ public:
         std::function<int()> group, part;
         std::function<void (int)> choose, pick, step;
         juce::String note;
+        bool within = true, numbers = false, mixes = false;
     };
     void offer (Points);
     bool picks() const { return points.group != nullptr; }
@@ -47,5 +48,5 @@ private:
     juce::Slider link;
     Tool centre { "Centre joins in" }, lfe { "LFE on its own" }, done { "Close" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> linked;
-    std::array<float, Speakers::most> level {}, down {};
+    std::array<float, Speakers::most> level {}, down {}, hold {};
 };

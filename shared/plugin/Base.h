@@ -75,6 +75,8 @@ public:
     openwork::Bond bond() const { return { value ("speakerlink") / 100 }; }
     virtual openwork::Bond::Part part (const Speakers::Pair&) const;
     float speakerPeak (int channel) { return tops[(size_t) channel].exchange (0, std::memory_order_relaxed); }
+    float speakerIn (int channel) { return ins[(size_t) channel].exchange (0, std::memory_order_relaxed); }
+    float speakerOut (int channel) { return outs[(size_t) channel].exchange (0, std::memory_order_relaxed); }
     float peak (int which) { return peaks[(size_t) which].exchange (0, std::memory_order_relaxed); }
     int side() const { return state::Sides::now (tree); }
     void chooseSide (int s) { sides.choose (tree, s); }
@@ -156,7 +158,8 @@ private:
     static constexpr size_t most = Speakers::most;
     std::array<std::vector<double>, most> main, dry, line, held;
     std::array<std::vector<double>, 2> key;
-    std::array<std::atomic<float>, most> tops {};
+    std::array<std::atomic<float>, most> tops {}, ins {}, outs {};
+    std::array<std::vector<Speakers::Share>, Speakers::groups> mixes;
     Speakers places;
     std::atomic<int> watched { 0 };
     std::vector<double> level, extra;

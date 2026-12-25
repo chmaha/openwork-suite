@@ -42,6 +42,8 @@ private:
     };
     void begin (double rate, int block) override;
     int update() override { return 0; }
+    bool surrounds() const override { return true; }
+    int watched = 0;
     void work (const Block&) override;
     openwork::meter::Balance balance;
     std::mutex desk;

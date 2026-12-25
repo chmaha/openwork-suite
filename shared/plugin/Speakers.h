@@ -30,6 +30,8 @@ struct Speakers
     static constexpr int groups = rows + 2;
     static juce::String groupName (int g) { return g == 0 ? "All" : g == 1 ? "All but LFE" : names[g - 2]; }
     static bool covers (int group, Row r) { return group == 0 || (group == 1 ? r != lfe : (int) r == group - 2); }
+    struct Share { double middle = 0, sides = 0; };
+    std::vector<Share> mix (int group) const;
     bool offers (int group) const { return group < 1 || (group == 1 ? has (lfe) : has ((Row) (group - 2))); }
     static bool supported (const juce::AudioChannelSet&);
     static Speakers of (const juce::AudioChannelSet&);

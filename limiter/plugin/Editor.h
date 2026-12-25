@@ -63,7 +63,9 @@ private:
     Tool restart { "Restart" }, pause { "Pause" };
     std::array<juce::Rectangle<int>, 6> rows;
     juce::Rectangle<int> bars;
-    std::array<float, 2> level { -80, -80 }, hold { -80, -80 }, cut {}, deep {};
+    std::array<float, Speakers::most> level = quiet(), hold = level, cut {}, deep {};
+    static std::array<float, Speakers::most> quiet() { std::array<float, Speakers::most> a; a.fill (-80); return a; }
+    size_t many = 2;
     float peak = -100, down = 0;
 };
 

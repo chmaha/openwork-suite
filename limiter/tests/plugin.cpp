@@ -587,6 +587,18 @@ int main (int argc, char** argv)
     }
     if (argc > 1) return good ? 0 : 1;
     Bench b (false);
+    {
+        Surround s (juce::AudioChannelSet::create7point1point4());
+        auto& q = dynamic_cast<LimiterProcessor&> (s.p());
+        q.put ("gain", 12);
+        q.put ("speakerlink", 0);
+        std::vector<double> in (12, -60);
+        in[(size_t) s.at ("Rs")] = -6;
+        s.tones (100, in);
+        bool right = true;
+        for (int c = 0; c < 12; ++c) right = right && (c == s.at ("Rs") ? q.cut (c) > 3 : q.cut (c) < 0.05f);
+        b.check ("the meter shows which speaker is turned down", right);
+    }
     surroundings (b, [] (Surround& s) { s.p().put ("gain", 12); s.p().put ("unity", 1); s.p().put ("fast", 100); s.p().put ("slow", 100); });
     {
         bool under = true;

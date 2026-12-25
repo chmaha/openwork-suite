@@ -21,6 +21,7 @@ void MeterProcessor::pause (bool on) { dynamics.loud.paused = on; }
 
 void MeterProcessor::begin (double rate, int)
 {
+    dynamics.loud.weigh (speakers().weights);
     dynamics.prepare (rate);
     {
         const std::lock_guard lock (desk);
@@ -46,6 +47,7 @@ void MeterProcessor::digest()
     if (part[0].empty()) return;
     const int end = afterWide.written();
     int count = (end - seen) & 0x3fffffff;
+    if (std::exchange (watched, watching()) != watching()) again = true;
     if (again.exchange (false)) { balance.reset(); count = 0; }
     count = juce::jmin (count, Tap::size - 8192);
     for (int i = 0; i < count; ++i)

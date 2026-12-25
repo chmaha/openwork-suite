@@ -185,6 +185,9 @@ MeterEditor::MeterEditor (MeterProcessor& p)
     goal.setTooltip ("How loud it should be. You can also drop recordings on the window");
     aim.setTooltip ("The type of music you are making. It sets the usual loudness, dynamics and balance to compare with. Choose another Goal to set the loudness yourself");
     mono.setTooltip ("Shows what is lost when both sides play through one speaker");
+    speakers()->offer ({ [] { return juce::String ("Balance shows"); }, [] { return true; }, [&p] { return p.view ("focus", 0); }, [] { return 0; }, [&p] (int g) { p.show ("focus", g); }, [] (int) {}, [] (int) {},
+                         "Loudness counts all speakers. Those at the sides count 1.5 dB more, and the LFE does not count, as in ITU-R BS.1770. Balance, width and mono show all speakers mixed to stereo, without the LFE, or only the group chosen here. A new choice starts the balance again.",
+                         false, true, true });
     restart.onClick = [&p] { p.restartMeters(); };
     pause.onClick = [&p] { p.pause (! p.paused()); };
     history.onClick = [&p] { p.show ("history", 1 - p.view ("history", 0)); };
@@ -219,6 +222,7 @@ void MeterEditor::moved (double passed)
 
 void MeterEditor::follow()
 {
+    processor.watch (processor.view ("focus", 0));
     if (shelf.collect()) { shelf.shown = 0; repaint(); }
     if (shelf.message.isNotEmpty() && ++shelf.shown > 160) { shelf.message = {}; tone.repaint(); }
     const int g = processor.view ("goal", MeterProcessor::usual);

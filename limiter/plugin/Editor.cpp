@@ -300,9 +300,10 @@ float Meters::reading (int i) const
 
 void Meters::refresh (double passed)
 {
-    for (size_t c = 0; c < 2; ++c)
+    many = processor.speakers().surround() ? (size_t) processor.speakers().count : 2;
+    for (size_t c = 0; c < many; ++c)
     {
-        const float db = juce::jmax (-80.0f, decibels (processor.peak (2 + (int) c)));
+        const float db = juce::jmax (-80.0f, decibels (many == 2 ? processor.peak (2 + (int) c) : processor.speakerOut ((int) c)));
         level[c] = juce::jmax (db, level[c] - (float) (44 * passed));
         hold[c] = juce::jmax (db, hold[c] - (float) (8 * passed));
         const float taken = processor.cut ((int) c);
@@ -375,34 +376,42 @@ void Meters::paint (juce::Graphics& g)
     const bool relative = processor.view ("relative", 0) != 0 && aim < 0;
     const auto box = [&] (int i) { return juce::Rectangle<float> (area.getX() + (float) i * 13 + (i > 1 ? 8.0f : 0.0f) + (i > 3 ? 8.0f : 0.0f), top, 11, area.getBottom() - top); };
     const auto name = [&] (const char* text, int i) { g.setColour (Skin::muted); g.setFont (Skin::font (12)); g.drawText (text, box (i).withY (area.getY()).withHeight (15).expanded (4, 0), juce::Justification::centred); };
-    const auto fill = [&] (int i, float part, float held, juce::ColourGradient light)
+    const auto slot = [&] (int first, int c) { const float each = 24.0f / (float) many; return many == 2 ? box (first + c) : box (first).withX (box (first).getX() + (float) c * each).withWidth (each * 0.8f); };
+    const auto fill = [&] (juce::Rectangle<float> b, float part, float held, juce::ColourGradient light)
     {
-        const auto b = box (i);
+        const float round = juce::jmin (2.5f, b.getWidth() / 3);
         g.setColour (Skin::raised);
-        g.fillRoundedRectangle (b, 2.5f);
+        g.fillRoundedRectangle (b, round);
         g.setGradientFill (light);
-        if (part > 0) g.fillRoundedRectangle (b.withTop (b.getBottom() - b.getHeight() * juce::jmin (1.0f, part)), 2.5f);
+        if (part > 0) g.fillRoundedRectangle (b.withTop (b.getBottom() - b.getHeight() * juce::jmin (1.0f, part)), round);
         g.setColour (Skin::ivory.withAlpha (0.85f));
         if (held > 0) g.fillRect (b.withTop (b.getBottom() - b.getHeight() * juce::jmin (1.0f, held)).withHeight (1.5f));
     };
-    for (int c = 0; c < 2; ++c)
+    if (many > 2)
+    {
+        g.setColour (Skin::muted);
+        g.setFont (Skin::font (12));
+        g.drawText ("Out", box (0).getUnion (box (1)).withY (area.getY()).withHeight (15).expanded (4, 0), juce::Justification::centred);
+    }
+    for (int c = 0; c < (int) many; ++c)
     {
         juce::ColourGradient light (Skin::glass (2), 0, top, Skin::glass (4), 0, area.getBottom(), false);
         light.addColour (0.1, Skin::glass (0));
         light.addColour (0.35, Skin::glass (3));
-        name (c == 0 ? "L" : "R", c);
-        fill (c, (level[(size_t) c] + 60) / 60, (hold[(size_t) c] + 60) / 60, light);
+        if (many == 2) name (c == 0 ? "L" : "R", c);
+        fill (slot (0, c), (level[(size_t) c] + 60) / 60, (hold[(size_t) c] + 60) / 60, light);
     }
     g.setColour (Skin::muted);
     g.setFont (Skin::font (12));
     g.drawText ("Cut", box (2).getUnion (box (3)).withY (area.getY()).withHeight (15).expanded (4, 0), juce::Justification::centred);
-    for (int c = 0; c < 2; ++c)
+    for (int c = 0; c < (int) many; ++c)
     {
-        const auto b = box (c + 2);
+        const auto b = slot (2, c);
+        const float round = juce::jmin (2.5f, b.getWidth() / 3);
         g.setColour (Skin::raised);
-        g.fillRoundedRectangle (b, 2.5f);
+        g.fillRoundedRectangle (b, round);
         g.setGradientFill (juce::ColourGradient (Skin::glass (0), 0, top, Skin::glass (2), 0, top + b.getHeight() * 0.7f, false));
-        g.fillRoundedRectangle (b.withHeight (b.getHeight() * juce::jmin (1.0f, cut[(size_t) c] / 18)), 2.5f);
+        g.fillRoundedRectangle (b.withHeight (b.getHeight() * juce::jmin (1.0f, cut[(size_t) c] / 18)), round);
         g.setColour (Skin::ivory.withAlpha (0.85f));
         if (deep[(size_t) c] > 0.05f) g.fillRect (b.withTop (top + b.getHeight() * juce::jmin (0.995f, deep[(size_t) c] / 18)).withHeight (1.5f));
     }
@@ -417,7 +426,7 @@ void Meters::paint (juce::Graphics& g)
         light.addColour (juce::jmax (0.01, at - 0.03), Skin::glass (0));
         light.addColour (juce::jmin (0.99, at + 0.03), Skin::glass (3));
         name (letter, i + 4);
-        fill (i + 4, part (now), part (most), light);
+        fill (box (i + 4), part (now), part (most), light);
     }
     g.setFont (Skin::font (10.5f));
     const float step = high - low > 40 ? 9.0f : 3.0f, zero = aim < 0 ? aim : -23;

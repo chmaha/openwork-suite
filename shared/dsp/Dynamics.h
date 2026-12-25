@@ -11,6 +11,7 @@ public:
     struct Point { float loudness, dynamics; };
     Loudness loud;
     std::atomic<float> recent { -1 }, middle { -1 }, top { 0 };
+    std::atomic<int> loudest { 0 };
 
     void prepare (double rate)
     {
@@ -42,11 +43,12 @@ public:
         for (int at = 0; at < samples;)
         {
             const int n = std::min (samples - at, length - filled);
-            const double* part[2] {};
-            for (int c = 0; c < std::min (2, channels); ++c)
+            const double* part[Loudness::most] {};
+            for (int c = 0; c < std::min ((int) Loudness::most, channels); ++c)
             {
                 part[c] = audio[c] + at;
-                for (int i = 0; i < n; ++i) now = std::max (now, peaks[(size_t) c].next (part[c][i]));
+                for (int i = 0; i < n; ++i)
+                    if (const double x = peaks[(size_t) c].next (part[c][i]); x > now) { now = x; from = c; }
             }
             loud.process (part, channels, n);
             at += n;
@@ -71,7 +73,7 @@ private:
     {
         filled = 0;
         blocks[(size_t) (seen % 30)] = (float) now;
-        if (! loud.paused) top = std::max (top.load(), (float) now);
+        if (! loud.paused && (float) now > top.load()) { top = (float) now; loudest = from; }
         now = 0;
         ++seen;
         if (seen < 30 || loud.recent <= -70) return;
@@ -90,7 +92,7 @@ private:
             if ((passed += count (i)) * 2 > total) { middle = ((float) i + 0.5f) / 20; break; }
     }
 
-    std::array<Peaks, 2> peaks;
+    std::array<Peaks, Loudness::most> peaks;
     std::array<std::atomic<int>, bins> counts {};
     std::array<std::atomic<int>, levels> heard {};
     std::array<std::array<std::atomic<float>, 2>, kept> trail {};
@@ -98,6 +100,7 @@ private:
     std::array<float, 30> blocks {};
     std::atomic<bool> again { false };
     double now = 0;
+    int from = 0;
     int length = 4800, filled = 0, seen = 0;
     long long total = 0;
 };

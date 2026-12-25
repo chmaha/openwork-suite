@@ -169,9 +169,10 @@ void Map::history (juce::Graphics& g)
 
 void Numbers::refresh (double passed)
 {
-    for (size_t c = 0; c < 2; ++c)
+    many = processor.speakers().surround() ? (size_t) processor.speakers().count : 2;
+    for (size_t c = 0; c < many; ++c)
     {
-        const float db = juce::jmax (-80.0f, juce::Decibels::gainToDecibels (processor.peak (2 + (int) c), -100.0f));
+        const float db = juce::jmax (-80.0f, juce::Decibels::gainToDecibels (many == 2 ? processor.peak (2 + (int) c) : processor.speakerOut ((int) c), -100.0f));
         level[c] = juce::jmax (db, level[c] - (float) (24 * passed));
         hold[c] = juce::jmax (db, hold[c] - (float) (4 * passed));
     }
@@ -253,23 +254,36 @@ void Numbers::paint (juce::Graphics& g)
     const auto y = [&] (float v) { return juce::jmap (juce::jlimit (low, high, v), low, high, foot, top); };
     const auto bar = [&] (int i, const char* name, float v, float held)
     {
-        const juce::Rectangle<float> b (bars.getX() + (float) i * 22 + (i > 1 ? 10.0f : 0.0f), top, 18, foot - top);
+        const bool thin = i < 0;
+        const float each = 40.0f / (float) many;
+        const auto b = thin ? juce::Rectangle<float> (bars.getX() + (float) (-1 - i) * each, top, each * 0.75f, foot - top) : juce::Rectangle<float> (bars.getX() + (float) i * 22 + (i > 1 ? 10.0f : 0.0f), top, 18, foot - top);
         g.setColour (Skin::muted);
         g.setFont (Skin::font (12.5f));
-        g.drawText (name, b.withY (bars.getY()).withHeight (16).expanded (4, 0), juce::Justification::centred);
+        if (! thin) g.drawText (name, b.withY (bars.getY()).withHeight (16).expanded (4, 0), juce::Justification::centred);
         g.setColour (Skin::raised);
-        g.fillRoundedRectangle (b, 3);
+        const float round = thin ? b.getWidth() / 3 : 3.0f;
+        g.fillRoundedRectangle (b, round);
         juce::ColourGradient light (Skin::glass (2), 0, top, Skin::glass (4), 0, foot, false);
         const float mark = z.any && i > 1 ? z.middle : i > 1 ? -14.0f : -9.0f, at = juce::jlimit (0.04f, 0.96f, (y (mark) - top) / (foot - top));
         light.addColour (juce::jmax (0.01f, at - 0.04f), Skin::glass (0));
         light.addColour (at + 0.03f, Skin::glass (3));
         g.setGradientFill (light);
-        if (v > low) g.fillRoundedRectangle (b.withTop (y (v)), 3);
+        if (v > low) g.fillRoundedRectangle (b.withTop (y (v)), round);
         g.setColour (Skin::ivory.withAlpha (0.9f));
         if (held > low) g.fillRect (b.withTop (y (held)).withHeight (1.6f));
     };
-    bar (0, "L", level[0], hold[0]);
-    bar (1, "R", level[1], hold[1]);
+    if (many == 2)
+    {
+        bar (0, "L", level[0], hold[0]);
+        bar (1, "R", level[1], hold[1]);
+    }
+    else
+    {
+        for (size_t c = 0; c < many; ++c) bar (-1 - (int) c, "", level[c], hold[c]);
+        g.setColour (Skin::muted);
+        g.setFont (Skin::font (12.5f));
+        g.drawText ("Peaks", bars.withHeight (16).withWidth (40), juce::Justification::centred);
+    }
     bar (2, "M", l.momentary, l.topMomentary);
     bar (3, "S", l.recent, l.topRecent);
     bar (4, "I", l.whole, -100);
@@ -297,7 +311,7 @@ void Numbers::paint (juce::Graphics& g)
         { "Momentary", number (l.momentary), l.topMomentary > -70 ? "max " + number (l.topMomentary) : juce::String(), Skin::ivory },
         { "Loudness range", l.seconds < 10 ? juce::String ("--") : juce::String (l.range.load(), 1), "LU", Skin::ivory },
         { "Dynamics", lively > 0 ? juce::String (lively, 1) : juce::String ("--"), juce::String (z.least, z.least == std::round (z.least) ? 0 : 1) + " to " + juce::String (z.most, z.most == std::round (z.most) ? 0 : 1) + " dB", lively <= 0 ? Skin::ivory : lively >= z.least && lively <= z.most ? Skin::glass (3) : lively < z.least ? Skin::glass (0) : Skin::ivory },
-        { "True peak max", number (peak), "dBTP", hot ? Skin::glass (peak > 0.005f ? 2 : 0) : Skin::ivory } };
+        { "True peak max", number (peak), many > 2 && peak > -70 ? "dBTP at " + processor.speakers().labels[d.loudest] : juce::String ("dBTP"), hot ? Skin::glass (peak > 0.005f ? 2 : 0) : Skin::ivory } };
     const float each = area.getHeight() / 5;
     for (const auto& [name, text, side, colour] : rows)
     {

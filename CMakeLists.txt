@@ -75,7 +75,7 @@ openwork_plugin(deesser OpenworkDeEsser "Openwork De-Esser" OwDs "de-esser" VST3
 openwork_plugin(gate OpenworkGate "Openwork Gate" OwGt "gate" VST3 Dynamics SURROUND surround DSP gate/dsp/Gate.cpp)
 openwork_plugin(multiband OpenworkMultiband "Openwork Multiband" OwMb "compressor" VST3 Dynamics SURROUND surround DSP multiband/dsp/Shape.cpp multiband/dsp/Blend.cpp multiband/dsp/Slices.cpp multiband/dsp/Multiband.cpp)
 openwork_plugin(reverb OpenworkReverb "Openwork Reverb" OwRv "reverb" VST3 Reverb DSP reverb/dsp/Absorb.cpp reverb/dsp/Decay.cpp reverb/dsp/Tank.cpp reverb/dsp/Drift.cpp reverb/dsp/Sheet.cpp reverb/dsp/Early.cpp reverb/dsp/Reverb.cpp reverb/dsp/Match.cpp reverb/dsp/Advise.cpp)
-openwork_plugin(meter OpenworkMeter "Openwork Meter" OwMt "analyzer;mastering" VST3 Analyzer Mastering DSP meter/dsp/Balance.cpp)
+openwork_plugin(meter OpenworkMeter "Openwork Meter" OwMt "analyzer;mastering" VST3 Analyzer Mastering SURROUND surround DSP meter/dsp/Balance.cpp)
 target_link_libraries(openwork_reverb_dsp PUBLIC openwork_eq_dsp)
 target_link_libraries(openwork_meter_dsp PUBLIC openwork_eq_dsp)
 target_link_libraries(openwork_compressor_dsp PUBLIC openwork_eq_dsp)

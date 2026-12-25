@@ -30,6 +30,7 @@ Around::Around (Base& b, Skin& skin) : base (b)
     addAndMakeVisible (done);
     if (links) for (auto* c : std::initializer_list<juce::Component*> { &link, &centre, &lfe }) addAndMakeVisible (c);
     level.fill (-80);
+    hold.fill (-80);
     setVisible (false);
 }
 
@@ -38,7 +39,7 @@ void Around::offer (Points p)
     points = std::move (p);
     for (int g = 0; g < Speakers::groups; ++g)
     {
-        auto* t = groupTools.add (new Tool (Speakers::groupName (g)));
+        auto* t = groupTools.add (new Tool (g == 0 && points.mixes ? juce::String ("Mixed") : Speakers::groupName (g)));
         t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
         t->onClick = [this, g] { points.choose (g); advance (0); };
         addChildComponent (t);
@@ -51,11 +52,12 @@ void Around::offer (Points p)
         t->setTooltip (help[i]);
         t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
         t->onClick = [this, i] { points.pick (i); advance (0); };
-        addAndMakeVisible (t);
+        t->setVisible (points.within);
+        addChildComponent (t);
     }
     earlier.onClick = [this] { points.step (-1); advance (0); };
     later.onClick = [this] { points.step (1); advance (0); };
-    for (auto* t : { &earlier, &later }) addAndMakeVisible (t);
+    for (auto* t : { &earlier, &later }) if (points.within) addAndMakeVisible (t);
     door.setTooltip ("Which speakers each point works on");
 }
 
@@ -77,6 +79,7 @@ void Around::advance (double passed)
     {
         const auto i = (size_t) c;
         level[i] = juce::jmax (juce::Decibels::gainToDecibels (base.speakerPeak (c), -80.0f), level[i] - (float) (40 * passed));
+        hold[i] = juce::jmax (level[i], hold[i] - (float) (8 * passed));
         down[i] = base.downs[i].load (std::memory_order_relaxed);
     }
     if (picks())
@@ -166,7 +169,7 @@ void Around::lay()
     const int wide = (r.getWidth() - 12) / 3;
     for (int g = 0; g < groupTools.size(); ++g)
     {
-        groupTools[g]->setVisible (base.speakers().offers (g) || points.group() == g);
+        groupTools[g]->setVisible ((base.speakers().offers (g) || points.group() == g) && ! (points.mixes && g == 1));
         if (! groupTools[g]->isVisible()) continue;
         groupTools[g]->setBounds (r.getX() + (at % 3) * (wide + 6), y + (at / 3) * 34, wide, 28);
         ++at;
@@ -246,7 +249,9 @@ void Around::paint (juce::Graphics& g)
             g.strokePath (shape, juce::PathStrokeType (picks() && over == i ? 2.8f : 1.6f));
             if (picks())
             {
-                say (speakers.labels[c], at, juce::Justification::centred, Skin::ivory.withAlpha (reached ? 1.0f : 0.5f), 14, Skin::bold);
+                const auto name = points.numbers ? at.withHeight (at.getHeight() / 2 + 2).translated (0, 3) : at;
+                say (speakers.labels[c], name, juce::Justification::centred, Skin::ivory.withAlpha (reached ? 1.0f : 0.5f), 14, Skin::bold);
+                if (points.numbers) say (hold[(size_t) c] < -70 ? juce::String ("--") : juce::String (hold[(size_t) c], 1), at.withTop (at.getCentreY() - 1), juce::Justification::centred, Skin::ivory, 12.5f);
                 continue;
             }
             const float d = down[(size_t) c];
@@ -263,10 +268,10 @@ void Around::paint (juce::Graphics& g)
     {
         say (points.title(), r.withHeight (30).withTrimmedRight (66), juce::Justification::centredLeft, Skin::ivory, 14, Skin::bold);
         const auto parts = partTools[0]->getBounds().toFloat();
-        say ("Within each pair", { parts.getX(), parts.getY() - 26, 200, 22 }, juce::Justification::centredLeft, Skin::muted, 12.5f);
+        if (points.within) say ("Within each pair", { parts.getX(), parts.getY() - 26, 200, 22 }, juce::Justification::centredLeft, Skin::muted, 12.5f);
         g.setColour (Skin::muted);
         g.setFont (Skin::font (12.5f));
-        g.drawFittedText (points.note, juce::Rectangle<float> (r.getX(), parts.getBottom() + 14, r.getWidth(), 100).toNearestInt(), juce::Justification::topLeft, 6, 1.0f);
+        g.drawFittedText (points.note, juce::Rectangle<float> (r.getX(), points.within ? parts.getBottom() + 14 : parts.getY() - 20, r.getWidth(), 120).toNearestInt(), juce::Justification::topLeft, 6, 1.0f);
         return;
     }
     say ("Speakers together", r.removeFromTop (22), juce::Justification::centredLeft, Skin::ivory, 14, Skin::bold);

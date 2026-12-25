@@ -214,10 +214,11 @@ Bars at the left and the bottom of the map show how often each loudness and each
 
 Loudness as people hear it, in sone and phon, is measured by a part that is finished but not shown yet. It follows ISO 532-1. On the test sounds of that standard it is within 1 % for steady tones and short pulses.
 
+Surround from LCR to 9.1.6: one bar for each speaker, loudness of the whole layout with the weights of ITU-R BS.1770, and the name of the speaker with the highest true peak. The Speakers panel shows the level of each speaker. Balance, width and mono show the mix to stereo of ITU-R BS.775, or one group of speakers. One tone in one speaker at a time reads 1.5 dB more at the sides than in front, and nothing in the LFE. The level bars of the other plugins also show each speaker now. Not tried in a host yet.
+
 Postponed:
 
 - Check against the full set of EBU test files
-- Surround
 - Saving a report
 - A scrolling spectrum and more displays
 - Listening alongside it on whole pieces

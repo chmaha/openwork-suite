@@ -59,15 +59,21 @@ struct Surround
             for (size_t k = i + 1; k < boxes.size(); ++k) apart = apart && ! boxes[i].intersects (boxes[k]);
         }
         bench.check ("  no two speakers cover each other", apart && (int) boxes.size() == set.size());
-        if (const char* to = std::getenv ("SURROUND_PICTURE"))
+        const auto shoot = [&] (const char* ending)
         {
-            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (to));
+            const char* to = std::getenv ("SURROUND_PICTURE");
+            if (to == nullptr) return;
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (to) + ending);
             file.deleteFile();
             juce::FileOutputStream out (file);
             juce::PNGImageFormat().writeImageToStream (frame.createComponentSnapshot (frame.getLocalBounds()), out);
-        }
+        };
+        shoot ("");
         frame.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
         bench.check ("  Escape closes it", ! a->isVisible());
+        tones (20, levels);
+        for (int i = 0; i < 4; ++i) frame.tick();
+        shoot ("-bars.png");
     }
 
     juce::AudioChannelSet set;

@@ -30,7 +30,7 @@ public:
     float cut (int c) { return cuts[(size_t) c].exchange (0, std::memory_order_relaxed); }
 
 private:
-    std::array<std::atomic<float>, 2> cuts {};
+    std::array<std::atomic<float>, Speakers::most> cuts {};
     std::array<std::atomic<float>, openwork::limiter::Master::blocks> stripped {};
     std::array<std::atomic<float>, openwork::limiter::Settings::ranges> ranged {};
     std::vector<float> waiting = std::vector<float> (32768);

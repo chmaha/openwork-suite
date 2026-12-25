@@ -1,4 +1,5 @@
 #include "Bench.h"
+#include "Surround.h"
 #include "Editor.h"
 #include <cmath>
 #include <fstream>
@@ -174,6 +175,51 @@ int main (int argc, char** argv)
         juce::Thread::sleep (100);
         const auto now = p.picture();
         b.check ("in real time the spectrum is worked out beside the sound", now.sounding && now.seconds > 2);
+    }
+    {
+        using Set = juce::AudioChannelSet;
+        struct Reading { double loudness, balance; juce::String loudest; };
+        const auto read = [] (const char* speaker, int group)
+        {
+            Surround s (Set::create7point1point4());
+            auto& m = dynamic_cast<MeterProcessor&> (s.p());
+            m.setNonRealtime (true);
+            m.watch (group);
+            std::vector<double> in (12, -200);
+            in[(size_t) s.at (speaker)] = -20;
+            s.tones (1200, in);
+            m.digest();
+            const auto seen = m.picture();
+            return Reading { m.dynamics.loud.whole, seen.ready ? 1.0 : 0.0, m.speakers().labels[m.dynamics.loudest] };
+        };
+        const auto left = read ("L", 0), centre = read ("C", 0), side = read ("Ls", 0), back = read ("Lb", 0), low = read ("LFE", 0);
+        std::printf ("     one speaker at a time: L %.2f, C %.2f, Ls %.2f, Lb %.2f, LFE %.2f LUFS\n", left.loudness, centre.loudness, side.loudness, back.loudness, low.loudness);
+        b.check ("speakers at the side count 1.5 dB more, the LFE does not count", std::abs (left.loudness + 23) < 0.1 && std::abs (centre.loudness - left.loudness) < 0.02 && std::abs (side.loudness - left.loudness - 1.49) < 0.02 && std::abs (back.loudness - left.loudness) < 0.02 && low.loudness < -70);
+        b.check ("it names the speaker with the highest peak", left.loudest == "L" && centre.loudest == "C" && side.loudest == "Ls" && low.loudest == "LFE");
+        bool same = true;
+        for (const auto& set : { Set::createLCR(), Set::create5point1(), Set::create7point1point4(), Set::create9point1point6() })
+        {
+            Surround s (set);
+            juce::Random dice (3);
+            juce::MidiBuffer none;
+            for (int k = 0; k < 20; ++k)
+            {
+                juce::AudioBuffer<float> sound (s.p().getTotalNumInputChannels(), 512);
+                for (int c = 0; c < sound.getNumChannels(); ++c) for (int i = 0; i < 512; ++i) sound.setSample (c, i, dice.nextFloat() - 0.5f);
+                const juce::AudioBuffer<float> before (sound);
+                s.made->processBlock (sound, none);
+                for (int c = 0; c < set.size(); ++c) for (int i = 0; i < 512; ++i) same = same && juce::exactlyEqual (before.getSample (c, i), sound.getSample (c, i));
+            }
+        }
+        b.check ("every sample passes unchanged in surround", same);
+        const auto tops = Speakers::tops + 2;
+        b.check ("balance follows the chosen speakers", left.balance > 0 && read ("Tfl", tops).balance > 0 && read ("L", tops).balance < 1 && low.balance < 1);
+        const auto shares = Speakers::of (Set::create5point1()).mix (0);
+        const auto half = std::numbers::sqrt2 / 4;
+        b.check ("the mix to stereo is the one of ITU-R BS.775", std::abs (shares[0].middle - 0.5) < 1e-9 && std::abs (shares[2].middle - 2 * half) < 1e-9 && shares[3].middle == 0 && std::abs (shares[4].middle - half) < 1e-9 && std::abs (shares[5].sides + half) < 1e-9);
+        Surround shown (Set::create7point1point4());
+        shown.p().setNonRealtime (true);
+        shown.window (b, { -6, -9, -4, -14, -18, -20, -22, -24, -26, -28, -30, -32 });
     }
     const auto began = juce::Time::getMillisecondCounterHiRes();
     for (int k = 0; k < 20; ++k) editor.createComponentSnapshot (editor.getLocalBounds(), true, 1);

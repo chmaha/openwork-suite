@@ -12,6 +12,7 @@ namespace openwork
 class Loudness
 {
 public:
+    static constexpr size_t most = 16;
     static constexpr float silent = -100;
     std::atomic<float> momentary { silent }, recent { silent }, whole { silent };
     std::atomic<float> topMomentary { silent }, topRecent { silent }, range { 0 }, seconds { 0 };
@@ -150,7 +151,6 @@ private:
 
     static constexpr int bins = 1700;
     Filter shelf {}, cut {};
-    static constexpr size_t most = 16;
     std::array<double, most> weight { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     std::array<std::array<double, 4>, most> state {};
     std::array<double, 30> blocks {};

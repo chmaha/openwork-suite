@@ -26,7 +26,10 @@ private:
     Base& base;
     bool showsChange;
     float change = 0;
-    std::array<float, 4> level { -80, -80, -80, -80 }, hold = level;
+    void bars (juce::Graphics&, const std::function<juce::Rectangle<float> (size_t bar)>& place, const std::function<float (float db)>& at, bool across) const;
+    std::array<float, 2 * Speakers::most> level = quiet(), hold = level;
+    static std::array<float, 2 * Speakers::most> quiet() { std::array<float, 2 * Speakers::most> a; a.fill (-80); return a; }
+    size_t many = 2;
 };
 
 class History
@@ -104,7 +107,8 @@ public:
     static constexpr int head = 18, wide = 42;
 
 private:
-    std::array<float, 2> level { -80, -80 };
+    std::array<float, Speakers::most> level = [] { std::array<float, Speakers::most> a; a.fill (-80); return a; }();
+    size_t many = 2;
     float peak = -100;
     std::function<void()> reset;
 };
