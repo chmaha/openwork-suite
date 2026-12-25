@@ -44,6 +44,13 @@ int main (int argc, char** argv)
     p.refreshLatency();
     b.check ("only the highs, in linear phase, adds 4 ms", std::abs (p.getLatencySamples() - 176) < 2);
     b.fresh();
+    p.put ("mode", 1);
+    p.put ("shaping", 100);
+    p.put ("threshold", -30);
+    b.tone (60, 7937, -10);
+    auto& own = dynamic_cast<DeEsserProcessor&> (p);
+    b.check ("the graph hears the band that sticks out", std::abs (own.bandLevel[5] + 10) < 0.5f && own.bandCut[5] > 7.9f && own.bandCut[1] < 1);
+    b.fresh();
     p.put ("removed", 1);
     editor.tick();
     p.put ("caught", 1);
@@ -54,6 +61,7 @@ int main (int argc, char** argv)
     for (const auto& [id, box] : editor.spots()) inside = inside && editor.getLocalBounds().contains (box);
     b.check ("the compact window keeps every control inside", inside && editor.getHeight() < 400);
     editor.setCompact (false);
+    surroundings (b, [] (Surround& s) { s.p().put ("mode", 1); s.p().put ("low", 500); s.p().put ("high", 20000); s.p().put ("threshold", -50); s.p().put ("range", 12); s.p().put ("shaping", 30); });
     surroundings (b, [] (Surround& s) { s.p().put ("low", 500); s.p().put ("mode", 1); s.p().put ("threshold", -50); s.p().put ("range", 12); s.p().put ("link", 100); });
     b.common (editor);
     b.extras ("threshold");

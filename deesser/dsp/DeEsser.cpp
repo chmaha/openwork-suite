@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstddef>
 #include <numbers>
+#include <utility>
 
 namespace openwork::deesser
 {
@@ -36,6 +37,7 @@ void DeEsser::prepare (double r)
         c.shelf.prepare (rate);
     }
     thumpHeld.assign (channel[0].line.size(), 0);
+    shaper.prepare (rate, (int) channel[0].line.size());
     shapedLow = shapedThumps = 0;
     set (now);
     reset();
@@ -57,6 +59,8 @@ void DeEsser::reset()
         c.top = c.bright = c.body = c.sharp = c.eased = 0;
     }
     std::fill (thumpHeld.begin(), thumpHeld.end(), 0.0);
+    shaper.reset();
+    stuck = {};
     thumpParts = {};
     thumpLow = thumpBody = thumpNow = 0;
     thumpWaits = 0;
@@ -77,6 +81,8 @@ void DeEsser::set (const Settings& s)
         thumpFilters = { Cook::highCut (0.6 * shapedThumps, first, rate), Cook::highCut (0.6 * shapedThumps, second, rate), Cook::lowCut (1.6 * shapedThumps, first, rate), Cook::lowCut (1.6 * shapedThumps, second, rate) };
         thumpWarp = std::tan (std::numbers::pi * 1.3 * shapedThumps / rate);
     }
+    if (std::exchange (shapes, now.shaping > 0) != shapes) shaper.reset();
+    shaper.aim (now.colour, std::max (-72.0, now.threshold), now.low, now.high);
     late = now.ahead ? (int) std::round (longest * rate / 1000) : 0;
     early = now.ahead ? std::min (late, (int) std::round (now.look * rate / 1000)) : 0;
     for (auto& c : channel) c.lows.set (now.low / 4);
@@ -160,12 +166,14 @@ DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
 DeEsser::Seen DeEsser::next (std::vector<DeEsser>& all, double* const* io, const double* const* key, const int* channels, const Bond& bond)
 {
     double top = 0, thump = 0;
+    Shaper::Set tops {};
     for (size_t g = 0; g < all.size(); ++g)
     {
         auto& one = all[g];
         one.sense (io[g], key[g], channels[g], bond.pairs());
         if (one.role != Bond::Part::joins) continue;
         for (int c = 0; c < channels[g]; ++c) top = std::max (top, one.goal[c]);
+        for (int c = 0; c < channels[g] && one.shapes; ++c) for (size_t k = 0; k < tops.size(); ++k) tops[k] = std::max (tops[k], one.shaper.goal[(size_t) c][k]);
         thump = std::max (thump, one.thumpGoal);
     }
     Seen seen;
@@ -175,6 +183,7 @@ DeEsser::Seen DeEsser::next (std::vector<DeEsser>& all, double* const* io, const
         if (one.role == Bond::Part::joins)
         {
             for (int c = 0; c < channels[g]; ++c) one.goal[c] += bond.all() * (top - one.goal[c]);
+            for (int c = 0; c < channels[g] && one.shapes; ++c) for (size_t k = 0; k < tops.size(); ++k) { auto& v = one.shaper.goal[(size_t) c][k]; v += bond.all() * (tops[k] - v); }
             one.thumpGoal += bond.all() * (thump - one.thumpGoal);
         }
         const auto was = one.act (io[g], channels[g]);
@@ -200,6 +209,7 @@ void DeEsser::sense (const double* io, const double* key, int channels, double p
         else for (double& h : hears) h += now.link * pairing * (m - h);
     }
     for (int i = 0; i < channels; ++i) goal[i] = wanted (channel[(size_t) i], hears[i] * drive, ears[i]);
+    if (shapes) for (int i = 0; i < channels; ++i) shaper.hear (i, hears[i] * drive, goal[i] > 0, now.shaping, now.range);
     thumps = now.thumps > 0 || thumpNow > 0;
     thumpGoal = thumps ? thump (wide ? (io[0] + io[1]) / 2 : io[0]) : 0;
 }
@@ -207,7 +217,7 @@ void DeEsser::sense (const double* io, const double* key, int channels, double p
 DeEsser::Seen DeEsser::act (double* io, int channels)
 {
     Seen seen;
-    double filtered[2] { ears[0], ears[1] }, dry[2] {}, down[2] {};
+    double filtered[2] { ears[0], ears[1] }, dry[2] {}, down[2] {}, whole[2] {};
     const bool wide = channels == 2, coded = wide && now.only != 0;
     const double other = std::abs (now.only);
     const size_t size = channel[0].line.size();
@@ -222,11 +232,22 @@ DeEsser::Seen DeEsser::act (double* io, int channels)
         if (target == 0 && c.eased < 1e-4) c.eased = 0;
         c.held[(size_t) head] = c.smooth[1].next (c.smooth[0].next (c.eased));
         c.line[(size_t) head] = io[i];
-        down[i] = c.held[back (late - early + wait())];
+        whole[i] = c.held[back (late - early + wait())];
+        down[i] = whole[i] * (1 - (shapes ? now.shaping : 0));
         dry[i] = c.line[back (late + wait())];
         const double low = c.lows.next (c.line[back (late)]);
         filtered[i] = now.listen ? filtered[i] : low;
         seen.down = std::max (seen.down, down[i]);
+    }
+    even = std::max (down[0], down[1]);
+    std::array<Shaper::Set, 2> found {};
+    if (shapes)
+    {
+        for (int i = 0; i < channels; ++i) found[(size_t) i] = shaper.delay (i, late - early + wait());
+        shaper.turn();
+        stuck = found[0];
+        if (wide) for (size_t k = 0; k < stuck.size(); ++k) stuck[k] = std::max (stuck[k], found[1][k]);
+        for (double v : stuck) seen.down = std::max (seen.down, v);
     }
     if (thumps)
     {
@@ -254,9 +275,15 @@ DeEsser::Seen DeEsser::act (double* io, int channels)
     {
         double gain = std::exp (-down[i] * 0.11512925464970229);
         if (coded && (now.only > 0) == (i == 1)) gain += (1 - gain) * other;
-        if (now.caught) out[i] *= now.range > 0 ? std::min (1.0, 4 * down[i] / now.range) * (coded && (now.only > 0) == (i == 1) ? 1 - other : 1) : 0;
+        if (now.caught) out[i] *= now.range > 0 ? std::min (1.0, 4 * whole[i] / now.range) * (coded && (now.only > 0) == (i == 1) ? 1 - other : 1) : 0;
         else if (now.cut == Cut::highs) out[i] += (gain - 1) * (out[i] - low[i]);
         else out[i] = now.cut == Cut::highsNow ? channel[(size_t) i].shelf.next (out[i], gain, now.low * 0.2528 * std::exp (-down[i] * 0.0298)) : out[i] * gain;
+        if (shapes && ! now.caught)
+        {
+            auto& f = found[(size_t) i];
+            if (coded && (now.only > 0) == (i == 1)) for (double& v : f) v *= 1 - other;
+            out[i] = shaper.act (i, out[i], f);
+        }
     }
     if (coded)
     {

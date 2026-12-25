@@ -1,6 +1,7 @@
 #pragma once
 #include "Bond.h"
 #include "Matched.h"
+#include "Shaper.h"
 #include "Shelf.h"
 #include "Smooth.h"
 #include "Tone.h"
@@ -18,6 +19,8 @@ struct Settings
     bool relative = false;
     bool ahead = true, voice = true, removed = false, listen = false, caught = false;
     Cut cut = Cut::whole;
+    double shaping = 0;
+    Colour colour = Colour::balanced;
 };
 
 double depth (double level, double threshold, double range);
@@ -36,13 +39,19 @@ public:
     static Seen next (std::vector<DeEsser>&, double* const* io, const double* const* key, const int* channels, const Bond&);
     void play (Bond::Part p) { role = p; }
     double fell() const { return lately; }
+    double evenly() const { return even; }
+    double sticks (int band) const { return stuck[(size_t) band]; }
+    double loud (int band) const { return shapes && band < shaper.bands() ? shaper.level (band) : -120; }
     double heard (double hz) const;
 
 private:
     void sense (const double* io, const double* key, int channels, double pairing);
     Seen act (double* io, int channels);
     double goal[2] {}, ears[2] {}, thumpGoal = 0, lately = 0;
-    bool thumps = false;
+    bool thumps = false, shapes = false;
+    Shaper shaper;
+    Shaper::Set stuck {};
+    double even = 0;
     Bond::Part role = Bond::Part::joins;
     struct Channel
     {

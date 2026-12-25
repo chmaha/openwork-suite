@@ -27,6 +27,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("thumps", "Thumps", { 0, 24 }, 0, 1, "dB");
     c.number ("thumpsbelow", "Thumps Below", Controls::even (50, 300), 120, 0, "Hz");
     c.number ("thumpsmargin", "Thumps Stand Out", { -12, 12 }, 0, 1, "dB");
+    c.choice ("colour", "Colour of the S", { "Soft", "Balanced", "Sharp" }, 1);
+    c.number ("shaping", "Shaping", { 0, 100 }, 0, 0, "%");
     c.surround();
     c.common();
     return std::move (c.all);
@@ -67,6 +69,8 @@ Settings DeEsserProcessor::settings() const
     s.listen = on ("listen");
     s.removed = on ("removed");
     s.caught = on ("caught");
+    s.shaping = value ("shaping") / 100;
+    s.colour = (Colour) pick ("colour");
     s.thumps = value ("thumps");
     s.thumpsBelow = value ("thumpsbelow");
     s.thumpsMargin = value ("thumpsmargin");
@@ -146,6 +150,16 @@ void DeEsserProcessor::work (const Block& b)
         ear.add ((float) seen.ear);
     }
     if (around) fell (engines);
+    double even = 0;
+    for (const auto& e : engines) even = std::max (even, e.evenly());
+    evenly.store ((float) even, std::memory_order_relaxed);
+    for (size_t i = 0; i < bandLevel.size(); ++i)
+    {
+        double loudest = -120, cut = 0;
+        for (const auto& e : engines) { loudest = std::max (loudest, e.loud ((int) i)); cut = std::max (cut, e.sticks ((int) i)); }
+        bandLevel[i].store ((float) loudest, std::memory_order_relaxed);
+        bandCut[i].store ((float) cut, std::memory_order_relaxed);
+    }
     loud.store (juce::jmax ((float) most, loud.load (std::memory_order_relaxed) - (float) (60.0 * b.count / speed)), std::memory_order_relaxed);
 }
 

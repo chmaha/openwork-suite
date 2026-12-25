@@ -68,6 +68,68 @@ void Display::advance (double passed)
     in.advance (processor.before, passed);
     out.advance (processor.after, passed);
     ear.advance (processor.ear, passed);
+    const auto near = [passed] (float& v, float to, double time) { v += (to - v) * (float) (1 - std::exp (-passed / time)); };
+    near (even, processor.evenly, processor.evenly > even ? 0.02 : 0.5);
+    for (size_t i = 0; i < level.size(); ++i)
+    {
+        const float now = processor.bandLevel[i], down = processor.bandCut[i];
+        near (level[i], now, now > level[i] ? 0.02 : 0.5);
+        near (cut[i], down, down > cut[i] ? 0.02 : 0.5);
+    }
+}
+
+// The bands of the S against the line that Threshold and Colour set
+
+void Display::drawShape (juce::Graphics& g, juce::Rectangle<float> a) const
+{
+    const auto s = processor.settings();
+    if (s.shaping <= 0) return;
+    const auto y = [&] (double db) { return juce::jmap ((float) juce::jlimit (-84.0, 0.0, db), -84.0f, 0.0f, a.getBottom(), a.getY() + 14); };
+    const auto wanted = [&] (double hz) { return Shaper::line (s.colour, hz, juce::jmax (-72.0, s.threshold)); };
+    const double step = std::exp2 (1.0 / 6);
+    for (size_t i = 0; i < level.size(); ++i)
+    {
+        const double hz = Shaper::hertz ((int) i);
+        if (hz < s.low / 1.2 || hz > s.high * 1.2) continue;
+        const float left = in.toX (a, hz / step) + 2, right = in.toX (a, hz * step) - 2, top = y (level[i]), line = y (wanted (hz));
+        g.setColour (Skin::glass (4).withAlpha (0.35f));
+        g.fillRect (juce::Rectangle<float> (left, juce::jmax (top, line), right - left, a.getBottom() - juce::jmax (top, line)));
+        if (top < line)
+        {
+            g.setColour (Skin::glass (2).withAlpha (0.55f));
+            g.fillRect (juce::Rectangle<float> (left, top, right - left, line - top));
+        }
+        if (cut[i] < 0.05f) continue;
+        const float down = y (level[i] - cut[i]);
+        g.setColour (Skin::ivory);
+        g.fillRect (left, down - 1, right - left, 2.0f);
+        g.setFont (Skin::font (12));
+        g.drawText ("-" + juce::String (cut[i], 1), juce::Rectangle<float> (left - 10, juce::jmax (a.getY() + 2, top - 17), right - left + 20, 14), juce::Justification::centred);
+    }
+    size_t worst = 0, bands = 0;
+    float others = 0;
+    for (size_t i = 0; i < cut.size(); ++i)
+    {
+        if (cut[i] > cut[worst]) worst = i;
+        others += cut[i];
+        const double hz = Shaper::hertz ((int) i);
+        bands += hz >= s.low / 1.2 && hz <= s.high * 1.2;
+    }
+    if (cut[worst] >= 0.05f && bands > 1)
+    {
+        const auto text = "Worst peak " + juce::String (Shaper::hertz ((int) worst) / 1000, 1) + " kHz  -" + juce::String (cut[worst] + even, 1) + " dB     Rest of the S  -" + juce::String ((others - cut[worst]) / (float) (bands - 1) + even, 1) + " dB";
+        g.setColour (Skin::ivory.withAlpha (0.85f));
+        g.setFont (Skin::font (13));
+        g.drawText (text, a.withHeight (22).translated (14, 6), juce::Justification::centredLeft);
+    }
+    juce::Path wish, dashed;
+    const float from2 = in.toX (a, juce::jmax (2200.0, s.low / 1.2)), to2 = in.toX (a, juce::jmin (18000.0, s.high * 1.2));
+    wish.startNewSubPath (from2, y (wanted (in.toHz (a, from2))));
+    wish.lineTo (to2, y (wanted (in.toHz (a, to2))));
+    const float dashes[] { 6, 5 };
+    juce::PathStrokeType (1.8f).createDashedStroke (dashed, wish, dashes, 2);
+    g.setColour (Skin::ivory.withAlpha (0.9f));
+    g.fillPath (dashed);
 }
 
 void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
@@ -102,6 +164,7 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
     g.fillPath (band);
     g.setColour (Skin::glass (0).withAlpha (0.9f));
     g.strokePath (band, juce::PathStrokeType (1.4f));
+    drawShape (g, a);
     for (int i = 0; i < 2; ++i)
     {
         const float x = edge (i);
@@ -120,7 +183,7 @@ void Display::draw (juce::Graphics& g, juce::Rectangle<float> area, float)
 // Editor
 
 DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
-    : Frame (p, "Softens sharp S sounds and harsh highs", { "De-ess", "Sidechain and balance", "Thumps" },
+    : Frame (p, "Softens sharp S sounds and harsh highs", { "De-ess", "Sidechain and balance", "Thumps", "Colour" },
              { { "mode", "Mode", "Voice reacts only when the highs stand out, as they do in an S. Everything reacts to all highs. Voice at any level looks only at how far the highs stand out, so a whispered S counts like a shouted one", 0, 0 },
                { "cut", "Turns down", "The whole sound stays natural on a single voice. Only the highs is better for a full mix. It keeps the phase as it is and adds 4 ms of delay, the choice without delay turns the phase a little", 0, 0 },
                { "input", "Input", "Level coming in, before the threshold", 3, 0 }, { "threshold", "Threshold", "Highs louder than this are turned down. The louder they are, the more. All the way down, every S is turned down alike", 0, 0 }, { "contrast", "Stands out", "Voice only: how far the highs must stand out from the vowels to count as an S. Turn it up for a bright voice, down for a dark one", 0, 0 }, { "range", "Range", "The most that is ever taken away", 2, 0 },
@@ -129,6 +192,8 @@ DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
                { "listen", "Hear band", "Hear only the highs it listens to", 3, 0 }, { "caught", "Hear caught", "Hear every sound that sets it off, at full level. Range must be above zero", 0, 0 }, { "removed", "Removed", "Hear only what is taken away", 2, 0 },
                { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, Item::left },
                { "side", "Level", "Turns up what it listens to", 0, 1 }, { "link", "Stereo link", "At 100 % both sides hear the middle of the sound and always turn down together", 5, 1 }, { "only", "Sides or middle", "Turn it right to work more and more on the middle only, left for the sides only. In the centre it works on both", 5, 1 }, { "inputbalance", "Input balance", "Turns down the left or right side on the way in", 3, 1 }, { "outputbalance", "Output balance", "Turns down the left or right side on the way out", 3, 1 },
+               { "colour", "Colour", "The shape the S should have. Soft falls towards the highs, Sharp rises, Balanced stays level", 2, 3 },
+               { "shaping", "Shaping", "At 0 % every S is turned down evenly. Turned up, only what sticks out of the wanted shape is, so whistling peaks go first and the S keeps its air. It only cuts, by at most Range. Threshold moves the line", 2, 3 },
                { "thumps", "Thumps", "The most the lows are turned down when a P or T blows into the microphone. At zero it is off. Made for a single voice: drums and bass set it off too", 2, 2 }, { "thumpsbelow", "Below", "Only sound below this is turned down", 3, 2 }, { "thumpsmargin", "Stands out", "How far the lows must stand out from the rest of the voice to count as a thump. Turn it up if a deep voice sets it off", 0, 2 } }),
       display (p), suggest (p, skin)
 {
@@ -162,7 +227,8 @@ void DeEsserEditor::follow()
     display.follow();
     enable ("link", std::abs (base.value ("only")) < 0.5f);
     enable ("look", base.on ("ahead"));
-    enable ("threshold", base.pick ("mode") != 2);
+    enable ("threshold", base.pick ("mode") != 2 || base.value ("shaping") > 0);
+    enable ("colour", base.value ("shaping") > 0);
     enable ("contrast", base.pick ("mode") != 1);
     if (compact()) suggest.turn (false);
     suggest.door.setVisible (! compact());

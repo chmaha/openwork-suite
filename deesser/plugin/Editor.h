@@ -29,6 +29,9 @@ private:
     openwork::deesser::DeEsser shape;
     std::atomic<int> over { -1 };
     int held = -1;
+    void drawShape (juce::Graphics&, juce::Rectangle<float>) const;
+    std::array<float, openwork::deesser::Shaper::count> level {}, cut {};
+    float even = 0;
     float from = 0, low = 0, high = 0;
 };
 

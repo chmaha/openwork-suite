@@ -118,6 +118,8 @@ Compared with a leading de-esser on test signals at the same settings, with one 
 - In voice mode both switch at the same point on tones. On four recorded voices and three bands the cut differs by about 0.3 dB on average while either would act. On steady white noise ours takes away 0.3 to 0.9 dB more with a range of 12 dB, and 1.7 to 2.6 dB more with 24 dB. A slower switch brings some of those closer but follows voices less well
 - The stereo link, and the way from linked to the middle or the sides only, follow it to within 0.1 dB on steady tones
 
+Third pass, colour of the S: a chosen shape (soft, balanced or sharp) and a knob that fades from turning every S down evenly to turning down only what sticks out of that shape. Nine narrow bands are held against a line set by Threshold, only while an S is caught, and only cut. No extra delay, about 3 % of a core. On four recorded voices at 100 %, the strongest band of the S lost 4 to 8 dB instead of 2 to 6. Above 12 kHz three of them lost less than before, by 2 to 5 dB, and one with a flat S lost slightly more. In Voice at any level, Threshold has no effect on what is caught, but it does set the line. Nobody has listened yet.
+
 Surround from LCR to 9.1.6, with the same Speakers panel as the gate. In stereo nothing changes. Not tried in a host yet.
 
 Second pass: a voice mode without a threshold, which looks only at how far the highs stand out from the sound of the same moment, so quiet and loud S sounds are treated alike (tested over 40 dB). A knob for how far they must stand out, a threshold that can be switched off, balances for input and output, the spectrum of what it hears, scales, the whole session at a glance and a compact window. The new mode was tried on tones only, not on recorded voices.
@@ -126,7 +128,6 @@ Third pass: linear phase for the highs (the choice without delay stays), a stere
 
 Postponed:
 
-- Changing the colour of an S instead of its level
 - Presets tuned by ear
 - Oversampling, where the reference showed no benefit
 - Checks with independent plugin validators and in more hosts

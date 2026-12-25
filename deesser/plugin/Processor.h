@@ -15,6 +15,8 @@ public:
     std::atomic<float> loud { -100 };
     Tap ear;
     Catch caught;
+    std::array<std::atomic<float>, openwork::deesser::Shaper::count> bandLevel {}, bandCut {};
+    std::atomic<float> evenly { 0 };
 
 private:
     void begin (double rate, int) override;

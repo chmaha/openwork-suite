@@ -243,6 +243,7 @@ Lower the **Threshold** until the sharp S sounds are turned down, then set **Ran
 - **Thumps** turns down the lows for a moment when a P or T blows into the microphone. It is made for a single voice, because drums and bass set it off too. With a deep voice, lower **Below** or turn up **Stands out**.
 - **Suggest** finds the S sounds in a part you play, at least five, and proposes a band and a threshold. Each dot is one S, and the slider sets how many of them are reached. It is made for a voice alone: cymbals look like an S to it. Nothing changes until you press the button.
 - The **Sidechain** page lets it listen to another track, and sets how closely left and right move together. At full **Stereo link** both sides follow the middle of the sound, so lower it to catch an S that is only on one side. **Sides or middle** works more and more on one of them only.
+- The **Colour** page shapes the S instead of only turning it down. Choose Soft, Balanced or Sharp and turn up **Shaping**: what sticks out of that shape goes first, and the S keeps its air. The graph shows each narrow band, the dashed line it is held against and how much it loses. At 0 % nothing changes.
 
 ## Using the gate
 

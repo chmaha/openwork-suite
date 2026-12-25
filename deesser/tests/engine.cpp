@@ -51,6 +51,73 @@ int main()
     const auto mix = [] (Sound a, const Sound& b) { for (size_t c = 0; c < 2; ++c) for (size_t i = 0; i < a[c].size(); ++i) a[c][i] += b[c][i]; return a; };
     const auto size = [] (const std::vector<double>& x, size_t from, size_t to) { double t = 0; for (size_t i = from; i < to; ++i) t += x[i] * x[i]; return std::sqrt (t / (double) (to - from)); };
 
+    // Colour of the S
+
+    {
+        Settings c;
+        c.voice = false;
+        c.low = 4000;
+        c.high = 18000;
+        c.threshold = -30;
+        c.range = 18;
+        std::mt19937 dice (5);
+        std::normal_distribution<double> hiss (0, 0.012);
+        Sound ess;
+        for (int i = 0; i < 48000; ++i) { const double v = hiss (dice) + 0.15 * std::sin (2 * std::numbers::pi * 7937 * i / 48000.0) + 0.01 * std::sin (2 * std::numbers::pi * 4500 * i / 48000.0); ess[0].push_back (v); ess[1].push_back (v); }
+        const auto at = [] (const std::vector<double>& x, double hz) { double a = 0, b = 0; for (size_t i = 24000; i < 43200; ++i) { a += x[i] * std::cos (2 * std::numbers::pi * hz * (double) i / 48000); b += x[i] * std::sin (2 * std::numbers::pi * hz * (double) i / 48000); } return 20 * std::log10 (std::hypot (a, b) / 9600); };
+        const auto rest = [&at] (const std::vector<double>& x) { return at (x, 4500); };
+        const auto plain = run (ess, c);
+        c.shaping = 1;
+        const auto shaped = run (ess, c);
+        const double peak = at (shaped[0], 7937) - at (ess[0], 7937), others = rest (shaped[0]) - rest (ess[0]), before = rest (plain[0]) - rest (ess[0]);
+        std::printf ("     a whistle in an S: %.1f dB, the rest %.1f, without shaping %.1f\n", peak, others, before);
+        check ("shaping turns the whistle down, dB", peak, -9);
+        check ("and leaves the rest nearly alone, dB", -others, 1.2);
+        c.colour = Colour::soft;
+        const double soft = at (run (ess, c)[0], 7937);
+        c.colour = Colour::sharp;
+        check ("soft takes more from the highs than sharp", soft - at (run (ess, c)[0], 7937), -1);
+        c.colour = Colour::balanced;
+        c.threshold = 0;
+        c.ahead = false;
+        const auto quiet = run (ess, c);
+        double off = 0;
+        for (size_t i = 0; i < ess[0].size(); ++i) off = std::max (off, std::abs (quiet[0][i] - ess[0][i]));
+        check ("nothing over the threshold, nothing changed", off, 0);
+        c.threshold = -30;
+        for (double rate : { 44100.0, 96000.0, 192000.0 })
+        {
+            const auto y = run (ess, c, rate);
+            double top = 0;
+            for (double v : y[0]) top = std::isfinite (v) ? std::max (top, std::abs (v)) : 1e9;
+            check ("stays bounded at other rates", top, 0.35);
+        }
+        std::vector<DeEsser> pairs (2);
+        for (auto& p : pairs) { p.set (c); p.prepare (48000); }
+        std::array<double, 4> power {};
+        for (int i = 0; i < 48000; ++i)
+        {
+            const double loud = 0.3 * std::sin (2 * std::numbers::pi * 6300 * i / 48000.0);
+            double first[2] { loud, loud * 0.01 }, second[2] { loud * 0.01, loud * 0.01 };
+            const double key1[2] { first[0], first[1] }, key2[2] { second[0], second[1] };
+            double* io[2] { first, second };
+            const double* keys[2] { key1, key2 };
+            const int widths[2] { 2, 2 };
+            DeEsser::next (pairs, io, keys, widths, openwork::Bond { 1 });
+            if (i >= 24000) for (size_t k = 0; k < 4; ++k) { const double v = k < 2 ? first[k] : second[k - 2]; power[k] += v * v; }
+        }
+        const auto lost = [&power] (size_t k) { return 10 * std::log10 (power[k] / 24000) - 10 * std::log10 (0.045) + (k == 0 ? 0 : 40); };
+        double apart = 0;
+        for (size_t k = 1; k < 4; ++k) apart = std::max (apart, std::abs (lost (k) - lost (0)));
+        std::printf ("     four speakers, all together: %.2f %.2f %.2f %.2f dB\n", lost (0), lost (1), lost (2), lost (3));
+        check ("all speakers together lose the same in every band, dB", apart, 0.05);
+        check ("and lose something, dB", lost (3), -6);
+        const auto began = std::chrono::steady_clock::now();
+        c.ahead = true;
+        run (ess, c);
+        check ("shaping without pause, percent of one core", std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count() * 100, 6);
+    }
+
     // Amount
 
     Settings s;

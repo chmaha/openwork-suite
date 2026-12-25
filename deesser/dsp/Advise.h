@@ -106,7 +106,7 @@ inline Advice advise (const std::vector<float>& sound, double rate, Settings s, 
     s.voice = true;
     s.relative = s.ahead = s.listen = s.removed = s.caught = false;
     s.cut = Cut::whole;
-    s.thumps = 0;
+    s.thumps = s.shaping = 0;
     DeEsser d;
     d.set (s);
     d.prepare (rate);
