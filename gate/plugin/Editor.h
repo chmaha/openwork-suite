@@ -17,6 +17,8 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    void type (int which);
+    std::unique_ptr<juce::TextEditor> entry;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
@@ -64,4 +66,5 @@ private:
     juce::String note() override;
     void moved (double) override;
     Tool overlay { "Overlay" };
+    int told = 0;
 };

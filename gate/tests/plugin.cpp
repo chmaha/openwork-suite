@@ -114,6 +114,15 @@ int main (int argc, char** argv)
         const auto between = juce::Point<float> ((d.grip (0).x + d.grip (1).x) / 2, d.grip (0).y);
         pull (d, between, between.translated (25, 0));
         b.check ("dragging between them moves both", p.value (one) > was * 1.1f && std::abs (p.value (two) / p.value (one) / ratio - 1) < 0.03f);
+        d.type (0);
+        d.entry->setText ("300 Hz", false);
+        d.entry->onReturnKey();
+        const float typed = p.value (one);
+        d.type (0);
+        d.entry->setText ("19000", false);
+        d.entry->onReturnKey();
+        b.check ("a value can be typed on a handle, up to the other one", std::abs (typed - 300) < 1 && std::abs (p.value (one) - p.value (two)) < 1);
+        p.put (one, 200);
         const auto k = d.edge();
         pull (d, k, k.translated (20, 0));
         b.check ("the graph above still works", std::abs (d.edge().x - k.x - 20) < 1.5f);
@@ -158,6 +167,20 @@ int main (int argc, char** argv)
         b.check ("a centre that stays out works alone", near (run (100, 0, 0, -40), { 0, 0, -20, 0, 0 }));
         b.check ("the LFE is left alone until it is asked for", near (run (100, 1, 1, -40), { 0, 0, 0, 0, -20 }));
         {
+            Surround u (Set::create5point1());
+            const auto lean = [&] (int target, const char* id, float v)
+            {
+                u.p().put ("target", (float) target);
+                u.p().put (id, v);
+                const auto got = u.play (60, [&] (int c, juce::int64 n) { return (c == u.at ("R") || c == u.at ("Rs") ? 0.15 : 0.3) * std::sin (0.13 * (double) n); });
+                u.p().put (id, 0);
+                return std::array<double, 3> { got[(size_t) u.at ("Ls")] + 10.46, got[(size_t) u.at ("Rs")] + 16.48, got[(size_t) u.at ("C")] + 10.46 };
+            };
+            const auto level = [] (double x) { return std::abs (x) < 0.1; };
+            const auto right = lean (0, "wetbalance", 100), middle = lean (3, "wetbalance", -100), leaving = lean (3, "outputbalance", -100), entering = lean (3, "inputbalance", -100);
+            std::printf ("     balance: right %.2f %.2f %.2f, middle %.2f %.2f %.2f dB\n", right[0], right[1], right[2], middle[0], middle[1], middle[2]);
+            b.check ("balance leaves the centre alone", right[0] < -80 && level (right[1]) && level (right[2]));
+            for (const auto& m : { middle, leaving, entering }) b.check ("with mid and sides apart, balance weighs middle against sides", level (m[0] + 2.5) && level (m[1] - 3.52) && level (m[2]));
             Surround s (Set::create9point1point6());
             s.p().put ("threshold", -30);
             s.p().put ("speakerlink", 75);

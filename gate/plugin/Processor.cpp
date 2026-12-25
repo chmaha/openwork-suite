@@ -99,7 +99,7 @@ Settings GateProcessor::settings() const
 
 double GateProcessor::side (const char* id, const char* balance, int channel) const
 {
-    const double lean = getMainBusNumOutputChannels() > 1 ? value (balance) / 100 : 0;
+    const double lean = getMainBusNumOutputChannels() > 1 && pick ("target") == 0 ? value (balance) / 100 : 0;
     return level (id) * (1 + (channel == 0 ? -std::max (0.0, lean) : std::min (0.0, lean)));
 }
 
@@ -111,6 +111,8 @@ void GateProcessor::begin (double rate, int)
     caught.prepare (rate);
     ease = 1 - std::exp (-1 / (0.005 * rate));
     field.begin (speakers(), ease);
+    entering.begin (ease);
+    leaving.begin (ease);
     for (int c = 0; c < 2; ++c)
     {
         gainIn[(size_t) c] = side ("input", "inputbalance", c);
@@ -123,6 +125,10 @@ void GateProcessor::work (const Block& b)
 {
     const bool external = on ("external"), notes = on ("notes");
     const double wantedIn[] { side ("input", "inputbalance", 0), side ("input", "inputbalance", 1) }, wantedOut[] { side ("output", "outputbalance", 0), side ("output", "outputbalance", 1) };
+    const double coded = pick ("target") == 0 ? 0 : 0.01;
+    entering.set (0, coded * value ("inputbalance"));
+    leaving.set (0, coded * value ("outputbalance"));
+    entering.pass (speakers(), b.audio, b.count);
     auto note = b.midi.findNextSamplePosition (b.offset);
     bool sounding = std::find (held.begin(), held.end(), true) != held.end();
     lift = level ("input");
@@ -160,6 +166,7 @@ void GateProcessor::work (const Block& b)
         top = std::max (top, seen.level);
         opened = seen.open;
     }
+    leaving.pass (speakers(), b.audio, b.count);
     if (wide) fell (engines);
     heard.store ((float) top, std::memory_order_relaxed);
     open.store (opened, std::memory_order_relaxed);

@@ -413,10 +413,16 @@ Gate::Seen Gate::act (double* io, int channels)
     }
     for (int c = 0; c < 2; ++c)
     {
-        near (dry[(size_t) c], part (now.dry, now.dryBalance, c));
-        near (wet[(size_t) c], part (now.wet, now.wetBalance, c));
+        near (dry[(size_t) c], part (now.dry, channels == 1 ? 0 : now.dryBalance, c));
+        near (wet[(size_t) c], part (now.wet, channels == 1 ? 0 : now.wetBalance, c));
     }
-    for (int i = 0; i < channels; ++i) io[i] = now.listen ? sound[(size_t) i] : now.removed ? was[(size_t) i] - out[i] : wet[(size_t) i] * out[i] + dry[(size_t) i] * was[(size_t) i];
+    if (coded && ! now.listen && ! now.removed)
+    {
+        const double m = (wet[0] * (out[0] + out[1]) + dry[0] * (was[0] + was[1])) / 2, s = (wet[1] * (out[0] - out[1]) + dry[1] * (was[0] - was[1])) / 2;
+        io[0] = m + s;
+        io[1] = m - s;
+    }
+    else for (int i = 0; i < channels; ++i) io[i] = now.listen ? sound[(size_t) i] : now.removed ? was[(size_t) i] - out[i] : wet[(size_t) i] * out[i] + dry[(size_t) i] * was[(size_t) i];
     seen.down = -seen.down;
     lately = seen.down;
     return seen;

@@ -268,7 +268,7 @@ Raise the **Threshold** until the gaps go quiet but nothing you want is cut off.
 - **Hold** keeps the gate open longer. **Look ahead** opens it before the sound arrives, by the time set with **Lookahead**, and adds 10 ms of delay while it is on.
 - The **Sidechain** page chooses what the gate listens to. Its low cut and high cut do not change the sound itself. Drag their edges on the picture under the graph, or the space between them to move both.
 - **Lows and highs** lets the lows and the highs close less than the rest, so the air of a room stays while the noise in the middle goes. On the picture, drag a point sideways for where they begin and up or down for how much they close.
-- **Mid and sides apart** gates the middle and the sides separately. **Left hears** and **Right hears** choose what each part reacts to. In the middle it is the louder of the two, so both open together. Turned all the way out, each reacts only to itself. Hold Alt to turn both knobs apart at once.
+- **Mid and sides apart** gates the middle and the sides separately. **Left hears** and **Right hears** choose what each part reacts to. In the middle it is the louder of the two, so both open together. Turned all the way out, each reacts only to itself. Hold Alt to turn both knobs apart at once. When the gate works on the middle or the sides, the balance knobs weigh those two instead of left and right.
 - With **Notes open it**, a MIDI note holds the gate open for as long as it sounds.
 - Right-click the graph to change its scale.
 

@@ -109,7 +109,42 @@ void Display::mouseUp (const juce::MouseEvent&)
 
 void Display::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (const int g = grabAt (e.position); g > 0 && g < 5) { auto* p = processor.tree.getParameter (named (g)); p->setValueNotifyingHost (p->getDefaultValue()); }
+    const int g = grabAt (e.position);
+    if (g == 3 || g == 4) return type (g - 3);
+    if (g > 0 && g < 3) { auto* p = processor.tree.getParameter (named (g)); p->setValueNotifyingHost (p->getDefaultValue()); }
+}
+
+void Display::type (int which)
+{
+    const juce::String id = bound (which);
+    auto& p = *processor.tree.getParameter (id);
+    entry = std::make_unique<juce::TextEditor>();
+    entry->setFont (Skin::font (14, Skin::bold));
+    entry->setJustification (juce::Justification::centred);
+    entry->setTitle (p.getName (40));
+    entry->setText (p.getCurrentValueAsText(), false);
+    addAndMakeVisible (*entry);
+    entry->setBounds (juce::Rectangle<int> (92, 26).withCentre (grip (which).toInt()).constrainedWithin (getLocalBounds()));
+    entry->selectAll();
+    if (isShowing()) entry->grabKeyboardFocus();
+    const auto close = [this] { juce::MessageManager::callAsync ([safe = SafePointer<Display> (this)] { if (safe != nullptr) safe->entry.reset(); }); };
+    entry->onReturnKey = [this, id, which, close]
+    {
+        auto& q = *processor.tree.getParameter (id);
+        const auto text = entry->getText();
+        entry->onFocusLost = nullptr;
+        if (text.containsAnyOf ("0123456789"))
+        {
+            processor.undo.beginNewTransaction();
+            q.beginChangeGesture();
+            const float wanted = q.convertFrom0to1 (q.getValueForText (text)), other = processor.value (bound (1 - which));
+            processor.put (id, which == 0 ? juce::jmin (wanted, other) : juce::jmax (wanted, other));
+            q.endChangeGesture();
+        }
+        close();
+    };
+    entry->onEscapeKey = [this, close] { entry->onFocusLost = nullptr; close(); };
+    entry->onFocusLost = [this] { if (entry != nullptr) entry->onReturnKey(); };
 }
 
 void Display::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
@@ -341,6 +376,9 @@ void GateEditor::follow()
     const int target = base.pick ("target");
     const bool both = target == 0 || target == 3, first = base.view ("page", 0) == 0, up = static_cast<GateProcessor&> (base).raises();
     for (const char* id : { "side2", "hears1", "hears2" }) enable (id, both);
+    if (std::exchange (told, target != 0 ? 1 : 0) != (target != 0 ? 1 : 0))
+        for (const auto& [id, where] : { std::pair { "inputbalance", "on the way in" }, { "wetbalance", "of the gated sound" }, { "drybalance", "of the dry sound" }, { "outputbalance", "on the way out" } })
+            static_cast<juce::Slider&> (control (id)).setTooltip ((target == 0 ? juce::String ("Turns down the left or right side ") : juce::String ("Turns down the middle or the sides ")) + where);
     enable ("look", base.on ("ahead"));
     for (const auto& [usual, raised] : { std::pair { "threshold", "upthreshold" }, { "ratio", "upratio" }, { "range", "uprange" } })
     {

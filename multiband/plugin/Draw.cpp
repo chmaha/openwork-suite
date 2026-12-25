@@ -188,7 +188,7 @@ void Graph::drawReadout (juce::Graphics& g, juce::Point<float> at, int i) const
 {
     const auto text = [&] (P::Field f) { return processor.parameter (i, f).getCurrentValueAsText(); };
     const auto& b = sight.settings.band[(size_t) i];
-    const auto grip = now.held.grip;
+    const auto grip = now.held.band >= 0 ? now.held.grip : now.over.grip;
     juce::String words;
     if (grip == Grip::range) words = "Range " + text (P::range);
     else if (grip == Grip::both || grip == Grip::high || grip == Grip::low) words = text (grip == Grip::low ? P::low : P::high);
@@ -333,10 +333,10 @@ void Graph::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
     drawNodes (g);
     drawButtons (g);
     drawHearing (g);
-    if (const auto h = now.held.grip; now.held.band >= 0 && (h == Grip::node || h == Grip::range || h == Grip::low || h == Grip::high || h == Grip::both))
+    const auto& shown = now.held.band >= 0 ? now.held : now.over;
+    if (const auto grip = shown.grip; shown.band >= 0 && (grip == Grip::node || grip == Grip::range || grip == Grip::low || grip == Grip::high || grip == Grip::both))
     {
-        const auto grip = now.held.grip;
-        const int i = grip == Grip::both ? now.held.left : now.held.band;
+        const int i = grip == Grip::both ? shown.left : shown.band;
         const auto& b = sight.settings.band[(size_t) i];
         drawReadout (g, grip == Grip::range ? rangeGrip (i) : grip == Grip::node ? node (i) : juce::Point<float> (toX (grip == Grip::low ? b.low : b.high), 84), i);
     }

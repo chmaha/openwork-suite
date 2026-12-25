@@ -2,6 +2,7 @@
 #include "Base.h"
 #include "Catch.h"
 #include "Field.h"
+#include "Lean.h"
 #include "Gate.h"
 
 class GateProcessor : public Base
@@ -30,6 +31,7 @@ private:
     double level (const char* id) const { return juce::Decibels::decibelsToGain ((double) value (id)); }
     bool surrounds() const override { return true; }
     Field field;
+    Lean entering, leaving;
     std::vector<openwork::gate::Gate> engines { 1 };
     double side (const char* id, const char* balance, int channel) const;
     std::array<double, 2> gainIn { 1, 1 }, gainOut { 1, 1 };
