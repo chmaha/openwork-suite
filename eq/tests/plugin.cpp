@@ -1042,7 +1042,7 @@ int main (int argc, char** argv)
         bool right = true;
         for (float mode : { 0.0f, 1.0f, 2.0f })
             for (float spectral : { 0.0f, 1.0f })
-                for (int group : { 0, 1, 3, 5, 7, 8 })
+                for (int group : { 0, 1, 3, 5, 7, 8, (int) Speakers::frontal, (int) Speakers::surrounds, (int) Speakers::topsFront, (int) Speakers::topsRear })
                 {
                     Surround s (Set::create7point1point4());
                     lift (dynamic_cast<P&> (s.p()), (float) group, 0, mode, spectral);
@@ -1052,7 +1052,7 @@ int main (int argc, char** argv)
                             if (c >= 0)
                             {
                                 const double change = out[(size_t) c] + 12;
-                                const bool fine = Speakers::covers (group, pair.row) ? change < -6 : std::abs (change) < 0.02;
+                                const bool fine = Speakers::covers (group, pair) ? change < -6 : std::abs (change) < 0.02;
                                 if (! fine) std::printf ("     mode %.0f, spectral %.0f, %s: channel %d by %.2f dB\n", mode, spectral, Speakers::groupName (group).toRawUTF8(), c, change);
                                 right = right && fine;
                             }
@@ -1066,6 +1066,12 @@ int main (int argc, char** argv)
         lift (dynamic_cast<P&> (two.p()), 6, 0, 0, 0);
         const auto rests = two.tones (60, { -12, -12 });
         b.check ("a band for the rear rests in stereo", std::abs (rests[0] + 12) < 0.02);
+        two.p().put (P::id (0, P::reach), Speakers::notLfe);
+        b.check ("a band for all but the LFE works in stereo", two.tones (60, { -12, -12 })[0] < -18);
+        two.p().put (P::id (0, P::reach), Speakers::frontal);
+        b.check ("  and so does one for the front", two.tones (60, { -12, -12 })[0] < -18);
+        const auto wide = Speakers::of (Set::create9point1point6()), plain = Speakers::of (Set::create5point1());
+        b.check ("only groups that add something are offered", wide.offers (Speakers::topsMiddle) && wide.offers (Speakers::surrounds) && ! plain.offers (Speakers::surrounds) && plain.reaches (Speakers::surrounds) && ! plain.reaches (Speakers::topsRear));
         Surround shown (Set::create7point1point4());
         lift (dynamic_cast<P&> (shown.p()), 7, 0, 0, 0);
         shown.window (b, std::vector<double> (12, -12));

@@ -78,15 +78,27 @@ void Tank::Bank::read (Rows& rows, int count) const
     }
 }
 
-void Tank::Bank::slide (Rows& rows, int count, size_t line, float from, float move) const
+OPENWORK_WIDE void Tank::Bank::slide (Rows& rows, int count, size_t many, const float* from, const float* move) const
 {
-    const float* x = data.data() + stride * line;
-    for (int n = 0; n < count; ++n)
+    for (size_t line = 0; line < many; ++line)
     {
-        const float away = from + move * (float) (n + 1), whole = std::floor (away), t = away - whole;
-        const int first = at + n - delay[line] - (int) whole;
-        const auto get = [&] (int k) { return x[(first - k) & (size - 1)]; };
-        rows[line][(size_t) n] = between (get (-1), get (0), get (1), get (2), t);
+        const float* x = data.data() + stride * line;
+        float* out = rows[line].data();
+        const float a = from[line], d = move[line], low = std::floor (std::min (a + d, a + d * (float) count)), high = std::floor (std::max (a + d, a + d * (float) count));
+        const int start = (at - delay[line] - (int) low - 2) & (size - 1);
+        if (low == high && start + count + 3 <= size)
+        {
+            const float* near = x + start;
+            for (int n = 0; n < count; ++n) out[n] = between (near[n + 3], near[n + 2], near[n + 1], near[n], a + d * (float) (n + 1) - low);
+            continue;
+        }
+        for (int n = 0; n < count; ++n)
+        {
+            const float away = a + d * (float) (n + 1), whole = std::floor (away), t = away - whole;
+            const int first = at + n - delay[line] - (int) whole;
+            const auto get = [&] (int k) { return x[(first - k) & (size - 1)]; };
+            out[n] = between (get (-1), get (0), get (1), get (2), t);
+        }
     }
 }
 
@@ -242,11 +254,10 @@ OPENWORK_WIDE void Tank::process (const float* mine, const float* other, float* 
 
     loop.read (round, count);
     if (drifting)
-        for (size_t i = 0; i < movers; ++i)
-        {
-            loop.slide (round, count, i, offset[i], move[i]);
-            offset[i] += move[i] * (float) count;
-        }
+    {
+        loop.slide (round, count, movers, offset.data(), move.data());
+        for (size_t i = 0; i < movers; ++i) offset[i] += move[i] * (float) count;
+    }
     alignas (32) Rows kept;
     if (holding) kept = round;
     filters[filtered].process (round, count);

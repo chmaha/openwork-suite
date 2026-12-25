@@ -1,4 +1,6 @@
 #include "Speakers.h"
+#include <algorithm>
+#include <cmath>
 #include <numbers>
 
 using Set = juce::AudioChannelSet;
@@ -110,13 +112,55 @@ std::vector<Speakers::Share> Speakers::mix (int group) const
     const bool whole = group < 2;
     for (const auto& p : pairs)
     {
-        if (surround() && (whole ? p.row == lfe : ! covers (group, p.row))) continue;
+        if (surround() && (whole ? p.row == lfe : ! covers (group, p))) continue;
         const double part = whole && surround() && p.azimuth != 30 ? std::numbers::sqrt2 / 2 : 1;
         if (p.single()) { all[(size_t) p.a] = { part, 0 }; continue; }
         all[(size_t) p.a] = { part / 2, part / 2 };
         all[(size_t) p.b] = { part / 2, -part / 2 };
     }
     return all;
+}
+
+juce::String Speakers::groupName (int g)
+{
+    static constexpr const char* more[] { "L, C, R", "Surrounds", "Front tops", "Middle tops", "Rear tops" };
+    return g == everyone ? "All" : g == notLfe ? "All but LFE" : g < frontal ? names[g - rowsFrom] : more[g - frontal];
+}
+
+bool Speakers::covers (int group, const Pair& p)
+{
+    const bool middle = p.elevation > 60 || std::abs (p.azimuth - 90) < 11;
+    switch (group)
+    {
+        case everyone: return true;
+        case notLfe: return p.row != lfe;
+        case frontal: return p.row == front || p.row == centre;
+        case surrounds: return p.row == sides || p.row == rear;
+        case topsFront: return p.row == tops && ! middle && p.azimuth < 90;
+        case topsMiddle: return p.row == tops && middle;
+        case topsRear: return p.row == tops && ! middle && p.azimuth > 90;
+        default: return (int) p.row == group - rowsFrom;
+    }
+}
+
+bool Speakers::reaches (int group) const { return std::any_of (pairs.begin(), pairs.end(), [group] (const Pair& p) { return covers (group, p); }); }
+
+// Leaves out what another group already says in this layout
+
+bool Speakers::offers (int group) const
+{
+    if (group == everyone) return true;
+    if (group == notLfe) return has (lfe);
+    if (group == frontal) return has (front) && has (centre);
+    if (group == surrounds) return has (sides) && has (rear);
+    return reaches (group) && (group < frontal || reaches (topsFront) + reaches (topsMiddle) + reaches (topsRear) > 1);
+}
+
+const Speakers::Pair& Speakers::lead (int group) const
+{
+    static const Pair none;
+    for (const auto& p : pairs) if (covers (group, p)) return p;
+    return pairs.empty() ? none : pairs.front();
 }
 
 bool Speakers::has (Row r) const

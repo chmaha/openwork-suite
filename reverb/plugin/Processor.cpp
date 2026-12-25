@@ -115,8 +115,7 @@ eq::Band ReverbProcessor::band (int g, int i) const
 
 bool ReverbProcessor::shows (int g, int i) const
 {
-    const int look = watching();
-    return Speakers::covers (group (g, i), look < 2 ? Speakers::front : (Speakers::Row) (look - 2));
+    return Speakers::covers (group (g, i), speakers().lead (watching()));
 }
 
 reverb::Settings ReverbProcessor::settings() const
@@ -159,8 +158,8 @@ reverb::Settings ReverbProcessor::settings (const Speakers::Pair& p, double towa
     auto s = plain();
     for (int i = 0; i < bands; ++i)
     {
-        s.times[(size_t) i].on = s.times[(size_t) i].on && Speakers::covers (group (time, i), p.row);
-        s.tones[(size_t) i].on = s.tones[(size_t) i].on && Speakers::covers (group (tone, i), p.row);
+        s.times[(size_t) i].on = s.times[(size_t) i].on && Speakers::covers (group (time, i), p);
+        s.tones[(size_t) i].on = s.tones[(size_t) i].on && Speakers::covers (group (tone, i), p);
     }
     if (! speakers().surround()) return s;
     std::array<double, tilts.size()> more;
@@ -306,7 +305,7 @@ void ReverbProcessor::work (const Block& b)
         v.engine.set (settings (v.pair, v.toward));
         if (v.pair.single()) std::copy_n (b.audio[v.pair.a], b.count, v.twin.data());
         seats[k] = { &v.engine, b.audio[v.pair.a], v.pair.single() ? v.twin.data() : b.audio[v.pair.b], nullptr, v.pair.single(), v.pair.row == Speakers::lfe };
-        if (watching() > 1 && (int) v.pair.row == watching() - 2 && ! Speakers::covers (watching(), voices[shown]->pair.row)) shown = k;
+        if (Speakers::covers (watching(), v.pair) && ! Speakers::covers (watching(), voices[shown]->pair)) shown = k;
     }
     seats[shown].tail = seen.data();
     if (voices.size() == 1) voices[0]->engine.process (seats[0].left, seats[0].right, b.count, seen.data());

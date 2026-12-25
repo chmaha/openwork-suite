@@ -29,7 +29,6 @@ inline bool prime (int n)
 
 inline float between (float a, float b, float c, float d, float t)
 {
-    if (t == 0) return b;
     return b * (1 - t) * (1 + t) * (2 - t) / 2 + c * t * (1 + t) * (2 - t) / 2 - a * t * (1 - t) * (2 - t) / 6 - d * t * (1 - t) * (1 + t) / 6;
 }
 

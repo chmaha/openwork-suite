@@ -288,7 +288,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     std::array<float, 4> top {};
     std::array<float, most> loudest {}, arriving {};
     std::array<Speakers::Share, most> shares {};
-    for (size_t g = (size_t) (places.offers (watching()) ? watching() : 0), c = 0; c < mixes[g].size(); ++c) shares[c] = mixes[g][c];
+    for (size_t g = (size_t) (places.reaches (watching()) ? watching() : 0), c = 0; c < mixes[g].size(); ++c) shares[c] = mixes[g][c];
     float deep = 0, high = 0;
     for (int at = 0; at < total; at += room)
     {

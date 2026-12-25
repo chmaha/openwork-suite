@@ -37,7 +37,7 @@ Width in the smart panel: between 17 pairs of recordings, each time one made as 
 
 Low mono fades the sides out with 24 dB per octave. Without linear phase, the middle gets the same change of phase as the sides, as a matching crossover would.
 
-Surround from LCR to 9.1.6: each band works on all speakers, all but the LFE, or one group (front, centre, wide, sides, rear, tops, LFE), and within each pair on both, left, right, middle or sides. The curve and the analyser show the chosen group. A dynamic or spectral band listens to each pair on its own. In stereo every sample is the same as before. Not tried in a host yet.
+Surround from LCR to 9.1.6: each band works on all speakers, all but the LFE, or one group (front, centre, wide, sides, rear, tops, LFE, the three in front, all surrounds, or the front, middle or rear tops), and within each pair on both, left, right, middle or sides. The curve and the analyser show the chosen group. A dynamic or spectral band listens to each pair on its own. In stereo every sample is the same as before. Not tried in a host yet.
 
 ### Left for the next round
 
@@ -168,7 +168,7 @@ Compared with a leading reverb: its notch has the same depth and shape, and a sh
 
 It can read an impulse response and find settings that sound like it. On nine recordings of halls, rooms and plates, the level of each frequency and how it fades differ by 0.7 to 2.2 dB (rms). Music and noise are refused.
 
-Surround from LCR to 9.1.6: every pair of speakers has a reverb with delays and echoes of its own. One sound in all speakers of 7.1.4 comes back equally loud from each pair, within 0.1 dB, and no two pairs are alike (0.02 at most, 1 would be the same). Share sets how much the pairs hear of each other: at 100 % a copy is about 10.5 dB under, and the level of the whole stays the same. Nine knobs can differ between front and rear. Each row of speakers has a level, a delay and a width. Decay and tone points work on all speakers or one group. Ducking and the gate listen to all speakers together, so the whole room goes down by the same amount. The LFE has no reverb until its level is turned up. In stereo every sample is the same as before. Clean uses about 70 % of one core with 16 speakers, Vintage and Plate about 13 %. Not tried in a host yet.
+Surround from LCR to 9.1.6: every pair of speakers has a reverb with delays and echoes of its own. One sound in all speakers of 7.1.4 comes back equally loud from each pair, within 0.1 dB, and no two pairs are alike (0.02 at most, 1 would be the same). Share sets how much the pairs hear of each other: at 100 % a copy is about 10.5 dB under, and the level of the whole stays the same. Nine knobs can differ between front and rear. Each row of speakers has a level, a delay and a width. Decay and tone points work on all speakers or one group. Ducking and the gate listen to all speakers together, so the whole room goes down by the same amount. The LFE has no reverb until its level is turned up. In stereo every sample is the same as before. Clean uses about 56 % of one core with 16 speakers, Vintage and Plate about 13 %. Not tried in a host yet.
 
 Still to do:
 

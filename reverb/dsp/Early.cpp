@@ -163,11 +163,17 @@ OPENWORK_WIDE void Early::process (const float* left, const float* right, float*
             {
                 const size_t side = from == to ? 0 : 1;
                 if (now[side][t] == 0 && goal[side][t] == 0) continue;
-                alignas (32) std::array<float, 32> sum {};
-                for (const auto& e : paths[from][to][t])
+                alignas (32) std::array<float, 32> sum;
+                const auto& path = paths[from][to][t];
+                for (size_t part = 0; part < 32; part += 16)
                 {
-                    const float* x = past[from].data() + ((at - e.delay) & mask);
-                    for (size_t n = 0; n < 32; ++n) sum[n] += e.gain * x[n];
+                    std::array<float, 16> s {};
+                    for (const auto& e : path)
+                    {
+                        const float* x = past[from].data() + ((at - e.delay) & mask) + part;
+                        for (size_t n = 0; n < 16; ++n) s[n] += e.gain * x[n];
+                    }
+                    std::copy_n (s.data(), 16, sum.data() + part);
                 }
                 for (int n = 0; n < count; ++n) total[(size_t) n] += (now[side][t] + move[side][t] * (float) (n + 1)) * sum[(size_t) n];
             }

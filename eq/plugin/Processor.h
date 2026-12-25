@@ -59,7 +59,7 @@ private:
         std::array<std::array<openwork::SvfState, 2>, 2> hearState;
         std::array<openwork::SvfState, 2> listenState;
         bool spectralRan = false, single = false;
-        Speakers::Row row = Speakers::front;
+        Speakers::Pair pair;
         std::vector<double> spare;
     };
     bool surrounds() const override { return true; }

@@ -41,7 +41,7 @@ private:
         void prepare();
         void write (const Rows&, int count);
         void read (Rows&, int count) const;
-        void slide (Rows&, int count, size_t line, float from, float move) const;
+        void slide (Rows&, int count, size_t lines, const float* from, const float* move) const;
         void advance (int count) { at = (at + count) & (size - 1); }
         void pass (Rows& rows, int count) { write (rows, count); read (rows, count); advance (count); }
         double mean() const;

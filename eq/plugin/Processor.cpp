@@ -188,8 +188,7 @@ void EqProcessor::choose (int m)
 
 bool EqProcessor::shows (int i) const
 {
-    const int look = watching(), own = attempting (i) ? 0 : group (i);
-    return Speakers::covers (own, look < 2 ? Speakers::front : (Speakers::Row) (look - 2));
+    return Speakers::covers (attempting (i) ? 0 : group (i), speakers().lead (watching()));
 }
 
 double EqProcessor::liveGain (int i) const
@@ -198,7 +197,7 @@ double EqProcessor::liveGain (int i) const
     double most = 0;
     const int own = attempting (i) ? 0 : group (i);
     for (int v = 0; v < sounding; ++v)
-        if (const auto& one = *voices[(size_t) v]; Speakers::covers (own, one.row))
+        if (const auto& one = *voices[(size_t) v]; Speakers::covers (own, one.pair))
             if (const double now = one.engine.liveGain (i); std::abs (now) > std::abs (most)) most = now;
     return most;
 }
@@ -207,7 +206,7 @@ double EqProcessor::spectralGain (double hz) const
 {
     const int look = watching();
     const Voice* seen = voices[0].get();
-    for (int v = sounding; --v >= 0;) if (Speakers::covers (look, voices[(size_t) v]->row)) seen = voices[(size_t) v].get();
+    for (int v = sounding; --v >= 0;) if (Speakers::covers (look, voices[(size_t) v]->pair)) seen = voices[(size_t) v].get();
     const auto& spectra = seen->spectra;
     const double at = hz / std::max (1.0, getSampleRate()) * 2 * (spectra.bins() - 1);
     const int low = std::clamp ((int) at, 0, spectra.bins() - 2);
@@ -255,7 +254,7 @@ Band EqProcessor::band (int i) const
         b.on = b.on && b.place != Place::right && b.place != Place::side;
         b.place = Place::stereo;
     }
-    b.on = b.on && speakers().offers (group (i));
+    b.on = b.on && speakers().reaches (group (i));
     b.order = usableOrder (b.shape, value (i, slope) / 6);
     b.frequency = value (i, frequency);
     b.gain = value (i, gain) * gainScale();
@@ -289,7 +288,7 @@ Band EqProcessor::fit (int i, const Voice& v) const
 {
     auto b = bands[(size_t) i];
     if (sounding < 2) return b;
-    b.on = b.on && Speakers::covers (attempting (i) ? 0 : group (i), v.row);
+    b.on = b.on && Speakers::covers (attempting (i) ? 0 : group (i), v.pair);
     if (! v.single) return b;
     b.on = b.on && (b.place == Place::stereo || b.place == Place::mid);
     b.place = Place::stereo;
@@ -315,7 +314,7 @@ void EqProcessor::begin (double rate, int block)
         one.listenState = {};
         one.spectralRan = false;
         one.single = v < pairs.size() && pairs[v].single();
-        one.row = v < pairs.size() ? pairs[v].row : Speakers::front;
+        one.pair = v < pairs.size() ? pairs[v] : Speakers::Pair();
         one.spare.assign ((size_t) block, 0);
     }
     sounding = (int) count;
@@ -459,7 +458,7 @@ float EqProcessor::finish (const Block& b)
         auto& one = *voices[v];
         const int first = around ? pairs[v].a : 0, last = around ? (pairs[v].single() ? first : pairs[v].b) : b.channels - 1;
         const int chosen = overheard >= 0 ? overheard : sought > 0 ? -1 : solo;
-        const bool silent = around && chosen >= 0 && ! Speakers::covers (attempting (chosen) ? 0 : group (chosen), one.row);
+        const bool silent = around && chosen >= 0 && ! Speakers::covers (attempting (chosen) ? 0 : group (chosen), one.pair);
         modeFade = start;
         for (int i = 0; i < b.count; ++i)
         {

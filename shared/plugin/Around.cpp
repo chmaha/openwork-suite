@@ -270,7 +270,7 @@ void Around::paint (juce::Graphics& g)
             const int c = second ? p.b : p.a;
             if (c < 0) continue;
             const auto at = box (i, second);
-            const bool reached = ! picks() || paged() || Speakers::covers (points.group(), p.row);
+            const bool reached = ! picks() || paged() || Speakers::covers (points.group(), p);
             const auto colour = tint (p.row).withMultipliedAlpha (reached ? 1.0f : 0.35f);
             juce::Path shape;
             shape.addRoundedRectangle (at, 9);
