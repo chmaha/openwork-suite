@@ -21,8 +21,9 @@ struct Crew
     size_t size = 1;
     std::array<int, most> channels { 1 };
     std::array<bool, most> joins { true };
-    double pairs = 1, all = 0;
-    template <typename Get> void share (Get&& get) const
+    double pairs = 1, all = 0, calmPairs = 1, calmAll = 0;
+    template <typename Get> void share (Get&& get) const { share (get, all); }
+    template <typename Get> void share (Get&& get, double all) const
     {
         if (all <= 0) return;
         double top = 0;

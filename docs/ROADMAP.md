@@ -75,7 +75,7 @@ Auto release adapts one setting to different sounds. On six recordings at the sa
 
 Try each style: the Smart window also plays the part it kept through all eight styles, six releases or five clipper settings, each brought to the same loudness within 0.1 LU, and shows how much of the attacks is left. An attack is a moment where the level of 10 ms stands out from the 200 ms before it, taken from the sound going in. On ten recordings turned up by 9 dB, Clear, Even and Bold kept the most and Glue less. Gentle could not reach the loudness on seven of them, and the page says so. A clipper in front of the limiter kept more on all ten, the more it clipped. The number says nothing about distortion, and nobody has compared it with listening yet.
 
-Surround from LCR to 9.1.6, with the same Speakers panel as the gate. The whole chain follows it: the compressor, the limiter with or without Bands, the high limiter and the last look at the peaks. The clipper always works on each speaker alone. The LFE gets the same Gain as the others and is held under the ceiling by itself. With LFE joins in, it also works together with all the others. In stereo every sample is the same as before. Not tried in a host yet.
+Surround from LCR to 9.1.6, with the same Speakers panel as the gate. The whole chain follows it: the compressor, the limiter with or without Bands, the high limiter and the last look at the peaks. The clipper always works on each speaker alone. The LFE gets the same Gain as the others and is held under the ceiling by itself. With LFE joins in, it also works together with all the others. Peaks and recovery each have their own setting for how the speakers work together. In stereo every sample is the same as before. Not tried in a host yet.
 
 Postponed:
 

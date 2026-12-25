@@ -47,6 +47,7 @@ public:
 
 private:
     static constexpr int side = 318;
+    static constexpr float label = 68;
     static juce::Colour tint (Speakers::Row);
     juce::Rectangle<float> canvas() const { return getLocalBounds().toFloat().withTrimmedRight ((float) side); }
     juce::String words() const;
@@ -64,8 +65,9 @@ private:
     Tool earlier { "Previous", Skin::Icon::back }, later { "Next", Skin::Icon::next };
     int over = -1;
     Base& base;
-    juce::Slider link;
+    juce::Slider link, calm;
+    bool splits() const { return calmed != nullptr; }
     Tool centre { "Centre joins in" }, lfe { "LFE on its own" }, done { "Close" };
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> linked;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> linked, calmed;
     std::array<float, Speakers::most> level {}, down {}, hold {};
 };

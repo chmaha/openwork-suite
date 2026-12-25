@@ -93,6 +93,7 @@ template <typename Start> void surroundings (Bench& b, Start&& start)
         Surround s (Set::create7point1point4());
         start (s);
         s.p().put ("speakerlink", link);
+        if (s.p().tree.getParameter ("speakercalm") != nullptr) s.p().put ("speakercalm", link);
         s.p().put ("centrejoins", centre);
         s.p().put ("lfe", lfe);
         std::vector<double> in (12, -60);
@@ -121,6 +122,7 @@ template <typename Start> void surroundings (Bench& b, Start&& start)
             Surround s (Set::create7point1point4());
             start (s);
             s.p().put ("speakerlink", 100);
+            s.p().put ("speakercalm", 100);
             s.p().put ("lfe", joins);
             std::vector<double> in (12, -60);
             in[(size_t) s.at ("L")] = -6;

@@ -236,7 +236,7 @@ void Chain::higher (Chain* const* all, const Crew& crew, const double* const* co
         for (size_t g = 0; g < crew.size; ++g)
         {
             auto& s = stage (g);
-            down[g] = std::max (down[g], s.inner.act (inner[g], crew.channels[g], i, crew.pairs));
+            down[g] = std::max (down[g], s.inner.act (inner[g], crew.channels[g], i, crew.pairs, crew.calmPairs));
             if (i == s.pick) for (int c = 0; c < crew.channels[g]; ++c) all[g]->gain[(size_t) c] = s.inner.gain (c);
         }
     }
@@ -276,7 +276,7 @@ void Chain::tick (Chain* const* all, const Crew& crew, double* const* const* aud
             all[g]->plain.measure (sound[g], key[g] != nullptr ? keys[g] : nullptr, crew.channels[g], 0);
         }
         Limiter::share (crew, [&] (size_t g) -> Limiter& { return all[g]->plain; });
-        for (size_t g = 0; g < crew.size; ++g) down[g] = all[g]->plain.act (sound[g], crew.channels[g], 0, crew.pairs);
+        for (size_t g = 0; g < crew.size; ++g) down[g] = all[g]->plain.act (sound[g], crew.channels[g], 0, crew.pairs, crew.calmPairs);
     }
     else
     {

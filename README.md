@@ -135,6 +135,8 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - Pick a loudness target under the meters. **Match** sets Gain from what has been heard so far to reach it. When the limiter is working hard, play the part again and press it once more to get closer.
 - The pale line across the display is the short-term loudness. The dashed line is your target. The time button shows from 5 seconds to 5 minutes, or everything since the last restart.
 - The biggest reductions carry a label. Right-click the display to switch the labels off, to change its height, or to count from K-12, K-14 or K-20. **Cut** shows the reduction for left and right.
+- The output bars show the RMS level of the last 0.4 seconds in full colour and the peak behind it. Click them for a scale of 60, 48, 32 or 16 dB, or K-20, K-14 or K-12, and to choose between true peaks and sample peaks. They turn yellow while **Unity gain** is on. Click **True peak** or **Most reduction** to start only that number again.
+- On a surround track, **Speakers** has two sliders: how short peaks work together, and how the slower recovery does.
 - The window size button has a **Compact** size without the graph.
 - Click a peak on the display to read how loud it was and how far it was turned down.
 

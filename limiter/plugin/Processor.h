@@ -2,12 +2,15 @@
 #include "Base.h"
 #include "Catch.h"
 #include "Dither.h"
+#include "Firm.h"
 #include "Solo.h"
 #include "Stages.h"
 
 class LimiterProcessor : public Base
 {
 public:
+    float truePeak (int channel) { return exact[(size_t) channel].exchange (0, std::memory_order_relaxed); }
+    float firmness (int channel) const { return firm[(size_t) channel].read(); }
     LimiterProcessor();
     openwork::limiter::Settings settings() const;
     float loudnessTarget() const { return tree.state.getProperty ("view_target", -14.0f); }
@@ -51,6 +54,8 @@ private:
     Lock lock() const override { return { "Keep the gain and output settings", { "gain", "ceiling", "offset", "unity", "true", "over", "bits", "shape" } }; }
     std::vector<openwork::limiter::Master> limiters = std::vector<openwork::limiter::Master> (1);
     std::array<openwork::Peaks, Speakers::most> watch;
+    std::array<std::atomic<float>, Speakers::most> exact {};
+    std::array<openwork::Firm, Speakers::most> firm;
     std::array<openwork::Dither, Speakers::most> dither;
     std::array<double, Speakers::most> lastIn {}, lastOut {};
     std::array<std::vector<double>, 2> front;

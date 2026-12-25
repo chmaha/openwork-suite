@@ -90,18 +90,19 @@ public:
     // Several limiters that share what they hear: measure each, share, then act
 
     void measure (const double* const* audio, const double* const* key, int count, int n);
-    double act (double* const* audio, int count, int n, double pairing);
+    double act (double* const* audio, int count, int n, double pairing, double calmPairing);
     template <typename Get> static void share (const Crew& crew, Get&& get)
     {
         crew.share ([&] (size_t g) -> double& { return get (g).most; });
-        crew.share ([&] (size_t g) -> double& { return get (g).power; });
+        crew.share ([&] (size_t g) -> double& { return get (g).calm; }, crew.calmAll);
+        crew.share ([&] (size_t g) -> double& { return get (g).power; }, crew.calmAll);
     }
 
 private:
     double tick (double* const* audio, const double* const* key, int count, int n)
     {
         measure (audio, key, count, n);
-        return act (audio, count, n, 1);
+        return act (audio, count, n, 1, 1);
     }
 
     struct Channel
@@ -121,11 +122,11 @@ private:
     double drawn (Channel&, double recover, int from, int length);
     std::array<Channel, channels> channel;
     std::array<double, channels> peak {};
-    double most = 0, power = 0;
+    double most = 0, calm = 0, power = 0;
     std::array<double, channels> lowest { 1, 1 };
     std::vector<double> kernel;
     Settings settings;
     double rate = 48000, up = 0, down = 0, brisk = 0, limit = 1, extraUp = 0, extraDown = 0, crest = 0, back = 227, tallest = 0, average = 0, level = 1, target = 1, glide = 0, ceiling = 1;
-    int factor = 1, reach = 240, brief = 240, far = 240, late = 0, sharp = 0, flat = 0, still = 1, stretch = 1, lead = 0, sustain = 1, calm = 1, window = 0, taps = 0, hold = 0, wait = 0, head = 0, spot = 0, at = 0, repeat = 1, turn = 0;
+    int factor = 1, reach = 240, brief = 240, far = 240, late = 0, sharp = 0, flat = 0, still = 1, stretch = 1, lead = 0, sustain = 1, eased = 1, window = 0, taps = 0, hold = 0, wait = 0, head = 0, spot = 0, at = 0, repeat = 1, turn = 0;
 };
 }

@@ -112,7 +112,7 @@ void Bands::tick (Bands* const* all, const Crew& crew, Pair* const* x, const Pai
             all[g]->limits[i].measure (sound[g], nullptr, crew.channels[g], 0);
         }
         Limiter::share (crew, [&] (size_t g) -> Limiter& { return all[g]->limits[i]; });
-        for (size_t g = 0; g < crew.size; ++g) all[g]->limits[i].act (sound[g], crew.channels[g], 0, crew.pairs);
+        for (size_t g = 0; g < crew.size; ++g) all[g]->limits[i].act (sound[g], crew.channels[g], 0, crew.pairs, crew.calmPairs);
     }
     for (size_t g = 0; g < crew.size; ++g) down[g] = all[g]->act (*x[g], crew.channels[g]);
 }

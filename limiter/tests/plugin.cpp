@@ -171,6 +171,16 @@ int main (int argc, char** argv)
     listenTo (300, 0.05f);
     editor.tick();
     {
+        bool ordered = true;
+        for (int kind : { 60, 48, 32, 16, 120, 114, 112 })
+        {
+            ordered = ordered && std::abs (Meters::height (kind, 0) - 1) < 0.001f;
+            float last = 2;
+            for (const auto& [db, text] : Meters::ticks (kind)) { const float h = Meters::height (kind, db); ordered = ordered && h >= 0 && h < last; last = h; }
+        }
+        check ("every output scale starts at full scale and falls evenly", ordered && std::abs (Meters::height (16, -5) - 0.5f) < 0.001f && Meters::ticks (114).size() == 9);
+    }
+    {
         p.aimFor (-20);
         const auto at = editor.meters.row (1).getCentre().toFloat();
         const auto time = juce::Time::getCurrentTime();
@@ -716,12 +726,26 @@ int main (int argc, char** argv)
         auto& q = dynamic_cast<LimiterProcessor&> (s.p());
         q.put ("gain", 12);
         q.put ("speakerlink", 0);
+        q.put ("speakercalm", 0);
         std::vector<double> in (12, -60);
         in[(size_t) s.at ("Rs")] = -6;
         s.tones (100, in);
         bool right = true;
         for (int c = 0; c < 12; ++c) right = right && (c == s.at ("Rs") ? q.cut (c) > 3 : q.cut (c) < 0.05f);
         b.check ("the meter shows which speaker is turned down", right);
+    }
+    {
+        const auto taken = [] (float peaks, float recovery)
+        {
+            Surround s (juce::AudioChannelSet::create7point1point4());
+            for (const auto& [id, v] : std::initializer_list<std::pair<const char*, float>> { { "gain", 12.0f }, { "unity", 1.0f }, { "fast", 100.0f }, { "slow", 100.0f }, { "speakerlink", peaks }, { "speakercalm", recovery } }) s.p().put (id, v);
+            std::vector<double> in (12, -60);
+            in[(size_t) s.at ("L")] = -6;
+            return s.tones (200, in)[(size_t) s.at ("C")] + 60;
+        };
+        const double none = taken (0, 0), brisk = taken (100, 0), calm = taken (0, 100), both = taken (100, 100);
+        std::printf ("     the centre beside a loud left: alone %.2f, peaks shared %.2f, recovery shared %.2f, both %.2f dB\n", none, brisk, calm, both);
+        b.check ("peaks and recovery are shared between speakers separately", std::abs (none) < 0.05 && calm < -1 && both < -1 && std::abs (brisk - calm) > 0.05);
     }
     surroundings (b, [] (Surround& s) { s.p().put ("gain", 12); s.p().put ("unity", 1); s.p().put ("fast", 100); s.p().put ("slow", 100); });
     {
@@ -734,7 +758,7 @@ int main (int argc, char** argv)
                 for (size_t k = 0; k < (link == 50 ? 2u : 1u); ++k)
                 {
                     Surround s (k == 0 ? juce::AudioChannelSet::create7point1point4() : juce::AudioChannelSet::stereo());
-                    for (const auto& [id, v] : std::initializer_list<std::pair<const char*, float>> { { "gain", 9.0f }, { "speakerlink", link }, { "lfe", 1.0f }, { "over", (float) (kind % 3) } }) s.p().put (id, v);
+                    for (const auto& [id, v] : std::initializer_list<std::pair<const char*, float>> { { "gain", 9.0f }, { "speakerlink", link }, { "speakercalm", link }, { "lfe", 1.0f }, { "over", (float) (kind % 3) } }) s.p().put (id, v);
                     if (kind == 2) s.p().put ("limitbands", 100);
                     if (kind == 3) { s.p().put ("limitbands", 100); s.p().put ("limitsides", 1); }
                     if (kind == 4) { s.p().put ("clip", 1); s.p().put ("high", 1); }

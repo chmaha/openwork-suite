@@ -55,6 +55,10 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     juce::Rectangle<int> row (int i) const { return rows[(size_t) i]; }
     std::pair<float, float> scale() const;
+    static float height (int kind, float db);
+    static std::vector<std::pair<float, juce::String>> ticks (int kind);
+    float shownPeak (int channel) const { return level[(size_t) channel]; }
+    float shownFirm (int channel) const { return firm[(size_t) channel]; }
 
 private:
     void menu();
@@ -63,7 +67,7 @@ private:
     Tool restart { "Restart" }, pause { "Pause" };
     std::array<juce::Rectangle<int>, 6> rows;
     juce::Rectangle<int> bars;
-    std::array<float, Speakers::most> level = quiet(), hold = level, cut {}, deep {};
+    std::array<float, Speakers::most> level = quiet(), hold = level, firm = level, cut {}, deep {};
     static std::array<float, Speakers::most> quiet() { std::array<float, Speakers::most> a; a.fill (-80); return a; }
     size_t many = 2;
     float peak = -100, down = 0;

@@ -12,14 +12,25 @@ Around::Around (Base& b, Skin& skin) : base (b)
     door.setTooltip ("How the speakers of this surround layout work together");
     door.onClick = [this] { turn (! isVisible()); };
     done.onClick = [this] { turn (false); };
-    link.setSliderStyle (juce::Slider::LinearHorizontal);
-    link.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
-    link.setDoubleClickReturnValue (true, 50);
-    link.setTitle ("Speakers together");
-    link.setTooltip ("Left: every speaker works alone. Middle: left and right work together. Right: all of them do");
-    link.setColour (juce::Slider::trackColourId, Skin::glass (4));
-    link.setColour (juce::Slider::backgroundColourId, Skin::rim);
-    link.setColour (juce::Slider::thumbColourId, Skin::ivory);
+    if (links && b.tree.getParameter ("speakercalm") != nullptr) calmed = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (b.tree, "speakercalm", calm);
+    for (auto* l : { &link, &calm })
+    {
+        l->setSliderStyle (juce::Slider::LinearHorizontal);
+        l->setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
+        l->setDoubleClickReturnValue (true, 50);
+        l->setTitle ("Speakers together");
+        l->setTooltip ("Left: every speaker works alone. Middle: left and right work together. Right: all of them do");
+        l->setColour (juce::Slider::trackColourId, Skin::glass (4));
+        l->setColour (juce::Slider::backgroundColourId, Skin::rim);
+        l->setColour (juce::Slider::thumbColourId, Skin::ivory);
+    }
+    if (splits())
+    {
+        link.setTooltip ("How short peaks work together. " + link.getTooltip());
+        calm.setTitle ("Speakers together, recovery");
+        calm.setTooltip ("How the slower recovery works together. " + calm.getTooltip());
+        addAndMakeVisible (calm);
+    }
     centre.setTooltip ("Off: the centre works alone, whatever the others do");
     if (b.guardsLfe()) lfe.setButtonText ("LFE joins in");
     lfe.setTooltip (b.guardsLfe() ? "Off: the LFE is held under the ceiling by itself. On: it also works together with all the others" : "Off: the LFE passes unchanged. On: it is processed by itself and never moves the others");
@@ -130,6 +141,7 @@ void Around::advance (double passed)
 juce::String Around::words() const
 {
     const auto v = link.getValue();
+    if (splits() && std::abs (v - calm.getValue()) > 0.5) return "Peaks and recovery work together differently";
     return v < 0.5 ? "Each speaker on its own" : v < 49.5 ? "Left and right partly together" : v < 50.5 ? "Left and right together" : v < 99.5 ? "Pairs together, the rest partly" : "All speakers together";
 }
 
@@ -223,6 +235,12 @@ void Around::resized()
     done.setBounds (r.removeFromBottom (30).removeFromRight (76));
     r.removeFromTop (26);
     link.setBounds (r.removeFromTop (24));
+    if (splits())
+    {
+        r.removeFromTop (4);
+        calm.setBounds (r.removeFromTop (24).withTrimmedLeft ((int) label));
+        link.setBounds (link.getBounds().withTrimmedLeft ((int) label));
+    }
     r.removeFromTop (54);
     centre.setBounds (r.removeFromTop (30));
     r.removeFromTop (8);
@@ -318,7 +336,13 @@ void Around::paint (juce::Graphics& g)
     }
     say ("Speakers together", r.removeFromTop (22), juce::Justification::centredLeft, Skin::ivory, 14, Skin::bold);
     r.removeFromTop (28);
-    const auto ends = r.removeFromTop (18);
+    if (splits())
+    {
+        say ("Peaks", link.getBounds().toFloat().withX (r.getX()).withWidth (label), juce::Justification::centredLeft, Skin::muted);
+        say ("Recovery", calm.getBounds().toFloat().withX (r.getX()).withWidth (label), juce::Justification::centredLeft, Skin::muted);
+        r.removeFromTop (28);
+    }
+    const auto ends = r.removeFromTop (18).withTrimmedLeft (splits() ? label : 0);
     say ("Each alone", ends, juce::Justification::centredLeft, Skin::muted, 12);
     say ("Pairs", ends, juce::Justification::centred, Skin::muted, 12);
     say ("All", ends, juce::Justification::centredRight, Skin::muted, 12);

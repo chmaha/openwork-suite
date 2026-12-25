@@ -23,7 +23,7 @@ public:
     using Pointers = std::array<double*, channels>;
     using Readers = std::array<const double*, channels>;
 
-    template <typename Watch> static void process (std::vector<Master>& all, const Pointers* audio, const Readers* key, const int* counts, const Bond& bond, int samples, Watch&& watch)
+    template <typename Watch> static void process (std::vector<Master>& all, const Pointers* audio, const Readers* key, const int* counts, const Bond& bond, const Bond& calm, int samples, Watch&& watch)
     {
         for (int at = 0; at < samples; at += chunk)
         {
@@ -35,6 +35,8 @@ public:
             crew.size = 0;
             crew.pairs = bond.pairs();
             crew.all = bond.all();
+            crew.calmPairs = calm.pairs();
+            crew.calmAll = calm.all();
             for (size_t g = 0; g < all.size(); ++g)
             {
                 Pointers here {};

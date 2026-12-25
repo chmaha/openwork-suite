@@ -292,6 +292,29 @@ std::pair<float, float> Meters::scale() const
     return { middle - 2 * wide, middle + wide };
 }
 
+// Full scale is at the top. The kinds 16, 32 and 48 give their loud part half of the height, 112, 114 and 120 count from K-12, K-14 and K-20
+
+float Meters::height (int kind, float db)
+{
+    if (kind > 100) return juce::jmap (db, (float) (-2 * (kind - 100) - 10), 0.0f, 0.0f, 1.0f);
+    const float top = kind == 16 ? 5.0f : kind == 32 ? 10.0f : kind == 48 ? 15.0f : 30.0f, whole = (float) kind;
+    return db > -top ? 1 + db / (2 * top) : (whole + db) / (whole - top) / 2;
+}
+
+std::vector<std::pair<float, juce::String>> Meters::ticks (int kind)
+{
+    std::vector<std::pair<float, juce::String>> all;
+    if (kind > 100)
+    {
+        const int zero = kind - 100;
+        for (int v = zero / 4 * 4; v >= -zero - 8; v -= 4) all.push_back ({ (float) (v - zero), (v > 0 ? "+" : "") + juce::String (v) });
+        return all;
+    }
+    const auto list = kind == 16 ? std::vector<int> { 0, 1, 2, 3, 4, 5, 8, 12 } : kind == 32 ? std::vector<int> { 0, 2, 4, 6, 8, 10, 16, 24 } : kind == 48 ? std::vector<int> { 0, 3, 6, 9, 12, 15, 24, 36 } : std::vector<int> { 0, 6, 12, 18, 24, 36, 48 };
+    for (int v : list) all.push_back ({ (float) -v, juce::String (-v) });
+    return all;
+}
+
 float Meters::reading (int i) const
 {
     const auto& l = processor.loudOut;
@@ -303,7 +326,9 @@ void Meters::refresh (double passed)
     many = processor.speakers().surround() ? (size_t) processor.speakers().count : 2;
     for (size_t c = 0; c < many; ++c)
     {
-        const float db = juce::jmax (-80.0f, decibels (many == 2 ? processor.peak (2 + (int) c) : processor.speakerOut ((int) c)));
+        const float plain = many == 2 ? processor.peak (2 + (int) c) : processor.speakerOut ((int) c), exact = processor.truePeak ((int) c);
+        const float db = juce::jmax (-80.0f, decibels (processor.view ("exact", 1) != 0 ? juce::jmax (plain, exact) : plain));
+        firm[c] = juce::jmax (-80.0f, decibels (processor.firmness ((int) c)));
         level[c] = juce::jmax (db, level[c] - (float) (44 * passed));
         hold[c] = juce::jmax (db, hold[c] - (float) (8 * passed));
         const float taken = processor.cut ((int) c);
@@ -324,8 +349,8 @@ void Meters::resized()
     low.removeFromLeft (6);
     pause.setBounds (low.removeFromLeft (62));
     area.removeFromBottom (6);
-    bars = area.removeFromLeft (133);
-    area.removeFromLeft (10);
+    bars = area.removeFromLeft (149);
+    area.removeFromLeft (8);
     const int each = juce::jmin (62, area.getHeight() / 6);
     for (auto& r : rows) r = area.removeFromTop (each);
 }
@@ -334,12 +359,18 @@ void Meters::mouseMove (const juce::MouseEvent& e)
 {
     const bool aims = rows[0].getUnion (rows[2]).contains (e.getPosition()), scales = bars.contains (e.getPosition());
     setMouseCursor (aims || scales ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
-    setTooltip (aims ? "Click to make this reading the target" : scales ? "Click for the scale and more" : "");
+    const int speaker = many > 2 && scales ? (int) ((float) (e.x - bars.getX()) * (float) many / 24) : -1;
+    const bool own = speaker >= 0 && speaker < (int) many;
+    const bool resets = rows[4].getUnion (rows[5]).contains (e.getPosition());
+    setTooltip (own ? processor.speakers().labels[speaker] + ": peak " + juce::String (hold[(size_t) speaker], 1) + ", RMS " + juce::String (firm[(size_t) speaker], 1) + " dB" : aims ? "Click to make this reading the target" : resets ? "Click to start this reading again" : scales ? "Click for the scales and more" : "");
+    if (resets) setMouseCursor (juce::MouseCursor::PointingHandCursor);
 }
 
 void Meters::mouseDown (const juce::MouseEvent& e)
 {
     if (bars.contains (e.getPosition()) || e.mods.isPopupMenu()) return menu();
+    if (rows[4].contains (e.getPosition())) processor.highest = 0;
+    if (rows[5].contains (e.getPosition())) processor.deepest = 0;
     for (int i = 0; i < 3; ++i)
         if (const float v = reading (i); rows[(size_t) i].contains (e.getPosition()) && v > -40) processor.aimFor (juce::jlimit (-40.0f, -5.0f, (float) juce::roundToInt (v * 10) / 10));
 }
@@ -349,6 +380,11 @@ void Meters::menu()
     juce::PopupMenu m;
     m.setLookAndFeel (&getLookAndFeel());
     const int wide = processor.view ("scale", 18), own = processor.view ("relative", 0);
+    juce::PopupMenu levels;
+    for (const auto& [kind, name] : { std::pair { 60, "60 dB, even" }, std::pair { 48, "48 dB, close at the top" }, std::pair { 32, "32 dB, close at the top" }, std::pair { 16, "16 dB, close at the top" }, std::pair { 120, "K-20" }, std::pair { 114, "K-14" }, std::pair { 112, "K-12" } })
+        levels.addItem (name, true, processor.view ("bars", 60) == kind, [this, kind = kind] { processor.show ("bars", kind); });
+    m.addSubMenu ("Output scale", levels);
+    m.addItem ("Output shows true peaks", true, processor.view ("exact", 1) != 0, [this] { processor.show ("exact", processor.view ("exact", 1) != 0 ? 0 : 1); });
     m.addSectionHeader ("Loudness scale");
     m.addItem ("Close: 9 above the target, 18 below", true, wide == 9, [this] { processor.show ("scale", 9); });
     m.addItem ("Wide: 18 above, 36 below", true, wide != 9, [this] { processor.show ("scale", 18); });
@@ -373,8 +409,10 @@ void Meters::paint (juce::Graphics& g)
     const auto area = bars.toFloat();
     const float top = area.getY() + 18, aim = processor.loudnessTarget();
     const auto [low, high] = scale();
+    const int kind = processor.view ("bars", 60);
+    const bool unity = processor.on ("unity");
     const bool relative = processor.view ("relative", 0) != 0 && aim < 0;
-    const auto box = [&] (int i) { return juce::Rectangle<float> (area.getX() + (float) i * 13 + (i > 1 ? 8.0f : 0.0f) + (i > 3 ? 8.0f : 0.0f), top, 11, area.getBottom() - top); };
+    const auto box = [&] (int i) { return juce::Rectangle<float> (area.getX() + (float) i * 13 + (i > 1 ? 24.0f : 0.0f) + (i > 3 ? 8.0f : 0.0f), top, 11, area.getBottom() - top); };
     const auto name = [&] (const char* text, int i) { g.setColour (Skin::muted); g.setFont (Skin::font (12)); g.drawText (text, box (i).withY (area.getY()).withHeight (15).expanded (4, 0), juce::Justification::centred); };
     const auto slot = [&] (int first, int c) { const float each = 24.0f / (float) many; return many == 2 ? box (first + c) : box (first).withX (box (first).getX() + (float) c * each).withWidth (each * 0.8f); };
     const auto fill = [&] (juce::Rectangle<float> b, float part, float held, juce::ColourGradient light)
@@ -395,11 +433,40 @@ void Meters::paint (juce::Graphics& g)
     }
     for (int c = 0; c < (int) many; ++c)
     {
-        juce::ColourGradient light (Skin::glass (2), 0, top, Skin::glass (4), 0, area.getBottom(), false);
-        light.addColour (0.1, Skin::glass (0));
-        light.addColour (0.35, Skin::glass (3));
+        const auto m = (size_t) c;
+        const auto b = slot (0, c);
+        juce::ColourGradient light (Skin::glass (unity ? 0 : 2), 0, top, Skin::glass (unity ? 0 : 4), 0, area.getBottom(), false);
+        if (! unity && kind > 100)
+        {
+            const double zero = 1 - (double) height (kind, (float) (100 - kind)), calm = 1 - (double) height (kind, (float) (96 - kind));
+            light.addColour (zero, Skin::glass (2));
+            light.addColour (zero + 0.001, Skin::glass (0));
+            light.addColour (calm, Skin::glass (0));
+            light.addColour (calm + 0.001, Skin::glass (3));
+        }
+        else if (! unity)
+        {
+            light.addColour (0.1, Skin::glass (0));
+            light.addColour (0.35, Skin::glass (3));
+        }
         if (many == 2) name (c == 0 ? "L" : "R", c);
-        fill (slot (0, c), (level[(size_t) c] + 60) / 60, (hold[(size_t) c] + 60) / 60, light);
+        fill (b, 0, 0, light);
+        auto soft = light;
+        soft.multiplyOpacity (0.4f);
+        g.setGradientFill (soft);
+        const float round = juce::jmin (2.5f, b.getWidth() / 3);
+        if (const float part = juce::jlimit (0.0f, 1.0f, height (kind, level[m])); part > 0) g.fillRoundedRectangle (b.withTop (b.getBottom() - b.getHeight() * part), round);
+        g.setGradientFill (light);
+        if (const float part = juce::jlimit (0.0f, 1.0f, height (kind, juce::jmin (firm[m], level[m]))); part > 0) g.fillRoundedRectangle (b.withTop (b.getBottom() - b.getHeight() * part), round);
+        g.setColour (Skin::ivory.withAlpha (0.85f));
+        if (const float part = juce::jmin (1.0f, height (kind, hold[m])); part > 0) g.fillRect (b.withTop (b.getBottom() - b.getHeight() * part).withHeight (1.5f));
+    }
+    g.setFont (Skin::font (10));
+    for (const auto& [db, text] : ticks (kind))
+    {
+        const float y = area.getBottom() - (area.getBottom() - top) * height (kind, db);
+        g.setColour (kind > 100 && std::abs (db + (float) (kind - 100)) < 0.01f ? Skin::ivory : Skin::faint);
+        g.drawText (text, juce::Rectangle<float> (box (1).getRight() + 1, juce::jlimit (top - 2, area.getBottom() - 10, y - 6), 21, 12), juce::Justification::centred);
     }
     g.setColour (Skin::muted);
     g.setFont (Skin::font (12));

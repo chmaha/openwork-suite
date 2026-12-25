@@ -76,6 +76,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     }
     c.choice ("order", "Stage Order", turns);
     c.surround();
+    c.number ("speakercalm", "Speakers Together, Recovery", { 0, 100 }, 50, 0, "%");
     c.flag ("bypass", "Bypass");
     return std::move (c.all);
 }
@@ -184,6 +185,7 @@ void LimiterProcessor::begin (double rate, int block)
     for (auto* v : { &front[0], &front[1], &middle }) v->assign ((size_t) block, 0);
     rendered = finest();
     for (auto& w : watch) w.reset();
+    for (auto& f : firm) f.prepare (rate);
     for (auto& d : dither) d.tune (rate);
     lastIn = lastOut = {};
     blocker.reset (rate, 0.02);
@@ -248,7 +250,7 @@ void LimiterProcessor::work (const Block& b)
             audio[g] = { b.audio[p.a], p.single() ? nullptr : b.audio[p.b] };
             key[g] = p.single() ? Master::Readers { middle.data(), nullptr } : Master::Readers { b.side[0], b.side[1] };
         }
-        Master::process (limiters, audio.data(), on ("trigger") ? key.data() : nullptr, counts.data(), bond(), b.count, note);
+        Master::process (limiters, audio.data(), on ("trigger") ? key.data() : nullptr, counts.data(), bond(), { value ("speakercalm") / 100 }, b.count, note);
         for (size_t g = 0; g < pairs.size(); ++g)
         {
             const auto fell = (float) limiters[g].fell();
@@ -292,7 +294,18 @@ float LimiterProcessor::finish (const Block& b)
 {
     float top = 0;
     for (int c = 0; c < b.channels; ++c)
-        for (int i = 0; i < b.count; ++i) top = juce::jmax (top, (float) watch[(size_t) c].next (b.audio[c][i]));
+    {
+        const auto m = (size_t) c;
+        float own = 0;
+        for (int i = 0; i < b.count; ++i)
+        {
+            own = juce::jmax (own, (float) watch[m].next (b.audio[c][i]));
+            firm[m].add (b.audio[c][i] * raise);
+        }
+        top = juce::jmax (top, own);
+        own *= (float) raise;
+        if (own > exact[m].load (std::memory_order_relaxed)) exact[m].store (own, std::memory_order_relaxed);
+    }
     return top;
 }
 

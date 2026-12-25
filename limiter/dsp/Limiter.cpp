@@ -123,7 +123,7 @@ void Limiter::arrange()
     }
     late = (int) (std::min (style.ahead.at (between (paces, settings.attack)), 44 - style.soft / 2) * rate / 1000) + channel[0].bell.length() / 2;
     sustain = std::max (1, (int) std::lround ((style.early ? between (sustains, settings.look) : style.hold) * rate / 1000));
-    calm = std::max (1, (int) ((style.early ? between (rests, settings.look) : style.wait) * rate / 1000));
+    eased = std::max (1, (int) ((style.early ? between (rests, settings.look) : style.wait) * rate / 1000));
     if (style.early) late = sustain;
     sharp = (int) (style.quick * rate / 1000);
     const int holds = wanted + (factor > 1 ? 1 : 0);
@@ -183,7 +183,7 @@ double Limiter::drawn (Channel& ch, double recover, int from, int length)
     sustained = ch.whole.next (sustained, sustain);
     if (decibels && sustained > 0) sustained = -std::log (1 - sustained);
     sustained = std::min (sustained, limit);
-    const double rest = ch.rests.next (sustained, calm);
+    const double rest = ch.rests.next (sustained, eased);
     const auto follow = [] (double& z, double to, double floor, double up, double down) { if (to > z) z += (to - z) * up; else if (floor < z) z += (floor - z) * down; if (z < 1e-12) z = 0; };
     follow (ch.slow, sustained, rest, up, recover);
     follow (ch.extra, sustained * s.extra, rest * s.extra, extraUp, extraDown);
@@ -216,13 +216,14 @@ void Limiter::measure (const double* const* audio, const double* const* key, int
         peak[(size_t) c] = (settings.truePeak ? std::max (ch.peaks.next (x), exact) : exact) / ceiling;
         most = std::max (most, peak[(size_t) c]);
     }
+    calm = most;
 }
 
-double Limiter::act (double* const* audio, int count, int n, double pairing)
+double Limiter::act (double* const* audio, int count, int n, double pairing, double calmPairing)
 {
     const int size = reach + Peaks::delay + 1, room = 2 * far + 2;
     const bool draws = settings.style.draw != Style::Draw::none;
-    const double linkFast = settings.linkFast * pairing, linkSlow = settings.linkSlow * pairing;
+    const double linkFast = settings.linkFast * pairing, linkSlow = settings.linkSlow * calmPairing;
     average += (power - average) * crest;
     tallest = std::max (power, tallest + (power - tallest) * crest);
     const double recover = ! settings.automatic ? down : std::min (1.0, 1000 / (std::max (0.01, back) * rate) * std::clamp (average > 1e-20 ? tallest / average : usualCrest, leastCrest, mostCrest) / usualCrest);
@@ -235,7 +236,7 @@ double Limiter::act (double* const* audio, int count, int n, double pairing)
         auto& ch = channel[(size_t) c];
         const double own = peak[(size_t) c];
         ch.needs[(size_t) spot] = away (own + (most - own) * linkFast);
-        ch.raw[(size_t) spot] = away (own + (most - own) * linkSlow);
+        ch.raw[(size_t) spot] = away (own + (calm - own) * linkSlow);
         if (draws)
         {
             ch.lines.next (own + (most - own) * linkFast, ch.needs[(size_t) spot], settings.style.draw == Style::Draw::decibels);
