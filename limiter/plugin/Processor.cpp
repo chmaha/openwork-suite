@@ -169,8 +169,9 @@ void LimiterProcessor::begin (double rate, int)
 {
     caught.prepare (rate);
     limiter.prepare (rate);
-    limiter.set (settings(), pick ("over"));
+    limiter.set (settings(), doublings());
     limiter.reset();
+    rendered = finest();
     for (auto& w : watch) w.reset();
     for (auto& d : dither) d.tune (rate);
     lastIn = lastOut = {};
@@ -181,7 +182,8 @@ void LimiterProcessor::begin (double rate, int)
 int LimiterProcessor::update()
 {
     const auto now = settings();
-    limiter.set (now, pick ("over"));
+    limiter.set (now, doublings());
+    if (std::exchange (rendered, finest()) != finest()) limiter.reset();
     lift = juce::Decibels::decibelsToGain (now.gain);
     raise = now.unity && ! on ("bypass") ? lift : 1;
     blocker.setTargetValue (on ("offset") ? 1 : 0);

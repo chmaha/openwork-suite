@@ -59,6 +59,8 @@ public:
     bool restartsWithPlayback() const { return fresh; }
     void bypassEvenly (bool on) { tree.state.setProperty ("view_even", on ? 1 : 0, nullptr); even = on; }
     bool bypassesEvenly() const { return even; }
+    void exportFinely (bool on) { tree.state.setProperty ("view_finely", on ? 1 : 0, nullptr); finely = on; }
+    bool exportsFinely() const { return finely; }
     float evened() const { return evenedBy.load (std::memory_order_relaxed); }
     virtual void restartMeters() { loudIn.restart(); loudOut.restart(); trace.story.restart(); deepest = 0; highest = 0; }
     float peak (int which) { return peaks[(size_t) which].exchange (0, std::memory_order_relaxed); }
@@ -116,32 +118,36 @@ protected:
     virtual void work (const Block&) = 0;
     virtual float finish (const Block&);
     virtual int longest() const { return 0; }
+    virtual int steady() const { return 0; }
+    bool finest() const { return finely && isNonRealtime(); }
     void bandsAre (const juce::String& first, const juce::String& second);
     double speed = 48000, lift = 1, raise = 1;
 
 private:
     template <typename Sample> void render (juce::AudioBuffer<Sample>&, juce::MidiBuffer&);
     void handleAsyncUpdate() override;
+    int delay();
     void parameterValueChanged (int index, float) override;
     void parameterGestureChanged (int, bool) override {}
     void listen (const juce::MidiBuffer&);
     void readLinks (const juce::String&);
     juce::String writeLinks() const;
     static BusesProperties buses (bool side);
-    std::array<std::vector<double>, 2> main, dry, key, line;
+    std::array<std::vector<double>, 2> main, dry, key, line, held;
     std::vector<double> level, extra;
     std::array<std::atomic<float>, 4> peaks {};
     state::Sides sides;
     Links links;
     juce::String firstBand;
     std::vector<std::atomic<bool>> quiet;
-    std::atomic<bool> choosesPrograms { false }, fresh { false }, even { false };
+    std::atomic<bool> choosesPrograms { false }, fresh { false }, even { false }, finely { false };
     std::atomic<float> evenedBy { 0 };
     double matched = 1, tallest = 0;
     bool played = false;
     std::atomic<int> program { -1 };
     int stride = 0, bank = 0;
     std::atomic<int> wanted { 0 };
-    int head = 0;
+    int head = 0, extraDelay = 0;
+    bool wasFinest = false;
     juce::SmoothedValue<double> wet, plain;
 };

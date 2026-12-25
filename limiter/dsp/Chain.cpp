@@ -148,6 +148,14 @@ void Chain::follow (Stage& s)
     s.latency = Resample::half + late / s.factor;
 }
 
+int Chain::latency (int doublings) const
+{
+    const int d = std::clamp (doublings, 0, top);
+    if (banded) return latency();
+    const int own = d == 0 ? plain.latency (settings.style) : Resample::half + stages[(size_t) d - 1].inner.latency (settings.style) / stages[(size_t) d - 1].factor;
+    return own + latency() - main();
+}
+
 int Chain::longest() const
 {
     int most = std::max (plain.longest(), bands.longest());

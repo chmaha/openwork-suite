@@ -988,5 +988,6 @@ int main (int argc, char** argv)
     if (argc > 1) return good ? 0 : 1;
     Bench b (true);
     b.extras ("scale", "gain");
+    evenly (check, {});
     return good ? b.result() : 1;
 }

@@ -19,7 +19,9 @@ public:
 
 private:
     void begin (double rate, int) override;
-    int update() override { engine.set (settings()); return engine.latency(); }
+    int update() override { engine.set (running()); return engine.latency(); }
+    int steady() const override { return std::max (engine.latency (pick ("over")), engine.latency (openwork::gate::Gate::finest)); }
+    openwork::gate::Settings running() const { auto s = settings(); if (finest()) s.oversample = openwork::gate::Gate::finest; return s; }
     void work (const Block&) override;
     double level (const char* id) const { return juce::Decibels::decibelsToGain ((double) value (id)); }
     openwork::gate::Gate engine;

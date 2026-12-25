@@ -801,7 +801,8 @@ void Frame::link (Control& c)
     {
         if (c.body == nullptr)
         {
-            auto box = std::make_unique<juce::ComboBox>();
+            auto box = std::make_unique<Choice>();
+            if (id == "over") box->more = [this] (juce::PopupMenu& m) { m.addItem ("Highest when exporting", true, base.exportsFinely(), [this] { base.exportFinely (! base.exportsFinely()); }); };
             box->addItemList (p->getAllValueStrings(), 1);
             box->setTooltip (c.item.help);
             box->setTitle (c.item.name);

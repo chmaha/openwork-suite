@@ -429,3 +429,20 @@ void Stepper::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelD
     }
     if (best != now) put (best);
 }
+
+void Choice::showPopup()
+{
+    if (more == nullptr || ! isEnabled()) return juce::ComboBox::showPopup();
+    juce::PopupMenu m;
+    m.setLookAndFeel (&getLookAndFeel());
+    for (int i = 0; i < getNumItems(); ++i) m.addItem (getItemId (i), getItemText (i), true, getItemId (i) == getSelectedId());
+    m.addSeparator();
+    more (m);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withItemThatMustBeVisible (getSelectedId()).withMinimumWidth (getWidth()).withMaximumNumColumns (1).withStandardItemHeight (getHeight()),
+                     [box = juce::Component::SafePointer<Choice> (this)] (int picked)
+                     {
+                         if (box == nullptr) return;
+                         box->hidePopup();
+                         if (picked > 0) box->setSelectedId (picked);
+                     });
+}

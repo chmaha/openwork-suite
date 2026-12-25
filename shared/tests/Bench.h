@@ -449,6 +449,144 @@ private:
     bool good = true, hasSide;
 };
 
+// Exporting at the highest rate, and bypass at equal loudness
+
+using Report = std::function<void (const char*, bool)>;
+using Setup = std::vector<std::pair<const char*, float>>;
+
+struct Take
+{
+    explicit Take (const Setup& setup) : made (createPluginFilter())
+    {
+        for (const auto& [id, v] : setup) p().put (id, v);
+    }
+    Base& p() { return dynamic_cast<Base&> (*made); }
+    void start() { p().prepareToPlay (48000, 512); }
+    void run (int blocks)
+    {
+        juce::MidiBuffer midi;
+        juce::AudioBuffer<double> buffer (2, 512);
+        for (int k = 0; k < blocks; ++k)
+        {
+            for (int i = 0; i < 512; ++i, ++clock)
+                for (int c = 0; c < 2; ++c) buffer.setSample (c, i, (dice.nextDouble() - 0.5) * (clock % 9000 < 3000 ? 1.6 : 0.1));
+            p().processBlock (buffer, midi);
+            for (int i = 0; i < 512; ++i) out.push_back (buffer.getSample (0, i));
+        }
+        p().refreshLatency();
+    }
+    int late() { return p().getLatencySamples(); }
+    std::unique_ptr<juce::AudioProcessor> made;
+    juce::Random dice { 9 };
+    std::vector<double> out;
+    int clock = 0;
+};
+
+inline void exporting (const Report& check, const std::vector<Setup>& setups)
+{
+    const auto apart = [] (const Take& a, const Take& b, int shift)
+    {
+        double worst = 0;
+        for (size_t i = 0; i + (size_t) shift < a.out.size(); ++i) worst = std::max (worst, std::abs (b.out[i + (size_t) shift] - a.out[i]));
+        return worst;
+    };
+    bool holds = true, best = true, same = true, inside = true, flips = true, heard = false;
+    for (const auto& setup : setups)
+    {
+        const int rates = dynamic_cast<juce::AudioParameterChoice*> (Take (setup).p().tree.getParameter ("over"))->choices.size();
+        for (int rate = 0; rate < rates; ++rate)
+        {
+            const auto take = [&] (int over, bool finely, bool offline)
+            {
+                auto t = std::make_unique<Take> (setup);
+                t->p().put ("over", (float) over);
+                t->p().exportFinely (finely);
+                t->p().setNonRealtime (offline);
+                t->start();
+                t->run (60);
+                return t;
+            };
+            const auto plain = take (rate, false, false), usual = take (rate, false, true), live = take (rate, true, false), file = take (rate, true, true), top = take (rates - 1, false, false);
+            const int late = live->late();
+            holds = holds && late == file->late() && late == std::max (plain->late(), top->late());
+            same = same && apart (*plain, *live, late - plain->late()) == 0 && apart (*plain, *usual, 0) == 0;
+            best = best && apart (*top, *file, late - top->late()) == 0;
+            heard = heard || apart (*plain, *top, 0) > 1e-3;
+            Take turned (setup);
+            turned.p().put ("over", (float) rate);
+            turned.p().exportFinely (true);
+            turned.start();
+            turned.run (20);
+            turned.out.clear();
+            turned.clock = 0;
+            turned.dice.setSeed (9);
+            turned.p().setNonRealtime (true);
+            turned.run (60);
+            double off = 0, early = 0;
+            for (size_t i = 0; i < turned.out.size(); ++i) (i < 2048 + (size_t) late ? early : off) = std::max (i < 2048 + (size_t) late ? early : off, std::abs (turned.out[i] - file->out[i]));
+            flips = flips && turned.late() == late && (early < 0.05 || rate == rates - 1);
+            if (early >= 0.05 && rate < rates - 1) std::printf ("     %s %.0f, rate %d, late %d: switched while running, %.4f off at the start, %.4f later\n", setup.empty() ? "default" : setup[0].first, setup.empty() ? 0.0f : setup[0].second, rate, late, early, off);
+            live->p().put ("bypass", 1);
+            live->run (20);
+            inside = inside && live->late() == late;
+        }
+    }
+    check ("the highest rate when exporting: the delay stays the same", holds && inside);
+    check ("  the export equals the highest rate, sample for sample", best && heard);
+    check ("  live playback only gets the delay, and nothing changes when it is off", same);
+    check ("  a host that switches without a new start loses nothing at the front", flips);
+    Take kept ({}), other ({});
+    kept.p().exportFinely (true);
+    juce::MemoryBlock state;
+    kept.p().getStateInformation (state);
+    other.p().setStateInformation (state.getData(), (int) state.getSize());
+    check ("  the session remembers it", other.p().exportsFinely());
+    Take shown ({});
+    std::unique_ptr<juce::AudioProcessorEditor> window (shown.p().createEditor());
+    bool offered = false;
+    for (auto* c : window->getChildren())
+        if (auto* box = dynamic_cast<Choice*> (c); box != nullptr && box->more != nullptr)
+        {
+            juce::PopupMenu m;
+            box->more (m);
+            for (juce::PopupMenu::MenuItemIterator i (m); i.next();)
+                if (i.getItem().action != nullptr) { i.getItem().action(); offered = i.getItem().text == "Highest when exporting" && ! i.getItem().isTicked && shown.p().exportsFinely(); }
+        }
+    check ("  the Oversampling menu offers it", offered);
+}
+
+inline void evenly (const Report& check, const Setup& setup)
+{
+    Take t (setup);
+    t.start();
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    int clock = 0;
+    const auto tone = [&] (int blocks, double level)
+    {
+        for (int k = 0; k < blocks; ++k)
+        {
+            for (int i = 0; i < 512; ++i, ++clock)
+                for (int c = 0; c < 2; ++c) buffer.setSample (c, i, (float) (std::pow (10, level / 20) * std::sin (2 * juce::MathConstants<double>::pi * 1000 * (clock % 48000) / 48000)));
+            t.p().processBlock (buffer, midi);
+        }
+        return juce::Decibels::gainToDecibels (buffer.getMagnitude (0, 0, 512));
+    };
+    const auto turned = [&] (float output, double level, bool even)
+    {
+        t.p().put ("bypass", 0);
+        t.p().put ("output", output);
+        t.p().bypassEvenly (even);
+        const float on = tone (400, level);
+        t.p().put ("bypass", 1);
+        return std::array<float, 2> { on, tone (400, level) };
+    };
+    const auto plain = turned (-6, -20, false), down = turned (-6, -20, true), up = turned (6, -20, true), loud = turned (12, -2, true);
+    std::printf ("     bypass at equal loudness: %.2f to %.2f, %.2f to %.2f, peak near full scale %.2f dB\n", down[0], down[1], up[0], up[1], loud[1]);
+    check ("bypass at equal loudness matches, normal bypass does not", std::abs (plain[1] + 20) < 0.01f && std::abs (down[0] - down[1]) < 0.1f && std::abs (up[0] - up[1]) < 0.1f && std::abs (down[1] + 20) > 1);
+    check ("bypass at equal loudness never clips", loud[1] <= 0.01f);
+}
+
 inline juce::MouseEvent press (juce::Component& c, juce::Point<float> at, juce::ModifierKeys keys = juce::ModifierKeys::leftButtonModifier)
 {
     const auto now = juce::Time::getCurrentTime();

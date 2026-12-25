@@ -232,7 +232,7 @@ Settings CompressorProcessor::settings() const
 void CompressorProcessor::begin (double rate, int block)
 {
     for (auto& v : key) v.assign ((size_t) block, 0);
-    compressor.set (settings());
+    compressor.set (running());
     compressor.prepare (rate);
     caught.prepare (rate);
     held = {};

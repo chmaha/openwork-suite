@@ -437,5 +437,7 @@ int main (int argc, char** argv)
     if (argc > 1) return good ? 0 : 1;
     Bench b (true);
     b.extras ("ratio");
+    exporting (check, { { { "threshold", -30 } }, { { "style", 3 }, { "threshold", -30 }, { "attack", 0.01f }, { "colour", 1 }, { "drive", 6 }, { "look", 3 } } });
+    evenly (check, { { "threshold", -30 } });
     return good ? b.result() : 1;
 }

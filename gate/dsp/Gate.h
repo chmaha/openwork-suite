@@ -53,6 +53,8 @@ public:
     void set (const Settings&);
     void reset();
     int latency() const { return late / factor + Steps::delay[(size_t) stages]; }
+    int latency (int oversample) const { const int n = std::clamp (oversample, 0, finest); return (now.ahead ? (int) std::round (room * outer * (1 << n) / 1000) >> n : 0) + Steps::delay[(size_t) n]; }
+    static constexpr int finest = 2;
     struct Seen { double down = 0, level = -100, ear = 0; bool open = false; };
     Seen next (double* io, const double* key, int channels, bool forced = false);
 

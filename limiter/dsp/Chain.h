@@ -46,6 +46,7 @@ public:
     void reset();
     void set (const Settings&, int doublings);
     int latency() const { return main() + (settings.truePeak || banded ? trim.latency() : 0); }
+    int latency (int doublings) const;
     int longest() const;
     double cut (int c);
     double cutOf (int band) { return banded ? bands.cutOf (band) : 0; }

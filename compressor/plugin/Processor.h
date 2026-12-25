@@ -33,7 +33,9 @@ public:
 
 private:
     void begin (double rate, int block) override;
-    int update() override { compressor.set (settings()); return compressor.latency(); }
+    int update() override { compressor.set (running()); return compressor.latency(); }
+    int steady() const override { return std::max (compressor.latency (pick ("over")), compressor.latency (openwork::compressor::Compressor::finest)); }
+    openwork::compressor::Settings running() const { auto s = settings(); if (finest()) s.oversample = openwork::compressor::Compressor::finest; return s; }
     void work (const Block&) override;
     openwork::compressor::Compressor compressor;
     std::array<std::vector<double>, 2> key;

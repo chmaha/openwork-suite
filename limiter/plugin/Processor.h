@@ -37,6 +37,9 @@ private:
     size_t passed = 0;
     void begin (double rate, int block) override;
     int update() override;
+    int steady() const override { return std::max (limiter.latency (pick ("over")), limiter.latency (openwork::limiter::Chain::most)); }
+    int doublings() const { return finest() ? openwork::limiter::Chain::most : pick ("over"); }
+    bool rendered = false;
     void work (const Block&) override;
     float finish (const Block&) override;
     openwork::limiter::Master limiter;

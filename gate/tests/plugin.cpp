@@ -94,6 +94,7 @@ int main (int argc, char** argv)
     editor.setCompact (false);
     b.common (editor);
     b.extras ("threshold");
+    exporting ([&] (const char* name, bool ok) { b.check (name, ok); }, { { { "style", 5 }, { "attack", 0 } }, { { "threshold", -20 }, { "ahead", 1 }, { "look", 2 } } });
     b.drawing (d);
     if (argc > 4) { p.show ("overlay", 1); argc = 4; }
     b.picture (editor, argc, argv);

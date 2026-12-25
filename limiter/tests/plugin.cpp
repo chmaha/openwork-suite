@@ -587,5 +587,6 @@ int main (int argc, char** argv)
     if (argc > 1) return good ? 0 : 1;
     Bench b (false);
     b.extras ("gain");
+    exporting (check, { { { "gain", 9 } }, { { "gain", 9 }, { "true", 0 } }, { { "gain", 9 }, { "style", 4 }, { "clip", 1 } }, { { "gain", 9 }, { "limitbands", 100 } }, { { "gain", 9 }, { "limit", 0 } } });
     return good ? b.result() : 1;
 }

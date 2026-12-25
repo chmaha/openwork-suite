@@ -78,6 +78,7 @@ public:
     double cut (int c) { return -20 * std::log10 (std::exchange (lowest[(size_t) c], 1.0)); }
     double gain (int c) const { return channel[(size_t) c].gain; }
     int latency() const { return reach + Peaks::delay; }
+    int latency (const Style& s) const { return (s.draw != Style::Draw::none ? far : brief) + Peaks::delay; }
     int longest() const { return far + Peaks::delay; }
     void process (double* const* audio, int count, int samples) { process (audio, nullptr, count, samples, [] (int, double) {}); }
     template <typename Watch> void process (double* const* audio, const double* const* key, int count, int samples, Watch&& watch)

@@ -115,6 +115,8 @@ public:
     void set (const Settings&);
     void reset();
     int latency() const { return delays[(size_t) spot] / factor + Steps::delay[(size_t) stages]; }
+    int latency (int oversample) const { return delays[(size_t) spot] / factor + Steps::delay[(size_t) std::clamp (oversample, 0, finest)]; }
+    static constexpr int finest = 4;
     static constexpr double usualCrest = 6;
     double programme() const { return heard > 0 ? 10 * std::log10 (heard) + 3.01 : -100; }
     double recovery() const;

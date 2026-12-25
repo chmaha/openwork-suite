@@ -36,6 +36,7 @@ Plugin settings may change before version 1.0.
 - **Presets:** save your own in folders, and give them an author, tags and notes. **Set as default** makes new instances open with your settings. **Copy** and **Paste** move all settings between two instances.
 - **MIDI:** link any knob, button or menu to a controller: click the control, then move the controller. In the EQ and the multiband, a link to a band's knob follows the band you choose. Program changes can choose presets.
 - **Bypass at equal loudness:** right-click the bypass button. The untouched sound then plays as loud as the processed one was over the last three seconds, so you compare the sound and not the volume. The level stays put while bypassed, and the untouched sound is not turned up past full scale.
+- **Highest when exporting:** at the bottom of the Oversampling menu in the limiter, compressor and gate. Work at a light setting, and the exported file is made at the highest one. The delay stays the same in both, so nothing shifts: playback gets the longer delay of the highest rate too. Off by default. The export can sound slightly different from playback, mostly with very fast settings or Colour. The host has to tell the plugin that it is exporting.
 - **Window:** four sizes, scaling from 75 to 200 % and full screen. Escape leaves full screen. The size and scaling are remembered.
 
 ## Using the EQ

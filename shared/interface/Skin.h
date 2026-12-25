@@ -46,6 +46,13 @@ public:
     }
 };
 
+class Choice : public juce::ComboBox
+{
+public:
+    std::function<void (juce::PopupMenu&)> more;
+    void showPopup() override;
+};
+
 class Grip
 {
 public:

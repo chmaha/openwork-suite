@@ -104,7 +104,7 @@ double GateProcessor::side (const char* id, const char* balance, int channel) co
 
 void GateProcessor::begin (double rate, int)
 {
-    engine.set (settings());
+    engine.set (running());
     engine.prepare (rate);
     ease = 1 - std::exp (-1 / (0.005 * rate));
     for (int c = 0; c < 2; ++c)

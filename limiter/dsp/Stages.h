@@ -13,6 +13,7 @@ public:
     void reset();
     void set (const Settings&, int doublings);
     int latency() const;
+    int latency (int rate) const { return latency() + (settings.limit ? chain.latency (rate) - chain.latency() : 0); }
     double cut (int c) { return chain.cut (c); }
     double cutOf (int band) { return chain.cutOf (band); }
     double taken (int block) { return block == (int) Kind::clipper ? clipper.cut() : std::exchange (deep[(size_t) block], 0.0); }

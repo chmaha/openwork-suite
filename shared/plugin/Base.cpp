@@ -193,6 +193,13 @@ bool Base::isBusesLayoutSupported (const BusesLayout& l) const
     return l.inputBuses.size() < 2 || l.inputBuses[1].isDisabled() || fits (l.inputBuses[1]);
 }
 
+int Base::delay()
+{
+    const int own = update();
+    extraDelay = finely ? juce::jmax (0, steady() - own) : 0;
+    return own + extraDelay;
+}
+
 void Base::prepareToPlay (double rate, int block)
 {
     speed = rate;
@@ -202,8 +209,10 @@ void Base::prepareToPlay (double rate, int block)
     level.assign (room, 0);
     extra.assign (room, 0);
     begin (rate, (int) room);
-    const int late = update();
-    for (auto& v : line) v.assign ((size_t) juce::nextPowerOfTwo (juce::jmax (late, longest(), (int) (0.1 * rate)) + 16), 0);
+    const int late = delay();
+    wasFinest = finest();
+    for (auto* all : { &line, &held })
+        for (auto& v : *all) v.assign ((size_t) juce::nextPowerOfTwo (juce::jmax (late, longest(), (int) (0.1 * rate)) + 16), 0);
     loudIn.prepare (rate);
     loudOut.prepare (rate);
     trace.prepare (rate);
@@ -228,7 +237,9 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     const int channels = juce::jmin (2, audio.getNumChannels()), total = audio.getNumSamples(), most = (int) main[0].size(), mask = (int) line[0].size() - 1;
     if (channels == 0 || mask < 1) return;
     listen (midi);
-    const int late = juce::jmin (update(), mask);
+    const int late = juce::jmin (delay(), mask), behind = juce::jmin (extraDelay, mask);
+    if (std::exchange (wasFinest, finest()) != finest())
+        for (auto& v : held) std::fill (v.begin(), v.end(), 0);
     if (wanted.exchange (late) != late) triggerAsyncUpdate();
     const bool resting = on ("bypass");
     if (resting && wet.getTargetValue() > 0 && ! wet.isSmoothing())
@@ -283,6 +294,14 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
         std::fill_n (extra.begin(), n, 0.0);
         const Block block { p, k, clean, channels, n, level.data(), extra.data(), midi, at, clock };
         work (block);
+        for (int c = 0; c < channels; ++c)
+            for (int i = 0; i < n; ++i)
+            {
+                auto& v = held[(size_t) c];
+                const int spot = head - n + i;
+                v[(size_t) (spot & mask)] = main[(size_t) c][(size_t) i];
+                main[(size_t) c][(size_t) i] = v[(size_t) ((spot - behind) & mask)];
+            }
         clock.beat += clock.step * n;
         for (int i = 0; i < n; ++i)
         {
@@ -342,5 +361,6 @@ void Base::setStateInformation (const void* data, int size)
         readLinks (tree.state.getProperty ("view_midi").toString());
         fresh = view ("fresh", 0) != 0;
         even = view ("even", 0) != 0;
+        finely = view ("finely", 0) != 0;
     }
 }
