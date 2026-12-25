@@ -97,20 +97,22 @@ private:
     bool dragging = false;
 };
 
-class Slim : public juce::Component
+class Slim : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     void feed (Base&, double passed);
     void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override { if (reset) reset(); }
+    void mouseDown (const juce::MouseEvent&) override;
+    void hide (bool on) { if (base != nullptr) base->show ("slimhidden", on ? 1 : 0); }
     float shown() const { return level[0]; }
     static constexpr int head = 18, wide = 42;
 
 private:
     std::array<float, Speakers::most> level = [] { std::array<float, Speakers::most> a; a.fill (-80); return a; }();
     size_t many = 2;
-    float peak = -100;
-    std::function<void()> reset;
+    float peak = -100, depth = 60;
+    bool hidden = false;
+    Base* base = nullptr;
 };
 
 class Frame;

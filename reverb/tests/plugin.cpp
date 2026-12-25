@@ -318,6 +318,21 @@ int main (int argc, char** argv)
     editor.tick();
     b.check ("the meter shows the level", editor.slim.shown() > -30);
     {
+        const auto drawn = [&]
+        {
+            editor.tick();
+            const auto shot = editor.slim.createComponentSnapshot (editor.slim.getLocalBounds());
+            int n = 0;
+            for (int y = 0; y < shot.getHeight(); ++y) for (int x = 0; x < shot.getWidth(); ++x) n += shot.getPixelAt (x, y).getAlpha() > 0;
+            return n;
+        };
+        const int before = drawn();
+        editor.slim.hide (true);
+        const int gone = drawn();
+        editor.slim.hide (false);
+        b.check ("the output meter can be hidden and comes back", before > 100 && gone == 0 && drawn() > 100);
+    }
+    {
         p.show ("tail", 0);
         editor.tick();
         juce::Image canvas (juce::Image::ARGB, c.getWidth(), c.getHeight(), true);

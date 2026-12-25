@@ -399,18 +399,35 @@ void Value::textWasEdited()
 void Slim::feed (Base& b, double passed)
 {
     many = b.speakers().surround() ? (size_t) b.speakers().count : 2;
-    for (size_t c = 0; c < many; ++c) level[c] = juce::jmax (juce::Decibels::gainToDecibels (many == 2 ? b.peak (2 + (int) c) : b.speakerOut ((int) c), -80.0f), level[c] - (float) (40 * passed));
+    for (size_t c = 0; c < many; ++c) level[c] = juce::jmax (juce::Decibels::gainToDecibels (many == 2 ? b.peak (2 + (int) c) : b.speakerOut ((int) c), -100.0f), level[c] - (float) (40 * passed));
     peak = decibels (b.highest);
-    if (! reset)
+    depth = (float) b.view ("slimdepth", 60);
+    hidden = b.view ("slimhidden", 0) != 0;
+    if (base == nullptr)
     {
-        reset = [&b] { b.highest = 0; };
+        base = &b;
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        setTooltip ("Highest peak and level going out. Click to start again, right-click for the scale or to hide the meter");
     }
     repaint();
 }
 
+void Slim::mouseDown (const juce::MouseEvent& e)
+{
+    if (base == nullptr) return;
+    if (! e.mods.isPopupMenu()) { base->highest = 0; return; }
+    juce::PopupMenu m;
+    m.setLookAndFeel (&getLookAndFeel());
+    m.addSectionHeader ("Scale");
+    for (int s : { 20, 40, 60, 100 }) m.addItem (juce::String (s) + " dB", true, base->view ("slimdepth", 60) == s, [b = base, s] { b->show ("slimdepth", s); });
+    m.addSeparator();
+    m.addItem ("Show the meter", true, ! hidden, [me = juce::Component::SafePointer (this)] { if (me != nullptr) me->hide (! me->hidden); });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+}
+
 void Slim::paint (juce::Graphics& g)
 {
+    if (hidden) return;
     auto a = getLocalBounds().toFloat();
     const auto top = a.removeFromTop (head).withTrimmedBottom (2);
     const bool clipped = peak > 0;
@@ -433,7 +450,7 @@ void Slim::paint (juce::Graphics& g)
         light.addColour (0.12, Skin::glass (0));
         light.addColour (0.35, Skin::glass (3));
         g.setGradientFill (light);
-        g.fillRoundedRectangle (bar.withTop (juce::jmap (juce::jlimit (-60.0f, 0.0f, level[c]), -60.0f, 0.0f, bar.getBottom(), bar.getY())), round);
+        g.fillRoundedRectangle (bar.withTop (juce::jmap (juce::jlimit (-depth, 0.0f, level[c]), -depth, 0.0f, bar.getBottom(), bar.getY())), round);
     }
 }
 

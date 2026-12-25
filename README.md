@@ -179,6 +179,7 @@ Put it last on your main output and play the whole piece. It never changes the s
 - The presets are sorted by style and then by use. **Lock mix** keeps Mix where it is when you load another one.
 - **Sync to tempo** sets the predelay as a note. The knob then makes that note shorter or longer, from 50 to 200 %.
 - **Analyser** chooses what the graph shows behind the curves: the reverb as it fades, that together with the output, the sound before and after, or nothing.
+- Right-click the narrow output meter for its scale, down to -100 dB, or to hide it. The EQ and the Multiband have the same meter.
 - **Speakers**, on a surround track, opens the room around you. **Share** sets how much each pair of speakers hears of the others. Below it, make a knob such as Decay or Mix stronger at the front or at the rear. Click a speaker to set the level, delay and width of its row. The LFE has no reverb until you turn its level up. On the **Points** page, choose which speakers a decay or tone point works on.
 
 ## Using the multiband
@@ -254,6 +255,7 @@ Lower the **Threshold** until the sharp S sounds are turned down, then set **Ran
 - **Thumps** turns down the lows for a moment when a P or T blows into the microphone. It is made for a single voice, because drums and bass set it off too. With a deep voice, lower **Below** or turn up **Stands out**.
 - **Suggest** finds the S sounds in a part you play, at least five, and proposes a band and a threshold. Each dot is one S, and the slider sets how many of them are reached. It is made for a voice alone: cymbals look like an S to it. Nothing changes until you press the button.
 - The **Sidechain** page lets it listen to another track, and sets how closely left and right move together. At full **Stereo link** both sides follow the middle of the sound, so lower it to catch an S that is only on one side. **Sides or middle** works more and more on one of them only.
+- In the upper display the parts that are turned down light up in amber.
 - The **Colour** page shapes the S instead of only turning it down. Choose Soft, Balanced or Sharp and turn up **Shaping**: what sticks out of that shape goes first, and the S keeps its air. The graph shows each narrow band, the dashed line it is held against and how much it loses. At 0 % nothing changes.
 
 ## Using the gate

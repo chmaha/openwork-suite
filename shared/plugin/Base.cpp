@@ -90,7 +90,7 @@ Base::Base (juce::String p, juce::AudioProcessorValueTreeState::ParameterLayout 
 
 const juce::StringArray& Base::carried()
 {
-    static const juce::StringArray names { "before", "after", "outside", "speed", "range", "tilt", "bins", "beside", "preview", "grab", "depth", "seconds", "zero", "marks", "scale", "bars", "exact", "relative", "tail", "tonescale", "keys", "tuning" };
+    static const juce::StringArray names { "before", "after", "outside", "speed", "range", "tilt", "bins", "beside", "preview", "grab", "depth", "seconds", "zero", "marks", "scale", "bars", "exact", "relative", "tail", "tonescale", "keys", "tuning", "slimdepth", "slimhidden" };
     return names;
 }
 
