@@ -146,17 +146,18 @@ int main (int argc, char** argv)
             all = all && s.fits && s.p().speakers().count == set.size() && std::all_of (out.begin(), out.end(), [] (double x) { return std::abs (x + 12) < 0.01; });
         }
         b.check ("every surround layout from LCR to 9.1.6 passes loud sound unchanged", all);
-        const auto run = [&] (float link, float centre, float lfe, double loudCentre)
+        const auto run = [&] (float link, float centre, float lfe, double loudCentre, float follows = 0, const char* loud = "L")
         {
             Surround s (Set::create7point1point4());
             s.p().put ("threshold", -30);
             s.p().put ("range", 20);
             s.p().put ("speakerlink", link);
             s.p().put ("centrejoins", centre);
+            s.p().put ("centrefollows", follows);
             s.p().put ("lfe", lfe);
             std::vector<double> in (12, -40);
-            in[(size_t) s.at ("L")] = -10;
             in[(size_t) s.at ("C")] = loudCentre;
+            in[(size_t) s.at (loud)] = -10;
             auto out = s.tones (200, in);
             for (size_t c = 0; c < out.size(); ++c) out[c] -= in[c];
             return std::array<double, 5> { out[(size_t) s.at ("L")], out[(size_t) s.at ("R")], out[(size_t) s.at ("C")], out[(size_t) s.at ("Tbl")], out[(size_t) s.at ("LFE")] };
@@ -166,6 +167,8 @@ int main (int argc, char** argv)
         b.check ("pairs: left opens right", near (run (50, 1, 0, -40), { 0, 0, -20, -20, 0 }));
         b.check ("all together: one opens every speaker", near (run (100, 1, 0, -40), { 0, 0, 0, 0, 0 }));
         b.check ("a centre that stays out works alone", near (run (100, 0, 0, -40), { 0, 0, -20, 0, 0 }));
+        for (const char* loud : { "L", "R", "C" }) b.check ("the centre can open with left and right", near (run (50, 0, 0, -40, 1, loud), { 0, 0, 0, -20, 0 }));
+        b.check ("with each alone the centre opens alone too", near (run (0, 1, 0, -40, 1), { 0, -20, -20, -20, 0 }));
         b.check ("the LFE is left alone until it is asked for", near (run (100, 1, 1, -40), { 0, 0, 0, 0, -20 }));
         {
             Surround u (Set::create5point1());
