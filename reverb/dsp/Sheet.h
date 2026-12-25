@@ -10,7 +10,7 @@ class Sheet
 {
 public:
     static constexpr size_t strands = 12;
-    void prepare (double rate);
+    void prepare (double rate, int place = 0);
     void reset();
     void wipe (size_t strand);
     void absorb (const Decay&, double middle, bool now);

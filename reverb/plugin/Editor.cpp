@@ -15,9 +15,28 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
                { "hold", "Gate time", "How long the reverb rings after the sound stops, before the gate cuts it off", 3, 1 }, { "gatesync", "Gate to tempo", "Set the gate time as a note length at the tempo of the song", 3, 1 }, { "gatebeat", "Gate note", "Gate time as a note length. D is dotted, T is a triplet", 3, 1 },
                { "centre", "Mono below", "Below this the reverb is the same on both sides, for a firm bass", 6, 1 }, { "input", "Input", "Level going into the reverb. The original sound stays as it is", 1, 1 }, { "inputbalance", "Input balance", "Which side feeds the reverb", 1, 1 },
                { "level", "Reverb level", "Level of the reverb only", 1, 1 }, { "output", "Output", "Level of everything", 1, 1 } }, false, false),
-      curves (p), suggest (p, skin), processor (p), hertz (p), amount (p), q (p)
+      curves (p), suggest (p, skin), hall (p), processor (p), hertz (p), amount (p), q (p)
 {
     add (curves);
+    using P = ReverbProcessor;
+    speakers()->offer ({ [this] { return curves.chosen() < 0 ? juce::String ("In view") : (curves.graph() == 0 ? "Decay point " : "Tone point ") + juce::String (curves.chosen() + 1) + " works on"; },
+                         [this] { return curves.chosen() >= 0; },
+                         [this] { return curves.chosen() < 0 ? processor.view ("focus", 0) : processor.group (curves.graph(), curves.chosen()); },
+                         [this] { return curves.chosen() < 0 || curves.graph() == 0 ? 0 : (int) processor.value (1, curves.chosen(), P::place); },
+                         [this] { return curves.graph() == 1; },
+                         [this] (int g) { if (curves.chosen() < 0) processor.show ("focus", g); else curves.putAll (P::reach, (float) g); },
+                         [this] (int part) { curves.putAll (P::place, (float) part); },
+                         [this] (int by)
+                         {
+                             int i = curves.chosen();
+                             for (int k = 0; k < P::bands; ++k)
+                             {
+                                 i = (i + by + P::bands) % P::bands;
+                                 if (processor.value (curves.graph(), i, P::on) > 0.5f) return curves.choose (i);
+                             }
+                         },
+                         "Click a speaker or a group. The graph shows the speakers chosen here. A point rests when the layout does not have its speakers, and keeps the choice for later." });
+    speakers()->add ({ &hall, "Room", "Points", [this] (int pair) { return hall.mark (pair); }, [this] (Speakers::Row r) { return hall.row() == r; }, [this] (Speakers::Row r) { hall.choose (r); } });
     levels.setVisible (false);
     slim.setTitle ("Output level");
     for (auto* page : pages) page->setVisible (false);
@@ -150,7 +169,9 @@ void ReverbEditor::follow()
     using P = ReverbProcessor;
     if (following) return;
     const juce::ScopedValueSetter<bool> once (following, true);
+    processor.watch (curves.chosen() >= 0 ? processor.group (curves.graph(), curves.chosen()) : processor.view ("focus", 0));
     curves.follow();
+    hall.follow();
     curves.setVisible (! suggest.open());
     clean.setToggleState (base.pick ("style") == 0, juce::dontSendNotification);
     vintage.setToggleState (base.pick ("style") == 1, juce::dontSendNotification);

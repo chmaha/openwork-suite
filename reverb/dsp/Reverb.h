@@ -7,6 +7,7 @@
 #include "Tank.h"
 #include <array>
 #include <cstddef>
+#include <span>
 #include <vector>
 
 namespace openwork::reverb
@@ -22,7 +23,8 @@ struct Settings
     Style style = Style::clean;
     double decay = 2.5, distance = 0.5, build = 0, predelay = 0, brightness = 0, body = 0, movement = 0.3, width = 0.7;
     double ducking = 0, hold = 250, mix = 0.3, wet = 0, dry = 0, feed = 0, lean = 0, centre = 0, pace = 1, focus = 0;
-    bool gate = false, freeze = false;
+    double trim = 1;
+    bool gate = false, freeze = false, idle = false;
     std::array<eq::Band, bands> times, tones;
     bool operator== (const Settings&) const = default;
 };
@@ -45,7 +47,7 @@ private:
 class Reverb
 {
 public:
-    void prepare (double rate);
+    void prepare (double rate, int place = 0);
     void reset();
     void set (const Settings&);
     void process (double* left, double* right, int count, float* tail = nullptr);
@@ -53,12 +55,18 @@ public:
     static eq::Band shaped (eq::Band);
 
 private:
+    friend class Halls;
+    int pace (int rest, const Room::Loud* all);
+    void listen (const double* left, const double* right, int count, bool bands);
     void plan (bool now);
     void tones (bool now);
     void absorb (bool now);
     bool ready (Style) const;
     void rest();
-    void block (double* left, double* right, int count, float* tail);
+    struct Extra { const double* left; const double* right; double own; };
+    void block (double* left, double* right, int count, float* tail, const Extra* extra);
+    std::array<double, chunk> level {}, heard {};
+    bool leaving = false;
 
     Settings settings, active;
     double rate = 48000, middle = 2.5;
@@ -82,5 +90,21 @@ private:
     std::array<SvfState, 2> bass;
     Room room;
     double feed (int side) const;
+};
+
+// One reverb for each pair of speakers around the listener. They run in step, hear some of each other and duck together
+
+class Halls
+{
+public:
+    struct Seat { Reverb* engine; double* left; double* right; float* tail; bool single, apart; };
+    void prepare (double rate);
+    void process (std::span<Seat>, int count, double share);
+
+private:
+    static constexpr size_t most = 16;
+    double ease = 1, now = 0;
+    bool fresh = true;
+    std::array<std::array<std::array<double, chunk>, 2>, most> extra {};
 };
 }

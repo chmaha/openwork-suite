@@ -168,9 +168,11 @@ Compared with a leading reverb: its notch has the same depth and shape, and a sh
 
 It can read an impulse response and find settings that sound like it. On nine recordings of halls, rooms and plates, the level of each frequency and how it fades differ by 0.7 to 2.2 dB (rms). Music and noise are refused.
 
+Surround from LCR to 9.1.6: every pair of speakers has a reverb with delays and echoes of its own. One sound in all speakers of 7.1.4 comes back equally loud from each pair, within 0.1 dB, and no two pairs are alike (0.02 at most, 1 would be the same). Share sets how much the pairs hear of each other: at 100 % a copy is about 10.5 dB under, and the level of the whole stays the same. Nine knobs can differ between front and rear. Each row of speakers has a level, a delay and a width. Decay and tone points work on all speakers or one group. Ducking and the gate listen to all speakers together, so the whole room goes down by the same amount. The LFE has no reverb until its level is turned up. In stereo every sample is the same as before. Clean uses about 70 % of one core with 16 speakers, Vintage and Plate about 13 %. Not tried in a host yet.
+
 Still to do:
 
-- Surround
+- Less processor use for Clean in large layouts
 - Go through the 300 presets by ear. They were designed and matched in loudness by measurement
 - More than three narrow points at once: the others are drawn deeper than they sound
 - Less processor use for Clean: about 8 % of one core at 48 kHz now, against 2 % for Vintage and Plate

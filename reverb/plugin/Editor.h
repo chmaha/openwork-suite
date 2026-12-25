@@ -1,5 +1,6 @@
 #pragma once
 #include "Frame.h"
+#include "Hall.h"
 #include "Keys.h"
 #include "Match.h"
 #include "Processor.h"
@@ -124,6 +125,7 @@ public:
     Curves curves;
     Slim slim;
     Suggest suggest;
+    Hall hall;
 
 private:
     void place (juce::Rectangle<int>) override {}

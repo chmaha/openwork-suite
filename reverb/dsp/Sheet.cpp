@@ -66,16 +66,18 @@ float Sheet::Line::pass (float x, float g, float heard)
 
 // Setting up
 
-void Sheet::prepare (double r)
+void Sheet::prepare (double r, int place)
 {
     rate = r;
-    for (size_t c = 0; c < 2; ++c) bend[c].prepare (rate, metres[c]);
-    for (size_t i = 0; i < strands; ++i) all[i].prepare (lengthsMs[i] * 0.001 * rate, (int) (0.003 * rate) + 4);
+    Random odd { (uint64_t) place * 6007 };
+    const auto near = [&] { return place > 0 ? 0.94 + 0.12 * odd.uniform() : 1.0; };
+    for (size_t c = 0; c < 2; ++c) bend[c].prepare (rate, metres[c] * near());
+    for (size_t i = 0; i < strands; ++i) all[i].prepare (lengthsMs[i] * near() * 0.001 * rate, (int) (0.003 * rate) + 4);
     constexpr std::array<double, 7> places { 0.055, 0.67, 0.71, 0.53, 0.43, 0.13, 0.33 };
     constexpr std::array<size_t, 7> lines { one, one, second, two, one, second, two };
     for (size_t c = 0; c < 2; ++c)
         for (size_t i = 0; i < 7; ++i) tap[7 * c + i] = std::max (1, (int) (places[i] * all[lines[i] + (i < 4 ? 1 - c : c)].delay));
-    Random random { 60913 };
+    Random random { 60913 + 100003 * (uint64_t) place };
     twist.prepare (random);
     slow = (float) (1 - std::exp (-2 * std::numbers::pi * 8000 / rate));
     reset();

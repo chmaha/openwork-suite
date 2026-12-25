@@ -46,13 +46,16 @@ public:
     bool busy() const { return most > 0; }
     double reduction (size_t b) const { return level[b]; }
 
-    void step (double depth)
+    double heardAt (size_t b) const { return std::max (power[0][b], power[1][b]); }
+    using Loud = std::array<double, bands>;
+
+    void step (double depth, const Loud* all = nullptr)
     {
         if (depth <= 0 && most <= 0) return;
         double top = depth;
         for (size_t b = 0; b < bands; ++b)
         {
-            const double loud = 10 * std::log10 (2 * std::max (power[0][b], power[1][b]) + 1e-20), want = depth * std::max (0.0, loud + 44.5) / 36.7;
+            const double loud = 10 * std::log10 (2 * (all != nullptr ? (*all)[b] : heardAt (b)) + 1e-20), want = depth * std::max (0.0, loud + 44.5) / 36.7;
             level[b] += (want > level[b] ? down : up) * (want - level[b]);
             top = std::max (top, level[b]);
             move[b] = (std::pow (10, -0.9 * level[b] / 20) - now[b]) / chunk;

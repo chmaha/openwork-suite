@@ -10,7 +10,7 @@ class Early
 public:
     static constexpr int groups = 8;
     using Gains = std::array<std::array<double, groups>, 2>;
-    void prepare (double rate);
+    void prepare (double rate, int place = 0);
     void reset();
     void aim (const Gains&, double air, bool now);
     void process (const float* left, const float* right, float* outLeft, float* outRight, int count);

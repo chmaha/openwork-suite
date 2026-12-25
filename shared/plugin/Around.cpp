@@ -61,6 +61,34 @@ void Around::offer (Points p)
     door.setTooltip ("Which speakers each point works on");
 }
 
+void Around::add (Page p)
+{
+    page = std::move (p);
+    front.setButtonText (page.name);
+    back.setButtonText (page.other);
+    for (auto* t : { &front, &back })
+    {
+        t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+        t->onClick = [this, t] { open (t == &front); };
+        addAndMakeVisible (t);
+    }
+    addChildComponent (page.side);
+    door.setTooltip ("How the reverb surrounds the listener");
+    open (true);
+}
+
+void Around::open (bool own)
+{
+    first = own;
+    front.setToggleState (own, juce::dontSendNotification);
+    back.setToggleState (! own, juce::dontSendNotification);
+    page.side->setVisible (own);
+    for (auto* t : { &earlier, &later }) t->setVisible (! own && points.within);
+    for (auto* t : partTools) t->setVisible (! own && points.within);
+    lay();
+    advance (0);
+}
+
 void Around::turn (bool on)
 {
     on = on && useful();
@@ -86,7 +114,7 @@ void Around::advance (double passed)
     {
         const bool any = points.any();
         for (int g = 0; g < groupTools.size(); ++g) groupTools[g]->setToggleState (points.group() == g, juce::dontSendNotification);
-        for (int i = 0; i < partTools.size(); ++i) { partTools[i]->setToggleState (any && points.part() == i, juce::dontSendNotification); partTools[i]->setEnabled (any); }
+        for (int i = 0; i < partTools.size(); ++i) { partTools[i]->setToggleState (any && points.part() == i, juce::dontSendNotification); partTools[i]->setEnabled (any && (points.splits == nullptr || points.splits())); }
         for (auto* t : { &earlier, &later }) t->setEnabled (any);
         repaint();
         return;
@@ -152,6 +180,7 @@ void Around::mouseDown (const juce::MouseEvent& e)
     if (! picks()) return;
     const int i = pairAt (e.position);
     if (i < 0) return;
+    if (paged()) { page.choose (base.speakers().pairs[(size_t) i].row); return advance (0); }
     const int g = (int) base.speakers().pairs[(size_t) i].row + 2;
     points.choose (points.group() == g ? 0 : g);
     advance (0);
@@ -161,6 +190,14 @@ void Around::lay()
 {
     if (! picks()) return;
     auto r = getLocalBounds().removeFromRight (side).reduced (16, 16);
+    if (page.side != nullptr)
+    {
+        auto tabs = r.removeFromTop (30);
+        r.removeFromTop (below() - 30);
+        front.setBounds (tabs.removeFromLeft (tabs.getWidth() / 2 - 3));
+        back.setBounds (tabs.withTrimmedLeft (6));
+        page.side->setBounds (r.withTrimmedBottom (36));
+    }
     auto top = r.removeFromTop (30);
     later.setBounds (top.removeFromRight (30));
     earlier.setBounds (top.removeFromRight (30));
@@ -169,7 +206,7 @@ void Around::lay()
     const int wide = (r.getWidth() - 12) / 3;
     for (int g = 0; g < groupTools.size(); ++g)
     {
-        groupTools[g]->setVisible ((base.speakers().offers (g) || points.group() == g) && ! (points.mixes && g == 1));
+        groupTools[g]->setVisible ((base.speakers().offers (g) || points.group() == g) && ! (points.mixes && g == 1) && ! paged());
         if (! groupTools[g]->isVisible()) continue;
         groupTools[g]->setBounds (r.getX() + (at % 3) * (wide + 6), y + (at / 3) * 34, wide, 28);
         ++at;
@@ -233,7 +270,7 @@ void Around::paint (juce::Graphics& g)
             const int c = second ? p.b : p.a;
             if (c < 0) continue;
             const auto at = box (i, second);
-            const bool reached = ! picks() || Speakers::covers (points.group(), p.row);
+            const bool reached = ! picks() || paged() || Speakers::covers (points.group(), p.row);
             const auto colour = tint (p.row).withMultipliedAlpha (reached ? 1.0f : 0.35f);
             juce::Path shape;
             shape.addRoundedRectangle (at, 9);
@@ -246,12 +283,14 @@ void Around::paint (juce::Graphics& g)
                 g.fillRect (at.withTop (at.getBottom() - at.getHeight() * juce::jlimit (0.0f, 1.0f, level[(size_t) c] / 60 + 1)));
             }
             g.setColour (colour);
-            g.strokePath (shape, juce::PathStrokeType (picks() && over == i ? 2.8f : 1.6f));
+            g.strokePath (shape, juce::PathStrokeType ((picks() && over == i) || (paged() && page.chosen (p.row)) ? 2.8f : 1.6f));
             if (picks())
             {
-                const auto name = points.numbers ? at.withHeight (at.getHeight() / 2 + 2).translated (0, 3) : at;
+                const bool words = points.numbers || paged();
+                const auto name = words ? at.withHeight (at.getHeight() / 2 + 2).translated (0, 3) : at;
                 say (speakers.labels[c], name, juce::Justification::centred, Skin::ivory.withAlpha (reached ? 1.0f : 0.5f), 14, Skin::bold);
-                if (points.numbers) say (hold[(size_t) c] < -70 ? juce::String ("--") : juce::String (hold[(size_t) c], 1), at.withTop (at.getCentreY() - 1), juce::Justification::centred, Skin::ivory, 12.5f);
+                if (paged()) say (page.mark (i), at.withTop (at.getCentreY() - 1), juce::Justification::centred, Skin::ivory, 12.5f);
+                else if (points.numbers) say (hold[(size_t) c] < -70 ? juce::String ("--") : juce::String (hold[(size_t) c], 1), at.withTop (at.getCentreY() - 1), juce::Justification::centred, Skin::ivory, 12.5f);
                 continue;
             }
             const float d = down[(size_t) c];
@@ -264,6 +303,8 @@ void Around::paint (juce::Graphics& g)
     g.setColour (Skin::rim);
     g.fillRect (r.withWidth (1));
     r.reduce (16, 16);
+    r.removeFromTop ((float) below());
+    if (paged()) return;
     if (picks())
     {
         say (points.title(), r.withHeight (30).withTrimmedRight (66), juce::Justification::centredLeft, Skin::ivory, 14, Skin::bold);

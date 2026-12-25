@@ -145,8 +145,9 @@ int Curves::add (juce::Point<float> at)
 void Curves::remove (int i)
 {
     if (i < 0) return;
-    for (int f = 0; f < (mode == 0 ? P::slope : P::fields); ++f)
+    for (int f = 0; f < P::fields; ++f)
     {
+        if (! P::has (mode, f)) continue;
         auto* p = processor.tree.getParameter (P::id (mode, i, (P::Field) f));
         p->beginChangeGesture();
         p->setValueNotifyingHost (f == P::on ? 0 : p->getDefaultValue());
@@ -183,7 +184,7 @@ void Curves::copy() const
     {
         if (! inGroup (i) || ! used (i)) continue;
         auto* one = all.createNewChildElement ("Point");
-        for (int f = P::shape; f < (mode == 0 ? P::slope : P::fields); ++f) one->setAttribute (P::id (0, 0, (P::Field) f).fromFirstOccurrenceOf ("_", false, false), processor.value (mode, i, (P::Field) f));
+        for (int f = P::shape; f < P::fields; ++f) if (P::has (mode, f)) one->setAttribute (P::id (0, 0, (P::Field) f).fromFirstOccurrenceOf ("_", false, false), processor.value (mode, i, (P::Field) f));
     }
     if (all.getNumChildElements() > 0) juce::SystemClipboard::copyTextToClipboard (all.toString());
 }
@@ -199,8 +200,9 @@ void Curves::paste()
     {
         while (slot < P::bands && used (slot)) ++slot;
         if (slot == P::bands) break;
-        for (int f = P::shape; f < (mode == 0 ? P::slope : P::fields); ++f)
+        for (int f = P::shape; f < P::fields; ++f)
         {
+            if (! P::has (mode, f)) continue;
             const auto name = P::id (0, 0, (P::Field) f).fromFirstOccurrenceOf ("_", false, false);
             const auto& r = processor.tree.getParameterRange (P::id (mode, slot, (P::Field) f));
             if (one->hasAttribute (name)) processor.put (mode, slot, (P::Field) f, juce::jlimit (r.start, r.end, (float) one->getDoubleAttribute (name)));
@@ -232,7 +234,7 @@ void Curves::options (P::Field f, juce::Component& under)
 
 void Curves::menu (int i)
 {
-    juce::PopupMenu m, kinds, steps, parts;
+    juce::PopupMenu m, kinds, steps, parts, rows;
     m.setLookAndFeel (&getLookAndFeel());
     options (kinds, P::shape);
     m.addSubMenu ("Shape", kinds);
@@ -242,6 +244,12 @@ void Curves::menu (int i)
         options (parts, P::place);
         m.addSubMenu ("Slope", steps, ! hasGain (i) && processor.band (mode, i).shape != eq::Shape::notch);
         m.addSubMenu ("Works on", parts);
+    }
+    if (processor.speakers().surround() || processor.group (mode, i) > 0)
+    {
+        for (int g = 0; g < Speakers::groups; ++g)
+            if (processor.speakers().offers (g) || processor.group (mode, i) == g) rows.addItem (Speakers::groupName (g), true, processor.group (mode, i) == g, [this, g] { putAll (P::reach, (float) g); });
+        m.addSubMenu ("Speakers", rows);
     }
     m.addItem ("Switched on", true, processor.value (mode, i, P::off) < 0.5f, [this] { flip(); });
     m.addItem (mode == 0 ? "Reset decay" : "Reset gain", [this]
@@ -799,11 +807,13 @@ void Curves::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
             g.setFont (Skin::font (11.5f, Skin::bold));
             g.drawText (juce::String (i + 1), juce::Rectangle<float> (26, 16).withCentre (at), juce::Justification::centred);
             const int part = now.mode == 1 ? (int) processor.value (1, i, P::place) : 0;
-            if (part == 0) continue;
+            const int reach = processor.group (now.mode, i);
+            if (part == 0 && reach == 0) continue;
             g.setColour (tint);
             g.setFont (Skin::font (12, Skin::bold));
-            const char* words[] { "", "Left", "Right", "Mid", "Side" };
-            g.drawText (words[part], juce::Rectangle<float> (50, 14).withCentre ({ at.x, at.y + 23 }), juce::Justification::centred);
+            const char* names[] { "", "Left", "Right", "Mid", "Side" };
+            const auto words = (reach > 0 ? Speakers::groupName (reach) + " " : juce::String()) + names[part];
+            g.drawText (words.trimEnd(), juce::Rectangle<float> (110, 14).withCentre ({ at.x, at.y + 23 }), juce::Justification::centred);
         }
     if (! now.lasso.isEmpty())
     {

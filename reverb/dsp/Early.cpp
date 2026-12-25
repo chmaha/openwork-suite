@@ -10,19 +10,20 @@ namespace openwork::reverb
 namespace
 {
 constexpr double pi = std::numbers::pi, soundSpeed = 343, spanMs = 92;
-constexpr std::array<double, 3> room { 13.3, 22.1, 9.2 };
-constexpr std::array<std::array<double, 3>, 2> sources { { { 4.7, 4.2, 1.7 }, { 8.9, 4.4, 1.75 } } }, ears { { { 6.1, 13.6, 1.8 }, { 7.6, 13.8, 1.75 } } };
+using Point = std::array<double, 3>;
+constexpr Point room { 13.3, 22.1, 9.2 };
+constexpr std::array<Point, 2> sources { { { 4.7, 4.2, 1.7 }, { 8.9, 4.4, 1.75 } } }, ears { { { 6.1, 13.6, 1.8 }, { 7.6, 13.8, 1.75 } } };
 constexpr int kept = 30, reach = 128;
 
 struct Image { double metres; int bounces; };
 
 double mirrored (double length, double x, int n) { return n * length + (n % 2 == 0 ? x : length - x); }
 
-std::vector<Image> images (size_t from, size_t to)
+std::vector<Image> images (size_t from, size_t to, const Point& scale)
 {
     std::vector<Image> all;
     double direct = 0;
-    for (size_t a = 0; a < 3; ++a) direct += std::pow (sources[from][a] - ears[to][a], 2);
+    for (size_t a = 0; a < 3; ++a) direct += std::pow (scale[a] * (sources[from][a] - ears[to][a]), 2);
     direct = std::sqrt (direct);
     for (int x = -4; x <= 4; ++x)
         for (int y = -3; y <= 3; ++y)
@@ -30,7 +31,7 @@ std::vector<Image> images (size_t from, size_t to)
             {
                 const int bounces = std::abs (x) + std::abs (y) + std::abs (z);
                 if (bounces == 0) continue;
-                const double far = std::hypot (mirrored (room[0], sources[from][0], x) - ears[to][0], mirrored (room[1], sources[from][1], y) - ears[to][1], mirrored (room[2], sources[from][2], z) - ears[to][2]) - direct;
+                const double far = std::hypot (scale[0] * (mirrored (room[0], sources[from][0], x) - ears[to][0]), scale[1] * (mirrored (room[1], sources[from][1], y) - ears[to][1]), scale[2] * (mirrored (room[2], sources[from][2], z) - ears[to][2])) - direct;
                 if (far / soundSpeed * 1000 < spanMs - 12) all.push_back ({ far, bounces });
             }
     std::sort (all.begin(), all.end(), [] (const Image& a, const Image& b) { return a.metres < b.metres; });
@@ -44,9 +45,11 @@ std::vector<Image> images (size_t from, size_t to)
 }
 }
 
-void Early::prepare (double r)
+void Early::prepare (double r, int place)
 {
     rate = r;
+    Point scale { 1, 1, 1 };
+    if (Random random { (uint64_t) place * 7919 }; place > 0) for (auto& v : scale) v = 0.92 + 0.16 * random.uniform();
     slow = (float) (1 - std::exp (-2 * pi * 8000 / rate));
     for (size_t t = 0; t < groups; ++t)
     {
@@ -57,12 +60,12 @@ void Early::prepare (double r)
     for (size_t from = 0; from < 2; ++from)
         for (size_t to = 0; to < 2; ++to)
         {
-            Random random { 9176 + 2 * from + to };
+            Random random { 9176 + 2 * from + to + 100003 * (uint64_t) place };
             auto& path = paths[from][to];
             for (auto& g : path) g.clear();
             struct Part { double seconds, gain; };
             std::vector<std::vector<Part>> bursts;
-            const auto list = images (from, to);
+            const auto list = images (from, to, scale);
             for (const auto& image : list)
             {
                 const int count = std::max (4 + 3 * std::min (image.bounces, 3), 26 - 2 * (int) bursts.size());

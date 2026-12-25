@@ -1,5 +1,7 @@
 #include "Bench.h"
+#include "Surround.h"
 #include "Editor.h"
+#include "Random.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
 #include <array>
@@ -386,6 +388,192 @@ int main (int argc, char** argv)
         editor.suggest.use();
         b.check ("  a reverb on its own track keeps its mix", p.value ("mix") > 99.9f && std::abs (p.value ("decay") - far.decay) < 0.02);
         p.put ("mix", 25);
+    }
+    {
+        using Set = juce::AudioChannelSet;
+        using Sound = std::vector<std::vector<double>>;
+        const auto record = [] (Surround& t, int blocks, const std::function<double (int, int)>& wave)
+        {
+            Sound out ((size_t) t.set.size());
+            juce::AudioBuffer<float> x (t.made->getTotalNumInputChannels(), 512);
+            juce::MidiBuffer none;
+            for (int k = 0; k < blocks; ++k)
+            {
+                x.clear();
+                for (int n = 0; n < t.set.size(); ++n) for (int i = 0; i < 512; ++i) x.setSample (n, i, (float) wave (n, k * 512 + i));
+                t.made->processBlock (x, none);
+                for (int n = 0; n < t.set.size(); ++n) for (int i = 0; i < 512; ++i) out[(size_t) n].push_back (x.getSample (n, i));
+            }
+            return out;
+        };
+        const auto loud = [] (const std::vector<double>& v, double from = 0, double to = 1) { double sum = 0; const auto a = (size_t) (from * (double) v.size()), z = (size_t) (to * (double) v.size()); for (size_t i = a; i < z; ++i) sum += v[i] * v[i]; return 10 * std::log10 (sum / (double) (z - a) + 1e-20); };
+        const auto noise = [] (int channel, int i) { openwork::reverb::Random dice { (uint64_t) channel * 1000000007 + (uint64_t) i }; return 0.3 * (dice.uniform() * 2 - 1); };
+        const auto wetly = [] (Surround& t, float share) { t.p().put ("mix", 100); t.p().put ("share", share); t.p().put ("movement", 0); };
+        const auto from = [&] (int source) { return [&noise, source] (int n, int i) { return n == source ? noise (0, i) : 0.0; }; };
+        std::array<double, 3> own {}, other {}, total {};
+        for (size_t k = 0; k < 3; ++k)
+        {
+            Surround t (Set::create7point1point4());
+            wetly (t, (float) k * 100);
+            const auto out = record (t, 300, from (t.at ("L")));
+            double all = 0, near = 0, rest = 0;
+            for (int n = 0; n < 12; ++n) { const double p = std::pow (10, loud (out[(size_t) n], 0.5) / 10); all += p; if (n == t.at ("L") || n == t.at ("R")) near += p / 2; else if (n != t.at ("C") && n != t.at ("LFE")) rest += p / 8; }
+            own[k] = 10 * std::log10 (near);
+            other[k] = 10 * std::log10 (rest + 1e-20);
+            total[k] = 10 * std::log10 (all);
+            if (k == 2) b.check ("the LFE has no reverb at first", loud (out[(size_t) t.at ("LFE")]) < -190);
+        }
+        std::printf ("     sound from the left, share 0, 100, 200 %%: front %.1f %.1f %.1f, others %.1f %.1f %.1f, all %.1f %.1f %.1f dB\n", own[0], own[1], own[2], other[0], other[1], other[2], total[0], total[1], total[2]);
+        b.check ("without sharing each pair has a reverb of its own", other[0] < -190);
+        b.check ("shared sound is about 10.5 dB under the pair's own, and 6 dB louder at 200 %", std::abs (own[1] - other[1] - 10.5) < 1.5 && std::abs ((own[1] - other[1]) - (own[2] - other[2]) - 6) < 0.3);
+        {
+            Surround t (Set::create7point1point4());
+            wetly (t, 0);
+            const auto out = record (t, 500, [&] (int, int i) { return noise (0, i); });
+            double low = 100, high = -100, most = 0;
+            const auto& pairs = t.p().speakers().pairs;
+            for (size_t g = 0; g < pairs.size(); ++g)
+            {
+                if (pairs[g].row == Speakers::lfe) continue;
+                const auto& x = out[(size_t) pairs[g].a];
+                const double l = loud (x, 0.4);
+                if (! pairs[g].single()) { low = std::min (low, l); high = std::max (high, l); }
+                for (size_t h = 0; h < g; ++h)
+                {
+                    if (pairs[h].row == Speakers::lfe) continue;
+                    const auto& y = out[(size_t) pairs[h].a];
+                    double xy = 0, xx = 0, yy = 0;
+                    for (size_t i = x.size() * 2 / 5; i < x.size(); ++i) { xy += x[i] * y[i]; xx += x[i] * x[i]; yy += y[i] * y[i]; }
+                    most = std::max (most, std::abs (xy) / std::sqrt (xx * yy));
+                }
+            }
+            std::printf ("     one sound in every speaker: pairs differ by %.2f dB, two of them are alike by %.3f at most\n", high - low, most);
+            b.check ("every pair is equally loud, and no two sound the same", high - low < 1.5 && most < 0.15);
+        }
+        {
+            Surround many (Set::create5point1()), two (Set::stereo());
+            for (auto* t : { &many, &two }) { t->p().put ("share", 0); t->p().put ("tilt_decay", t == &two ? 100 : 0); t->p().put ("ducking", 12); }
+            const auto wave = [&] (int n, int i) { return n < 2 ? noise (n, i) * (i / 9000 % 2) : 0.0; };
+            const auto x = record (many, 120, wave), y = record (two, 120, wave);
+            double off = 0;
+            for (size_t n = 0; n < 2; ++n) for (size_t i = 0; i < x[n].size(); ++i) off = std::max (off, std::abs (x[n][i] - y[n][i]));
+            b.check ("the front pair in 5.1 sounds as in stereo, and front to rear does nothing there", off < 1e-6);
+        }
+        {
+            Surround t (Set::create5point1());
+            t.p().put ("mix", 0);
+            const auto levels = t.tones (60, std::vector<double> (6, -20));
+            bool same = true;
+            for (double l : levels) same = same && std::abs (l + 20) < 0.02;
+            t.p().put ("mix", 50);
+            const auto half = record (t, 100, from (t.at ("LFE")));
+            b.check ("mix treats the original of every speaker alike, the LFE too", same && std::abs (loud (half[(size_t) t.at ("LFE")], 0.5) - 20 * std::log10 (0.3 / std::sqrt (3)) + 3.01) < 0.1);
+        }
+        {
+            Surround t (Set::create7point1());
+            wetly (t, 0);
+            t.p().put ("tilt_mix", 100);
+            const auto back = record (t, 200, [&] (int n, int i) { return noise (n, i); });
+            Surround u (Set::create7point1());
+            wetly (u, 0);
+            u.p().put ("tilt_decay", 100);
+            u.p().put ("decay", 1);
+            const auto ring = record (u, 260, [&] (int n, int i) { return i < 24000 ? noise (n, i) : 0.0; });
+            const auto fall = [&] (const char* name) { const auto& v = ring[(size_t) u.at (name)]; return 60 * 0.4 / (loud (v, 0.24, 0.28) - loud (v, 0.24 + 0.4 * 48000 / (double) v.size(), 0.28 + 0.4 * 48000 / (double) v.size())); };
+            std::printf ("     front to rear at the end: reverb L %.1f, Ls %.1f, Lb %.1f dB, decay L %.2f, Ls %.2f, Lb %.2f s\n", loud (back[0], 0.5), loud (back[(size_t) u.at ("Ls")], 0.5), loud (back[(size_t) u.at ("Lb")], 0.5), fall ("L"), fall ("Ls"), fall ("Lb"));
+            b.check ("front to rear: mix fades out the front, decay moves both ends, the sides stay", loud (back[0], 0.5) < -190 && loud (back[(size_t) u.at ("Lb")], 0.5) > -40 && std::abs (fall ("L") - 0.4) < 0.12 && std::abs (fall ("Ls") - 1) < 0.2 && std::abs (fall ("Lb") - 2.5) < 0.6);
+        }
+        {
+            Surround t (Set::create5point1());
+            wetly (t, 100);
+            const auto quiet = record (t, 200, from (t.at ("C")));
+            for (float focus : { 0.0f, 100.0f })
+            {
+                Surround u (Set::create5point1());
+                wetly (u, 100);
+                u.p().put ("ducking", 24);
+                u.p().put ("focus", focus);
+                const auto ducked = record (u, 200, from (u.at ("C")));
+                const auto down = [&] (const char* name) { return loud (quiet[(size_t) t.at (name)], 0.5) - loud (ducked[(size_t) u.at (name)], 0.5); };
+                std::printf ("     sound in the centre, focus %.0f: reverb goes down by %.1f dB there, %.1f at the front, %.1f at the rear\n", focus, down ("C"), down ("L"), down ("Ls"));
+                b.check ("sound in one speaker ducks the reverb of all", down ("C") > 4 && std::abs (down ("C") - down ("L")) < 0.3 && std::abs (down ("C") - down ("Ls")) < 0.3);
+            }
+        }
+        for (float style : { 0.0f, 1.0f, 2.0f })
+        {
+            Surround t (Set::create5point1());
+            wetly (t, 100);
+            t.p().put ("style", style);
+            t.p().put ("decay", 15);
+            record (t, 200, [&] (int n, int i) { return noise (n, i); });
+            const auto off = [&] (float level) { t.p().put (ReverbProcessor::rowId (Speakers::sides, "level"), level); t.p().put (ReverbProcessor::rowId (Speakers::rear, "level"), level); };
+            off (-60);
+            const auto gone = record (t, 200, [&] (int n, int i) { return i < 48000 ? noise (n, i) : 0.0; });
+            off (0);
+            const auto woken = record (t, 100, [] (int, int) { return 0.0; });
+            const auto again = record (t, 100, [&] (int n, int i) { return noise (n, i); });
+            const auto ls = (size_t) t.at ("Ls");
+            b.check ("a row switched off falls silent, wakes up empty and works again", loud (gone[ls], 0.6) < -150 && loud (gone[0], 0.6) > -60 && loud (woken[ls]) < -150 && loud (again[ls], 0.5) > -40);
+        }
+        {
+            Surround t (Set::create7point1());
+            wetly (t, 0);
+            auto& q = dynamic_cast<ReverbProcessor&> (t.p());
+            for (int g = 0; g < 2; ++g) { q.put (g, 3, P::shape, 0); q.put (g, 3, P::frequency, 1000); q.put (g, 3, P::amount, g == 0 ? 25 : -20); q.put (g, 3, P::q, 0.3f); q.put (g, 3, P::on, 1); q.put (g, 3, P::reach, g == 0 ? Speakers::rear + 2 : Speakers::sides + 2); }
+            const auto toward = q.towards();
+            bool right = true;
+            for (size_t k = 0; k < toward.size(); ++k)
+            {
+                const auto& pair = q.speakers().pairs[k];
+                const auto s = q.settings (pair, toward[k]);
+                right = right && s.times[3].on == (pair.row == Speakers::rear) && s.tones[3].on == (pair.row == Speakers::sides);
+            }
+            b.check ("decay and tone points reach only their speakers", right);
+        }
+        for (float style : { 0.0f, 1.0f, 2.0f })
+            for (const auto& set : { Set::stereo(), Set::create7point1point4(), Set::create9point1point6() })
+            {
+                Surround busy (set);
+                busy.p().put ("style", style);
+                const auto before = std::chrono::steady_clock::now();
+                busy.tones (300, std::vector<double> ((size_t) set.size(), -12));
+                std::printf ("     style %.0f, %d speakers use %.1f %% of one core\n", style, set.size(), std::chrono::duration<double> (std::chrono::steady_clock::now() - before).count() * 100 * 48000 / (300 * 512));
+            }
+        Surround shown (Set::create7point1point4());
+        shown.p().put ("tilt_decay", 40);
+        shown.window (b, std::vector<double> (12, -12));
+        {
+            const std::unique_ptr<juce::AudioProcessorEditor> made (shown.p().createEditor());
+            auto& w = dynamic_cast<ReverbEditor&> (*made);
+            auto& around = *w.speakers();
+            w.tick();
+            around.turn (true);
+            around.advance (0);
+            b.check ("the room page comes first", around.paged() && w.hall.isVisible() && w.hall.mark (0) != w.hall.mark (3));
+            int tops = -1;
+            for (int i = 0; i < (int) shown.p().speakers().pairs.size(); ++i) if (shown.p().speakers().pairs[(size_t) i].row == Speakers::tops) tops = i;
+            around.mouseDown (press (around, around.box (tops, false).getCentre()));
+            b.check ("a click on a speaker chooses its row", w.hall.row() == Speakers::tops);
+            auto& q = dynamic_cast<P&> (shown.p());
+            q.put (0, 2, P::shape, 0);
+            q.put (0, 2, P::amount, 60);
+            q.put (0, 2, P::on, 1);
+            w.curves.choose (2);
+            for (auto* child : around.getChildren()) if (auto* t = dynamic_cast<Tool*> (child); t != nullptr && t->getButtonText() == "Points") t->onClick();
+            around.mouseDown (press (around, around.box (tops, true).getCentre()));
+            w.tick();
+            b.check ("on the points page the click sets the speakers of the point", ! around.paged() && ! w.hall.isVisible() && q.group (0, 2) == Speakers::tops + 2 && q.watching() == Speakers::tops + 2);
+            if (const char* to = std::getenv ("SURROUND_PICTURE"))
+                for (const char* ending : { "-points.png", "-graph.png" })
+                {
+                    const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (to) + ending);
+                    file.deleteFile();
+                    juce::FileOutputStream out (file);
+                    juce::PNGImageFormat().writeImageToStream (w.createComponentSnapshot (w.getLocalBounds()), out);
+                    around.turn (false);
+                    w.tick();
+                }
+        }
     }
     b.common (editor);
     b.extras ("decay");

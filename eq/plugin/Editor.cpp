@@ -55,7 +55,7 @@ EqEditor::EqEditor (EqProcessor& p)
     speakers()->offer ({ [this] { return graph.chosen() < 0 ? juce::String ("In view") : "Band " + juce::String (graph.chosen() + 1) + " works on"; },
                          [this] { return graph.chosen() >= 0; },
                          [this] { return graph.chosen() < 0 ? processor.view ("focus", 0) : processor.group (graph.chosen()); },
-                         [this] { return graph.chosen() < 0 ? 0 : (int) processor.value (graph.chosen(), P::place); },
+                         [this] { return graph.chosen() < 0 ? 0 : (int) processor.value (graph.chosen(), P::place); }, nullptr,
                          [this] (int g) { if (graph.chosen() < 0) processor.show ("focus", g); else graph.apply (P::reach, (float) g); },
                          [this] (int part) { graph.apply (P::place, (float) part); },
                          [this] (int by) { graph.step (by); },
