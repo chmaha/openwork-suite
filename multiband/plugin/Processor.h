@@ -1,5 +1,6 @@
 #pragma once
 #include "Base.h"
+#include "Catch.h"
 #include "Multiband.h"
 
 class MultibandProcessor : public Base
@@ -22,6 +23,7 @@ public:
     bool soloed() const override;
     juce::AudioProcessorEditor* createEditor() override;
     std::array<std::atomic<float>, bands> loud, moved;
+    Catch caught, aside;
 
 private:
     void begin (double rate, int block) override;

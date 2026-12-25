@@ -245,6 +245,24 @@ void Graph::apply (P::Field f, float v)
     share();
 }
 
+void Graph::listenTogether()
+{
+    float low = 20000, high = 20;
+    for (int i = 0; i < P::bands; ++i)
+        if (inGroup (i) && used (i))
+        {
+            low = juce::jmin (low, processor.value (i, P::low));
+            high = juce::jmax (high, processor.value (i, P::high));
+        }
+    if (high <= low) return;
+    processor.undo.beginNewTransaction();
+    for (int i = 0; i < P::bands; ++i)
+        if (inGroup (i) && used (i))
+            for (const auto& [f, v] : { std::pair { P::ranged, 1.0f }, { P::sideLow, low }, { P::sideHigh, high } }) processor.put (i, f, v);
+    share();
+    if (changed) changed();
+}
+
 void Graph::watch (int band)
 {
     if (band == watched) return;

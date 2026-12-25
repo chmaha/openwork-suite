@@ -130,9 +130,12 @@ DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
                { "external", "Sidechain input", "Listen to the sidechain input instead of this track", 3, 1, Item::left },
                { "side", "Level", "Turns up what it listens to", 0, 1 }, { "link", "Stereo link", "At 100 % both sides hear the middle of the sound and always turn down together", 5, 1 }, { "only", "Sides or middle", "Turn it right to work more and more on the middle only, left for the sides only. In the centre it works on both", 5, 1 }, { "inputbalance", "Input balance", "Turns down the left or right side on the way in", 3, 1 }, { "outputbalance", "Output balance", "Turns down the left or right side on the way out", 3, 1 },
                { "thumps", "Thumps", "The most the lows are turned down when a P or T blows into the microphone. At zero it is off. Made for a single voice: drums and bass set it off too", 2, 2 }, { "thumpsbelow", "Below", "Only sound below this is turned down", 3, 2 }, { "thumpsmargin", "Stands out", "How far the lows must stand out from the rest of the voice to count as a thump. Turn it up if a deep voice sets it off", 0, 2 } }),
-      display (p)
+      display (p), suggest (p, skin)
 {
     add (display);
+    addAndMakeVisible (suggest.door);
+    addChildComponent (suggest);
+    suggest.changed = [this] { follow(); };
     for (const char* id : { "listen", "caught", "removed" })
         if (auto* b = dynamic_cast<juce::Button*> (&control (id)))
             b->onClick = [this, id, b]
@@ -146,6 +149,14 @@ DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
     begin (1120, 680);
 }
 
+void DeEsserEditor::place (juce::Rectangle<int> area)
+{
+    display.setBounds (area);
+    strip.removeFromRight (6);
+    suggest.door.setBounds (strip.removeFromRight (76));
+    suggest.setBounds (area);
+}
+
 void DeEsserEditor::follow()
 {
     display.follow();
@@ -153,10 +164,12 @@ void DeEsserEditor::follow()
     enable ("look", base.on ("ahead"));
     enable ("threshold", base.pick ("mode") != 2);
     enable ("contrast", base.pick ("mode") != 1);
-    display.setVisible (! compact());
+    if (compact()) suggest.turn (false);
+    suggest.door.setVisible (! compact());
+    display.setVisible (! compact() && ! suggest.open());
     span.setVisible (! compact());
 }
 
-void DeEsserEditor::moved (double) { ring ("threshold", static_cast<DeEsserProcessor&> (base).loud); }
+void DeEsserEditor::moved (double) { suggest.advance(); ring ("threshold", static_cast<DeEsserProcessor&> (base).loud); }
 
 juce::String DeEsserEditor::note() { return {}; }

@@ -55,6 +55,30 @@ int main (int argc, char** argv)
     editor.setCompact (false);
     b.common (editor);
     b.extras ("threshold");
+    {
+        juce::Random random (3);
+        b.fresh();
+        double z1 = 0, z2 = 0;
+        b.suggest (editor.suggest, editor, [&] (std::vector<float>& s, double rate)
+        {
+            for (size_t i = 0; i < s.size() / 2; ++i)
+            {
+                const double t = (double) i / rate, beat = std::fmod (t, 0.8);
+                const double y = random.nextDouble() - 0.5 + 1.0466 * z1 - 0.7396 * z2;
+                z2 = std::exchange (z1, y);
+                double v = 0.0002 * y;
+                for (int h = 1; beat < 0.55 && h < 12; ++h) v += 0.12 / h * std::sin (942.5 * h * t);
+                if (beat > 0.6 && beat < 0.72) v += y * 0.12 * std::pow (0.7, (int) (t / 0.8) % 5);
+                s[2 * i] = s[2 * i + 1] = (float) v;
+            }
+        });
+        const auto& found = editor.suggest.result();
+        b.check ("  it finds every S and the band around 7 kHz", std::abs ((int) found.hits.size() - 15) <= 1 && found.low > 3000 && found.low < 7000 && found.high > 7000 && found.high < 14000);
+        editor.suggest.aim (1);
+        const int all = found.reached (editor.suggest.threshold());
+        editor.suggest.aim (0);
+        b.check ("  the slider goes from the loudest to every S", all == (int) found.sorted.size() && found.reached (editor.suggest.threshold()) <= 4);
+    }
     b.drawing (d);
     b.picture (editor, argc, argv);
     return b.result();

@@ -214,6 +214,7 @@ void Graph::menu (int i)
     m.addItem ("Mute", true, processor.is (i, P::mute), flip (P::mute));
     m.addItem ("Switched on", true, processor.is (i, P::on), flip (P::on));
     m.addItem ("Reset level", [this] { apply (P::level, 0); });
+    if (many) m.addItem ("All listen to their whole range", [this] { listenTogether(); });
     m.addSeparator();
     m.addItem ("Split band", room(), false, [this, i] { split (i); });
     m.addItem (many ? "Remove bands" : "Remove band", [this] { removeGroup(); });

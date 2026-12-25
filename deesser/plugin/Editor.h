@@ -1,6 +1,7 @@
 #pragma once
 #include "Frame.h"
 #include "Processor.h"
+#include "Suggest.h"
 
 class Display : public Stage, public juce::SettableTooltipClient
 {
@@ -37,9 +38,10 @@ public:
     explicit DeEsserEditor (DeEsserProcessor&);
     ~DeEsserEditor() override { end(); }
     Display display;
+    Suggest suggest;
 
 private:
-    void place (juce::Rectangle<int> area) override { display.setBounds (area); }
+    void place (juce::Rectangle<int> area) override;
     void moved (double) override;
     void follow() override;
     juce::String note() override;

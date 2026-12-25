@@ -1,6 +1,7 @@
 #pragma once
 #include "Bands.h"
 #include "Fft.h"
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -11,19 +12,20 @@ namespace openwork::eq
 class Spectral
 {
 public:
+    static constexpr int resolutions = 4;
+
     struct Tuning
     {
         double quick = 0.31, slow = 157, bend = 6;
         double hold = 0.022, fall = 22.4, span = 3, curve = 0.659;
         double wide = 0.225, narrow = 0.105, least = 1.6, fewest = 1;
         double gather = 0.8, lift = 0.427, recent = 0.233, late = 6, crowd = 8, gap = 0.39;
-        std::array<double, 3> boost { 0.425, 0.425, 1.1 }, shift { 0.9, -0.79, 0.35 };
+        std::array<double, resolutions> boost { 0.425, 0.425, 1.1, 1.85 }, shift { 0.9, -0.79, 0.35, -1.5 };
         double skirt = 1.14, room = 5, focus = 1.25, calm = 4330, root = 0.5;
     };
     Tuning tuning;
 
     static bool wants (const Band& b) { return b.on && b.spectral && hasGain (b.shape); }
-    static constexpr int resolutions = 3;
     void prepare (double sampleRate);
     void choose (int resolution);
     void reset();
@@ -44,7 +46,7 @@ private:
 
     int factor() const { return rate > 100000 ? 4 : rate > 50000 ? 2 : 1; }
     int sizeFor (int resolution) const { return (2048 << resolution) * factor(); }
-    int hopFor (int resolution) const { return (resolution == 2 ? 512 : 256) * factor(); }
+    int hopFor (int resolution) const { return (256 << std::max (0, resolution - 1)) * factor(); }
     double rate = 48000, scale = 1;
     int chosen = 1;
     int size = 4096, hop = 256, filled = 0, head = 0, tail = 0;

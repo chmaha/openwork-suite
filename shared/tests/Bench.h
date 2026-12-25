@@ -1,10 +1,12 @@
 #pragma once
 #include "Aside.h"
+#include "Adviser.h"
 #include "Frame.h"
 #include "Tidy.h"
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <thread>
@@ -194,6 +196,49 @@ public:
         again->processBlock (one, midi);
         check ("silence stays silent, in blocks longer than promised", one.getMagnitude (0, 200) == 0);
         fresh();
+    }
+
+    void suggest (Adviser& a, juce::AudioProcessorEditor& window, const std::function<void (std::vector<float>&, double rate)>& play)
+    {
+        auto& frame = dynamic_cast<Frame&> (window);
+        const auto state = [this] { juce::String s; for (auto* q : p().getParameters()) s << q->getValue() << "/"; return s; };
+        const auto finish = [&] { for (int i = 0; i < 400 && (i < 3 || a.working()); ++i) { juce::Thread::sleep (10); a.advance(); } };
+        a.turn (true);
+        check ("suggest opens without changing anything", a.open() && ! a.ready());
+        const auto before = state();
+        a.listen (true);
+        a.listen (false);
+        finish();
+        check ("  too short a part gives no suggestion", ! a.ready());
+        a.hear (std::vector<float> (2 * 48000 * 8, 0.0f), {}, 48000);
+        finish();
+        check ("  nor does silence", ! a.ready());
+        std::vector<float> sound (2 * 48000 * 12);
+        play (sound, 48000);
+        a.listen (true);
+        for (size_t at = 0; at + 1024 <= sound.size(); at += 1024)
+        {
+            for (int i = 0; i < 512; ++i) for (int c = 0; c < 2; ++c) buffer.setSample (c, i, sound[at + (size_t) (2 * i + c)]);
+            p().processBlock (buffer, midi);
+        }
+        a.listen (false);
+        finish();
+        check ("  listening gives a suggestion and changes nothing", a.ready() && state() == before);
+        juce::Image image (juce::Image::RGB, juce::jmax (1, a.getWidth()), juce::jmax (1, a.getHeight()), true);
+        { juce::Graphics g (image); a.paintEntireComponent (g, true); }
+        if (const char* to = std::getenv ("SUGGEST_PICTURE"))
+        {
+            const juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (to)));
+            file.deleteFile();
+            juce::FileOutputStream out (file);
+            juce::PNGImageFormat().writeImageToStream (image, out);
+        }
+        p().tree.copyState();
+        a.use();
+        const bool set = state() != before && ! a.open();
+        p().undo.undo();
+        check ("  the button sets it and one undo takes it back", set && state() == before);
+        frame.tick();
     }
 
     void extras (const char* knob, const char* bandKnob = nullptr)

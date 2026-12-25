@@ -117,10 +117,13 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
                { "*external", "External", "Listen to the sidechain input instead of this track", 6, 0 }, { "*ranged", "Free range", "Listen to a range of its own, set above, instead of the band itself", 6, 0 }, { "*hear", "Listen", "Hear what the band listens to", 6, 0 }, { "*place", "Works on", "The whole stereo sound, only what both sides share, or only what differs. Mid and sides handles both, each with its own movement when the link is low", 6, 0 },
                { "*solo", "Solo", "Hear only this band", 0, 0 }, { "*mute", "Mute", "Take this band out of the sound", 2, 0 }, { "*on", "On", "Switch the band on or off. Off, it leaves the sound untouched", 4, 0 },
                { "input", "Input", "Level coming in, before the bands", 7, 0 }, { "mix", "Mix", "Scales everything the bands do, from nothing to double", 7, 0 }, { "output", "Output", "Level of everything", 7, 0 }, { "phase", "Phase", "Dynamic: no delay, and the phase turns only where a band is at work. Minimum: no delay, touching bands add up exactly. Linear: no phase change, adds 59 ms", 7, 0 }, { "ahead", "Lookahead", "Switches the lookahead of every band on or off, to work without delay", 7, 0 } }, true, false),
-      graph (p), transfer (p), processor (p), values { Value (p), Value (p), Value (p), Value (p), Value (p) }
+      graph (p), transfer (p), suggest (p, skin), processor (p), values { Value (p), Value (p), Value (p), Value (p), Value (p) }
 {
     bind (P::prefix (0));
     add (graph);
+    addAndMakeVisible (suggest.door);
+    addChildComponent (suggest);
+    suggest.changed = [this] { follow(); };
     levels.setVisible (false);
     for (auto* page : pages) page->setVisible (false);
     slim.setTitle ("Output level");
@@ -155,9 +158,28 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     addChildComponent (hint);
     for (auto& v : values) addAndMakeVisible (v);
     for (auto* c : std::initializer_list<juce::Component*> { &transfer, &slim, &split, &remove, &compress, &expand, &lowSlope, &highSlope, &ring }) addAndMakeVisible (*c);
+    for (const char* id : { "*solo", "*mute", "*on", "*hear" })
+    {
+        auto& b = static_cast<juce::Button&> (control (id));
+        b.setTriggeredOnMouseDown (true);
+        b.addMouseListener (&brief, false);
+        b.setTooltip (b.getTooltip() + ". Hold it to do so only for a moment");
+    }
     begin (1260, 740, 1260, 600);
     ring.toFront (false);
     follow();
+}
+
+void MultibandEditor::Brief::mouseUp (const juce::MouseEvent& e)
+{
+    if ((e.eventTime - e.mouseDownTime).inMilliseconds() < 400) return;
+    if (auto* b = dynamic_cast<juce::Button*> (e.eventComponent)) b->setToggleState (! b->getToggleState(), juce::sendNotificationSync);
+}
+
+void MultibandEditor::header (juce::Rectangle<int>& bar)
+{
+    suggest.door.setBounds (bar.removeFromRight (76));
+    bar.removeFromRight (12);
 }
 
 bool MultibandEditor::arrange (juce::Rectangle<int> area)
@@ -165,6 +187,7 @@ bool MultibandEditor::arrange (juce::Rectangle<int> area)
     dock = area.removeFromBottom (202);
     strip = area.removeFromBottom (46);
     graph.setBounds (area);
+    suggest.setBounds (area);
     auto row = strip.reduced (18, 8);
     const auto left = [&] (juce::Component& c, int wide, int gap) { c.setBounds (row.removeFromLeft (wide)); row.removeFromLeft (gap); };
     left (names[0], 58, 6);
@@ -228,6 +251,7 @@ void MultibandEditor::follow()
     if (following) return;
     const juce::ScopedValueSetter<bool> once (following, true);
     graph.follow();
+    graph.setVisible (! suggest.open());
     const int i = graph.chosen();
     const bool any = i >= 0;
     transfer.show (i);
@@ -278,6 +302,7 @@ void MultibandEditor::follow()
 
 void MultibandEditor::moved (double passed)
 {
+    suggest.advance();
     slim.feed (base, passed);
     if (graph.chosen() < 0) return;
     ring.feed (processor.loud[(size_t) graph.chosen()]);

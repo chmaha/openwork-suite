@@ -186,6 +186,26 @@ int main()
     const auto fill = [&] { for (int i = 0; i < n; ++i) l[(size_t) i] = r[(size_t) i] = 0.1 * std::sin (2 * pi * 3000 * i / rate) + 0.003 * flat (random); };
     const auto noise = [&] (const std::vector<double>& v, double from, double to) { double s = 0; int c = 0; for (double hz = from; hz < to; hz += 7.3, ++c) s += std::pow (10, level (v, hz) / 10); return 10 * std::log10 (s / c); };
     {
+        auto deep = bands;
+        deep[0].frequency = 80; deep[0].q = 0.2; deep[0].threshold = -30; deep[0].density = 100;
+        double loud[2] {}, quiet[2] {};
+        for (int which = 0; which < 2; ++which)
+        {
+            Spectral s;
+            s.prepare (rate);
+            s.choose (2 + which);
+            s.setBands (deep);
+            for (int i = 0; i < n; ++i) l[(size_t) i] = r[(size_t) i] = 0.3 * std::sin (2 * pi * 80 * i / rate) + 0.003 * std::sin (2 * pi * 100 * i / rate);
+            const double a = level (l, 80), b = level (l, 100);
+            for (int i = 0; i < n; i += 200) s.process (&l[(size_t) i], &r[(size_t) i], std::min (200, n - i), nullptr, nullptr, true);
+            loud[which] = level (l, 80) - a;
+            quiet[which] = level (l, 100) - b;
+        }
+        std::printf ("     loud 80 Hz and quiet 100 Hz: High %+.2f and %+.2f dB, Very high %+.2f and %+.2f dB\n", loud[0], quiet[0], loud[1], quiet[1]);
+        check ("spectral: Very high cuts a bass note, dB from -12", std::abs (loud[1] + 12), 1);
+        check ("  and leaves its quiet neighbour alone, dB", std::abs (quiet[1]), 0.3);
+    }
+    {
         Spectral s;
         s.prepare (rate);
         s.setBands (bands);

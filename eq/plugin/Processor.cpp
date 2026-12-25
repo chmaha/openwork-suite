@@ -107,7 +107,9 @@ std::vector<Preset> factory()
         { "Soften harshness", { { 0, 12, 3500, 0, 0.6f, -8, -56, true } } },
         { "Resonance control", { { 0, 12, 1200, 0, 0.25f, -9, -60, true } } },
         { "Tilt brighter", { { 7, 6, 900, 1.5f, 0.71f } } },
-        { "Tilt darker", { { 7, 6, 900, -1.5f, 0.71f } } }
+        { "Tilt darker", { { 7, 6, 900, -1.5f, 0.71f } } },
+        { "Fuller at low volume", { { 1, 12, 68, 5.8f, 0.3f }, { 0, 12, 159, 1.7f, 0.36f }, { 2, 12, 12000, 3.7f, 0.84f } } },
+        { "Leaner at high volume", { { 1, 12, 68, -5.8f, 0.3f }, { 0, 12, 159, -1.7f, 0.36f }, { 2, 12, 12000, -3.7f, 0.84f } } }
     };
     using P = EqProcessor;
     std::vector<Preset> list;

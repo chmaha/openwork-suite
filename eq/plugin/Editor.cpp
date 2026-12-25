@@ -210,8 +210,8 @@ void EqEditor::follow()
     height.setButtonText (tall == 0 ? juce::String ("Auto") : juce::String (tall) + " dB");
     enable ("resolution", processor.linearPhase() || processor.usesSpectra());
     auto& fine = static_cast<juce::ComboBox&> (control ("resolution"));
-    for (int i = 4; i <= 5; ++i) fine.setItemEnabled (i, processor.linearPhase());
-    if (! processor.linearPhase() && fine.getSelectedId() > 3) fine.setText (fine.getItemText (2), juce::dontSendNotification);
+    fine.setItemEnabled (5, processor.linearPhase());
+    if (! processor.linearPhase() && fine.getSelectedId() > 4) fine.setText (fine.getItemText (3), juce::dontSendNotification);
     if (! any) return;
 
     const bool moves = hasGain (kind), narrow = moves && processor.value (b, P::spectral) > 0.5f;

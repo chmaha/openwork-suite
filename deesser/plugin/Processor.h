@@ -1,5 +1,6 @@
 #pragma once
 #include "Base.h"
+#include "Catch.h"
 #include "DeEsser.h"
 
 class DeEsserProcessor : public Base
@@ -11,6 +12,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     std::atomic<float> loud { -100 };
     Tap ear;
+    Catch caught;
 
 private:
     void begin (double rate, int) override;

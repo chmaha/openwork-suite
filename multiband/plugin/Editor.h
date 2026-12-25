@@ -1,5 +1,6 @@
 #pragma once
 #include "Graph.h"
+#include "Suggest.h"
 
 class Transfer : public juce::Component, public juce::SettableTooltipClient
 {
@@ -40,10 +41,14 @@ public:
     Graph graph;
     Transfer transfer;
     Slim slim;
+    Suggest suggest;
+    struct Brief : juce::MouseListener { void mouseUp (const juce::MouseEvent&) override; } brief;
+    juce::Button& listener() { return static_cast<juce::Button&> (control ("*hear")); }
 
 private:
     void place (juce::Rectangle<int>) override {}
     bool arrange (juce::Rectangle<int>) override;
+    void header (juce::Rectangle<int>&) override;
     void follow() override;
     void moved (double passed) override;
     void take (Frame& f) override { graph.choose (static_cast<MultibandEditor&> (f).graph.chosen()); }

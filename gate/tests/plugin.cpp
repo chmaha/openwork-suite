@@ -94,6 +94,25 @@ int main (int argc, char** argv)
     editor.setCompact (false);
     b.common (editor);
     b.extras ("threshold");
+    {
+        juce::Random random (3);
+        b.fresh();
+        b.suggest (editor.suggest, editor, [&] (std::vector<float>& s, double rate)
+        {
+            for (size_t i = 0; i < s.size() / 2; ++i)
+            {
+                const double t = (double) i / rate, beat = std::fmod (t, 0.8);
+                const double v = 0.006 * (random.nextDouble() - 0.5) + (beat < 0.4 ? 0.3 * std::exp (-4 * beat) * std::sin (1382 * t) : 0);
+                s[2 * i] = s[2 * i + 1] = (float) v;
+            }
+        });
+        const double t = editor.suggest.threshold();
+        b.check ("  the threshold lies between noise and notes", t > editor.suggest.result().quiet + 3 && t < editor.suggest.result().wanted - 3);
+        editor.suggest.aim (0);
+        const double low = editor.suggest.threshold();
+        editor.suggest.aim (1);
+        b.check ("  the slider moves it", editor.suggest.threshold() > low + 1);
+    }
     exporting ([&] (const char* name, bool ok) { b.check (name, ok); }, { { { "style", 5 }, { "attack", 0 } }, { { "threshold", -20 }, { "ahead", 1 }, { "look", 2 } } });
     b.drawing (d);
     if (argc > 4) { p.show ("overlay", 1); argc = 4; }

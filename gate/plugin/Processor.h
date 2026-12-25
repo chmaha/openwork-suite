@@ -1,5 +1,6 @@
 #pragma once
 #include "Base.h"
+#include "Catch.h"
 #include "Gate.h"
 
 class GateProcessor : public Base
@@ -16,6 +17,7 @@ public:
     const char* ratio() const { return raises() ? "upratio" : "ratio"; }
     const char* threshold() const { return raises() ? "upthreshold" : "threshold"; }
     Tap ear;
+    Catch caught;
 
 private:
     void begin (double rate, int) override;

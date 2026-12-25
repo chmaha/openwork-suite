@@ -38,7 +38,7 @@ Low mono fades the sides out with 24 dB per octave. Without linear phase, the mi
 ### Left for the next round
 
 - Surround
-- Spectral mode: finer detail in the bass, and a version without delay
+- Spectral mode: a version without delay
 - Link between tracks: the spectrum of another track behind your own, clashes lit up, and one window for every EQ in the session. Designed, not built
 - Smart panel: matching stereo width, learning on several tracks at once, and more listening tests on real music
 - Factory presets tuned by ear
@@ -117,7 +117,6 @@ Third pass: linear phase for the highs (the choice without delay stays), a stere
 Postponed:
 
 - Changing the colour of an S instead of its level
-- Suggesting a threshold and a band after listening
 - Presets tuned by ear
 - Oversampling, where the reference showed no benefit
 - Checks with independent plugin validators and in more hosts
@@ -142,7 +141,6 @@ Third pass: each side hears the louder of both channels, and turning its knob fa
 
 Postponed:
 
-- Suggesting a threshold after listening
 - Opening only for a chosen instrument
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts

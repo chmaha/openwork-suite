@@ -31,6 +31,7 @@ public:
     void remove (int band);
     void removeGroup();
     void apply (P::Field, float);
+    void listenTogether();
     void spread();
     bool room() const { return vacant() >= 0; }
     void slopes (juce::Component& under, P::Field);

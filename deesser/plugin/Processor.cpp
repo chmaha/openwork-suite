@@ -82,6 +82,7 @@ void DeEsserProcessor::begin (double rate, int)
 {
     engine.set (settings());
     engine.prepare (rate);
+    caught.prepare (rate);
     ease = 1 - std::exp (-1 / (0.005 * rate));
     for (int c = 0; c < 2; ++c)
     {
@@ -104,6 +105,8 @@ void DeEsserProcessor::work (const Block& b)
             gainOut[c] += ease * (wantedOut[c] - gainOut[c]);
         }
         for (int c = 0; c < b.channels; ++c) { x[c] = b.audio[c][n] * gainIn[(size_t) c]; k[c] = external ? b.side[c][n] : x[c]; }
+        const double* heardNow[] { k, k + 1 };
+        caught.add (heardNow, b.channels, 1);
         const auto seen = engine.next (x, k, b.channels);
         for (int c = 0; c < b.channels; ++c) b.audio[c][n] = x[c] * gainOut[(size_t) c];
         b.level[n] = std::max (seen.down, seen.thump);

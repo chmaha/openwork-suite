@@ -163,6 +163,8 @@ void P::begin (double rate, int)
 {
     engine.set (settings());
     engine.prepare (rate);
+    caught.prepare (rate);
+    aside.prepare (rate);
     ease = 1 - std::exp (-1 / (0.005 * rate));
     gainIn = juce::Decibels::decibelsToGain ((double) input->load());
     gainOut = juce::Decibels::decibelsToGain ((double) output->load());
@@ -187,6 +189,9 @@ void P::work (const Block& b)
         gainOut += ease * (wantedOut - gainOut);
         double io[2] { b.audio[0][i] * gainIn, b.channels > 1 ? b.audio[1][i] * gainIn : 0 };
         const double key[2] { b.side[0][i], b.channels > 1 ? b.side[1][i] : 0 };
+        const double *mine[] { io, io + 1 }, *theirs[] { key, key + 1 };
+        caught.add (mine, b.channels, 1);
+        aside.add (theirs, b.channels, 1);
         engine.next (io, key, b.channels, seen);
         double most = 0;
         for (size_t k = 0; k < bands; ++k)

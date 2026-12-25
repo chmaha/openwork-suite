@@ -157,6 +157,8 @@ int main (int argc, char** argv)
     pull (g, g.node (1), g.node (1).translated (0, g.toY (4) - g.toY (0)));
     b.check ("dragging a handle moves the level of all", std::abs (p.value (1, P::level) - 4) < 0.1f && std::abs (p.value (2, P::level) - 4) < 0.1f && p.value (0, P::level) == 0 && near (low (1), 300));
     g.apply (P::highSlope, 0);
+    g.listenTogether();
+    b.check ("chosen bands can listen to their whole range", p.is (1, P::ranged) && p.is (2, P::ranged) && ! p.is (0, P::ranged) && p.value (1, P::sideLow) == low (1) && p.value (2, P::sideLow) == low (1) && p.value (1, P::sideHigh) == high (2) && p.value (2, P::sideHigh) == high (2));
     b.check ("a menu sets all", p.band (1).highSlope == 1 && p.band (2).highSlope == 1 && p.band (0).highSlope == 4);
     g.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey));
     editor.tick();
@@ -285,7 +287,48 @@ int main (int argc, char** argv)
     editor.tick();
     b.drawing (g);
     b.common (editor);
+    {
+        auto& listen = editor.listener();
+        const int band = g.chosen();
+        const auto letGo = [&] (int ms)
+        {
+            const auto start = juce::Time::getCurrentTime();
+            const auto at = listen.getLocalBounds().getCentre().toFloat();
+            editor.brief.mouseUp ({ juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys(), 0, 0, 0, 0, 0, &listen, &listen, start + juce::RelativeTime::milliseconds (ms), at, start, 1, false });
+        };
+        p.put (band, P::hear, 1);
+        letGo (120);
+        const bool stays = p.is (band, P::hear);
+        letGo (900);
+        b.check ("a click on Listen stays, holding it is only for a moment", band >= 0 && listen.getTriggeredOnMouseDown() && stays && ! p.is (band, P::hear));
+    }
     b.extras ("mix", "threshold");
+    {
+        juce::Random random (3);
+        b.fresh();
+        for (int i = 0; i < P::bands; ++i) p.put (i, P::used, i < 3 ? 1 : 0);
+        const float edges[] { 20, 300, 2000, 20000 };
+        for (int i = 0; i < 3; ++i)
+            for (const auto& [f, v] : { std::pair { P::low, edges[i] }, { P::high, edges[i + 1] } }) p.put (i, f, v);
+        editor.suggest.lock (2);
+        b.suggest (editor.suggest, editor, [&] (std::vector<float>& s, double rate)
+        {
+            for (size_t i = 0; i < s.size() / 2; ++i)
+            {
+                const double t = (double) i / rate, beat = std::fmod (t, 0.8);
+                juce::ignoreUnused (beat);
+                const double v = 0.1 * std::pow (10, 0.5 * std::sin (1.9 * t)) * std::sin (440 * t) + 0.02 * std::pow (10, 0.5 * std::sin (2.7 * t)) * std::sin (4400 * t) + 0.05 * random.nextDouble();
+                s[2 * i] = s[2 * i + 1] = (float) v;
+            }
+        });
+        const auto& found = editor.suggest.result();
+        b.check ("  every band works equally often", std::abs (found.counts[0].above (found.at (0, 0.5)) - found.counts[1].above (found.at (1, 0.5))) < 0.06);
+        const float mine = p.value (2, P::threshold), old = p.value (0, P::threshold);
+        editor.suggest.turn (true);
+        editor.suggest.use();
+        b.check ("  a locked band is left alone", p.value (2, P::threshold) == mine && p.value (0, P::threshold) != old);
+        editor.suggest.lock (2);
+    }
     if (argc > 5)
     {
         editor.library.load (juce::String (argv[4]).getIntValue());

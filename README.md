@@ -96,7 +96,7 @@ The small chain between **Gain** and **Q** links them for a bell: the more gain,
 Turn **Range** away from zero to make a band move by up to that amount when the signal passes the threshold.
 
 - **Dynamics** turns that movement off and on without losing the range.
-- **Spectral** moves only the frequencies that pass the threshold, not the whole band. **Density** sets how narrow the cuts are, and **Tilt** makes highs react as readily as lows. **Resolution**, at the top, sets how finely it hears: Low, Medium and High add 48, 91 and 181 ms of latency at 48 kHz. Low reacts more tightly in time, High separates bass notes better.
+- **Spectral** moves only the frequencies that pass the threshold, not the whole band. **Density** sets how narrow the cuts are, and **Tilt** makes highs react as readily as lows. **Resolution**, at the top, sets how finely it hears: Low, Medium, High and Very high add 48, 91, 181 and 363 ms of latency at 48 kHz. Low reacts more tightly in time, Very high separates bass notes best: a quiet note 20 Hz from a loud one is left alone.
 - **Sidechain** sets what a dynamic band listens to: the main signal or the sidechain input, around the band or in a range you drag on the graph. A band on one part can also listen to the opposite one: the middle moves the sides, the left moves the right, or the other way round. You can also hear what the band hears.
 - **Low mono** fades out the sides below a frequency you choose, so the bass sits firmly in the middle. The middle is kept in step with the sides, and nothing is delayed.
 - **Headphones** let you hear only the part of the sound the band works on.
@@ -193,6 +193,7 @@ Click the empty graph to add the first band, and double-click for more, or use t
 - **Compress** evens out the sound: loud parts go down when **Range** is below zero, quiet parts come up when it is above zero. **Expand** does the opposite: quiet parts go down, or loud parts come up.
 - **External** listens to the sidechain input. **Free range** listens to a range you set in the row above the knobs, or with the blue bar at the bottom of the graph. They work together too. **Listen** lets you hear it.
 - **Mid and sides** lets one band handle the middle and the sides, each with its own movement when **Link** is low. With only the middle or the sides, **Only that** sets how far the rest is left alone. **Balance** turns down one of them, or the left or right side when the band works on stereo.
+- **Suggest**, at the top, listens to a part you play and proposes a threshold for every band, so that all of them work equally often. A slider sets how often. Click a band there to leave it alone. Nothing changes until you press the button.
 - **Mix** scales everything the bands do, from nothing at 0 % to double at 200 %.
 - **Dynamic phase** adds no latency and turns the phase only while a band is at work. **Minimum phase** adds none either, and bands that touch add up exactly. **Linear phase** keeps the phase intact and adds 59 ms at 48 kHz.
 - **Lookahead** adds 1, 5 or 20 ms of latency, whichever is just enough.
@@ -232,6 +233,7 @@ Lower the **Threshold** until the sharp S sounds are turned down, then set **Ran
 - **Hear band** plays only what it listens to. **Hear caught** plays every sound that sets it off, at full level. If you hear words in it, raise the threshold. **Removed** plays only what is taken away.
 - **Look ahead** lets it start before the S arrives, by the time set with **Lookahead**. It adds 15 ms of delay while it is on, which the host makes up for.
 - **Thumps** turns down the lows for a moment when a P or T blows into the microphone. It is made for a single voice, because drums and bass set it off too. With a deep voice, lower **Below** or turn up **Stands out**.
+- **Suggest** finds the S sounds in a part you play, at least five, and proposes a band and a threshold. Each dot is one S, and the slider sets how many of them are reached. It is made for a voice alone: cymbals look like an S to it. Nothing changes until you press the button.
 - The **Sidechain** page lets it listen to another track, and sets how closely left and right move together. At full **Stereo link** both sides follow the middle of the sound, so lower it to catch an S that is only on one side. **Sides or middle** works more and more on one of them only.
 
 ## Using the gate
@@ -242,6 +244,7 @@ Raise the **Threshold** until the gaps go quiet but nothing you want is cut off.
 
 - On the graph, drag the round handle to set the threshold and the square one to set the ratio. The dashed line shows how far the sound may drop before an open gate closes. **Overlay** lays the graph over the moving display.
 - **Classic** opens at once and closes firmly. **Clean** fades out evenly, so tails stay natural. **Vocal** hears breaths and consonants early. **Guitar** stays open longer after loud notes.
+- **Suggest** listens to a part with sound and pauses, shows how often each level occurs, and puts the threshold between background and wanted sound. If the two overlap too much, it says so. Nothing changes until you press the button.
 - **Upward** makes what is above the threshold louder. It has a ratio and range of its own, up to 3:1 and 24 dB. **Ducking** turns down what is above the threshold, and is made for the sidechain input.
 - **Hold** keeps the gate open longer. **Look ahead** opens it before the sound arrives, by the time set with **Lookahead**, and adds 10 ms of delay while it is on.
 - The **Sidechain** page chooses what the gate listens to. Its low cut and high cut do not change the sound itself. Drag their edges on the picture under the graph, or the space between them to move both.

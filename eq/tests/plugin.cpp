@@ -328,7 +328,7 @@ int main (int argc, char** argv)
         set (q, 0, P::threshold, -20);
         bool delays = true;
         int last = 0;
-        for (int fine = 0; fine < 3; ++fine)
+        for (int fine = 0; fine < 4; ++fine)
         {
             auto* x = q.tree.getParameter ("resolution");
             x->setValueNotifyingHost (x->convertTo0to1 ((float) fine));
