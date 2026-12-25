@@ -2,6 +2,7 @@
 #include "Base.h"
 #include "Catch.h"
 #include "Dither.h"
+#include "Solo.h"
 #include "Stages.h"
 
 class LimiterProcessor : public Base
@@ -20,6 +21,7 @@ public:
     double rate() const { return speed; }
     float taken (int block) { return stripped[(size_t) block].exchange (0, std::memory_order_relaxed); }
     Tap before, after;
+    std::atomic<int> range { -1 };
     bool canCompare() const { return ! on ("removed") && heard() < 0 && ! on ("bypass"); }
     float takenBy (int range) { return ranged[(size_t) range].exchange (0, std::memory_order_relaxed); }
     using Order = std::array<openwork::limiter::Kind, 4>;
@@ -42,6 +44,8 @@ private:
     bool rendered = false;
     void work (const Block&) override;
     float finish (const Block&) override;
+    bool audition (double* const* audio, int channels, int count) override;
+    Solo solo;
     bool surrounds() const override { return true; }
     std::vector<openwork::limiter::Master> limiters = std::vector<openwork::limiter::Master> (1);
     std::array<openwork::Peaks, Speakers::most> watch;

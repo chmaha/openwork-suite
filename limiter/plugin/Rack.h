@@ -45,11 +45,15 @@ private:
 
 // Settings of one stage
 
-class Panel : public juce::Component
+class Panel : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     Panel (LimiterProcessor&, Skin&);
-    ~Panel() override { setLookAndFeel (nullptr); }
+    ~Panel() override { processor.range = -1; setLookAndFeel (nullptr); }
+    juce::Rectangle<float> bar (int range) const;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override { over = -1; repaint(); }
+    void mouseDown (const juce::MouseEvent&) override;
     void turnTo (int kind);
     void advance (float reduction);
     void paint (juce::Graphics&) override;
@@ -60,6 +64,8 @@ public:
 
 private:
     static constexpr int side = 430;
+    int rangeAt (juce::Point<float>) const;
+    int over = -1;
     juce::Rectangle<float> graph() const { return getLocalBounds().toFloat().withTrimmedRight (side).withTrimmedLeft (52).withTrimmedRight (22).withTrimmedTop (48).withTrimmedBottom (44); }
     void curve (juce::Graphics&, juce::Colour, bool on);
     void ranges (juce::Graphics&, juce::Colour, bool on);

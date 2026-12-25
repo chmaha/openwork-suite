@@ -467,6 +467,57 @@ int main (int argc, char** argv)
             bool apart = true;
             for (auto* x : s.getChildren()) for (auto* y : s.getChildren()) if (x->isVisible() && y->isVisible()) apart = apart && s.getLocalBounds().contains (x->getBounds()) && ! x->getBounds().isEmpty() && (x == y || ! x->getBounds().intersects (y->getBounds()));
             check ("  with room for every control", apart);
+            {
+                p.press ("limitsides", 0);
+                const auto mix = [&] (bool all)
+                {
+                    std::array<double, 3> level {};
+                    juce::MidiBuffer none;
+                    double top = 0;
+                    if (all) p.restartMeters();
+                    for (int k = 0; k < 240; ++k)
+                    {
+                        const int n = buffer.getNumSamples();
+                        for (int i = 0; i < n; ++i) for (int c = 0; c < 2; ++c) buffer.setSample (c, i, (float) (0.02 * (std::sin (2 * juce::MathConstants<double>::pi * 50 * (k * n + i) / 48000) + std::sin (2 * juce::MathConstants<double>::pi * 1200 * (k * n + i) / 48000) + std::sin (2 * juce::MathConstants<double>::pi * 14000 * (k * n + i) / 48000))));
+                        p.processBlock (buffer, none);
+                        if (k < 60) continue;
+                        const double hz[] { 50, 1200, 14000 };
+                        for (size_t h = 0; h < 3; ++h)
+                        {
+                            static std::array<std::complex<double>, 3> sum;
+                            if (k == 60) sum[h] = 0;
+                            for (int i = 0; i < n; ++i) sum[h] += (double) buffer.getSample (0, i) * std::polar (1.0, 2 * juce::MathConstants<double>::pi * hz[h] * (k * n + i) / 48000);
+                            level[h] = 20 * std::log10 (2 * std::abs (sum[h]) / ((k - 59) * n) + 1e-12);
+                        }
+                        top = std::max (top, (double) buffer.getMagnitude (0, n));
+                    }
+                    return level;
+                };
+                s.advance (0);
+                const auto first = mix (true);
+                const float early = p.loudOut.whole;
+                const auto whole = mix (true);
+                const float loud = p.loudOut.whole;
+                std::printf ("     without a choice, twice: 50 Hz %.3f and %.3f dB, loudness %.3f and %.3f LUFS\n", first[0], whole[0], early, loud);
+                s.mouseDown (press (s, s.bar (2).getCentre()));
+                const auto one = mix (true);
+                const float loudToo = p.loudOut.whole;
+                std::printf ("     hearing the third range: 50 Hz %.1f, 1.2 kHz %.1f, 14 kHz %.1f dB, loudness %.2f and %.2f LUFS\n", one[0] - whole[0], one[1] - whole[1], one[2] - whole[2], loud, loudToo);
+                check ("  a click on a range plays only that range", p.range == 2 && one[0] - whole[0] < -40 && std::abs (one[1] - whole[1]) < 1 && one[2] - whole[2] < -20);
+                check ("  while the meters keep showing the whole sound", std::abs (loud - loudToo) < 0.05f);
+                picture ("range.png");
+                p.setNonRealtime (true);
+                check ("  an export is never narrowed to one range", std::abs (mix (true)[0] - whole[0]) < 0.1);
+                p.setNonRealtime (false);
+                s.mouseDown (press (s, s.bar (2).getCentre()));
+                const auto back = mix (true);
+                std::printf ("     back again: %.3f %.3f %.3f dB apart\n", back[0] - whole[0], back[1] - whole[1], back[2] - whole[2]);
+                check ("  a second click brings everything back", p.range < 0 && std::abs (back[0] - whole[0]) < 0.01);
+                s.mouseDown (press (s, s.bar (0).getCentre()));
+                editor.openStage (-1);
+                check ("  and so does closing the panel", p.range < 0);
+                editor.openStage (1);
+            }
             picture ("bands.png");
             s.choose ("limitsides", 1);
             editor.tick();

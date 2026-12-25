@@ -138,6 +138,7 @@ protected:
     virtual int update() = 0;
     virtual void work (const Block&) = 0;
     virtual float finish (const Block&);
+    virtual bool audition (double* const*, int, int) { return false; }
     virtual int longest() const { return 0; }
     virtual bool surrounds() const { return false; }
     virtual int steady() const { return 0; }

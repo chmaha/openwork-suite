@@ -216,6 +216,10 @@ void Panel::choose (const juce::String& id, int v) { processor.press (id, (float
 
 void Panel::turnTo (int k)
 {
+    processor.range = -1;
+    over = -1;
+    setMouseCursor (juce::MouseCursor::NormalCursor);
+    setTooltip ({});
     if (k == kind || k < 0) return;
     kind = k;
     cut = deep = rough = {};
@@ -360,6 +364,42 @@ void Panel::paint (juce::Graphics& g)
     kind == 1 ? ranges (g, tint, on) : kind == 2 ? shelf (g, tint, on) : curve (g, tint, on);
 }
 
+juce::Rectangle<float> Panel::bar (int range) const
+{
+    constexpr float low = 20, high = 20000;
+    const auto a = graph();
+    const auto x = [&] (float hz) { return a.getX() + a.getWidth() * std::log (hz / low) / std::log (high / low); };
+    float from = low, to = low;
+    for (int i = 0; i <= range; ++i)
+    {
+        from = to;
+        to = i + 1 == (int) cut.size() ? high : juce::jmax (from * 1.2f, processor.value ("limitedge" + juce::String (i + 1)));
+    }
+    return juce::Rectangle<float>::leftTopRightBottom (x (from) + 2, a.getY(), x (to) - 2, a.getBottom());
+}
+
+int Panel::rangeAt (juce::Point<float> at) const
+{
+    if (kind == (int) Kind::limiter) for (int i = 0; i < (int) cut.size(); ++i) if (bar (i).contains (at)) return i;
+    return -1;
+}
+
+void Panel::mouseMove (const juce::MouseEvent& e)
+{
+    if (const int now = rangeAt (e.position); std::exchange (over, now) == now) return;
+    setMouseCursor (over < 0 ? juce::MouseCursor::NormalCursor : juce::MouseCursor::PointingHandCursor);
+    setTooltip (over < 0 ? "" : "Click to hear only this range. The meters keep showing the whole sound");
+    repaint();
+}
+
+void Panel::mouseDown (const juce::MouseEvent& e)
+{
+    const int i = rangeAt (e.position);
+    if (i < 0) return;
+    processor.range = processor.range == i ? -1 : i;
+    repaint();
+}
+
 void Panel::ranges (juce::Graphics& g, juce::Colour tint, bool on)
 {
     const auto a = graph();
@@ -379,16 +419,21 @@ void Panel::ranges (juce::Graphics& g, juce::Colour tint, bool on)
         g.setColour (Skin::muted);
         g.drawText (hz < 1000 ? juce::String ((int) hz) : juce::String ((int) hz / 1000) + "k", juce::Rectangle<float> (36, 16).withCentre ({ x (hz), a.getBottom() + 12 }), juce::Justification::centred);
     }
-    g.drawText ("dB taken from each range, distortion below", juce::Rectangle<float> (a.getX(), a.getY() - 20, 300, 16), juce::Justification::left);
+    g.setColour ((processor.range >= 0) ? Skin::glass (4) : Skin::muted);
+    g.drawText ((processor.range >= 0) ? "Hearing one range, click it again to stop" : "dB taken from each range, distortion below. Click a range to hear it", juce::Rectangle<float> (a.getX(), a.getY() - 20, a.getWidth(), 16), juce::Justification::left);
     const bool apart = on && (processor.value ("limitbands") > 0 || processor.on ("limitsides"));
-    float from = low;
+    const int heard = processor.range;
     for (int i = 0; i < (int) cut.size(); ++i)
     {
-        const float to = i + 1 == (int) cut.size() ? high : juce::jmax (from * 1.2f, processor.value ("limitedge" + juce::String (i + 1)));
-        const auto bar = juce::Rectangle<float>::leftTopRightBottom (x (from) + 2, a.getY(), x (to) - 2, a.getBottom());
+        const auto bar = this->bar (i);
         const float down = apart ? cut[(size_t) i] : on ? now : 0, kept = apart ? deep[(size_t) i] : on ? held : 0;
-        g.setColour (Skin::raised.withAlpha (0.45f));
+        g.setColour (i == heard ? Skin::glass (4).withAlpha (0.3f) : Skin::raised.withAlpha (i == over ? 0.85f : 0.45f));
         g.fillRoundedRectangle (bar, 4);
+        if (i == heard)
+        {
+            g.setColour (Skin::glass (4));
+            g.drawRoundedRectangle (bar.reduced (0.75f), 4, 1.5f);
+        }
         g.setColour (tint.withMultipliedAlpha (0.55f));
         g.fillRoundedRectangle (bar.withBottom (juce::jmax (a.getY(), y (down))), 4);
         g.setColour (Skin::ivory.withAlpha (0.7f));
@@ -398,7 +443,6 @@ void Panel::ranges (juce::Graphics& g, juce::Colour tint, bool on)
         const float part = 100 * rough[(size_t) i];
         g.setColour (part > 10 ? Skin::glass (2) : part > 3 ? Skin::glass (0) : Skin::muted);
         g.drawText ((part < 9.95f ? juce::String (part, 1) : juce::String (juce::roundToInt (part))) + " %", bar.withTop (a.getBottom() - 22).withHeight (18), juce::Justification::centred);
-        from = to;
     }
     if (! apart) g.drawText (on ? "Bands is at 0 %, so all ranges move together" : "The limiter is off", a.withSizeKeepingCentre (a.getWidth(), 20).translated (0, 20), juce::Justification::centred);
 }

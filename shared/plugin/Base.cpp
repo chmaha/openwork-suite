@@ -362,6 +362,9 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
             outside.add ((float) (key[0][q] + key[1][q]) / 2);
         }
         loudOut.process (p, channels, n);
+        if (audition (p, channels, n))
+            for (int c = 0; c < channels; ++c)
+                for (int i = 0; i < n; ++i) audio.getWritePointer (c)[at + i] = (Sample) p[c][i];
         now.store ((float) level[(size_t) (n - 1)], std::memory_order_relaxed);
     }
     top[2] = loudest[0];

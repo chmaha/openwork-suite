@@ -119,6 +119,7 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - **Link peaks** and **Link recovery** set how closely left and right move together.
 - **Unity gain** takes the added gain back off, so you can judge the sound without the extra loudness. Turn it off before you export.
 - **Removed** lets you hear only what the limiter takes away.
+- Click the **Limiter** block to see how much each of five frequency ranges is turned down. Click a range to hear only that one, and again to stop. The meters keep showing the whole sound, and exports always contain all of it.
 - **Steady bass** holds the volume still on deep notes, so they stay clean. Without it the sound gets a little louder and rougher.
 - **Sidechain** also turns the sound down when the sidechain input passes the ceiling. The output still never passes the ceiling.
 - **Oversampling** allows a shorter lookahead. The limiter is clean without it, so most material needs none.

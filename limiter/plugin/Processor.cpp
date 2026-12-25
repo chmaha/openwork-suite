@@ -172,6 +172,7 @@ void LimiterProcessor::match()
 void LimiterProcessor::begin (double rate, int block)
 {
     caught.prepare (rate);
+    solo.prepare (rate);
     if (const auto wanted = std::max ((size_t) 1, speakers().pairs.size()); limiters.size() != wanted) limiters = std::vector<Master> (wanted);
     const auto now = settings();
     for (auto& l : limiters)
@@ -293,6 +294,12 @@ float LimiterProcessor::finish (const Block& b)
     for (int c = 0; c < b.channels; ++c)
         for (int i = 0; i < b.count; ++i) top = juce::jmax (top, (float) watch[(size_t) c].next (b.audio[c][i]));
     return top;
+}
+
+bool LimiterProcessor::audition (double* const* audio, int channels, int count)
+{
+    const int wanted = isNonRealtime() || on ("bypass") ? -1 : range.load (std::memory_order_relaxed);
+    return solo.process (audio, channels, count, wanted, { value ("limitedge1"), value ("limitedge2"), value ("limitedge3"), value ("limitedge4") });
 }
 
 juce::AudioProcessorEditor* LimiterProcessor::createEditor() { return new LimiterEditor (*this); }
