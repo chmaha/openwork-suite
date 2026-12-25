@@ -2,6 +2,7 @@
 #include "Balance.h"
 #include "Base.h"
 #include "Dynamics.h"
+#include "Heard.h"
 #include "Kinds.h"
 #include "Smart.h"
 #include <mutex>
@@ -32,6 +33,11 @@ public:
     void digest();
     std::atomic<bool> latest { false };
     openwork::Dynamics dynamics;
+    openwork::meter::Heard heard;
+    std::atomic<float> seat { 0 };
+    std::atomic<bool> hissing { false }, listens { false };
+    void sitAt (float decibels);
+    void refer();
 
 private:
     struct Worker : juce::Thread
@@ -46,6 +52,9 @@ private:
     int watched = 0;
     void work (const Block&) override;
     openwork::meter::Balance balance;
+    openwork::meter::Hiss hiss;
+    double hissed = 0, hissStep = 0;
+    int hissLeft = 0;
     std::mutex desk;
     std::atomic<bool> again { false };
     std::atomic<int> number { 0 };

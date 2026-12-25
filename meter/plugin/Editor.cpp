@@ -173,8 +173,8 @@ Zone zone (MeterProcessor& p, const Shelf& shelf)
 // Editor
 
 MeterEditor::MeterEditor (MeterProcessor& p)
-    : Frame (p, "Loudness, dynamics and balance at a glance. It never changes the sound", { "Loudness", "Balance" }, {}, false, false),
-      shelf (p), map (p, shelf), numbers (p, shelf), tone (p, shelf), processor (p)
+    : Frame (p, "Loudness, dynamics and balance at a glance. It never changes the sound, apart from the test sound you can switch on", { "Loudness", "Balance", "As heard" }, {}, false, false),
+      shelf (p), map (p, shelf), numbers (p, shelf), tone (p, shelf), sones (p), processor (p)
 {
     levels.setVisible (false);
     for (auto* c : std::initializer_list<juce::Component*> { &map, &numbers, &tone, &restart, &pause, &history, &goal, &aim, &ways[0], &ways[1], &ways[2], &mono }) addAndMakeVisible (c);
@@ -195,6 +195,19 @@ MeterEditor::MeterEditor (MeterProcessor& p)
     recent.setColour (juce::TextButton::buttonOnColourId, Skin::glass (3));
     recent.onClick = [&p] { p.show ("lately", 1 - p.view ("lately", 0)); };
     addAndMakeVisible (recent);
+    for (auto* c : std::initializer_list<juce::Component*> { &sones, &spans[0], &spans[1], &noise, &seat }) addAndMakeVisible (c);
+    for (int i = 0; i < 2; ++i)
+    {
+        spans[i].setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+        spans[i].onClick = [&p, i] { p.show ("sones", i); };
+    }
+    spans[0].setTooltip ("Which frequencies make up the loudness right now");
+    spans[1].setTooltip ("How the loudness moved in the last minute");
+    noise.setColour (juce::TextButton::buttonOnColourId, Skin::glass (2));
+    noise.setTooltip ("Plays a soft noise at -20 dB in place of the music, from the first two speakers. Click again to stop. It stops by itself after a minute and a half, and is never part of an export");
+    noise.onClick = [&p] { p.hissing = ! p.hissing; };
+    seat.setTooltip ("Type what a sound level meter shows at your seat while the test sound plays. Do it again when you change the volume of your speakers");
+    seat.onClick = [this] { askSeat(); };
     mono.onClick = [&p] { p.show ("mono", 1 - p.view ("mono", 1)); };
     goal.onClick = [this] { goalMenu(); };
     aim.onClick = [this] { targetMenu(); };
@@ -218,6 +231,7 @@ void MeterEditor::moved (double passed)
     if (map.isVisible()) map.refresh();
     if (numbers.isVisible()) numbers.refresh (passed);
     if (tone.isVisible()) tone.refresh();
+    if (sones.isVisible()) sones.refresh (passed);
 }
 
 void MeterEditor::follow()
@@ -236,22 +250,29 @@ void MeterEditor::follow()
     recent.setToggleState (processor.latest = processor.view ("lately", 0) != 0, juce::dontSendNotification);
     mono.setToggleState (processor.view ("mono", 1) != 0, juce::dontSendNotification);
     for (int i = 0; i < 3; ++i) ways[i].setToggleState (processor.view ("way", 0) == i, juce::dontSendNotification);
-    if (tone.isVisible() != balances()) resized();
+    processor.refer();
+    if (! hears()) processor.hissing = false;
+    noise.setToggleState (processor.hissing, juce::dontSendNotification);
+    for (int i = 0; i < 2; ++i) spans[i].setToggleState (processor.view ("sones", 0) == i, juce::dontSendNotification);
+    seat.setButtonText (processor.seat > 0 ? "Level: " + juce::String (processor.seat.load(), 1) + " dB" : "Level...");
+    if (tone.isVisible() != balances() || sones.isVisible() != hears()) resized();
 }
 
 bool MeterEditor::arrange (juce::Rectangle<int> area)
 {
-    const bool small = compact(), second = balances();
+    const bool small = compact(), second = balances(), third = hears();
     dock = area.removeFromBottom (54);
     strip = {};
     notes.setVisible (false);
-    map.setVisible (! small && ! second);
-    numbers.setVisible (! second);
+    map.setVisible (! small && ! second && ! third);
+    numbers.setVisible (! second && ! third);
+    sones.setVisible (third);
+    for (auto* t : { &spans[0], &spans[1], &noise, &seat }) t->setVisible (third);
     tone.setVisible (second);
     for (auto* p : pages) p->setVisible (! small);
-    history.setVisible (! small && ! second);
-    goal.setVisible (! second);
-    aim.setVisible (! small);
+    history.setVisible (! small && ! second && ! third);
+    goal.setVisible (! second && ! third);
+    aim.setVisible (! small && ! third);
     mono.setVisible (second);
     recent.setVisible (second);
     for (auto& w : ways) w.setVisible (second);
@@ -264,13 +285,24 @@ bool MeterEditor::arrange (juce::Rectangle<int> area)
     }
     left (restart, 76);
     left (pause, 68);
-    if (! small && ! second) left (history, 78);
+    if (! small && ! second && ! third) left (history, 78);
     if (second)
     {
         row.removeFromLeft (14);
         for (auto& w : ways) left (w, 78);
         left (mono, 92);
         left (recent, 92);
+    }
+    sones.setBounds (area);
+    if (third)
+    {
+        row.removeFromLeft (14);
+        left (spans[0], 78);
+        left (spans[1], 92);
+        seat.setBounds (row.removeFromRight (130));
+        row.removeFromRight (6);
+        noise.setBounds (row.removeFromRight (100));
+        return true;
     }
     if (! small) aim.setBounds (row.removeFromRight (juce::jmin (row.getWidth(), 220)));
     if (! small) row.removeFromRight (6);
@@ -340,6 +372,24 @@ juce::PopupMenu MeterEditor::musicMenu()
 }
 
 void MeterEditor::targetMenu() { musicMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (aim)); }
+
+void MeterEditor::askSeat()
+{
+    box = std::make_unique<juce::AlertWindow> ("Level at your seat", "What the sound level meter shows while the test sound plays, from 30 to 110 dB. Without one, a phone app gives a rough reading.", juce::MessageBoxIconType::NoIcon, this);
+    box->addTextEditor ("spl", processor.seat > 0 ? juce::String (processor.seat.load(), 1) : juce::String());
+    box->addButton ("Set", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    box->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    box->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MeterEditor> (this)] (int chosen)
+    {
+        if (safe == nullptr || safe->box == nullptr) return;
+        if (const float v = safe->box->getTextEditorContents ("spl").replaceCharacter (',', '.').getFloatValue(); chosen == 1 && v > 0)
+        {
+            safe->processor.hissing = false;
+            safe->processor.sitAt (v);
+        }
+        safe->box->setVisible (false);
+    }));
+}
 
 void MeterEditor::ask()
 {

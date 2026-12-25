@@ -10,9 +10,6 @@ namespace openwork::deesser
 {
 enum class Colour { soft, balanced, sharp };
 
-// Nine narrow bands over the S. Each is held against a line that is fixed by the
-// threshold and the chosen colour, and turned down as far as it sticks out.
-
 class Shaper
 {
 public:
@@ -101,8 +98,6 @@ public:
             gate[(size_t) i] = std::pow (10, lines[(size_t) i] / 20);
         }
     }
-
-    // Writes how far each band sticks out now and returns what was found a while ago
 
     const Set& delay (int channel, int by)
     {

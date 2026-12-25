@@ -17,7 +17,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, lows and highs gated less, oversampling, mid or side or both apart, each side choosing what it hears, sidechain input with low cut and high cut, MIDI notes that hold it open, dry and gated level with balances, hear the sidechain or what is removed, presets, A / B |
 | Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, notches, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, bass kept in the middle, the fading tail on display, 300 presets, A / B |
 | Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 6 to 48 dB/oct set apart for each edge, lookahead, stereo link, mid or side or both apart, a balance for each band, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
-| Openwork Meter | First version: large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono |
+| Openwork Meter | First version: large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono, and loudness as heard at your seat, in sone |
 
 Plugin settings may change before version 1.0.
 
@@ -141,7 +141,7 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 
 ![Openwork Meter](docs/img/openwork-meter.png)
 
-Put it last on your main output and play the whole piece. It never changes the sound.
+Put it last on your main output and play the whole piece. It never changes the sound, apart from the test sound on the **As heard** page while you switch it on.
 
 - The large number is the loudness of everything heard so far. The **Goal** starts at the loudness usual for the type of **Music** you pick. Choose another goal, such as streaming or your own number, to override it. The number turns green when you meet it. The line of text below says what is still off.
 - **M**, **S** and **I** are momentary, short-term and integrated loudness. **Dynamics** is how far the highest peak stands above the loudness of the whole piece. Livelier music has a higher number. It settles as the piece plays, and one single high peak can raise it. **Music** sets the usual range for a type of music. The usual loudness is that of released recordings, which is often louder than streaming services play.
@@ -150,6 +150,7 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Balance** compares the average spectrum with the usual range for a kind of music. Being outside is not a fault, only unusual.
 - **Width** is 0 % for mono and 50 % when both sides have nothing in common. **Correlation** below zero means that the sides cancel each other in mono.
 - **Mono loss** shows which frequencies get weaker on a single speaker. A deep, steady dip is worth a look.
+- **As heard** estimates how loud the music sounds in your room. It has to know your volume first: turn your speakers down, press **Test sound**, turn them up to where you usually listen, hold a sound level meter where you sit, then press **Level** and type what it shows. A phone app is good enough for a rough reading. Set the level again when you change the volume. In **sone**, twice the number sounds twice as loud. **Now** shows which frequencies make up the loudness, **Over time** the last minute.
 - The window size button has a **Compact** size with the numbers alone.
 
 ## Using the reverb

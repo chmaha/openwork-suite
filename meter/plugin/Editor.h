@@ -86,16 +86,35 @@ private:
     double by = 0;
 };
 
+class Sones : public juce::Component
+{
+public:
+    explicit Sones (MeterProcessor& p) : processor (p) {}
+    void refresh (double passed);
+    void paint (juce::Graphics&) override;
+    juce::String advice() const;
+    float bar (int i) const { return bars[(size_t) i]; }
+
+private:
+    void drawNow (juce::Graphics&, juce::Rectangle<float>) const;
+    void drawTime (juce::Graphics&, juce::Rectangle<float>) const;
+    MeterProcessor& processor;
+    std::array<float, 24> bars {};
+    float top = 1;
+    double still = 0;
+};
+
 class MeterEditor : public Frame, public juce::FileDragAndDropTarget
 {
 public:
     juce::PopupMenu musicMenu();
     explicit MeterEditor (MeterProcessor&);
-    ~MeterEditor() override { end(); }
+    ~MeterEditor() override { processor.hissing = false; end(); }
     Shelf shelf;
     Map map;
     Numbers numbers;
     Tone tone;
+    Sones sones;
     bool isInterestedInFileDrag (const juce::StringArray&) override;
     void filesDropped (const juce::StringArray& files, int, int) override { shelf.add (files); }
 
@@ -108,9 +127,11 @@ private:
     void targetMenu();
     void filesMenu (juce::PopupMenu&);
     void ask();
+    void askSeat();
+    bool hears() const { return ! compact() && base.view ("page", 0) == 2; }
     bool balances() const { return ! compact() && base.view ("page", 0) == 1; }
     MeterProcessor& processor;
-    Tool restart { "Restart" }, pause { "Pause" }, history { "History" }, goal { "Goal" }, aim { "Target" }, ways[3] { { "Average" }, { "Live" }, { "Peaks" } }, mono { "Mono loss" }, recent { "Last 10 s" };
+    Tool restart { "Restart" }, pause { "Pause" }, history { "History" }, goal { "Goal" }, aim { "Target" }, ways[3] { { "Average" }, { "Live" }, { "Peaks" } }, mono { "Mono loss" }, recent { "Last 10 s" }, spans[2] { { "Now" }, { "Over time" } }, noise { "Test sound" }, seat { "Level" };
     std::unique_ptr<juce::AlertWindow> box;
     std::unique_ptr<juce::FileChooser> chooser;
 };

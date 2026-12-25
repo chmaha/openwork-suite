@@ -3,6 +3,7 @@
 #include "Balance.h"
 #include "Dynamics.h"
 #include "Hearing.h"
+#include "Heard.h"
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -170,6 +171,45 @@ int main()
         check ("two speakers sound like 3 dB more, error in %", 100 * std::abs (tone (48000, 1000, 60, 0.1, 9, 2) / tone (48000, 1000, 60 + 10 * std::log10 (2.0), 0.1, 9) - 1), 0.01);
         check ("silence is silent, sone", tone (48000, 1000, -100, 0.1, 9), 1e-6);
         check ("4 sone are 60 phon", std::abs (ear::phon (4) - 60), 1e-9);
+        using openwork::meter::Hiss, openwork::meter::Heard;
+        for (double rate : { 44100.0, 192000.0 })
+        {
+            Hiss hiss;
+            hiss.prepare (rate);
+            double left = 0, right = 0, both = 0;
+            const int n = (int) (20 * rate);
+            for (int i = 0; i < n; ++i) { const double a = hiss.next (0), b = hiss.next (1); left += a * a; right += b * b; both += a * b; }
+            check ("the test sound is at -20 dB, error in dB", std::max (std::abs (10 * std::log10 (left / n) + 20), std::abs (10 * std::log10 (right / n) + 20)), 0.15);
+            check ("  and its two sides have nothing in common", std::abs (both) / std::sqrt (left * right), 0.02);
+        }
+        const auto seat = [] (std::vector<double> weights, std::vector<double> amplitudes, double level)
+        {
+            const auto h = std::make_unique<Heard>();
+            h->prepare (48000, weights);
+            std::vector<std::vector<double>> x;
+            for (double a : amplitudes) { x.emplace_back (96000); for (size_t i = 0; i < x.back().size(); ++i) x.back()[i] = a * std::sin (2 * std::numbers::pi * 1000 * (double) i / 48000); }
+            std::vector<const double*> p;
+            for (const auto& v : x) p.push_back (v.data());
+            h->process (p.data(), (int) p.size(), 96000, level);
+            return std::pair<double, double> { h->now.load(), h->loudest() };
+        };
+        const double sixty = Hiss::level * std::numbers::sqrt2 * std::pow (10, -15.0 / 20);
+        const auto two = seat ({ 1, 1 }, { sixty, sixty }, 75);
+        check ("a seat where the test sound reads 75 dB: a tone 15 dB below it is 60 dB, 4.02 sone, error in %", 100 * std::abs (two.first / 4.019 - 1), 1);
+        check ("  and the loudest moments agree, error in %", 100 * std::abs (two.second / two.first - 1), 2);
+        check ("one speaker alone, mono, error in %", 100 * std::abs (seat ({ 1 }, { sixty }, 75).first / 4.019 - 1), 1);
+        check ("10 dB more sound twice as loud, error in %", 100 * std::abs (seat ({ 1, 1 }, { sixty, sixty }, 85).first / two.first / 2 - 1), 3);
+        check ("in surround the LFE does not count, error in %", 100 * std::abs (seat ({ 1, 1, 1, 0, 1.41, 1.41 }, { sixty, sixty, 0, 1, 0, 0 }, 75).first / two.first - 1), 0.01);
+        {
+            const auto h = std::make_unique<Heard>();
+            h->prepare (48000, std::vector<double> (16, 1.0));
+            std::vector<double> x (48000);
+            for (size_t i = 0; i < x.size(); ++i) x[i] = 0.1 * std::sin (0.1 * (double) i);
+            const std::vector<const double*> p (16, x.data());
+            const auto start = std::chrono::steady_clock::now();
+            h->process (p.data(), 16, 48000, 75);
+            check ("sixteen speakers, percent of one core", 100 * std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count(), 25);
+        }
     }
 
     // Surround loudness, EBU Tech 3341 test signal 6
