@@ -7,7 +7,7 @@ class CompressorProcessor : public Base
 {
 public:
     enum Source { own, input, beat, notes };
-    enum Field { used, active, shape, slope, place, frequency, gain, q, fields };
+    enum Field { used, active, shape, slope, place, frequency, gain, q, reach, fields };
     static constexpr int bands = openwork::compressor::sideBands;
     static constexpr std::array<float, 10> slopes { 3, 6, 12, 18, 24, 36, 48, 72, 96, 100 };
     CompressorProcessor();

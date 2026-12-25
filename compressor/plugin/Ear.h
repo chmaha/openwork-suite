@@ -24,6 +24,9 @@ public:
     void remove (int band);
     void choices (P::Field, juce::Component& under);
     juce::Point<float> node (int band) const;
+    int areaAt (juce::Point<float>) const;
+    float lineAt (float x) const;
+    void pickRun (int to);
     int bandAt (juce::Point<float>) const;
     std::function<void()> changed;
 
@@ -54,6 +57,10 @@ private:
     void raise (int band, double db);
     void fill (juce::PopupMenu&, int band, P::Field);
     void setShape (int band, int shape);
+    void nextShape();
+    void nextSlope (int way, bool round);
+    double levelOf (int band, double hz) const;
+    void grasp (int band);
     void menu (int band);
     void share();
     void advance (double passed) override;
@@ -72,7 +79,10 @@ private:
     std::array<std::array<float, P::fields>, P::bands> start {};
     juce::Rectangle<float> box;
     int watched = -1;
-    bool drawing = false;
+    bool drawing = false, turns = false, steady = false;
+    int pressed = -1, lock = 0;
+    double startQ = 1, wound = 0;
+    juce::uint32 madeAt = 0;
     std::mutex guard;
     Look shared, now;
     juce::Path input, heard;

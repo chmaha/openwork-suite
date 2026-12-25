@@ -291,6 +291,33 @@ int main (int argc, char** argv)
         check ("chosen bands move together", ear.picked() == 2 && ratio > 1.05f && std::abs (p.value (second, CompressorProcessor::frequency) / other / ratio - 1) < 0.01f && std::abs (p.value (second, CompressorProcessor::gain) - db - p.value (0, CompressorProcessor::gain) + lead) < 0.05f);
         p.undo.undo();
         check ("  one undo takes both back", std::abs (p.value (0, CompressorProcessor::frequency) / hz - 1) < 0.001f && std::abs (p.value (second, CompressorProcessor::frequency) / other - 1) < 0.001f);
+        {
+            const int cut = ear.add ({ w * 0.02f, h * 0.5f });
+            const auto stepOf = [&] { return p.value (cut, CompressorProcessor::slope); };
+            const auto old = stepOf();
+            juce::MouseWheelDetails up {};
+            up.deltaY = 0.3f;
+            ear.mouseWheelMove (pointer (ear.node (cut), ear.node (cut)), up);
+            check ("the wheel changes the slope of a cut", p.band (cut).shape == openwork::eq::Shape::lowCut && stepOf() == old + 1);
+            ear.remove (cut);
+            int before = 0, after = 0;
+            for (int i = 0; i < CompressorProcessor::bands; ++i) before += p.value (i, CompressorProcessor::used) > 0.5f;
+            const juce::Point<float> hold (w * 0.8f, ear.lineAt (w * 0.8f)), pulled = hold.translated (0, -40);
+            ear.mouseDown (pointer (hold, hold));
+            ear.mouseDrag (pointer (pulled, hold));
+            ear.mouseUp (pointer (pulled, hold));
+            for (int i = 0; i < CompressorProcessor::bands; ++i) after += p.value (i, CompressorProcessor::used) > 0.5f;
+            const int fresh = ear.chosen();
+            check ("pulling the curve makes a band", after == before + 1 && p.value (fresh, CompressorProcessor::gain) > 3);
+            ear.choose (0);
+            const auto inside = juce::Point<float> (hold.x + 4, (ear.lineAt (hold.x) + hold.y) / 2 + 6);
+            ear.mouseDown (pointer (inside, inside));
+            ear.mouseUp (pointer (inside, inside));
+            check ("a click on a coloured area chooses its band", ear.areaAt (inside) == fresh && ear.chosen() == fresh);
+            ear.remove (fresh);
+            ear.choose (0);
+            ear.pick (second, true);
+        }
         ear.copy();
         ear.paste();
         bool same = p.band (2).on && p.band (3).on && ear.picked() == 2;
@@ -499,6 +526,14 @@ int main (int argc, char** argv)
     }
     if (argc > 1) return good ? 0 : 1;
     Bench b (true);
+    {
+        Surround s (juce::AudioChannelSet::create5point1());
+        for (const auto& [id, v] : std::initializer_list<std::pair<const char*, float>> { { "threshold", -30.0f }, { "ratio", 8.0f }, { "speakerlink", 0.0f }, { "s1_used", 1.0f }, { "s1_shape", 3.0f }, { "s1_hz", 15000.0f }, { "s1_slope", 5.0f }, { "s1_reach", (float) (Speakers::rowsFrom + Speakers::centre) } }) s.p().put (id, v);
+        const auto out = s.tones (200, std::vector<double> (6, -6));
+        const double left = out[(size_t) s.at ("L")], centre = out[(size_t) s.at ("C")];
+        std::printf ("     a cut that only the centre hears through: left %.2f, centre %.2f dB\n", left, centre);
+        b.check ("a sidechain band works on the chosen speakers only", left < -15 && std::abs (centre + 6) < 0.3);
+    }
     surroundings (b, [] (Surround& s) { s.p().put ("threshold", -30); s.p().put ("ratio", 4); });
     {
         double most = 0;

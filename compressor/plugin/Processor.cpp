@@ -46,12 +46,15 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
         const auto name = "Sidechain Band " + juce::String (b + 1) + " ";
         c.flag (P::id (b, P::used), name + "Used");
         c.flag (P::id (b, P::active), name + "On", true);
-        c.choice (P::id (b, P::shape), name + "Shape", { "Bell", "Low shelf", "High shelf", "Low cut", "High cut", "Notch", "Band pass", "Tilt", "Flat tilt" });
+        c.choice (P::id (b, P::shape), name + "Shape", { "Bell", "Low shelf", "High shelf", "Low cut", "High cut", "Notch", "Band pass", "Tilt", "Flat tilt", "All pass" });
         c.choice (P::id (b, P::slope), name + "Slope", steps, 2);
         c.choice (P::id (b, P::place), name + "Hears", { "Stereo", "Mid", "Side" });
         c.number (P::id (b, P::frequency), name + "Frequency", Controls::even (20, 20000), 1000, 1, "Hz");
         c.number (P::id (b, P::gain), name + "Gain", { -30, 30 }, 0, 1, "dB");
         c.number (P::id (b, P::q), name + "Q", Controls::even (0.1f, 20), 1, 2, "");
+        juce::StringArray groups;
+        for (int g = 0; g < Speakers::groups; ++g) groups.add (Speakers::groupName (g));
+        c.choice (P::id (b, P::reach), name + "Speakers", groups);
     }
     c.flag ("listen", "Hear Sidechain");
     c.choice ("beat", "Beat Interval", { "4 beats", "2 beats", "1 beat", "1/2 beat", "1/4 beat" }, 2);
@@ -86,7 +89,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
 
 juce::String CompressorProcessor::id (int band, Field f)
 {
-    static const char* names[] { "used", "active", "shape", "slope", "place", "hz", "gain", "q" };
+    static const char* names[] { "used", "active", "shape", "slope", "place", "hz", "gain", "q", "reach" };
     return prefix (band) + names[f];
 }
 
@@ -165,7 +168,7 @@ eq::Band CompressorProcessor::band (int i) const
 {
     eq::Band b;
     b.on = value (i, used) > 0.5f && value (i, active) > 0.5f;
-    b.shape = (eq::Shape) juce::jlimit (0, 8, (int) value (i, shape));
+    b.shape = (eq::Shape) juce::jlimit (0, 9, (int) value (i, shape));
     constexpr eq::Place places[] { eq::Place::stereo, eq::Place::mid, eq::Place::side };
     b.place = places[juce::jlimit (0, 2, (int) value (i, place))];
     if (getMainBusNumOutputChannels() == 1)
@@ -247,7 +250,9 @@ static bool sidesOnly (Target t) { return t == Target::side || t == Target::midT
 Settings CompressorProcessor::fit (Settings s, size_t pair) const
 {
     const auto& pairs = speakers().pairs;
-    if (pairs.size() < 2 || ! pairs[pair].single()) return s;
+    if (pairs.size() < 2) return s;
+    for (int i = 0; i < bands; ++i) s.bands[(size_t) i].on = s.bands[(size_t) i].on && Speakers::covers ((int) value (i, reach), pairs[pair]);
+    if (! pairs[pair].single()) return s;
     s.inputBalance = s.outputBalance = s.wetBalance = 0;
     if (sidesOnly (s.target)) { s.depth *= 1 - s.only; s.makeup *= 1 - s.only; }
     return s;
