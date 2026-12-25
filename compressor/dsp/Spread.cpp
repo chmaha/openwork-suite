@@ -184,17 +184,18 @@ void Spread::split (int channels, double reduction)
     filled = 0;
 }
 
-void Spread::turn (std::span<Spread* const> all, const int* channels, const bool* joins, double share, const double* reduction)
+void Spread::turn (std::span<Spread* const> all, const int* channels, const bool* joins, const Bond& bond, const double* reduction)
 {
     if (all.empty() || all[0]->filled < all[0]->hop) return;
     for (size_t g = 0; g < all.size(); ++g) all[g]->look (channels[g]);
-    if (share > 0)
-        for (size_t k = 0; k < (size_t) all[0]->bins(); ++k)
+    for (int ring = 0; ring < 2; ++ring)
+        for (size_t k = 0; bond.amount (ring) > 0 && k < (size_t) all[0]->bins(); ++k)
         {
+            const double share = bond.amount (ring);
             const auto each = [&] (auto&& what)
             {
                 for (size_t g = 0; g < all.size(); ++g)
-                    for (int c = 0; joins[g] && c < channels[g]; ++c) what (all[g]->levels[(size_t) c][k], all[g]->wish.apart ? c : 0);
+                    for (int c = 0; bond.member (ring, g, joins[g]) && c < channels[g]; ++c) what (all[g]->levels[(size_t) c][k], all[g]->wish.apart ? c : 0);
             };
             double top[2] {};
             each ([&] (double& v, int side) { top[side] = std::max (top[side], v); });

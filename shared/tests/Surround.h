@@ -88,7 +88,7 @@ template <typename Start> void surroundings (Bench& b, Start&& start)
 {
     using Set = juce::AudioChannelSet;
     const bool guards = Surround (Set::create5point1()).p().guardsLfe();
-    const auto run = [&] (float link, float centre, float lfe, float tops = 1)
+    const auto run = [&] (float link, float centre, float lfe, float tops = 1, float follows = 0, const char* loud = "L")
     {
         Surround s (Set::create7point1point4());
         start (s);
@@ -97,8 +97,9 @@ template <typename Start> void surroundings (Bench& b, Start&& start)
         s.p().put ("centrejoins", centre);
         s.p().put ("lfe", lfe);
         s.p().put ("topsjoin", tops);
+        s.p().put ("centrefollows", follows);
         std::vector<double> in (12, -60);
-        in[(size_t) s.at ("L")] = in[(size_t) s.at ("LFE")] = -6;
+        in[(size_t) s.at (loud)] = in[(size_t) s.at ("LFE")] = -6;
         auto out = s.tones (200, in);
         for (size_t c = 0; c < out.size(); ++c) out[c] -= in[c];
         const auto of = [&] (const char* n) { return out[(size_t) s.at (n)]; };
@@ -115,6 +116,12 @@ template <typename Start> void surroundings (Bench& b, Start&& start)
     const auto all = run (100, 1, 0);
     b.check ("surround, all together: every speaker by the same amount", works (all, { true, true, true, true, guards }) && std::abs (all[0] - all[1]) < 0.05 && std::abs (all[0] - all[2]) < 0.05 && std::abs (all[0] - all[3]) < 0.05);
     b.check ("surround, the centre can stay out", works (run (100, 0, 0), { true, true, false, true, guards }));
+    for (const char* loud : { "L", "R", "C" })
+    {
+        const auto trio = run (50, 0, 0, 1, 1, loud);
+        b.check ("surround, the centre can work with left and right", works (trio, { true, true, true, false, guards }) && std::abs (trio[0] - trio[1]) < 0.05 && std::abs (trio[0] - trio[2]) < 0.05);
+    }
+    b.check ("surround, with each alone the centre is alone too", works (run (0, 1, 0, 1, 1), { true, false, false, false, guards }));
     b.check ("surround, the tops can stay out", works (run (100, 1, 0, 0), { true, true, true, false, guards }));
     b.check ("surround, the LFE works when asked for", works (run (0, 1, 1), { true, false, false, false, true }));
     if (guards)

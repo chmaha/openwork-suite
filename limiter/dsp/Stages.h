@@ -37,6 +37,8 @@ public:
             crew.all = bond.all();
             crew.calmPairs = calm.pairs();
             crew.calmAll = calm.all();
+            crew.front = bond.front;
+            crew.centre = bond.centre;
             for (size_t g = 0; g < all.size(); ++g)
             {
                 Pointers here {};

@@ -58,23 +58,26 @@ double Highs::wanted (const Side& s, double peak) const
 void Highs::tick (Highs* const* all, const Crew& crew, double (*sound)[channels])
 {
     for (size_t g = 0; g < crew.size; ++g) all[g]->measure (sound[g], crew.channels[g]);
-    if (crew.all > 0)
-        for (size_t c = 0; c < channels; ++c)
-        {
-            auto some = crew;
-            for (size_t g = 0; g < crew.size; ++g) some.joins[g] = crew.joins[g] && c < (size_t) crew.channels[g];
-            some.share ([&] (size_t g) -> double& { return all[g]->away[c]; });
-        }
     for (size_t g = 0; g < crew.size; ++g)
-    {
-        auto& a = all[g]->away;
-        if (crew.channels[g] == 2 && ! all[g]->turned)
+        if (auto& a = all[g]->away; crew.channels[g] == 2 && ! all[g]->turned)
         {
             const double top = std::max (a[0], a[1]);
             for (double& v : a) v += crew.pairs * (top - v);
         }
-        all[g]->act (sound[g], crew.channels[g]);
-    }
+    if (crew.ties())
+        for (size_t c = 0; c < channels; ++c)
+        {
+            auto some = crew;
+            for (size_t g = 0; g < crew.size; ++g) some.joins[g] = crew.joins[g] && c < (size_t) crew.channels[g];
+            if (c > 0) some.centre = -1;
+            some.share ([&] (size_t g) -> double& { return all[g]->away[c]; });
+            if (c > 0 && crew.centre >= 0 && ! all[0]->turned && crew.front >= 0)
+            {
+                auto& a = all[(size_t) crew.front]->away;
+                a[1] += crew.pairs * (std::max (a[0], a[1]) - a[1]);
+            }
+        }
+    for (size_t g = 0; g < crew.size; ++g) all[g]->act (sound[g], crew.channels[g]);
 }
 
 void Highs::measure (double* sound, int count)

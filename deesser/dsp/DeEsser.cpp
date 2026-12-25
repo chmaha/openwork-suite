@@ -165,27 +165,34 @@ DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
 
 DeEsser::Seen DeEsser::next (std::vector<DeEsser>& all, double* const* io, const double* const* key, const int* channels, const Bond& bond)
 {
-    double top = 0, thump = 0;
-    Shaper::Set tops {};
-    for (size_t g = 0; g < all.size(); ++g)
+    for (size_t g = 0; g < all.size(); ++g) all[g].sense (io[g], key[g], channels[g], bond.pairs());
+    for (int ring = 0; ring < 2; ++ring)
     {
-        auto& one = all[g];
-        one.sense (io[g], key[g], channels[g], bond.pairs());
-        if (one.role != Bond::Part::joins) continue;
-        for (int c = 0; c < channels[g]; ++c) top = std::max (top, one.goal[c]);
-        for (int c = 0; c < channels[g] && one.shapes; ++c) for (size_t k = 0; k < tops.size(); ++k) tops[k] = std::max (tops[k], one.shaper.goal[(size_t) c][k]);
-        thump = std::max (thump, one.thumpGoal);
+        const double share = bond.amount (ring);
+        if (share <= 0) continue;
+        double top = 0, thump = 0;
+        Shaper::Set tops {};
+        for (size_t g = 0; g < all.size(); ++g)
+        {
+            auto& one = all[g];
+            if (! bond.member (ring, g, one.role == Bond::Part::joins)) continue;
+            for (int c = 0; c < channels[g]; ++c) top = std::max (top, one.goal[c]);
+            for (int c = 0; c < channels[g] && one.shapes; ++c) for (size_t k = 0; k < tops.size(); ++k) tops[k] = std::max (tops[k], one.shaper.goal[(size_t) c][k]);
+            thump = std::max (thump, one.thumpGoal);
+        }
+        for (size_t g = 0; g < all.size(); ++g)
+        {
+            auto& one = all[g];
+            if (! bond.member (ring, g, one.role == Bond::Part::joins)) continue;
+            for (int c = 0; c < channels[g]; ++c) one.goal[c] += share * (top - one.goal[c]);
+            for (int c = 0; c < channels[g] && one.shapes; ++c) for (size_t k = 0; k < tops.size(); ++k) { auto& v = one.shaper.goal[(size_t) c][k]; v += share * (tops[k] - v); }
+            one.thumpGoal += share * (thump - one.thumpGoal);
+        }
     }
     Seen seen;
     for (size_t g = 0; g < all.size(); ++g)
     {
         auto& one = all[g];
-        if (one.role == Bond::Part::joins)
-        {
-            for (int c = 0; c < channels[g]; ++c) one.goal[c] += bond.all() * (top - one.goal[c]);
-            for (int c = 0; c < channels[g] && one.shapes; ++c) for (size_t k = 0; k < tops.size(); ++k) { auto& v = one.shaper.goal[(size_t) c][k]; v += bond.all() * (tops[k] - v); }
-            one.thumpGoal += bond.all() * (thump - one.thumpGoal);
-        }
         const auto was = one.act (io[g], channels[g]);
         if (one.role == Bond::Part::idle) continue;
         seen.down = std::max (seen.down, was.down);

@@ -313,9 +313,12 @@ void Multiband::next (std::vector<Multiband>& all, double* const* io, const doub
 {
     std::array<Seen, 16> own;
     for (size_t g = 0; g < all.size(); ++g) all[g].sense (io[g], side[g], channels[g], own[g], bond.pairs());
-    const double share = bond.all();
-    for (size_t i = 0; i < bands && share > 0; ++i)
+    for (size_t turn = 0; turn < 2 * bands; ++turn)
     {
+        const int ring = (int) (turn / bands);
+        const size_t i = turn % bands;
+        const double share = bond.amount (ring);
+        if (share <= 0) continue;
         const auto& b = all[0].now.band[i];
         if (! b.active()) continue;
         const bool under = below (b), sides = b.place == Place::apart;
@@ -324,7 +327,7 @@ void Multiband::next (std::vector<Multiband>& all, double* const* io, const doub
         {
             for (size_t g = 0; g < all.size(); ++g)
             {
-                if (all[g].role != Bond::Part::joins || (channels[g] < 2 && b.place == Place::side)) continue;
+                if (! bond.member (ring, g, all[g].role == Bond::Part::joins) || (channels[g] < 2 && b.place == Place::side)) continue;
                 for (size_t c = 0; c < (sides && channels[g] < 2 ? 1u : 2u); ++c) what (all[g].wishes[i][c], top[sides ? c : 0]);
             }
         };

@@ -33,6 +33,8 @@ Around::Around (Base& b, Skin& skin) : base (b)
         calm.setTooltip ("How the slower recovery works together. " + calm.getTooltip());
         addAndMakeVisible (calm);
     }
+    follows.setTooltip ("On: the centre works together with the front left and right, as closely as those two do");
+    follows.onClick = [this] { base.undo.beginNewTransaction(); base.put ("centrefollows", base.on ("centrefollows") ? 0.0f : 1.0f); };
     centre.setTooltip ("Off: the centre works alone, whatever the others do");
     if (b.guardsLfe()) lfe.setButtonText ("LFE joins in");
     lfe.setTooltip (b.guardsLfe() ? "Off: the LFE is held under the ceiling by itself. On: it also works together with all the others" : "Off: the LFE passes unchanged. On: it is processed by itself and never moves the others");
@@ -44,9 +46,9 @@ Around::Around (Base& b, Skin& skin) : base (b)
     tops.setTooltip ("Off: the pairs above you never follow the others. Each pair still works together");
     sides.onClick = [flag] { flag ("sidesjoin"); };
     tops.onClick = [flag] { flag ("topsjoin"); };
-    for (auto* t : { &centre, &lfe, &sides, &tops }) t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+    for (auto* t : { &follows, &centre, &lfe, &sides, &tops }) t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     addAndMakeVisible (done);
-    if (links) for (auto* c : std::initializer_list<juce::Component*> { &link, &centre, &lfe, &sides, &tops }) addAndMakeVisible (c);
+    if (links) for (auto* c : std::initializer_list<juce::Component*> { &link, &follows, &centre, &lfe, &sides, &tops }) addAndMakeVisible (c);
     level.fill (-80);
     hold.fill (-80);
     setVisible (false);
@@ -139,6 +141,8 @@ void Around::advance (double passed)
     }
     centre.setToggleState (base.on ("centrejoins"), juce::dontSendNotification);
     lfe.setToggleState (base.on ("lfe"), juce::dontSendNotification);
+    follows.setToggleState (base.on ("centrefollows"), juce::dontSendNotification);
+    follows.setEnabled (base.speakers().has (Speakers::centre));
     centre.setEnabled (base.speakers().has (Speakers::centre));
     lfe.setEnabled (base.speakers().has (Speakers::lfe));
     sides.setToggleState (base.on ("sidesjoin"), juce::dontSendNotification);
@@ -252,7 +256,7 @@ void Around::resized()
         link.setBounds (link.getBounds().withTrimmedLeft ((int) label));
     }
     r.removeFromTop (54);
-    for (auto* t : { &centre, &sides, &tops, &lfe })
+    for (auto* t : { &follows, &centre, &sides, &tops, &lfe })
     {
         t->setBounds (r.removeFromTop (30));
         r.removeFromTop (8);
@@ -359,7 +363,7 @@ void Around::paint (juce::Graphics& g)
     say ("Pairs", ends, juce::Justification::centred, Skin::muted, 12);
     say ("All", ends, juce::Justification::centredRight, Skin::muted, 12);
     say (words(), r.removeFromTop (24), juce::Justification::centredLeft, Skin::ivory);
-    r.removeFromTop (168);
+    r.removeFromTop (206);
     g.setColour (Skin::muted);
     g.setFont (Skin::font (12.5f));
     g.drawFittedText ("The numbers show how many dB each speaker is turned down.", r.removeFromTop (40).toNearestInt(), juce::Justification::topLeft, 2, 1.0f);

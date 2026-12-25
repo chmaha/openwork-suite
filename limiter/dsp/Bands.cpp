@@ -100,10 +100,11 @@ void Bands::tick (Bands* const* all, const Crew& crew, Pair* const* x, const Pai
     for (size_t i = 0; i < count; ++i)
     {
         double* sound[Crew::most][channels];
-        for (size_t c = 0; all[0]->apart && crew.all > 0 && c < channels; ++c)
+        for (size_t c = 0; all[0]->apart && crew.ties() && c < channels; ++c)
         {
             auto some = crew;
             for (size_t g = 0; g < crew.size; ++g) some.joins[g] = crew.joins[g] && c < (size_t) crew.channels[g];
+            if (c > 0) some.centre = -1;
             some.share ([&] (size_t g) -> double& { return all[g]->levels[i][c]; });
         }
         for (size_t g = 0; g < crew.size; ++g)

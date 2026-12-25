@@ -271,27 +271,33 @@ Gate::Seen Gate::next (std::vector<Gate>& gates, double* const* io, const double
     for (size_t g = 0; g < gates.size() && stages > 0; ++g) gates[g].split (io[g], key[g], channels[g]);
     for (int i = 0; i < factor; ++i)
     {
-        const Heard* loudest = nullptr;
         double x[2], k[2];
         for (size_t g = 0; g < gates.size(); ++g)
         {
             auto& one = gates[g];
             for (int c = 0; c < channels[g]; ++c) { x[c] = stages == 0 ? io[g][c] : one.many[c][i]; k[c] = stages == 0 ? key[g][c] : one.many[c + 2][i]; }
             one.sense (x, k, channels[g], forced, bond.pairs());
-            for (size_t c = 0; c < (size_t) channels[g] && one.role == Bond::Part::joins; ++c)
-                if (loudest == nullptr || one.hearing.db[c].level > loudest->level) loudest = &one.hearing.db[c];
         }
-        const Heard top = loudest != nullptr ? *loudest : Heard {};
-        const double all = bond.all();
+        for (int ring = 0; ring < 2; ++ring)
+        {
+            const double share = bond.amount (ring);
+            if (share <= 0) continue;
+            const auto each = [&] (auto&& what)
+            {
+                for (size_t g = 0; g < gates.size(); ++g)
+                    if (bond.member (ring, g, gates[g].role == Bond::Part::joins))
+                        for (size_t c = 0; c < (size_t) channels[g]; ++c) what (gates[g].hearing.db[c]);
+            };
+            const Heard* loudest = nullptr;
+            each ([&] (Heard& h) { if (loudest == nullptr || h.level > loudest->level) loudest = &h; });
+            if (loudest == nullptr) continue;
+            const Heard top = *loudest;
+            each ([&] (Heard& own) { own = { own.level + share * (top.level - own.level), own.raw + share * (top.raw - own.raw), own.slope + share * (top.slope - own.slope), own.crisp + share * (top.crisp - own.crisp) }; });
+        }
         seen.open = false;
         for (size_t g = 0; g < gates.size(); ++g)
         {
             auto& one = gates[g];
-            for (size_t c = 0; c < (size_t) channels[g] && all > 0 && one.role == Bond::Part::joins; ++c)
-            {
-                auto& own = one.hearing.db[c];
-                own = { own.level + all * (top.level - own.level), own.raw + all * (top.raw - own.raw), own.slope + all * (top.slope - own.slope), own.crisp + all * (top.crisp - own.crisp) };
-            }
             const auto was = one.act (x, channels[g]);
             for (int c = 0; c < channels[g]; ++c) (stages == 0 ? io[g][c] : one.many[c][i]) = x[c];
             if (one.role == Bond::Part::idle) continue;

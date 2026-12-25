@@ -67,7 +67,7 @@ private:
     Base& base;
     juce::Slider link, calm;
     bool splits() const { return calmed != nullptr; }
-    Tool centre { "Centre joins in" }, lfe { "LFE on its own" }, sides { "Sides and rear join in" }, tops { "Tops join in" }, done { "Close" };
+    Tool centre { "Centre joins in" }, follows { "Centre works with left and right" }, lfe { "LFE on its own" }, sides { "Sides and rear join in" }, tops { "Tops join in" }, done { "Close" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> linked, calmed;
     std::array<float, Speakers::most> level {}, down {}, hold {};
 };

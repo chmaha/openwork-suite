@@ -211,7 +211,7 @@ void Master::act (Kind k, Master* const* all, const Crew& crew, const Pointers* 
                 list[g]->play (crew.joins[g] ? Bond::Part::joins : Bond::Part::alone);
                 own[g] = { audio[g][0], audio[g][1] };
             }
-            compressor::Compressor::process ({ list, crew.size }, audio, own, crew.channels.data(), Bond { crew.all > 0 ? 0.5 + crew.all / 2 : crew.pairs / 2 }, samples, [&] (int n, const compressor::Compressor::Seen&)
+            compressor::Compressor::process ({ list, crew.size }, audio, own, crew.channels.data(), Bond { crew.all > 0 ? 0.5 + crew.all / 2 : crew.pairs / 2, crew.front, crew.centre }, samples, [&] (int n, const compressor::Compressor::Seen&)
             {
                 for (size_t g = 0; g < crew.size; ++g)
                 {

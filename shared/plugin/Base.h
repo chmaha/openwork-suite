@@ -74,7 +74,7 @@ public:
     void watch (int group) { watched.store (group, std::memory_order_relaxed); }
     int watching() const { return watched.load (std::memory_order_relaxed); }
     virtual bool guardsLfe() const { return false; }
-    openwork::Bond bond() const { return { value ("speakerlink") / 100 }; }
+    openwork::Bond bond() const;
     virtual openwork::Bond::Part part (const Speakers::Pair&) const;
     float speakerPeak (int channel) { return tops[(size_t) channel].exchange (0, std::memory_order_relaxed); }
     float speakerIn (int channel) { return ins[(size_t) channel].exchange (0, std::memory_order_relaxed); }

@@ -43,9 +43,22 @@ void Controls::surround()
 {
     number ("speakerlink", "Speakers Together", { 0, 100 }, 50, 0, "%");
     flag ("centrejoins", "Centre Joins In", true);
+    flag ("centrefollows", "Centre Follows Left and Right");
     flag ("sidesjoin", "Sides and Rear Join In", true);
     flag ("topsjoin", "Tops Join In", true);
     flag ("lfe", "LFE On Its Own");
+}
+
+openwork::Bond Base::bond() const
+{
+    openwork::Bond b { value ("speakerlink") / 100 };
+    if (! on ("centrefollows")) return b;
+    for (size_t g = 0; g < speakers().pairs.size(); ++g)
+    {
+        if (speakers().pairs[g].row == Speakers::front && b.front < 0) b.front = (int) g;
+        if (speakers().pairs[g].row == Speakers::centre && b.centre < 0) b.centre = (int) g;
+    }
+    return b;
 }
 
 openwork::Bond::Part Base::part (const Speakers::Pair& p) const

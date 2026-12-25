@@ -175,16 +175,11 @@ public:
         for (int at = 0; at < count; at += chunk)
         {
             const int part = std::min (chunk, count - at);
-            double most = 0;
-            for (size_t g = 0; g < all.size(); ++g)
-            {
-                all[g]->strength = all[g]->now.ride ? power (audio[g].data(), channels[g], at, part) : 0;
-                if (all[g]->role == Bond::Part::joins) most = std::max (most, all[g]->strength);
-            }
+            for (size_t g = 0; g < all.size(); ++g) all[g]->strength = all[g]->now.ride ? power (audio[g].data(), channels[g], at, part) : 0;
+            together (all, bond, [] (Compressor& one) -> double& { return one.strength; });
             for (size_t g = 0; g < all.size(); ++g)
             {
                 auto& one = *all[g];
-                if (one.role == Bond::Part::joins) one.strength += bond.all() * (most - one.strength);
                 one.carry (one.strength, part);
                 const double* from[] { side[g][0] + at, channels[g] > 1 ? side[g][1] + at : nullptr };
                 one.hear (from, channels[g], part);
@@ -195,6 +190,16 @@ public:
     }
 
 private:
+    template <typename Get> static void together (std::span<Compressor* const> all, const Bond& bond, Get&& get)
+    {
+        for (int ring = 0; ring < 2; ++ring)
+        {
+            const double share = bond.amount (ring);
+            double most = 0;
+            for (size_t g = 0; g < all.size() && share > 0; ++g) if (bond.member (ring, g, all[g]->role == Bond::Part::joins)) most = std::max (most, get (*all[g]));
+            for (size_t g = 0; g < all.size() && share > 0; ++g) if (bond.member (ring, g, all[g]->role == Bond::Part::joins)) get (*all[g]) += share * (most - get (*all[g]));
+        }
+    }
     static constexpr int chunk = 64;
     static double power (const double* const* audio, int channels, int at, int count);
     void carry (double power, int count);

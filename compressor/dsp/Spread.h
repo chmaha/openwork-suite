@@ -32,7 +32,7 @@ public:
     int room() const { return hop - filled; }
     void feed (const double* const* sound, const double* const* key, int channels, int count);
     void next (int count, std::array<std::array<const double*, 2>, parts>& out);
-    static void turn (std::span<Spread* const> all, const int* channels, const bool* joins, double share, const double* reduction);
+    static void turn (std::span<Spread* const> all, const int* channels, const bool* joins, const Bond&, const double* reduction);
     double shown (int bin) const { return weights[0][(size_t) bin]; }
     double level (int bin) const { return levels[0][(size_t) bin]; }
     int bins() const { return size / 2 + 1; }

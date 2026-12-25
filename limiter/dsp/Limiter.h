@@ -94,8 +94,8 @@ public:
     template <typename Get> static void share (const Crew& crew, Get&& get)
     {
         crew.share ([&] (size_t g) -> double& { return get (g).most; });
-        crew.share ([&] (size_t g) -> double& { return get (g).calm; }, crew.calmAll);
-        crew.share ([&] (size_t g) -> double& { return get (g).power; }, crew.calmAll);
+        crew.share ([&] (size_t g) -> double& { return get (g).calm; }, crew.calmAll, crew.calmPairs);
+        crew.share ([&] (size_t g) -> double& { return get (g).power; }, crew.calmAll, crew.calmPairs);
     }
 
 private:
