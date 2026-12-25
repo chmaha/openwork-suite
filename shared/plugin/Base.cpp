@@ -118,6 +118,7 @@ int Base::code (const juce::String& id) const
 
 void Base::listen (const juce::MidiBuffer& midi)
 {
+    if (! controlled) return;
     for (const auto m : midi)
     {
         if (m.numBytes < 2) continue;
@@ -139,6 +140,21 @@ void Base::listen (const juce::MidiBuffer& midi)
         quiet[(size_t) index] = true;
         triggerAsyncUpdate();
     }
+}
+
+std::vector<Base::Linked> Base::linked() const
+{
+    std::vector<Linked> all;
+    for (int i = 0; i < 120; ++i)
+    {
+        const int code = links.codeOf (i);
+        if (code == Links::none) continue;
+        const auto* p = dynamic_cast<const juce::RangedAudioParameter*> (getParameters()[code & ~Links::follows]);
+        if (p == nullptr) continue;
+        const bool follows = (code & Links::follows) != 0;
+        all.push_back ({ i, follows ? "*" + p->paramID.substring (firstBand.length()) : p->paramID, follows ? "Chosen band: " + p->getName (64).fromFirstOccurrenceOf ("1 ", false, false) : p->getName (64) });
+    }
+    return all;
 }
 
 juce::String Base::writeLinks() const
@@ -167,6 +183,13 @@ void Base::revertLinks()
 {
     library.settings.reload();
     readLinks (library.settings.get ("midi"));
+}
+
+void Base::keepLocked (bool keeps)
+{
+    if (lock().ids.isEmpty()) return;
+    show ("lock", keeps ? 1 : 0);
+    library.locked = keeps ? lock().ids : juce::StringArray();
 }
 
 void Base::usePrograms (bool use)
@@ -398,6 +421,8 @@ void Base::setStateInformation (const void* data, int size)
         state::Sides::restore (tree, library.opened (*xml));
         readLinks (tree.state.getProperty ("view_midi").toString());
         fresh = view ("fresh", 0) != 0;
+        controlled = view ("nomidi", 0) == 0;
+        keepLocked (locks());
         even = view ("even", 0) != 0;
         finely = view ("finely", 0) != 0;
     }

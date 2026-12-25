@@ -156,6 +156,7 @@ public:
     void setScaleFactor (float) override;
     bool keyPressed (const juce::KeyPress&) override;
     void midiMenu();
+    void presetMenu();
     void bypassMenu();
     void sizeMenu();
     Around* speakers() const { return around.get(); }

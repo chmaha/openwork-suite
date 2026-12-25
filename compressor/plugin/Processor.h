@@ -41,6 +41,7 @@ private:
     void begin (double rate, int block) override;
     int update() override;
     bool surrounds() const override { return true; }
+    Lock lock() const override { return { "Keep Follow level", { "follow" } }; }
     openwork::compressor::Settings fit (openwork::compressor::Settings, size_t pair) const;
     int steady() const override { return std::max (engines[0].latency (pick ("over")), engines[0].latency (openwork::compressor::Compressor::finest)); }
     openwork::compressor::Settings running() const { auto s = settings(); if (finest()) s.oversample = openwork::compressor::Compressor::finest; return s; }

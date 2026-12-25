@@ -88,11 +88,19 @@ public:
     bool waits (const juce::String& id) const { return links.waitsFor() != Links::none && links.waitsFor() == code (id); }
     int controller (const juce::String& id) const { return links.controllerOf (code (id)); }
     void unlink (const juce::String& id) { links.tie (Links::none, code (id)); }
+    struct Linked { int number; juce::String id, name; };
+    std::vector<Linked> linked() const;
     void unlinkAll() { links.clear(); }
     void keepLinks();
     void revertLinks();
     bool programs() const { return choosesPrograms; }
     void usePrograms (bool);
+    bool usesMidi() const { return controlled; }
+    void useMidi (bool on) { tree.state.setProperty ("view_nomidi", on ? 0 : 1, nullptr); controlled = on; }
+    struct Lock { juce::String name; juce::StringArray ids; };
+    virtual Lock lock() const { return {}; }
+    bool locks() const { return view ("lock", 0) != 0; }
+    void keepLocked (bool);
     void refreshLatency() { handleUpdateNowIfNeeded(); }
 
     void prepareToPlay (double, int) override;
@@ -171,6 +179,7 @@ private:
     juce::String firstBand;
     std::vector<std::atomic<bool>> quiet;
     std::atomic<bool> choosesPrograms { false }, fresh { false }, even { false }, finely { false };
+    std::atomic<bool> controlled { true };
     std::atomic<float> evenedBy { 0 };
     double matched = 1, tallest = 0;
     bool played = false;

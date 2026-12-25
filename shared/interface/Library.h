@@ -55,7 +55,7 @@ public:
     bool canPaste (const juce::String&) const;
 
     void hang (const juce::String& prefix, const juce::String& flag);
-    juce::String locked;
+    juce::StringArray locked;
     store::Settings settings;
 
 private:

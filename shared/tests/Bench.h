@@ -361,6 +361,31 @@ public:
             std::unique_ptr<juce::AudioProcessor> third (createPluginFilter());
             check ("links are kept in the session, and in new instances when asked", blank && o.controller (knob) == 21 && dynamic_cast<Base&> (*third).controller (knob) == 21);
         }
+        {
+            const auto all = p().linked();
+            check ("the menu lists every link by name", all.size() == 1 && all[0].number == 21 && all[0].id == knob && all[0].name == q->getName (64));
+            q->setValueNotifyingHost (0.5f);
+            p().useMidi (false);
+            controller (21, 127);
+            const float off = q->getValue();
+            p().useMidi (true);
+            controller (21, 127);
+            check ("MIDI control can be switched off", near (off, 0.5f) && near (q->getValue(), 1));
+        }
+        if (const auto lock = p().lock(); ! lock.ids.isEmpty())
+        {
+            auto* held = p().tree.getParameter (lock.ids[0]);
+            const auto other = [&] (float v) { return v < 0.5f ? 1.0f : 0.0f; };
+            library.load (0);
+            const float mine = other (held->getValue());
+            held->setValueNotifyingHost (mine);
+            p().keepLocked (true);
+            library.load (1);
+            const bool kept = near (held->getValue(), mine);
+            p().keepLocked (false);
+            library.load (0);
+            check ("a lock keeps its settings while presets change", kept && ! near (held->getValue(), mine));
+        }
         library.load (1);
         const bool stays = p().controller (knob) == 21;
         p().unlink (knob);

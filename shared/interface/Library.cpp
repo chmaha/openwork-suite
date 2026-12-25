@@ -135,7 +135,7 @@ void Library::load (int index)
     for (auto* q : tree.processor.getParameters())
     {
         auto* p = dynamic_cast<juce::RangedAudioParameter*> (q);
-        if (p == nullptr || p == tree.processor.getBypassParameter() || p->paramID == locked) continue;
+        if (p == nullptr || p == tree.processor.getBypassParameter() || locked.contains (p->paramID)) continue;
         float wanted = p->getDefaultValue();
         for (const auto& [id, v] : preset.values)
             if (p->paramID == id) wanted = p->convertTo0to1 (v);

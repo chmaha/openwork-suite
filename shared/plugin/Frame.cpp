@@ -457,7 +457,8 @@ Frame::Frame (Base& b, juce::String purpose, juce::StringArray names, std::vecto
     redo.onClick = [&b] { b.undo.redo(); };
     back.onClick = [this] { library.step (-1); };
     next.onClick = [this] { library.step (1); };
-    preset.setTooltip ("Browse presets");
+    preset.setTooltip ("Browse presets. Right-click to save, copy or paste");
+    preset.onMenu = [this] { presetMenu(); };
     preset.onClick = [this] { browse(); };
     copy.onClick = [&b] { b.copySide(); };
     midi.setTooltip ("Control any knob from a MIDI controller");
@@ -701,18 +702,47 @@ void Frame::bypassMenu()
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (bypass));
 }
 
+void Frame::presetMenu()
+{
+    auto& library = base.library;
+    library.scan();
+    const int now = library.current();
+    const bool known = juce::isPositiveAndBelow (now, (int) library.entries().size());
+    const auto entry = known ? library.entries()[(size_t) now] : Library::Entry();
+    const auto again = [safe = SafePointer<Frame> (this)] { if (safe != nullptr && safe->browser.isVisible()) safe->browser.refresh(); };
+    juce::PopupMenu m;
+    m.setLookAndFeel (&skin);
+    m.addItem ("Favourite", known, known && library.favourite (entry), [this, entry, again] { base.library.star (entry); again(); });
+    m.addSeparator();
+    m.addItem ("Save", known && entry.own(), false, [this, again] { base.library.saveOver(); again(); });
+    m.addItem ("Save as...", [this, again] { base.library.askToSave (again); });
+    m.addSeparator();
+    m.addItem ("Copy", [this] { juce::SystemClipboard::copyTextToClipboard (base.library.copied()); });
+    m.addItem ("Paste", library.canPaste (juce::SystemClipboard::getTextFromClipboard()), false, [this] { base.library.paste (juce::SystemClipboard::getTextFromClipboard()); });
+    if (const auto lock = base.lock(); lock.name.isNotEmpty())
+    {
+        m.addSeparator();
+        m.addItem (lock.name, true, base.locks(), [this] { base.keepLocked (! base.locks()); });
+    }
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (preset));
+}
+
 void Frame::midiMenu()
 {
     if (learning()) return learn (false);
     juce::PopupMenu m;
     m.setLookAndFeel (&skin);
     m.addItem ("Link knobs to a controller...", [this] { learn (true); });
-    m.addItem ("Remove all links", [this] { base.unlinkAll(); });
+    juce::PopupMenu linked;
+    for (const auto& [number, id, name] : base.linked()) linked.addItem ("CC " + juce::String (number) + "   " + name, [this, id] { base.unlink (id); });
+    m.addSubMenu ("Remove a link", linked, linked.getNumItems() > 0);
+    m.addItem ("Remove all links", linked.getNumItems() > 0, false, [this] { base.unlinkAll(); });
     m.addSeparator();
     m.addItem ("Use these links in new instances", [this] { base.keepLinks(); });
     m.addItem ("Go back to the kept links", [this] { base.revertLinks(); });
     m.addSeparator();
-    m.addItem ("Program changes choose presets", true, base.programs(), [this] { base.usePrograms (! base.programs()); });
+    m.addItem ("Controllers and program changes work here", true, base.usesMidi(), [this] { base.useMidi (! base.usesMidi()); });
+    m.addItem ("Program changes choose presets", base.usesMidi(), base.programs(), [this] { base.usePrograms (! base.programs()); });
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (midi));
 }
 

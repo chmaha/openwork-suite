@@ -27,13 +27,13 @@ inline void begin (Tree& tree)
     if (tree.undoManager != nullptr) tree.undoManager->beginNewTransaction();
 }
 
-inline void apply (Tree& tree, const juce::ValueTree& wanted, const juce::String& kept = {})
+inline void apply (Tree& tree, const juce::ValueTree& wanted, const juce::StringArray& kept = {})
 {
     begin (tree);
     for (auto* q : tree.processor.getParameters())
     {
         auto* p = dynamic_cast<juce::RangedAudioParameter*> (q);
-        if (p == nullptr || p == tree.processor.getBypassParameter() || p->paramID == kept) continue;
+        if (p == nullptr || p == tree.processor.getBypassParameter() || kept.contains (p->paramID)) continue;
         const auto child = wanted.getChildWithProperty ("id", p->paramID);
         const float v = child.hasProperty ("value") ? p->convertTo0to1 ((float) child["value"]) : p->getDefaultValue();
         if (p->getValue() != v) p->setValueNotifyingHost (v);

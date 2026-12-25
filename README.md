@@ -29,12 +29,13 @@ Plugin settings may change before version 1.0.
 | Double-click, Ctrl-click or Alt-click a knob | Reset it |
 | Click the number under a knob | Type a value: `1.5k`, `A4` or `C#3+13` for a frequency, `2x` for a gain, `50%` for the middle of the knob |
 | Click the preset name | Open the preset browser. Type to search, use the arrow keys to try presets, click a star to keep a favourite |
+| Right-click the preset name | Favourite, save, copy or paste. In the limiter, keep the gain and output settings while you try presets. In the compressor, keep Follow level |
 | `[` and `]` | Previous and next preset, once you have clicked the display |
 | Arrow between A and B | Copy the side you hear to the other side |
 | Click the peak number, or the level panel | Start the meters again. The number turns red above 0 dB |
 
 - **Presets:** save your own in folders, and give them an author, tags and notes. **Set as default** makes new instances open with your settings. **Copy** and **Paste** move all settings between two instances.
-- **MIDI:** link any knob, button or menu to a controller: click the control, then move the controller. In the EQ and the multiband, a link to a band's knob follows the band you choose. Program changes can choose presets.
+- **MIDI:** link any knob, button or menu to a controller: click the control, then move the controller. In the EQ and the multiband, a link to a band's knob follows the band you choose. The menu lists every link, so you can remove a single one, and it can switch MIDI control off. Program changes can choose presets.
 - **Bypass at equal loudness:** right-click the bypass button. The untouched sound then plays as loud as the processed one was over the last three seconds, so you compare the sound and not the volume. The level stays put while bypassed, and the untouched sound is not turned up past full scale.
 - **Highest when exporting:** at the bottom of the Oversampling menu in the limiter, compressor and gate. Work at a light setting, and the exported file is made at the highest one. The delay stays the same in both, so nothing shifts: playback gets the longer delay of the highest rate too. Off by default. The export can sound slightly different from playback, mostly with very fast settings or Colour. The host has to tell the plugin that it is exporting.
 - **Window:** four sizes, scaling from 75 to 200 % and full screen. Escape leaves full screen. The size and scaling are remembered.

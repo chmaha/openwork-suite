@@ -183,7 +183,7 @@ void ReverbEditor::follow()
     tail.setToggleState (base.view ("tail", 1) != 0, juce::dontSendNotification);
     levelPage.setToggleState (page == 1, juce::dontSendNotification);
     lock.setToggleState (base.view ("lockmix", 0) != 0, juce::dontSendNotification);
-    library.locked = base.view ("lockmix", 0) != 0 ? "mix" : "";
+    library.locked = base.view ("lockmix", 0) != 0 ? juce::StringArray { "mix" } : juce::StringArray();
     const bool any = i >= 0;
     const auto form = any ? processor.band (g, i).shape : eq::Shape::bell;
     const bool cut = form == eq::Shape::lowCut || form == eq::Shape::highCut;
