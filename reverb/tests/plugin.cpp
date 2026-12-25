@@ -462,6 +462,21 @@ int main (int argc, char** argv)
         {
             Surround t (Set::create5point1());
             t.p().put ("mix", 0);
+            t.p().put ("outputbalance", 100);
+            const auto levels = t.tones (60, std::vector<double> (6, -20));
+            b.check ("the output balance turns the left speakers down and leaves the centre", levels[(size_t) t.at ("L")] < -80 && levels[(size_t) t.at ("Ls")] < -80 && std::abs (levels[(size_t) t.at ("R")] + 20) < 0.02 && std::abs (levels[(size_t) t.at ("C")] + 20) < 0.02);
+            auto& r = dynamic_cast<ReverbProcessor&> (t.p());
+            t.p().put ("sync", 1);
+            const double note = r.settings (r.speakers().pairs[0], 0).predelay;
+            t.p().put ("beatscale", 150);
+            const double dotted = r.settings (r.speakers().pairs[0], 0).predelay;
+            t.p().put ("tilt_movement", 100);
+            const double rear = r.settings (r.speakers().pairs[0], 1).movement, front = r.settings (r.speakers().pairs[0], -1).movement;
+            b.check ("a synced predelay can be stretched, and movement can lean to the rear", std::abs (dotted / note - 1.5) < 0.001 && rear > 0.95 && front < 0.05);
+        }
+        {
+            Surround t (Set::create5point1());
+            t.p().put ("mix", 0);
             const auto levels = t.tones (60, std::vector<double> (6, -20));
             bool same = true;
             for (double l : levels) same = same && std::abs (l + 20) < 0.02;

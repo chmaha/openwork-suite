@@ -51,7 +51,7 @@ public:
 private:
     using Set = std::array<bool, P::bands>;
     struct Scene { openwork::reverb::Shape decay; std::array<openwork::eq::Design, 2 * P::bands> one; std::array<bool, 2 * P::bands> on, there; };
-    struct Look { int mode = 0, selected = -1, dragged = -1, hovered = -1; float ghost = -1; Set group {}; juce::Rectangle<float> lasso; bool tail = true, keys = false; int tuning = 440, far = -1; float farGhost = -1; };
+    struct Look { int mode = 0, selected = -1, dragged = -1, hovered = -1; float ghost = -1; Set group {}; juce::Rectangle<float> lasso; int tail = 1; bool keys = false; int tuning = 440, far = -1; float farGhost = -1; };
     struct Layer { juce::Path line; double age = 0; };
     Scene scene (const openwork::reverb::Settings&) const;
     static double level (const openwork::eq::Design&, double hz, double rate);
@@ -66,6 +66,7 @@ private:
     bool used (int band) const { return processor.value (mode, band, P::on) > 0.5f; }
     bool hasGain (int band) const { return openwork::eq::hasGain (processor.band (mode, band).shape); }
     int bandAt (juce::Point<float>, int graph) const;
+    int areaAt (juce::Point<float>) const;
     float lineAt (juce::Point<float>, int graph) const;
     float foot() const { return (float) getHeight() - 26; }
     bool snaps() const { return processor.view ("keys", 0) != 0; }
@@ -86,11 +87,14 @@ private:
     void drawReadout (juce::Graphics&, juce::Point<float> at, int band) const;
     ReverbProcessor& processor;
     Analyser analyser { 20 };
+    Analyser first, last;
+    juce::Path firstLine, lastLine;
 
     int mode = 0, selected = -1, hovered = -1, dragged = -1;
     float ghost = -1, farGhost = -1;
     int far = -1, pending = -1, lock = 0;
-    bool tail = true, turning = false;
+    int tail = 1;
+    bool turning = false;
     Set group {}, before {};
     std::array<float, P::bands> startX {}, startY {};
     std::array<double, P::bands> startGain {}, startQ {};
@@ -135,7 +139,7 @@ private:
     juce::String note() override { if (working) return "Listening to " + matched + "   " + juce::String (juce::jlimit (0, 100, percent.load())) + " %"; if (message.isNotEmpty()) return message; if (const double r = base.value ("rate"); std::abs (r - 100) > 0.5) return "Lasts " + base.tree.getParameter ("rate")->getCurrentValueAsText() + " of Decay: " + juce::String (base.value ("decay") * r / 100, 2) + " s"; const int s = base.pick ("style"); return s == 0 ? "Dense and smooth. A good place to start." : s == 1 ? "Grainy, warm and drifting. Movement sets how much." : "Bright and dense at once. Good on voices and drums."; }
     void paint (juce::Graphics&) override;
     ReverbProcessor& processor;
-    Tool decay { "Decay" }, tone { "Tone" }, remove { "Remove" }, tail { "Show tail" }, keys { "Keys" }, shape { "Bell" }, slope { "12 dB/oct" }, where { "Stereo" };
+    Tool decay { "Decay" }, tone { "Tone" }, remove { "Remove" }, tail { "Analyser" }, keys { "Keys" }, shape { "Bell" }, slope { "12 dB/oct" }, where { "Stereo" };
     bool following = false;
     void hold (bool down);
     struct Hold : juce::MouseListener

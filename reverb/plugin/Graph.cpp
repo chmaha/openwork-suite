@@ -20,7 +20,7 @@ Curves::Curves (ReverbProcessor& p) : processor (p)
 void Curves::follow()
 {
     const int wanted = processor.view ("graph", 0);
-    tail = processor.view ("tail", 1) != 0;
+    tail = processor.view ("tail", 1);
     span = processor.view ("tonescale", 24);
     if (wanted != mode)
     {
@@ -295,6 +295,27 @@ int Curves::bandAt (juce::Point<float> at, int g) const
     return best;
 }
 
+int Curves::areaAt (juce::Point<float> at) const
+{
+    const auto s = scene (processor.settings());
+    const double hz = toHz (at.x);
+    const auto own = [&] (int i) { const auto k = (size_t) (mode * P::bands + i); return s.on[k] ? level (s.one[k], hz, rate()) : 0.0; };
+    double floor = 0;
+    if (mode == 0)
+    {
+        floor = total (s, 0, hz);
+        for (int i = 0; i < P::bands; ++i) floor -= own (i);
+    }
+    int best = -1;
+    float least = 1.0e6f;
+    for (int i = 0; i < P::bands; ++i)
+    {
+        const float a = toY (mode, floor), b = toY (mode, floor + own (i)), tall = std::abs (a - b);
+        if (tall > 5 && tall < least && (at.y - a) * (at.y - b) <= 0) { least = tall; best = i; }
+    }
+    return best;
+}
+
 float Curves::lineAt (juce::Point<float> at, int g) const
 {
     if (at.x < toX (20) || at.x > toX (20000) || at.y > foot() || std::abs (toY (g, total (scene (processor.settings()), g, toHz (at.x))) - at.y) >= 11) return -1;
@@ -381,7 +402,7 @@ void Curves::mouseDown (const juce::MouseEvent& e)
     {
         if (popup) return background();
         before = more ? group : Set {};
-        if (! more) choose (-1);
+        if (! more) choose (areaAt (e.position));
         lasso = { e.position, e.position };
         return;
     }
@@ -599,6 +620,9 @@ void Curves::advance (double passed)
         now = shared;
     }
     analyser.advance (processor.tail, passed);
+    const auto room = area().withTrimmedBottom (20).withTrimmedTop (30);
+    if (now.tail == 3) { first.advance (processor.before, passed); firstLine = first.path (room, rate(), false, -96, -6); }
+    if (now.tail > 1) { last.advance (processor.after, passed); lastLine = last.path (room, rate(), false, -96, -6); }
     live = analyser.path (area().withTrimmedBottom (20).withTrimmedTop (30), rate(), false, -96, -6);
     for (auto& l : layers) l.age += passed / lifetime;
     while (! layers.empty() && layers.back().age >= 1) layers.pop_back();
@@ -687,7 +711,7 @@ void Curves::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
 
     // Tail
 
-    if (now.tail && ! live.isEmpty())
+    if ((now.tail == 1 || now.tail == 2) && ! live.isEmpty())
     {
         const auto rising = [&] (Colour c) { return juce::ColourGradient (c.withAlpha (0.0f), 0, a.getBottom() - 6, c, 0, a.getBottom() - 46, false); };
         for (size_t k = layers.size(); k-- > 0;)
@@ -707,6 +731,13 @@ void Curves::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
         g.setGradientFill (rising (Skin::glass (6).withAlpha (0.85f)));
         g.strokePath (live, juce::PathStrokeType (1.4f));
     }
+
+    for (const auto& [shows, path, tint, alpha] : { std::tuple { now.tail == 3, &firstLine, Skin::glass (4), 0.6f }, { now.tail > 1, &lastLine, Skin::ivory, 0.75f } })
+        if (shows && ! path->isEmpty())
+        {
+            g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.0f), 0, a.getBottom() - 6, tint.withAlpha (alpha), 0, a.getBottom() - 46, false));
+            g.strokePath (*path, juce::PathStrokeType (1.1f));
+        }
 
     // Curves
 

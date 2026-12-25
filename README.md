@@ -176,6 +176,8 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Freeze** holds the tail, and **Movement** goes on in it. Keep the mouse down on the button to freeze only for that time.
 - **More** holds **Decay rate**, which makes the tail longer or shorter without changing how it starts, **Focus**, which lets Ducking turn down only the frequencies of the original sound, the gate time, the level going into the reverb, its balance, and **Mono below**, which keeps the bass of the reverb the same on both sides.
 - The presets are sorted by style and then by use. **Lock mix** keeps Mix where it is when you load another one.
+- **Sync to tempo** sets the predelay as a note. The knob then makes that note shorter or longer, from 50 to 200 %.
+- **Analyser** chooses what the graph shows behind the curves: the reverb as it fades, that together with the output, the sound before and after, or nothing.
 - **Speakers**, on a surround track, opens the room around you. **Share** sets how much each pair of speakers hears of the others. Below it, make a knob such as Decay or Mix stronger at the front or at the rear. Click a speaker to set the level, delay and width of its row. The LFE has no reverb until you turn its level up. On the **Points** page, choose which speakers a decay or tone point works on.
 
 ## Using the multiband

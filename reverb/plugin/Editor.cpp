@@ -8,13 +8,13 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
     : Frame (p, "A dense, smooth reverb whose decay you can draw", { "Reverb", "More" },
              { { "decay", "Decay", "How long the reverb lasts. The curve in the graph shows it for every frequency", 0, 0 },
                { "rate", "Decay rate", "Makes the reverb longer or shorter than Decay, without changing how it builds up", 0, 1 },
-               { "distance", "Distance", "Close: more of the first reflections. Far: the sound builds up slowly and sits further back", 2, 0 }, { "build", "Build-up", "Left: the reverb is there at once. Right: it swells slowly. Its length stays the same", 2, 0 }, { "predelay", "Predelay", "Time before the reverb starts", 2, 0 }, { "sync", "Sync to tempo", "Set the predelay as a note length at the tempo of the song", 2, 0 }, { "beat", "Predelay note", "Predelay as a note length. D is dotted, T is a triplet", 2, 0 },
+               { "distance", "Distance", "Close: more of the first reflections. Far: the sound builds up slowly and sits further back", 2, 0 }, { "build", "Build-up", "Left: the reverb is there at once. Right: it swells slowly. Its length stays the same", 2, 0 }, { "predelay", "Predelay", "Time before the reverb starts", 2, 0 }, { "sync", "Sync to tempo", "Set the predelay as a note length at the tempo of the song", 2, 0 }, { "beat", "Predelay note", "Predelay as a note length. D is dotted, T is a triplet", 2, 0 }, { "beatscale", "Note length", "Makes the note shorter or longer: 150 % is dotted, 67 % a triplet", 2, 0 },
                { "brightness", "Brightness", "Brighter and longer at the top, or darker", 1, 0 }, { "body", "Body", "Up: quiet parts of the reverb are lifted and warmed. Down: they fall away", 5, 0 }, { "movement", "Movement", "Slow changes inside the reverb that keep the tail alive. At zero it stands still", 4, 0 }, { "width", "Width", "0 % is mono. At 100 % each side only answers its own side", 6, 0 },
                { "freeze", "Freeze", "Hold the tail for as long as this is on. New sound is kept out. Keep the mouse down to hold it only for that time", 6, 0 },
                { "ducking", "Ducking", "Turns the reverb down while the sound plays, so it opens up in the gaps", 3, 0 }, { "focus", "Focus", "Where Ducking works. At 0 % it turns the whole reverb down, at 100 % only the frequencies of the original sound", 3, 1 }, { "gate", "Auto gate", "Cuts the reverb off a set time after the sound stops", 3, 0 }, { "mix", "Mix", "Balance of the original sound and the reverb", 7, 0 },
                { "hold", "Gate time", "How long the reverb rings after the sound stops, before the gate cuts it off", 3, 1 }, { "gatesync", "Gate to tempo", "Set the gate time as a note length at the tempo of the song", 3, 1 }, { "gatebeat", "Gate note", "Gate time as a note length. D is dotted, T is a triplet", 3, 1 },
-               { "centre", "Mono below", "Below this the reverb is the same on both sides, for a firm bass", 6, 1 }, { "input", "Input", "Level going into the reverb. The original sound stays as it is", 1, 1 }, { "inputbalance", "Input balance", "Which side feeds the reverb", 1, 1 },
-               { "level", "Reverb level", "Level of the reverb only", 1, 1 }, { "output", "Output", "Level of everything", 1, 1 } }, false, false),
+               { "centre", "Mono below", "Below this the reverb is the same on both sides, for a firm bass", 6, 1 }, { "input", "Input", "Level going into the reverb. The original sound stays as it is", 1, 1 }, { "inputbalance", "Balance", "Which side feeds the reverb", 1, 1 },
+               { "level", "Reverb level", "Level of the reverb only", 1, 1 }, { "output", "Output", "Level of everything", 1, 1 }, { "outputbalance", "Balance", "Left or right side of the output quieter", 1, 1 } }, false, false),
       curves (p), suggest (p, skin), hall (p), processor (p), hertz (p), amount (p), q (p)
 {
     add (curves);
@@ -48,12 +48,19 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
     tone.setTooltip ("Draw the tone of the reverb. The loudness is kept the same");
     keys.setTooltip ("Shows piano keys, and points snap to notes while you drag. Hold Shift to move freely. Right-click the keys for tuning");
     keys.onClick = [this] { base.show ("keys", 1 - base.view ("keys", 0)); follow(); };
-    tail.setTooltip ("Show the reverb as it fades, newest in front");
+    tail.setTooltip ("What the graph shows behind the curves");
     levelPage.setTooltip ("Decay rate, focus of the ducking, gate time, bass and levels");
     lock.setTooltip ("Keep Mix as it is when another preset is loaded");
     decay.onClick = [this] { base.show ("graph", 0); follow(); };
     tone.onClick = [this] { base.show ("graph", 1); follow(); };
-    tail.onClick = [this] { base.show ("tail", 1 - base.view ("tail", 1)); follow(); };
+    tail.onClick = [this] 
+    {
+        juce::PopupMenu m;
+        m.setLookAndFeel (&skin);
+        for (const auto& [v, name] : { std::pair { 1, "The reverb as it fades" }, std::pair { 2, "The reverb and the output" }, std::pair { 3, "Before and after" }, std::pair { 0, "Nothing" } })
+            m.addItem (name, true, base.view ("tail", 1) == v, [this, v = v] { base.show ("tail", v); follow(); });
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (tail));
+    };
     remove.onClick = [this] { curves.removeGroup(); };
     curves.changed = [this] { follow(); };
     curves.asked = [this] { askToMatch(); };
@@ -70,7 +77,14 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
     where.onClick = [this] { curves.options (ReverbProcessor::place, where); };
     where.setTooltip ("Which part of the reverb this point changes");
     levelPage.onClick = [this] { turnTo (1 - base.view ("page", 0)); };
-    lock.onClick = [this] { base.show ("lockmix", 1 - base.view ("lockmix", 0)); follow(); };
+    if (base.view ("lockmix", -1) < 0 && library.settings.get ("lockmix") == "1") base.show ("lockmix", 1);
+    lock.onClick = [this]
+    {
+        const int on = 1 - base.view ("lockmix", 0);
+        base.show ("lockmix", on);
+        library.settings.set ("lockmix", on != 0 ? "1" : "");
+        follow();
+    };
     clean.setTooltip ("Dense and even");
     vintage.setTooltip ("Grainy, warm and always drifting");
     for (auto* t : { &clean, &vintage, &plate }) t->onClick = [this, v = t == &clean ? 0 : t == &vintage ? 1 : 2] { base.undo.beginNewTransaction(); base.put ("style", (float) v); follow(); };
@@ -136,8 +150,9 @@ bool ReverbEditor::arrange (juce::Rectangle<int> area)
     knob ("distance", near);
     knob ("build", near + 78);
     knob ("predelay", near + 156);
-    set ("beat", { near + 158, top + 42, 76, 34 });
-    set ("sync", { near + 51, top + 134, 136, 32 });
+    knob ("beatscale", near + 156);
+    set ("beat", { near + 146, top + 133, 88, 34 });
+    set ("sync", { near + 8, top + 134, 130, 32 });
     divide (spread (608, 0.4f));
     const int step = 84 + juce::roundToInt (room * 0.03f);
     int k = 0;
@@ -159,8 +174,9 @@ bool ReverbEditor::arrange (juce::Rectangle<int> area)
     set ("gatesync", { near, top + 134, 136, 32 });
     fit.setBounds (near + 144, top + 134, 88, 32);
     knob ("centre", near + 156);
+    const int close = 68 + juce::roundToInt (room * 0.03f);
     k = 0;
-    for (const char* id : { "input", "inputbalance", "level", "output" }) knob (id, sound + step * k++);
+    for (const char* id : { "input", "inputbalance", "level", "output", "outputbalance" }) set (id, { sound - 4 + close * k++, top, 72, 116 });
     return true;
 }
 
@@ -219,6 +235,7 @@ void ReverbEditor::follow()
     if (message.isNotEmpty() && juce::Time::getMillisecondCounter() - told_ > 15000) message = {};
     show ("predelay", first && ! base.on ("sync"));
     show ("beat", first && base.on ("sync"));
+    show ("beatscale", first && base.on ("sync"));
     show ("hold", ! first && ! base.on ("gatesync"));
     show ("gatebeat", ! first && base.on ("gatesync"));
     for (const char* id : { "decay", "mix", "gate", "freeze" }) show (id, true);

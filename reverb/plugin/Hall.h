@@ -64,7 +64,8 @@ public:
             case 5: return percent (s.build);
             case 6: return percent (s.brightness);
             case 7: return percent (s.body);
-            default: return juce::String (s.ducking, 1) + " dB";
+            case 8: return juce::String (s.ducking, 1) + " dB";
+            default: return percent (s.movement);
         }
     }
 
@@ -75,8 +76,8 @@ public:
         share.setBounds (r.removeFromTop (24));
         r.removeFromTop (10);
         const int wide = (r.getWidth() - 12) / 3;
-        for (size_t i = 0; i < knobs.size(); ++i) knobs[i].setBounds (r.getX() + (int) (i % 3) * (wide + 6), r.getY() + (int) (i / 3) * 32, wide, 27);
-        r.removeFromTop (98);
+        for (size_t i = 0; i < knobs.size(); ++i) knobs[i].setBounds (r.getX() + (int) (i % 3) * (wide + 6), r.getY() + (int) (i / 3) * 28, wide, 25);
+        r.removeFromTop (114);
         lean.setBounds (r.removeFromTop (24));
         r.removeFromTop (18 + 12 + 24);
         for (auto* s : { &level, &delay, &width }) s->setBounds (r.removeFromTop (28).withTrimmedLeft (52).withTrimmedRight (64));
@@ -134,7 +135,7 @@ private:
 
     ReverbProcessor& processor;
     juce::Slider share, lean, level, delay, width;
-    std::array<Tool, 9> knobs { Tool (""), Tool (""), Tool (""), Tool (""), Tool (""), Tool (""), Tool (""), Tool (""), Tool ("") };
+    std::array<Tool, 10> knobs { Tool (""), Tool (""), Tool (""), Tool (""), Tool (""), Tool (""), Tool (""), Tool (""), Tool (""), Tool ("") };
     std::array<std::unique_ptr<Link>, 5> links;
     size_t knob = 0;
     Speakers::Row chosen = Speakers::rear;

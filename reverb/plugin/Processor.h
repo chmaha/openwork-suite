@@ -27,7 +27,7 @@ public:
     // Speakers
 
     struct Tilt { const char* id; const char* name; const char* tip; };
-    static const std::array<Tilt, 9> tilts;
+    static const std::array<Tilt, 10> tilts;
     static juce::String rowId (Speakers::Row, const char* what);
     std::vector<double> towards() const;
     openwork::reverb::Settings settings (const Speakers::Pair&, double toward) const;
@@ -54,5 +54,6 @@ private:
     std::atomic<float>* shareRaw = nullptr;
     std::array<std::array<std::array<std::atomic<float>*, fields>, bands>, 2> raw {};
     std::vector<float> seen;
+    std::array<double, 2> leaning { 1, 1 };
     std::atomic<double> tempo { 120 };
 };

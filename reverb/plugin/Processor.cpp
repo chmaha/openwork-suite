@@ -3,10 +3,11 @@
 
 using namespace openwork;
 
-const std::array<ReverbProcessor::Tilt, 9> ReverbProcessor::tilts {{
+const std::array<ReverbProcessor::Tilt, 10> ReverbProcessor::tilts {{
     { "decay", "Decay", "How long the reverb lasts" }, { "distance", "Distance", "How far away the sound seems" }, { "mix", "Mix", "How much reverb is heard. The original sound stays as it is" },
     { "width", "Width", "How wide each pair of speakers sounds" }, { "predelay", "Predelay", "How late the reverb starts" }, { "build", "Build-up", "How slowly the reverb swells" },
-    { "brightness", "Brightness", "How bright the reverb is" }, { "body", "Body", "How full quiet parts of the reverb are" }, { "ducking", "Ducking", "How far the reverb goes down while the sound plays" } }};
+    { "brightness", "Brightness", "How bright the reverb is" }, { "body", "Body", "How full quiet parts of the reverb are" }, { "ducking", "Ducking", "How far the reverb goes down while the sound plays" },
+    { "movement", "Movement", "How much the reverb drifts" } }};
 
 static bool paired (int row) { return row != Speakers::centre && row != Speakers::lfe; }
 
@@ -22,6 +23,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("predelay", "Predelay", Controls::curved (0, 500, 60), 18, 1, "ms");
     c.flag ("sync", "Predelay Sync");
     c.choice ("beat", "Predelay Note", notes, 1);
+    c.number ("beatscale", "Predelay Note Length", Controls::even (50, 200), 100, 0, "%");
     c.number ("brightness", "Brightness", { -100, 100 }, 0, 0, "%");
     c.number ("body", "Body", { -100, 100 }, 0, 0, "%");
     c.number ("movement", "Movement", { 0, 100 }, 30, 0, "%");
@@ -37,6 +39,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("level", "Reverb Level", { -36, 12 }, 0, 1, "dB");
     c.number ("input", "Input to Reverb", { -36, 36 }, 0, 1, "dB");
     c.number ("inputbalance", "Input Balance", { -100, 100 }, 0, 0, "%");
+    c.number ("outputbalance", "Output Balance", { -100, 100 }, 0, 0, "%");
     c.number ("centre", "Mono Below", Controls::even (20, 500), 20, 0, "Hz", "Off");
     for (int g = 0; g < 2; ++g)
         for (int b = 0; b < ReverbProcessor::bands; ++b)
@@ -175,6 +178,7 @@ reverb::Settings ReverbProcessor::settings (const Speakers::Pair& p, double towa
     s.brightness = juce::jlimit (-1.0, 1.0, s.brightness + more[6]);
     s.body = juce::jlimit (-1.0, 1.0, s.body + more[7]);
     s.ducking = juce::jlimit (0.0, 60.0, s.ducking * (1 + more[8]));
+    s.movement = more[9] < 0 ? s.movement * (1 + more[9]) : s.movement + more[9] * (1 - s.movement);
     s.idle = s.trim <= 0;
     if (p.single()) s.lean = 0;
     return s;
@@ -190,7 +194,7 @@ reverb::Settings ReverbProcessor::plain() const
     s.focus = value ("focus") / 100;
     s.distance = value ("distance") / 100;
     s.build = value ("build") / 100;
-    s.predelay = Base::on ("sync") ? length ("beat") : value ("predelay");
+    s.predelay = Base::on ("sync") ? length ("beat") * value ("beatscale") / 100 : value ("predelay");
     s.brightness = value ("brightness") / 100;
     s.body = value ("body") / 100;
     s.movement = value ("movement") / 100;
@@ -316,10 +320,15 @@ void ReverbProcessor::work (const Block& b)
         down = std::max (down, d);
         for (int c : { v->pair.a, v->pair.b }) if (c >= 0) downs[(size_t) c].store ((float) d, std::memory_order_relaxed);
     }
-    const double out = juce::Decibels::decibelsToGain ((double) value ("output"));
+    const double out = juce::Decibels::decibelsToGain ((double) value ("output")), lean = value ("outputbalance") / 100, soften = 1 - std::exp (-1 / (0.01 * speed));
+    const std::array<double, 2> goals { 1 - std::max (0.0, lean), 1 + std::min (0.0, lean) };
     for (int i = 0; i < b.count; ++i)
     {
         for (int c = 0; c < b.channels; ++c) b.audio[c][i] *= out;
+        for (size_t c = 0; c < 2; ++c) leaning[c] += soften * (goals[c] - leaning[c]);
+        if (b.channels > 1)
+            for (const auto& v : voices)
+                if (! v->pair.single()) { b.audio[v->pair.a][i] *= leaning[0]; b.audio[v->pair.b][i] *= leaning[1]; }
         tail.add (seen[(size_t) i]);
         b.level[i] = -down;
     }
