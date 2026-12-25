@@ -246,6 +246,40 @@ int main (int argc, char** argv)
     const double each = (juce::Time::getMillisecondCounterHiRes() - from) / 60;
     std::printf ("     sidechain graph takes %.2f ms to draw\n", each);
     check ("sidechain graph draws within a 60 Hz frame", each < 8);
+    {
+        const auto old = juce::SystemClipboard::getTextFromClipboard();
+        auto& ear = editor.ear;
+        const auto w = (float) ear.getWidth(), h = (float) ear.getHeight();
+        const int second = ear.add ({ w * 0.3f, h * 0.5f });
+        p.tree.copyState();
+        ear.pick (0, true);
+        const float hz = p.value (0, CompressorProcessor::frequency), other = p.value (second, CompressorProcessor::frequency), db = p.value (second, CompressorProcessor::gain), lead = p.value (0, CompressorProcessor::gain);
+        const auto from = ear.node (0), to = from.translated (40, 25);
+        ear.mouseDown (pointer (from, from));
+        ear.mouseDrag (pointer (to, from));
+        ear.mouseUp (pointer (to, from));
+        p.tree.copyState();
+        const float ratio = p.value (0, CompressorProcessor::frequency) / hz;
+        check ("chosen bands move together", ear.picked() == 2 && ratio > 1.05f && std::abs (p.value (second, CompressorProcessor::frequency) / other / ratio - 1) < 0.01f && std::abs (p.value (second, CompressorProcessor::gain) - db - p.value (0, CompressorProcessor::gain) + lead) < 0.05f);
+        p.undo.undo();
+        check ("  one undo takes both back", std::abs (p.value (0, CompressorProcessor::frequency) / hz - 1) < 0.001f && std::abs (p.value (second, CompressorProcessor::frequency) / other - 1) < 0.001f);
+        ear.copy();
+        ear.paste();
+        bool same = p.band (2).on && p.band (3).on && ear.picked() == 2;
+        for (int f = 1; f < CompressorProcessor::fields; ++f)
+            for (int i : { 0, 1 }) same = same && std::abs (p.value (i, (CompressorProcessor::Field) f) - p.value (i + 2, (CompressorProcessor::Field) f)) < 0.01f;
+        ear.removeGroup();
+        check ("copied bands arrive as they were, and go together", same && p.band (0).on && p.band (1).on && ! p.band (2).on && ! p.band (3).on);
+        const juce::Point<float> corner (1, 1), far (w - 1, h - 1);
+        ear.mouseDown (pointer (corner, corner));
+        ear.mouseDrag (pointer (far, corner));
+        ear.mouseUp (pointer (far, corner));
+        const bool boxed = ear.picked() == 2;
+        ear.remove (second);
+        ear.choose (0);
+        check ("a box chooses the bands inside it", boxed && ear.picked() == 1);
+        juce::SystemClipboard::copyTextToClipboard (old);
+    }
     editor.ear.remove (0);
     check ("removing it leaves none", editor.ear.chosen() == -1 && ! p.band (0).on);
     editor.turnTo (0);

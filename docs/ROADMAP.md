@@ -95,7 +95,6 @@ Third pass, styles: all fourteen styles of a leading compressor now have a count
 
 Postponed:
 
-- Selecting several sidechain bands at once, and copying them between instances
 - Surround
 - Factory presets and styles tuned by ear
 - Checks with independent plugin validators and in more hosts

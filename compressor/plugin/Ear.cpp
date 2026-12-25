@@ -22,6 +22,8 @@ void Ear::follow()
     if (selected < 0 && held < 0)
         for (int i = P::bands; --i >= 0;)
             if (used (i)) selected = i;
+    for (int i = 0; i < P::bands; ++i) group[(size_t) i] = used (i) && (i == selected || (selected >= 0 && group[(size_t) i]));
+    watch (selected);
     share();
 }
 
@@ -29,16 +31,146 @@ void Ear::share()
 {
     {
         const std::lock_guard lock (guard);
-        shared = { selected, over, held };
+        shared = { selected, over, held, group, box };
     }
     if (! ownThread()) repaint();
 }
 
 void Ear::choose (int band)
 {
+    if (! inGroup (band)) group = {};
     selected = band;
+    if (band >= 0) group[(size_t) band] = true;
+    watch (band);
     share();
     if (changed) changed();
+}
+
+// Several bands at once
+
+void Ear::pick (int band, bool add)
+{
+    if (! add) group = {};
+    if (band < 0) return choose (-1);
+    if (add && inGroup (band) && picked() > 1)
+    {
+        group[(size_t) band] = false;
+        const int next = selected != band ? selected : (int) std::distance (group.begin(), std::find (group.begin(), group.end(), true));
+        return choose (next);
+    }
+    group[(size_t) band] = true;
+    choose (band);
+}
+
+void Ear::pickAll()
+{
+    int last = -1;
+    for (int i = 0; i < P::bands; ++i)
+        if (used (i)) group[(size_t) (last = i)] = true;
+    if (last >= 0) choose (selected >= 0 ? selected : last);
+}
+
+void Ear::removeGroup()
+{
+    processor.undo.beginNewTransaction();
+    for (int i = 0; i < P::bands; ++i)
+        if (inGroup (i)) processor.put (i, P::used, 0);
+    over = held = -1;
+    choose (-1);
+}
+
+void Ear::copy() const
+{
+    juce::XmlElement all ("OpenworkSidechainBands");
+    for (int i = 0; i < P::bands; ++i)
+    {
+        if (! inGroup (i) || ! used (i)) continue;
+        auto* e = all.createNewChildElement ("Band");
+        for (int f = P::active; f < P::fields; ++f) e->setAttribute (P::id (0, (P::Field) f).fromFirstOccurrenceOf ("_", false, false), processor.value (i, (P::Field) f));
+    }
+    if (all.getNumChildElements() > 0) juce::SystemClipboard::copyTextToClipboard (all.toString());
+}
+
+bool Ear::holds() { return juce::SystemClipboard::getTextFromClipboard().contains ("OpenworkSidechainBands"); }
+
+void Ear::paste()
+{
+    const auto all = juce::parseXML (juce::SystemClipboard::getTextFromClipboard());
+    if (all == nullptr || ! all->hasTagName ("OpenworkSidechainBands")) return;
+    processor.undo.beginNewTransaction();
+    Group fresh {};
+    int last = -1, slot = 0;
+    for (const auto* e : all->getChildWithTagNameIterator ("Band"))
+    {
+        while (slot < P::bands && used (slot)) ++slot;
+        if (slot == P::bands) break;
+        for (int f = P::active; f < P::fields; ++f)
+        {
+            auto& p = processor.parameter (slot, (P::Field) f);
+            const auto& r = p.getNormalisableRange();
+            const double v = e->getDoubleAttribute (P::id (0, (P::Field) f).fromFirstOccurrenceOf ("_", false, false), p.convertFrom0to1 (p.getDefaultValue()));
+            p.setValueNotifyingHost (p.convertTo0to1 (juce::jlimit (r.start, r.end, std::isfinite (v) ? (float) v : r.start)));
+        }
+        processor.put (slot, P::used, 1);
+        fresh[(size_t) (last = slot)] = true;
+    }
+    if (last < 0) return;
+    group = fresh;
+    choose (last);
+}
+
+void Ear::each (P::Field f, float v)
+{
+    for (int i = 0; i < P::bands; ++i)
+        if (inGroup (i) && used (i)) processor.put (i, f, v);
+}
+
+void Ear::watch (int band)
+{
+    if (band == watched) return;
+    for (int f = 0; f < P::fields; ++f)
+    {
+        if (watched >= 0) processor.parameter (watched, (P::Field) f).removeListener (this);
+        if (band >= 0) processor.parameter (band, (P::Field) f).addListener (this);
+    }
+    watched = band;
+    moving = {};
+}
+
+void Ear::parameterGestureChanged (int index, bool starting)
+{
+    if (! juce::MessageManager::existsAndIsCurrentThread() || watched < 0) return;
+    const int f = index - processor.parameter (watched, P::used).getParameterIndex();
+    if (f <= P::used || f >= P::fields || moving[(size_t) f] == starting) return;
+    if (starting)
+    {
+        if (std::none_of (moving.begin(), moving.end(), [] (bool m) { return m; })) kept = group;
+        for (int i = 0; i < P::bands; ++i) start[(size_t) i][(size_t) f] = processor.value (i, (P::Field) f);
+    }
+    moving[(size_t) f] = starting;
+    for (int i = 0; i < P::bands; ++i)
+    {
+        if (i == watched || ! kept[(size_t) i] || ! used (i)) continue;
+        auto& p = processor.parameter (i, (P::Field) f);
+        if (starting) p.beginChangeGesture();
+        else p.endChangeGesture();
+    }
+}
+
+void Ear::parameterValueChanged (int index, float v)
+{
+    if (! juce::MessageManager::existsAndIsCurrentThread() || watched < 0) return;
+    const int f = index - processor.parameter (watched, P::used).getParameterIndex();
+    if (f <= P::used || f >= P::fields || ! moving[(size_t) f]) return;
+    const float from = start[(size_t) watched][(size_t) f], to = processor.parameter (watched, (P::Field) f).convertFrom0to1 (v);
+    for (int i = 0; i < P::bands; ++i)
+    {
+        if (i == watched || ! kept[(size_t) i] || ! used (i)) continue;
+        auto& p = processor.parameter (i, (P::Field) f);
+        const auto& r = p.getNormalisableRange();
+        const float own = start[(size_t) i][(size_t) f], goal = f == P::gain ? own + to - from : f == P::frequency || f == P::q ? own * to / from : to;
+        p.setValueNotifyingHost (p.convertTo0to1 (juce::jlimit (r.start, r.end, goal)));
+    }
 }
 
 double Ear::height (int i) const
@@ -102,7 +234,6 @@ void Ear::remove (int i)
 void Ear::setShape (int i, int shape)
 {
     const auto kind = (eq::Shape) shape;
-    processor.undo.beginNewTransaction();
     processor.put (i, P::shape, (float) shape);
     int step = (int) processor.value (i, P::slope);
     while (step > 0 && ! eq::slopeFits (kind, P::slopes[(size_t) step])) --step;
@@ -120,9 +251,13 @@ void Ear::fill (juce::PopupMenu& m, int i, P::Field f)
         if (f == P::slope && ! eq::slopeFits (kind, P::slopes[(size_t) k])) continue;
         m.addItem (words[k], true, k == (int) processor.value (i, f), [this, i, f, k]
         {
-            if (f == P::shape) return setShape (i, k);
             processor.undo.beginNewTransaction();
-            processor.put (i, f, (float) k);
+            for (int n = 0; n < P::bands; ++n)
+            {
+                if (n != i && ! (inGroup (i) && inGroup (n) && used (n))) continue;
+                if (f == P::shape) setShape (n, k);
+                else if (f != P::slope || eq::slopeFits (processor.band (n).shape, P::slopes[(size_t) k])) processor.put (n, f, (float) k);
+            }
             if (changed) changed();
         });
     }
@@ -148,8 +283,10 @@ void Ear::menu (int i)
     m.addSubMenu ("Slope", slope, slope.getNumItems() > 0);
     m.addSubMenu ("Hears", place);
     m.addSeparator();
-    m.addItem ("Switched on", true, processor.value (i, P::active) > 0.5f, [this, i] { processor.undo.beginNewTransaction(); processor.put (i, P::active, processor.value (i, P::active) > 0.5f ? 0 : 1); });
-    m.addItem ("Remove band", [this, i] { remove (i); });
+    m.addItem ("Switched on", true, processor.value (i, P::active) > 0.5f, [this, i] { processor.undo.beginNewTransaction(); each (P::active, processor.value (i, P::active) > 0.5f ? 0.0f : 1.0f); });
+    m.addItem (picked() > 1 ? "Copy bands" : "Copy band", [this] { copy(); });
+    m.addItem ("Paste bands", holds(), false, [this] { paste(); });
+    m.addItem (picked() > 1 ? "Remove bands" : "Remove band", [this] { removeGroup(); });
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
 }
 
@@ -172,13 +309,26 @@ void Ear::mouseDown (const juce::MouseEvent& e)
 {
     if (isShowing()) grabKeyboardFocus();
     const int i = bandAt (e.position);
-    if (i < 0) return;
+    if (i < 0)
+    {
+        if (e.mods.isPopupMenu())
+        {
+            juce::PopupMenu m;
+            m.setLookAndFeel (&getLookAndFeel());
+            m.addItem ("Paste bands", holds(), false, [this] { paste(); });
+            m.addItem ("Choose all", [this] { pickAll(); });
+            return m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition());
+        }
+        drawing = true;
+        return;
+    }
+    if (e.mods.isCommandDown() && ! e.mods.isPopupMenu()) return pick (i, true);
     choose (i);
     if (e.mods.isPopupMenu()) return menu (i);
     if (e.mods.isAltDown())
     {
         processor.undo.beginNewTransaction();
-        return processor.put (i, P::active, processor.value (i, P::active) > 0.5f ? 0 : 1);
+        return each (P::active, processor.value (i, P::active) > 0.5f ? 0.0f : 1.0f);
     }
     processor.undo.beginNewTransaction();
     held = i;
@@ -190,6 +340,20 @@ void Ear::mouseDown (const juce::MouseEvent& e)
 
 void Ear::mouseDrag (const juce::MouseEvent& e)
 {
+    if (drawing)
+    {
+        box = juce::Rectangle<float> (e.mouseDownPosition, e.position).getIntersection (getLocalBounds().toFloat());
+        Group inside {};
+        int last = -1;
+        for (int i = 0; i < P::bands; ++i)
+            if (used (i) && box.contains (node (i))) inside[(size_t) (last = i)] = true;
+        if (last >= 0)
+        {
+            group = inside;
+            choose (inGroup (selected) ? selected : last);
+        }
+        return share();
+    }
     if (held < 0) return;
     const auto moved = e.getOffsetFromDragStart().toFloat() * (e.mods.isShiftDown() ? 0.2f : 1.0f);
     processor.put (held, P::frequency, (float) juce::jlimit (20.0, 20000.0, startHz * toHz (moved.x) / toHz (0)));
@@ -201,6 +365,8 @@ void Ear::mouseUp (const juce::MouseEvent& e)
     if (held >= 0)
         for (auto f : { P::frequency, P::gain, P::q }) processor.parameter (held, f).endChangeGesture();
     held = -1;
+    drawing = false;
+    box = {};
     over = bandAt (e.position);
     share();
 }
@@ -216,13 +382,17 @@ void Ear::mouseDoubleClick (const juce::MouseEvent& e)
 void Ear::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
     const int at = bandAt (e.position), i = at >= 0 ? at : selected;
-    if (i >= 0) processor.put (i, P::q, juce::jlimit (0.1f, 20.0f, processor.value (i, P::q) * std::exp2 (w.deltaY * (e.mods.isShiftDown() ? 0.4f : 2.0f))));
+    for (int n = 0; n < P::bands; ++n)
+        if (i >= 0 && (n == i || (inGroup (i) && inGroup (n) && used (n)))) processor.put (n, P::q, juce::jlimit (0.1f, 20.0f, processor.value (n, P::q) * std::exp2 (w.deltaY * (e.mods.isShiftDown() ? 0.4f : 2.0f))));
 }
 
 bool Ear::keyPressed (const juce::KeyPress& k)
 {
     const auto command = juce::ModifierKeys::commandModifier;
-    if (selected >= 0 && (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey)) { remove (selected); return true; }
+    if (selected >= 0 && (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey)) { removeGroup(); return true; }
+    if (k == juce::KeyPress ('a', command, 0)) { pickAll(); return true; }
+    if (k == juce::KeyPress ('c', command, 0) && selected >= 0) { copy(); return true; }
+    if (k == juce::KeyPress ('v', command, 0) && holds()) { paste(); return true; }
     if (k == juce::KeyPress ('z', command, 0)) return processor.undo.undo();
     if (k == juce::KeyPress ('z', command | juce::ModifierKeys::shiftModifier, 0)) return processor.undo.redo();
     return false;
@@ -323,7 +493,8 @@ void Ear::drawNodes (juce::Graphics& g) const
             const auto pane = Skin::lozenge (at, r);
             g.setGradientFill (juce::ColourGradient (tint.brighter (0.45f), at.x, at.y - r, tint.darker (0.12f), at.x, at.y + r, false));
             g.fillPath (pane);
-            g.setColour (chosenOne ? Skin::ivory : Skin::night.withAlpha (0.85f));
+            const bool joined = now.group[(size_t) i];
+            g.setColour (joined ? Skin::ivory.withAlpha (chosenOne ? 1.0f : 0.75f) : Skin::night.withAlpha (0.85f));
             g.strokePath (pane, juce::PathStrokeType (chosenOne ? 2.0f : 1.5f));
             g.setColour (Skin::night);
             g.setFont (Skin::font (11.5f, Skin::bold));
@@ -389,6 +560,13 @@ void Ear::draw (juce::Graphics& g, juce::Rectangle<float> a, float)
         g.strokePath (whole, juce::PathStrokeType (thick, juce::PathStrokeType::curved));
     }
     drawNodes (g);
+    if (! now.box.isEmpty())
+    {
+        g.setColour (Skin::ivory.withAlpha (0.06f));
+        g.fillRect (now.box);
+        g.setColour (Skin::ivory.withAlpha (0.4f));
+        g.drawRect (now.box, 1);
+    }
     if (now.held >= 0)
     {
         const auto at = node (now.held);

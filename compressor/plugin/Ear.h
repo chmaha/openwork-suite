@@ -3,12 +3,20 @@
 #include "Processor.h"
 #include <mutex>
 
-class Ear : public Stage
+class Ear : public Stage, private juce::AudioProcessorParameter::Listener
 {
 public:
     using P = CompressorProcessor;
     explicit Ear (P&);
-    ~Ear() override { leave(); }
+    ~Ear() override { watch (-1); leave(); }
+    using Group = std::array<bool, P::bands>;
+    bool inGroup (int band) const { return band >= 0 && group[(size_t) band]; }
+    int picked() const { return (int) std::count (group.begin(), group.end(), true); }
+    void pick (int band, bool add);
+    void pickAll();
+    void removeGroup();
+    void copy() const;
+    void paste();
     void follow();
     int chosen() const { return selected; }
     void choose (int band);
@@ -29,7 +37,12 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
-    struct Look { int selected = -1, over = -1, held = -1; };
+    struct Look { int selected = -1, over = -1, held = -1; Group group {}; juce::Rectangle<float> box; };
+    void parameterValueChanged (int index, float) override;
+    void parameterGestureChanged (int index, bool starting) override;
+    void watch (int band);
+    void each (P::Field, float);
+    static bool holds();
     using Curve = std::function<double (double)>;
     bool used (int band) const { return processor.value (band, P::used) > 0.5f; }
     double rate() const { return processor.getSampleRate() > 0 ? processor.getSampleRate() : 48000; }
@@ -54,6 +67,12 @@ private:
     History history;
     int selected = -1, over = -1, held = -1;
     double startHz = 0, startHeight = 0;
+    Group group {}, kept {};
+    std::array<bool, P::fields> moving {};
+    std::array<std::array<float, P::fields>, P::bands> start {};
+    juce::Rectangle<float> box;
+    int watched = -1;
+    bool drawing = false;
     std::mutex guard;
     Look shared, now;
     juce::Path input, heard;

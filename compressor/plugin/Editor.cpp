@@ -352,7 +352,7 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
     shape.setTooltip ("What this band does to the sound the compressor hears");
     slope.onClick = [this] { ear.choices (CompressorProcessor::slope, slope); };
     slope.setTooltip ("How steep it is");
-    remove.onClick = [this] { ear.remove (ear.chosen()); };
+    remove.onClick = [this] { ear.removeGroup(); };
     title.setFont (Skin::font (13.5f, Skin::bold));
     title.setMinimumHorizontalScale (1);
     hint.setText ("Double-click the graph to change what the compressor hears. The sound itself is not filtered.", juce::dontSendNotification);
@@ -466,7 +466,7 @@ void CompressorEditor::follow()
     for (auto& v : values) v.setVisible (any);
     hint.setVisible (listens && ! small && ! helping() && ! any);
     if (! any) return;
-    title.setText ("Band " + juce::String (i + 1), juce::dontSendNotification);
+    title.setText (ear.picked() > 1 ? juce::String (ear.picked()) + " bands" : "Band " + juce::String (i + 1), juce::dontSendNotification);
     title.setColour (juce::Label::textColourId, Skin::glass (i));
     shape.setButtonText (processor.parameter (i, P::shape).getCurrentValueAsText());
     slope.setButtonText (processor.parameter (i, P::slope).getCurrentValueAsText());
