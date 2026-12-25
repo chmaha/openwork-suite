@@ -154,7 +154,7 @@ Some of these sounds were also used for tuning Upward and Guitar. Two of the voi
 
 Surround from LCR to 9.1.6: a Speakers panel sets whether each speaker works alone, left and right together, or all of them. The centre can stay out, and the LFE passes unchanged until it is switched on. A sidechain is still stereo: its left and right go to each pair. In stereo nothing changes. Not tried in a host yet.
 
-The sides with the rear, and the tops, can also stay out of what all speakers share. With mid or sides chosen, the balance knobs weigh the middle against the sides, and balance never turns down a single speaker such as the centre.
+The sides with the rear, and the tops, can also stay out of what all speakers share. The centre can also work as a group of three with the front left and right. This holds for the Limiter, Compressor, Gate, De-Esser and Multiband. With mid or sides chosen, the balance knobs weigh the middle against the sides, and balance never turns down a single speaker such as the centre.
 
 Second pass: mid and sides gated apart, each side choosing what it hears and with a level of its own, MIDI notes that hold the gate open, gated level, balances, a ratio and range of its own for Upward, the threshold on the moving display, scales, the whole session at a glance and a compact window.
 
