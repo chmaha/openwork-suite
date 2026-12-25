@@ -905,6 +905,23 @@ void Frame::link (Control& c)
     }
 }
 
+void Frame::briefly (std::initializer_list<const char*> ids)
+{
+    for (const char* id : ids)
+    {
+        auto& b = static_cast<juce::Button&> (control (id));
+        b.setTriggeredOnMouseDown (true);
+        b.addMouseListener (&brief, false);
+        b.setTooltip (b.getTooltip() + ". Hold it to do so only for a moment");
+    }
+}
+
+void Frame::Brief::mouseUp (const juce::MouseEvent& e)
+{
+    if ((e.eventTime - e.mouseDownTime).inMilliseconds() < 400) return;
+    if (auto* b = dynamic_cast<juce::Button*> (e.eventComponent)) b->setToggleState (! b->getToggleState(), juce::sendNotificationSync);
+}
+
 void Frame::trade (const juce::String& first, const juce::String& second)
 {
     for (const auto& [a, b] : { std::pair { first, second }, std::pair { second, first } })

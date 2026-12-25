@@ -486,7 +486,7 @@ void Compressor::prepare (double sampleRate)
 
 void Compressor::arrange (int oversample)
 {
-    stages = std::clamp (oversample, 0, 4);
+    stages = std::clamp (oversample, 0, finest);
     factor = 1 << stages;
     inner = rate * factor;
     int size = 1;

@@ -70,7 +70,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("reliefhz", "Spare Frequency", Controls::even (20, 20000), 120, 1, "Hz");
     c.number ("reliefshare", "Spare Amount", { 0, 100 }, 50, 0, "%");
     c.number ("places", "By Frequency", { 0, 100 }, 0, 0, "%");
-    c.choice ("over", "Oversampling", { "No oversampling", "2x oversampling", "4x oversampling", "8x oversampling", "16x oversampling" });
+    c.choice ("over", "Oversampling", { "No oversampling", "2x oversampling", "4x oversampling", "8x oversampling", "16x oversampling", "32x oversampling" });
     c.number ("input", "Input", { -36, 36 }, 0, 1, "dB");
     c.number ("depth", "Depth", { 0, 200 }, 100, 0, "%");
     c.number ("makeup", "Makeup", { -36, 36 }, 0, 1, "dB");

@@ -162,23 +162,11 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     for (auto* c : std::initializer_list<juce::Component*> { &transfer, &slim, &split, &remove, &compress, &expand, &lean, &lowSlope, &highSlope, &ring }) addAndMakeVisible (*c);
     lean.setTooltip ("Balance of left and right, and of middle and sides, going in and coming out");
     lean.onClick = [this] { base.show ("lean", 1 - base.view ("lean", 0)); follow(); };
-    for (const char* id : { "*solo", "*mute", "*on", "*hear" })
-    {
-        auto& b = static_cast<juce::Button&> (control (id));
-        b.setTriggeredOnMouseDown (true);
-        b.addMouseListener (&brief, false);
-        b.setTooltip (b.getTooltip() + ". Hold it to do so only for a moment");
-    }
+    briefly ({ "*solo", "*mute", "*on", "*hear" });
     trade ("input", "output");
     begin (1260, 740, 1260, 600);
     ring.toFront (false);
     follow();
-}
-
-void MultibandEditor::Brief::mouseUp (const juce::MouseEvent& e)
-{
-    if ((e.eventTime - e.mouseDownTime).inMilliseconds() < 400) return;
-    if (auto* b = dynamic_cast<juce::Button*> (e.eventComponent)) b->setToggleState (! b->getToggleState(), juce::sendNotificationSync);
 }
 
 void MultibandEditor::header (juce::Rectangle<int>& bar)

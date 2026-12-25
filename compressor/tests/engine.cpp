@@ -128,7 +128,7 @@ int main()
 
     int wrong = 0;
     for (double look : { 0.0, 0.5, 3.0, 20.0 })
-        for (int steps : { 0, 1, 2, 3, 4 })
+        for (int steps : { 0, 1, 2, 3, 4, 5 })
         {
             s = plain (-20, 4);
             s.look = look;

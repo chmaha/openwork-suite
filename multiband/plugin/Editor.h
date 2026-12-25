@@ -42,7 +42,6 @@ public:
     Transfer transfer;
     Slim slim;
     Suggest suggest;
-    struct Brief : juce::MouseListener { void mouseUp (const juce::MouseEvent&) override; } brief;
     juce::Button& listener() { return static_cast<juce::Button&> (control ("*hear")); }
 
 private:

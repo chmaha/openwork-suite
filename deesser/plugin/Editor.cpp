@@ -211,6 +211,7 @@ DeEsserEditor::DeEsserEditor (DeEsserProcessor& p)
             };
     showsAll = true;
     slim = { 1040, 340 };
+    briefly ({ "listen" });
     trade ("input", "output");
     begin (1120, 680);
 }

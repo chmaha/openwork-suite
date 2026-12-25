@@ -125,7 +125,7 @@ public:
     int latency (int oversample) const { return delays[(size_t) spot] / factor + Steps::delay[(size_t) std::clamp (oversample, 0, finest)] + (spreads ? spread.latency() : 0); }
     static bool spreadsOut (const Settings& s) { return s.places > 0 && s.filtered && ! s.style.split; }
     const Spread* places() const { return spreads ? &spread : nullptr; }
-    static constexpr int finest = 4;
+    static constexpr int finest = 5;
     static constexpr double usualCrest = 6;
     double programme() const { return heard > 0 ? 10 * std::log10 (heard) + 3.01 : -100; }
     double recovery() const;
@@ -219,7 +219,7 @@ private:
         double goal[3][2] {}, delayed[2] {}, floor[2] {}, soften = 1;
         std::array<std::array<double, 3>, 2> parts {};
     } step;
-    double sense[6] {}, many[2][16] {}, manyKeys[6][16] {};
+    double sense[6] {}, many[2][32] {}, manyKeys[6][32] {};
     double strength = 0, whole = 0, lately = 0;
     Bond::Part role = Bond::Part::joins;
     void relieve (double* pair, double reduction);
@@ -254,7 +254,7 @@ private:
     std::array<std::array<double, 2>, extras> piece {};
     std::array<std::array<std::vector<double>, 2>, extras> pieceLine;
     std::array<std::array<Steps, 2>, extras> pieceSteps;
-    double manyPieces[extras][2][16] {};
+    double manyPieces[extras][2][32] {};
     std::array<std::vector<double>, 4> kept;
     int keptAt = 0, pieceHead = 0;
     double lifted = 0, near = 0, far = 0, known = 0;

@@ -135,6 +135,7 @@ class Frame : public juce::AudioProcessorEditor, protected juce::Timer
 {
 public:
     struct Item { const char* id; const char* name; const char* help; int tint, page; enum Spot { usual, left, row, steps } spot = usual; };
+    struct Brief : juce::MouseListener { void mouseUp (const juce::MouseEvent&) override; } brief;
     Frame (Base&, juce::String purpose, juce::StringArray pages, std::vector<Item>, bool showsChange = true, bool showsTime = true);
     ~Frame() override;
     void paint (juce::Graphics&) override;
@@ -181,6 +182,7 @@ protected:
     void add (Stage& s) { stages.push_back (&s); addAndMakeVisible (s); }
     juce::Component& control (const juce::String& id);
     void trade (const juce::String& first, const juce::String& second);
+    void briefly (std::initializer_list<const char*> ids);
     bool alone() const { return base.getMainBusNumOutputChannels() < 2; }
     void enable (const juce::String& id, bool on) { control (id).setEnabled (on); }
     void ring (const juce::String& id, float value, const char* kind = "level");
