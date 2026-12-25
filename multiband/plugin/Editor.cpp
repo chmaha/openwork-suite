@@ -116,7 +116,9 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
                { "*attack", "Attack", "About the time to get 90 % of the way when the sound gets louder", 0, 0 }, { "*release", "Release", "About the time to recover 90 % when the sound gets quieter", 0, 0 }, { "*look", "Lookahead", "React before the sound arrives. Adds up to 20 ms of delay, only as much as needed: 1, 5 or 20 ms", 0, 0 }, { "*link", "Link", "At 100 % left and right, or mid and sides, move together", 0, 0 }, { "*only", "Only that", "How far the rest is left alone. At 0 % middle and sides turn down together", 0, 0 }, { "*balance", "Balance", "Turns down one side of the band: left or right, or the middle or the sides when they are handled apart", 0, 0 },
                { "*external", "External", "Listen to the sidechain input instead of this track", 6, 0 }, { "*ranged", "Free range", "Listen to a range of its own, set above, instead of the band itself", 6, 0 }, { "*hear", "Listen", "Hear what the band listens to", 6, 0 }, { "*place", "Works on", "The whole stereo sound, only what both sides share, or only what differs. Mid and sides handles both, each with its own movement when the link is low", 6, 0 },
                { "*solo", "Solo", "Hear only this band", 0, 0 }, { "*mute", "Mute", "Take this band out of the sound", 2, 0 }, { "*on", "On", "Switch the band on or off. Off, it leaves the sound untouched", 4, 0 },
-               { "input", "Input", "Level coming in, before the bands", 7, 0 }, { "mix", "Mix", "Scales everything the bands do, from nothing to double", 7, 0 }, { "output", "Output", "Level of everything", 7, 0 }, { "phase", "Phase", "Dynamic: no delay, and the phase turns only where a band is at work. Minimum: no delay, touching bands add up exactly. Linear: no phase change, adds 59 ms", 7, 0 }, { "ahead", "Lookahead", "Switches the lookahead of every band on or off, to work without delay", 7, 0 } }, true, false),
+               { "input", "Input", "Level coming in, before the bands", 7, 0 }, { "mix", "Mix", "Scales everything the bands do, from nothing to double", 7, 0 }, { "output", "Output", "Level of everything", 7, 0 },
+               { "inputbalance", "In L R", "Turns down the left or right side on the way in", 7, 0 }, { "inputsides", "In M S", "Turns down the middle or the sides on the way in. Left: less of the sides. Right: less of the middle", 7, 0 },
+               { "outputbalance", "Out L R", "Turns down the left or right side on the way out", 7, 0 }, { "outputsides", "Out M S", "Turns down the middle or the sides on the way out. Left: less of the sides. Right: less of the middle", 7, 0 }, { "phase", "Phase", "Dynamic: no delay, and the phase turns only where a band is at work. Minimum: no delay, touching bands add up exactly. Linear: no phase change, adds 59 ms", 7, 0 }, { "ahead", "Lookahead", "Switches the lookahead of every band on or off, to work without delay", 7, 0 } }, true, false),
       graph (p), transfer (p), suggest (p, skin), processor (p), values { Value (p), Value (p), Value (p), Value (p), Value (p) }
 {
     bind (P::prefix (0));
@@ -157,7 +159,9 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
     hint.setJustificationType (juce::Justification::centred);
     addChildComponent (hint);
     for (auto& v : values) addAndMakeVisible (v);
-    for (auto* c : std::initializer_list<juce::Component*> { &transfer, &slim, &split, &remove, &compress, &expand, &lowSlope, &highSlope, &ring }) addAndMakeVisible (*c);
+    for (auto* c : std::initializer_list<juce::Component*> { &transfer, &slim, &split, &remove, &compress, &expand, &lean, &lowSlope, &highSlope, &ring }) addAndMakeVisible (*c);
+    lean.setTooltip ("Balance of left and right, and of middle and sides, going in and coming out");
+    lean.onClick = [this] { base.show ("lean", 1 - base.view ("lean", 0)); follow(); };
     for (const char* id : { "*solo", "*mute", "*on", "*hear" })
     {
         auto& b = static_cast<juce::Button&> (control (id));
@@ -241,8 +245,11 @@ bool MultibandEditor::arrange (juce::Rectangle<int> area)
     knob ("input", out);
     knob ("mix", out + 73);
     knob ("output", out + 146);
-    set ("phase", { out, top + 134, 130, 32 });
-    set ("ahead", { out + 136, top + 134, 84, 32 });
+    k = 0;
+    for (const char* id : { "inputbalance", "inputsides", "outputbalance", "outputsides" }) set (id, { out - 4 + 56 * k++, top + 6, 60, 104 });
+    set ("phase", { out - 6, top + 134, 86, 32 });
+    set ("ahead", { out + 84, top + 134, 72, 32 });
+    lean.setBounds (out + 160, top + 134, 62, 32);
     slim.setBounds (getWidth() - 12 - Slim::wide, top - 6, Slim::wide, 176);
     return true;
 }
@@ -256,6 +263,11 @@ void MultibandEditor::follow()
     const int i = graph.chosen();
     const bool any = i >= 0;
     transfer.show (i);
+    const bool leaning = base.view ("lean", 0) != 0, stereo = base.getMainBusNumOutputChannels() > 1;
+    lean.setToggleState (leaning, juce::dontSendNotification);
+    lean.setEnabled (stereo);
+    for (const char* id : { "input", "mix", "output" }) show (id, ! leaning || ! stereo);
+    for (const char* id : { "inputbalance", "inputsides", "outputbalance", "outputsides" }) show (id, leaning && stereo);
     if (any && i != shown)
     {
         shown = i;

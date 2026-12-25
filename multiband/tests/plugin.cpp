@@ -23,6 +23,21 @@ int main (int argc, char** argv)
     p.put ("input", -10);
     b.check ("the input level works before the bands", std::abs (b.tone (120, 12000, -10) + 20) < 0.2f);
     p.put ("input", 0);
+    {
+        Surround t (juce::AudioChannelSet::create5point1());
+        const auto levels = [&] (const char* id, float v)
+        {
+            t.p().put (id, v);
+            const auto got = t.play (40, [&] (int c, juce::int64 n) { const auto side = c == t.at ("L") || c == t.at ("Ls") ? 1.0 : c == t.at ("R") || c == t.at ("Rs") ? 0.5 : 1.0; return 0.1 * side * std::sin (0.13 * (double) n); });
+            t.p().put (id, 0);
+            return std::array<double, 3> { got[(size_t) t.at ("Ls")] + 20, got[(size_t) t.at ("Rs")] + 26.02, got[(size_t) t.at ("C")] + 20 };
+        };
+        const auto rest = levels ("inputbalance", 0), right = levels ("inputbalance", 100), left = levels ("outputbalance", -100), middle = levels ("outputsides", -100), sides = levels ("inputsides", 100);
+        const auto level = [] (double x) { return std::abs (x) < 0.05; };
+        b.check ("balance at rest changes nothing", level (rest[0]) && level (rest[1]) && level (rest[2]));
+        b.check ("balance turns down one side of every pair, not the centre", right[0] < -80 && level (right[1]) && level (right[2]) && left[1] < -80 && level (left[0]) && level (left[2]));
+        b.check ("only the middle, or only the sides, can be kept", level (middle[0] + 2.5) && level (middle[1] - 3.52) && level (middle[2]) && level (sides[0] + 12.04) && level (sides[1] + 6.02) && level (sides[2]));
+    }
     p.put (0, P::on, 0);
     b.check ("a band switched off does nothing", std::abs (b.tone (60, 1000, -10) + 10) < 0.01f);
     p.put (0, P::on, 1);

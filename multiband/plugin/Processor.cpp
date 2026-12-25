@@ -40,6 +40,10 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.choice ("phase", "Phase", { "Dynamic phase", "Minimum phase", "Linear phase" });
     c.flag ("ahead", "Lookahead", true);
     c.number ("input", "Input", { -36, 36 }, 0, 1, "dB");
+    c.number ("inputbalance", "Input Balance", { -100, 100 }, 0, 0, "%");
+    c.number ("inputsides", "Input Middle or Sides", { -100, 100 }, 0, 0, "%");
+    c.number ("outputbalance", "Output Balance", { -100, 100 }, 0, 0, "%");
+    c.number ("outputsides", "Output Middle or Sides", { -100, 100 }, 0, 0, "%");
     c.number ("mix", "Mix", { 0, 200 }, 100, 0, "%");
     c.surround();
     c.common();
@@ -169,6 +173,8 @@ void P::begin (double rate, int)
     aside.prepare (rate);
     ease = 1 - std::exp (-1 / (0.005 * rate));
     field.begin (speakers(), ease);
+    entering.begin (ease);
+    leaving.begin (ease);
     gainIn = juce::Decibels::decibelsToGain ((double) input->load());
     gainOut = juce::Decibels::decibelsToGain ((double) output->load());
 }
@@ -184,6 +190,9 @@ void P::work (const Block& b)
 {
     const double wantedOut = juce::Decibels::decibelsToGain ((double) output->load()), wantedIn = juce::Decibels::decibelsToGain ((double) input->load());
     lift = wantedIn;
+    entering.set (Base::value ("inputbalance") / 100, Base::value ("inputsides") / 100);
+    leaving.set (Base::value ("outputbalance") / 100, Base::value ("outputsides") / 100);
+    entering.pass (speakers(), b.audio, b.count);
     multiband::Multiband::Seen seen;
     const bool around = b.channels > 2;
     const auto together = bond();
@@ -213,6 +222,7 @@ void P::work (const Block& b)
         for (int c = 0; c < b.channels && ! around; ++c) b.audio[c][i] = io[c] * gainOut;
         b.level[i] = -most;
     }
+    leaving.pass (speakers(), b.audio, b.count);
     if (around) fell (engines);
     for (size_t k = 0; k < bands; ++k)
     {

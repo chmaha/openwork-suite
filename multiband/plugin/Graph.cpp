@@ -117,7 +117,7 @@ Graph::Hit Graph::hitAt (juce::Point<float> at) const
         if (c - a > 76 && std::abs (at.y - buttons) < 11)
             for (const auto& [grip, x] : { std::pair { Grip::solo, -24.0f }, { Grip::mute, 0.0f }, { Grip::plus, 24.0f } })
                 if (std::abs (at.x - node (i).x - x) < 11 && (grip != Grip::plus || room())) return { grip, i };
-        if (i == selected && std::abs (at.y - toY (multiband::shape (b, b.level + b.range, toHz (at.x), rate(), processor.settings().phase))) < 6) return { Grip::range, i };
+        if ((i == selected || std::abs (b.range) > 0.05) && std::abs (at.y - toY (multiband::shape (b, b.level + b.range, toHz (at.x), rate(), processor.settings().phase))) < 6) return { Grip::range, i };
         return { Grip::body, i };
     }
     double low = 0, high = 0;

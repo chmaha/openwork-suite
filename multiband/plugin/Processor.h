@@ -2,6 +2,7 @@
 #include "Base.h"
 #include "Catch.h"
 #include "Field.h"
+#include "Lean.h"
 #include "Multiband.h"
 
 class MultibandProcessor : public Base
@@ -33,6 +34,7 @@ private:
     bool surrounds() const override { return true; }
     std::vector<openwork::multiband::Multiband> engines { 1 };
     ::Field field;
+    Lean entering, leaving;
     std::array<std::array<std::atomic<float>*, fields>, bands> raw {};
     std::atomic<float>*phase, *mix, *output, *input, *ahead;
     double gainIn = 1, gainOut = 1, ease = 1;

@@ -54,7 +54,7 @@ private:
     void take (Frame& f) override { graph.choose (static_cast<MultibandEditor&> (f).graph.chosen()); }
     void paint (juce::Graphics&) override;
     MultibandProcessor& processor;
-    Tool split { "Split band" }, remove { "Remove band" }, compress { "Compress" }, expand { "Expand" }, lowSlope { "24" }, highSlope { "24" };
+    Tool split { "Split band" }, remove { "Remove band" }, compress { "Compress" }, expand { "Expand" }, lean { "Balance" }, lowSlope { "24" }, highSlope { "24" };
     std::array<juce::Label, 7> names;
     std::array<Value, 5> values;
     juce::Label hint;
