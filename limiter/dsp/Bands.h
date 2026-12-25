@@ -44,6 +44,6 @@ private:
     std::array<double, channels> sides { 1, 1 };
     double cap = 1.25, rate = 48000, share = 0, wanted = 0, glide = 0, ceiling = 1;
     int half = 36, head = 0, spot = 0;
-    bool between = true, apart = false;
+    bool apart = false;
 };
 }

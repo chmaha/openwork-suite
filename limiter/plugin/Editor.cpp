@@ -551,7 +551,7 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p)
                { "bits", "Dither", "Adds a trace of noise when exporting to a lower bit depth. Use it last", 4, 0 }, { "shape", "Shaping", "Moves dither noise to where the ear is least sensitive. Strong moves the most, but adds the most noise in all", 5, 0 },
                { "steady", "Steady bass", "Holds the volume still on deep notes, so bass stays clean. A little quieter", 3, 0 },
                { "trigger", "Sidechain", "Also turns down when the sidechain input passes the ceiling", 5, 0 },
-               { "over", "Oversampling", "Works out the limiting at a higher rate. Lowers distortion and peaks between samples when True peak is off, and changes little when it is on. Adds delay and uses more of the processor: 32x takes close to half a core", 4, 0 } }),
+               { "over", "Oversampling", "Works out the limiting at a higher rate. Lowers distortion and peaks between samples when True peak is off, and changes little when it is on. Bands and Middle and sides do not need it. Adds delay and uses more of the processor: 32x takes close to half a core", 4, 0 } }),
       display (p), processor (p), meters (p), target (p)
 {
     add (display);

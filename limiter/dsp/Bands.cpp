@@ -43,7 +43,6 @@ void Bands::set (const Settings& s)
 {
     wanted = std::clamp (s.share, 0.0, 1.0);
     ceiling = std::pow (10, s.ceiling / 20);
-    between = s.truePeak;
     apart = s.apart;
     cap = 1.25 + 0.75 * std::min (1.0, std::abs (s.focus));
     for (size_t k = 0; k < count; ++k) weights[k] = std::pow (8, std::clamp (s.focus, -1.0, 1.0) * (k == 2 || k == 3 ? -0.5 : 0.5));
@@ -156,7 +155,7 @@ void Bands::measure (const Pair& x, const Pair* key, int used)
         }
         parts[k][count - 1][(size_t) spot] = whole - before;
         const double exact = std::abs (line[k][at (delay + Peaks::delay)]);
-        peak[k] = std::max (exact, between ? peaks[k].next (whole) : 0) / ceiling;
+        peak[k] = std::max (exact, peaks[k].next (whole)) / ceiling;
         other = std::max (other, beside[k][at (delay + Peaks::delay)] / ceiling);
         if (! apart) levels[0][k] = beside[k][at (delay + Peaks::delay)] / ceiling;
     }

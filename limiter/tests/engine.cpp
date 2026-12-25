@@ -625,6 +625,21 @@ int main()
             c.process (p, nullptr, 2, 48000, [] (int, double) {});
             double deep = 0;
             for (int k = 0; k < Settings::ranges; ++k) deep = std::max (deep, c.cutOf (k));
+            s.steady = false;
+            s.truePeak = false;
+            double most = 0;
+            for (double hz : { 5987.0, 9973.0 })
+            {
+                c.set (s, 0);
+                c.reset();
+                Sound y { std::vector<double> (96000), std::vector<double> (96000) };
+                for (size_t i = 0; i < y[0].size(); ++i) y[0][i] = y[1][i] = 0.9 * std::sin (2 * std::numbers::pi * hz * (double) i / 48000);
+                double* q[] { y[0].data(), y[1].data() };
+                c.process (q, nullptr, 2, 96000, [] (int, double) {});
+                for (auto& v : y) v.erase (v.begin(), v.begin() + 48000);
+                most = std::max (most, db (standardPeak (y[0], 0)));
+            }
+            check ("  with True peak off, tones between the samples over the ceiling, dB", most, 0.1);
             check ("  no range falls by more than 1.25 times what the peak needs, dB", deep, 1.25 * (9 + db (0.95)) + 0.01);
         }
         Settings s;

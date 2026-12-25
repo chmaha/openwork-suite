@@ -61,7 +61,7 @@ The high limiter follows a well-known limiter of this kind, measured with tones:
 
 Bands lets the ranges that make a peak take most of the reduction. One limiter looks at the whole sound and shares out what each peak needs over five ranges, so a bass drum leaves the highs alone. On four recordings driven 9 dB over, at 100 %, the highs moved 0.07, 0.24, 0.94 and 1.59 dB instead of 2.27, 2.20, 1.71 and 1.60, for 0.1 to 0.4 LU less loudness. On the last one, the densest, it did not help. No range falls by more than 1.25 times what the whole sound would need. It works in all eight styles, though Gentle gave up to 2.7 LU less on dense music in an earlier trial without that limit. Adds 9 ms of delay and uses about 5 to 7 % of one core. Off by default.
 
-The main limiter can also treat middle and sides apart, with the same shared ceiling: loud sides then leave a voice in the middle alone. Focus chooses which ranges give way first when Bands is up. Its panel shows the distortion in each range: how much of the sound can no longer be explained by a change of volume there. A click on a range plays only that range, after all meters, so no reading changes; closing the panel or exporting brings the whole sound back. Oversampling goes up to 32x at 48 kHz (43 to 47 % of one core).
+The main limiter can also treat middle and sides apart, with the same shared ceiling: loud sides then leave a voice in the middle alone. Focus chooses which ranges give way first when Bands is up. Its panel shows the distortion in each range: how much of the sound can no longer be explained by a change of volume there. A click on a range plays only that range, after all meters, so no reading changes; closing the panel or exporting brings the whole sound back. Bands always measures between the samples, also with True peak off, which makes Oversampling unnecessary there: stray tones from a loud 6 kHz tone are 58 dB down, 32 before. Oversampling goes up to 32x at 48 kHz (43 to 47 % of one core).
 
 Highest when exporting, in the Oversampling menu, uses 32x for the file and the chosen rate for playback, with the same delay in both. The export was equal sample for sample to playing at 32x, also when the host switches without starting again. The compressor and the gate have it too, at 16x and 4x. Not tried in a host yet.
 
@@ -75,7 +75,6 @@ Surround from LCR to 9.1.6, with the same Speakers panel as the gate. The whole 
 
 Postponed:
 
-- Bands and Middle and sides: listening to one range, and Oversampling together with them
 - Factory presets and styles tuned by ear
 - Checks with independent plugin validators and in more hosts
 

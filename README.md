@@ -122,7 +122,7 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - Click the **Limiter** block to see how much each of five frequency ranges is turned down. Click a range to hear only that one, and again to stop. The meters keep showing the whole sound, and exports always contain all of it.
 - **Steady bass** holds the volume still on deep notes, so they stay clean. Without it the sound gets a little louder and rougher.
 - **Sidechain** also turns the sound down when the sidechain input passes the ceiling. The output still never passes the ceiling.
-- **Oversampling** allows a shorter lookahead. The limiter is clean without it, so most material needs none.
+- **Oversampling** allows a shorter lookahead. The limiter is clean without it, so most material needs none. **Bands** and **Middle and sides** always measure between the samples, so it is off there.
 - **Smart** listens to your loudest part and tries every Gain on it. You see how loud and how lively each would come out. Pick a goal, or add recordings you like, and press **Set Gain**. Nothing changes before that.
 - **Clipper** flattens the tops of the highest peaks before the limiter, so it has less to turn down. It works on the whole sound, on bass and highs apart, or on the bass only. It always adds some distortion.
 - **Dither** is for exporting to a lower bit depth. Use it as the last step. **Shaping** moves its noise to where the ear hears it least.
