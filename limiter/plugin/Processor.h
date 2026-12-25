@@ -47,6 +47,7 @@ private:
     bool audition (double* const* audio, int channels, int count) override;
     Solo solo;
     bool surrounds() const override { return true; }
+    bool guardsLfe() const override { return true; }
     std::vector<openwork::limiter::Master> limiters = std::vector<openwork::limiter::Master> (1);
     std::array<openwork::Peaks, Speakers::most> watch;
     std::array<openwork::Dither, Speakers::most> dither;

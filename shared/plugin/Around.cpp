@@ -21,7 +21,8 @@ Around::Around (Base& b, Skin& skin) : base (b)
     link.setColour (juce::Slider::backgroundColourId, Skin::rim);
     link.setColour (juce::Slider::thumbColourId, Skin::ivory);
     centre.setTooltip ("Off: the centre works alone, whatever the others do");
-    lfe.setTooltip ("Off: the LFE passes unchanged. On: it is processed by itself and never moves the others");
+    if (b.guardsLfe()) lfe.setButtonText ("LFE joins in");
+    lfe.setTooltip (b.guardsLfe() ? "Off: the LFE is held under the ceiling by itself. On: it also works together with all the others" : "Off: the LFE passes unchanged. On: it is processed by itself and never moves the others");
     door.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     const auto flag = [&b] (const char* id) { b.undo.beginNewTransaction(); b.put (id, b.on (id) ? 0 : 1); };
     centre.onClick = [flag] { flag ("centrejoins"); };

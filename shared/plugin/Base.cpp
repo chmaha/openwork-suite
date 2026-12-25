@@ -49,7 +49,7 @@ void Controls::surround()
 openwork::Bond::Part Base::part (const Speakers::Pair& p) const
 {
     using Part = openwork::Bond::Part;
-    if (p.row == Speakers::lfe) return on ("lfe") ? Part::alone : Part::idle;
+    if (p.row == Speakers::lfe) return guardsLfe() ? (on ("lfe") ? Part::joins : Part::alone) : on ("lfe") ? Part::alone : Part::idle;
     return p.row == Speakers::centre && ! on ("centrejoins") ? Part::alone : Part::joins;
 }
 

@@ -87,6 +87,7 @@ struct Surround
 template <typename Start> void surroundings (Bench& b, Start&& start)
 {
     using Set = juce::AudioChannelSet;
+    const bool guards = Surround (Set::create5point1()).p().guardsLfe();
     const auto run = [&] (float link, float centre, float lfe)
     {
         Surround s (Set::create7point1point4());
@@ -107,12 +108,28 @@ template <typename Start> void surroundings (Bench& b, Start&& start)
         for (size_t i = 0; i < 5; ++i) if (which[i] ? d[i] > -2 : std::abs (d[i]) > 0.05) return false;
         return true;
     };
-    b.check ("surround, each alone: only the loud speaker is turned down", works (run (0, 1, 0), { true, false, false, false, false }));
-    b.check ("surround, pairs: left takes right along", works (run (50, 1, 0), { true, true, false, false, false }));
+    b.check ("surround, each alone: only the loud speaker is turned down", works (run (0, 1, 0), { true, false, false, false, guards }));
+    b.check ("surround, pairs: left takes right along", works (run (50, 1, 0), { true, true, false, false, guards }));
     const auto all = run (100, 1, 0);
-    b.check ("surround, all together: every speaker by the same amount", works (all, { true, true, true, true, false }) && std::abs (all[0] - all[1]) < 0.05 && std::abs (all[0] - all[2]) < 0.05 && std::abs (all[0] - all[3]) < 0.05);
-    b.check ("surround, the centre can stay out", works (run (100, 0, 0), { true, true, false, true, false }));
+    b.check ("surround, all together: every speaker by the same amount", works (all, { true, true, true, true, guards }) && std::abs (all[0] - all[1]) < 0.05 && std::abs (all[0] - all[2]) < 0.05 && std::abs (all[0] - all[3]) < 0.05);
+    b.check ("surround, the centre can stay out", works (run (100, 0, 0), { true, true, false, true, guards }));
     b.check ("surround, the LFE works when asked for", works (run (0, 1, 1), { true, false, false, false, true }));
+    if (guards)
+    {
+        const auto along = [&] (float joins)
+        {
+            Surround s (Set::create7point1point4());
+            start (s);
+            s.p().put ("speakerlink", 100);
+            s.p().put ("lfe", joins);
+            std::vector<double> in (12, -60);
+            in[(size_t) s.at ("L")] = -6;
+            return s.tones (200, in)[(size_t) s.at ("LFE")] + 60;
+        };
+        const double alone = along (0), joined = along (1), gain = run (0, 1, 0)[2];
+        std::printf ("     a quiet LFE beside a loud speaker: alone %.2f, joined %.2f dB\n", alone, joined);
+        b.check ("surround, a quiet LFE is left alone until it joins in", std::abs (alone - gain) < 0.05 && joined < alone - 2);
+    }
     Surround many (Set::create5point1()), two (Set::stereo());
     for (auto* s : { &many, &two }) start (*s);
     const auto wave = [] (int c, juce::int64 i) { return c > 1 ? 0.0 : 0.5 * std::sin (0.13 * (double) i * (c + 1)) * (i / 9000 % 2 == 0 ? 1 : 0.05); };
