@@ -230,7 +230,7 @@ The left graph shows how loud each level comes out. The dot is the sound right n
 - The **Timing** page has **Auto attack**, which grips sooner on sudden hits, **Hold in pauses**, which keeps noise from coming up when the sound stops, and **Inertia**, which makes deep reductions faster than light ones or the other way round.
 - **Long parts linger**, on the same page, adds a slow recovery after long loud parts, while short hits still let go as fast as **Release** says. **Builds up** sets how long a part must last to count.
 - **Depth** scales the volume changes. **Mix** blends in the untouched sound, and **Dry** adds it on top.
-- **Lookahead delay**, on the Colour page, fixes the delay at 1, 5 or 20 ms, or at none, so it stays the same while you turn Lookahead.
+- **Lookahead delay**, on the Timing page, fixes the delay at 1, 5 or 20 ms, or at none, so it stays the same while you turn Lookahead.
 - **Colour** adds harmonics, more of them on loud parts with **Colour grows**. Use it with oversampling, which also helps very fast settings.
 - **By frequency**, on the Colour page, moves the reduction to the frequencies that cause it, so a loud bass note no longer dulls the cymbals. How much and how fast the sound is turned down stays the same, only where changes. A graph shows the line set by **Threshold**, which tilts like music does, and what is taken where. **Spares** can protect the lows, the highs or a pitch. It adds about 43 ms of delay as soon as it is above 0 %.
 - **Match** sets Output so that the result is as loud as the input, judged from what has been heard so far. Click the meters to restart the reading.
