@@ -50,6 +50,27 @@ int main (int argc, char** argv)
         pull (d, r, r.translated (-20, 0));
         b.check ("dragging the square handle moves the ratio", std::abs (d.slope().x - r.x + 20) < 1.5f && p.value ("ratio") < 8);
     }
+    {
+        b.fresh();
+        p.put ("hears1", 37);
+        p.put ("hears2", 11);
+        editor.tick();
+        juce::Slider* knob = nullptr;
+        for (auto* c : editor.getChildren()) if (auto* s = dynamic_cast<juce::Slider*> (c); s != nullptr && std::abs (s->getValue() - 37) < 0.01) knob = s;
+        const auto keys = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::altModifier), before = juce::ModifierKeys::currentModifiers;
+        juce::ModifierKeys::currentModifiers = keys;
+        if (knob != nullptr)
+        {
+            knob->mouseDown (press (*knob, { 20, 20 }, keys));
+            const float held = p.value ("hears1");
+            knob->mouseDrag (press (*knob, { 20, 0 }, keys));
+            knob->mouseUp (press (*knob, { 20, 0 }, keys));
+            b.check ("holding Alt first keeps the knob where it was", std::abs (held - 37) < 0.01f);
+        }
+        juce::ModifierKeys::currentModifiers = before;
+        std::printf ("     both turned with Alt: %.1f and %.1f\n", p.value ("hears1"), p.value ("hears2"));
+        b.check ("Alt turns both trigger mixes", knob != nullptr && p.value ("hears1") > 38 && std::abs (p.value ("hears1") + p.value ("hears2")) < 0.1f);
+    }
     p.show ("overlay", 0);
     p.show ("depth", 36);
     b.fresh();

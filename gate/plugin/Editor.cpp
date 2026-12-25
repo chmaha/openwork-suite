@@ -314,7 +314,10 @@ GateEditor::GateEditor (GateProcessor& p)
     addAndMakeVisible (overlay);
     for (const auto& [own, other] : { std::pair { "hears1", "hears2" }, { "hears2", "hears1" } })
         if (auto* knob = dynamic_cast<juce::Slider*> (&control (own)))
-            knob->onValueChange = [this, knob, id = juce::String (other)] { if (knob->isMouseButtonDown() && juce::ModifierKeys::currentModifiers.isAltDown()) base.put (id, -(float) knob->getValue()); };
+        {
+            knob->setDoubleClickReturnValue (true, knob->getDoubleClickReturnValue(), {});
+            knob->onValueChange = [this, knob, id = juce::String (other)] { if (knob->getThumbBeingDragged() >= 0 && juce::ModifierKeys::currentModifiers.isAltDown()) base.put (id, -(float) knob->getValue()); };
+        }
     showsAll = true;
     slim = { 1040, 340 };
     begin (1120, 680);

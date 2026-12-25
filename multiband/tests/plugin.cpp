@@ -250,6 +250,19 @@ int main (int argc, char** argv)
     g.spread();
     b.check ("bands spread evenly", near (high (0), 200) && high (0) == low (1) && near (high (1), 2000) && high (2) > 19990);
 
+    lay ({ { 100, 400 }, { 1000, 4000 }, { 6000, 9000 } });
+    g.choose (0);
+    g.chooseRun (1);
+    editor.tick();
+    std::vector<Value*> boxes;
+    for (auto* c : editor.getChildren()) if (auto* v = dynamic_cast<Value*> (c)) boxes.push_back (v);
+    if (boxes.size() > 2)
+    {
+        boxes[2]->showEditor();
+        if (auto* t = boxes[2]->getCurrentTextEditor()) t->setText ("5");
+        boxes[2]->hideEditor (false);
+    }
+    b.check ("a typed level reaches every chosen band", g.picked() == 2 && near (p.value (0, P::level), 5) && near (p.value (1, P::level), 5) && std::abs (p.value (2, P::level)) < 0.01f);
     lay ({ { 100, 400 }, { 1000, 4000 } });
     p.put (0, P::attack, 77);
     g.saveBand ("Slow one");

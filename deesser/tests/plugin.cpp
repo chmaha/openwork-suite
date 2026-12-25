@@ -15,6 +15,7 @@ int main (int argc, char** argv)
     p.put ("input", 6);
     b.check ("turning up the input turns down more", b.tone (60, 9000, -24) < -19);
     const float driven = b.tone (60, 9000, -24);
+    b.check ("the moving display shows the sound after the input level", std::abs (juce::Decibels::gainToDecibels (p.trace.at (p.trace.written() - 1).in) + 18) < 0.1f);
     p.put ("input", 0);
     b.check ("the input level acts like a louder source", std::abs (driven - b.tone (60, 9000, -18)) < 0.05f);
     p.put ("range", 0);

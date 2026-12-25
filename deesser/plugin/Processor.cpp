@@ -127,7 +127,8 @@ void DeEsserProcessor::work (const Block& b)
     const bool around = b.channels > 2;
     const auto together = bond();
     for (size_t g = 0; g < engines.size(); ++g) engines[g].play (around ? part (speakers().pairs[g]) : openwork::Bond::Part::joins);
-    field.set (level ("input"), level ("output"));
+    lift = level ("input");
+    field.set (lift, level ("output"));
     double most = -100;
     for (int n = 0; n < b.count; ++n)
     {

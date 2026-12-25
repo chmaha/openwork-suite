@@ -377,7 +377,9 @@ void Value::textWasEdited()
     if (id.isEmpty() || ! getText().containsAnyOf ("0123456789")) return;
     auto* p = base.tree.getParameter (id);
     base.undo.beginNewTransaction();
+    p->beginChangeGesture();
     p->setValueNotifyingHost (p->getValueForText (getText()));
+    p->endChangeGesture();
 }
 
 // Meter
