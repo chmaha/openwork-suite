@@ -63,7 +63,7 @@ Helper::Helper (EqProcessor& p, Graph& g, Skin& skin) : processor (p), graph (g)
     tilt.textFromValueFunction = [] (double v) { return juce::String (v, 1) + " dB/oct"; };
     for (auto* d : { &strength, &most, &tilt }) d->updateText();
     strength.setTooltip ("Below zero it does the opposite");
-    listen.onClick = [this] { if (busy) listenNow (false); else { toSide = false; listenNow (true); } };
+    listen.onClick = [this] { if (busy) listenNow (false); else { toSide = both = false; listenNow (true); } };
     menu.onClick = [this] { targets(); };
     for (int i = 0; i < 4; ++i) tabs[i].onClick = [this, i] { turnTo ((Task) i); };
     for (auto* b : { &gentle, &moving, &ringing }) b->onClick = [this] { refresh(); };
@@ -136,6 +136,7 @@ void Helper::listenNow (bool on)
     {
         withdraw();
         ear.begin (processor.getSampleRate() > 0 ? processor.getSampleRate() : 48000);
+        beside.begin (processor.getSampleRate() > 0 ? processor.getSampleRate() : 48000);
         at = (toSide ? processor.outside : processor.before).written();
         progress = seconds = 0;
         message = {};
@@ -153,6 +154,8 @@ void Helper::listenNow (bool on)
         pick = 0;
         limits = ends (curve);
         lowOn = highOn = false;
+        if (both && beside.ready()) took ("Sidechain", { beside.curve() }, {});
+        else if (both) message = "The sidechain was too short, or silent. Only your sound was measured";
         store();
     }
     refresh();
@@ -175,8 +178,14 @@ void Helper::advance()
             mids[(size_t) i] = tap.at (end - count + i);
             sides[(size_t) i] = toSide ? 0 : processor.beforeWide.at (end - count + i);
         }
-        at = end;
         ear.add (mids.data(), sides.data(), count);
+        if (both)
+        {
+            const int last = processor.outside.written();
+            for (int i = 0; i < count; ++i) { mids[(size_t) i] = processor.outside.at (last - count + i); sides[(size_t) i] = 0; }
+            beside.add (mids.data(), sides.data(), count);
+        }
+        at = end;
         seconds = ear.seconds();
         progress = ear.progress();
         if (ear.ready() && ! toSide) curve = ear.curve();
@@ -333,7 +342,8 @@ void Helper::targets()
             me->refresh();
         });
     });
-    m.addItem ("Listen to the sidechain", ! busy, false, [me] { if (me != nullptr) { me->toSide = true; me->listenNow (true); } });
+    m.addItem ("Listen to the sidechain", ! busy, false, [me] { if (me != nullptr) { me->toSide = true; me->both = false; me->listenNow (true); } });
+    m.addItem ("Listen to my sound and the sidechain together", ! busy, false, [me] { if (me != nullptr) me->listenToBoth(); });
     m.addItem ("Use what I just listened to", any, false, [me] { if (me != nullptr) me->took ("What I listened to", { me->curve }, { me->wideness }); });
     juce::PopupMenu saved;
     for (const auto& f : folder().findChildFiles (juce::File::findFiles, false, "*.openworktarget"))
@@ -408,7 +418,7 @@ void Helper::keep()
 
 void Helper::cancel()
 {
-    if (busy) { busy = false; toSide = false; }
+    if (busy) busy = toSide = both = false;
     withdraw();
     offered.clear();
     found.clear();

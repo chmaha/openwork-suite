@@ -18,6 +18,7 @@ public:
     void choose (const juce::String& target);
     void turnTo (Task);
     void listenNow (bool);
+    void listenToBoth() { toSide = false; both = true; listenNow (true); }
     void keep();
     void cancel();
     void amount (double v) { strength.setValue (v, juce::dontSendNotification); refresh(); }
@@ -47,7 +48,7 @@ private:
 
     EqProcessor& processor;
     Graph& graph;
-    openwork::Listen ear;
+    openwork::Listen ear, beside;
     openwork::Listen::Curve curve {};
     std::vector<Found> found;
     std::vector<openwork::eq::Band> offered, before;
@@ -68,7 +69,7 @@ private:
     juce::StringArray names;
     juce::String aim { "Any music" }, message;
     Task task = match;
-    bool any = false, busy = false, toSide = false, shown = false, lowOn = false, highOn = false;
+    bool any = false, busy = false, toSide = false, both = false, shown = false, lowOn = false, highOn = false;
     int pick = 0, at = 0, pending = 0;
     double lowest = 40, highest = 16000, slope = -1.5;
     std::vector<float> mids, sides;

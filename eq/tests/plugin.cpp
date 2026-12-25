@@ -921,6 +921,38 @@ int main (int argc, char** argv)
             const auto writer = format.createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (48000).withNumChannels (2).withBitsPerSample (24));
             for (int i = 0; i < 1200; ++i) { music (1); writer->writeFromAudioSampleBuffer (buffer, 0, 512); }
         }
+        {
+            EqProcessor both;
+            both.enableAllBuses();
+            both.prepareToPlay (48000, 512);
+            const std::unique_ptr<juce::AudioProcessorEditor> window (both.createEditor());
+            auto& e = dynamic_cast<EqEditor&> (*window);
+            e.help (true);
+            e.helper.choose ("Pink noise");
+            juce::AudioBuffer<float> four (both.getTotalNumInputChannels(), 512);
+            double dull = 0;
+            const auto hear = [&] (float side)
+            {
+                e.helper.listenToBoth();
+                for (int k2 = 0; k2 < 2400; ++k2)
+                {
+                    for (int i = 0; i < 512; ++i)
+                    {
+                        const double x = random.nextDouble() - 0.5;
+                        dull += 0.05 * (random.nextDouble() - 0.5 - dull);
+                        for (int c = 0; c < four.getNumChannels(); ++c) four.setSample (c, i, (float) (c < 2 ? 0.2 * x : side * dull));
+                    }
+                    both.processBlock (four, midi);
+                    if (k2 % 3 == 0) e.tick();
+                }
+                e.helper.listenNow (false);
+            };
+            hear (0);
+            check ("match keeps its target when the sidechain is silent", e.helper.heard() && e.helper.target() == "Pink noise");
+            hear (1);
+            const auto& made = e.helper.trial();
+            check ("match hears the sound and the sidechain together", four.getNumChannels() == 4 && e.helper.heard() && e.helper.target() == "Sidechain" && std::any_of (made.begin(), made.end(), [] (const auto& b) { return b.gain < -2 && b.frequency > 1500; }));
+        }
         h.turnTo (Helper::match);
         h.drop ({ wav.getFullPathName() });
         for (int i = 0; i < 300 && h.reading(); ++i) { juce::Thread::sleep (20); editor.tick(); }

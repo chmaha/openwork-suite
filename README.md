@@ -80,7 +80,7 @@ When bands work on left, right, mid or side only, the graph shows a separate lin
 **Smart** listens to your sound and suggests bands. You hear every suggestion before you keep it, and your own bands are left alone.
 
 1. **Listen** while a typical part plays, and stop when you like. The ring turns green when more listening would change little. What it heard is kept with the session.
-2. Choose a **target**: a kind of music, speech, one or more recordings of your own (WAV, AIFF, FLAC, Ogg or MP3, also dropped on the window), the sidechain, a saved target, pink noise or a tilted line.
+2. Choose a **target**: a kind of music, speech, one or more recordings of your own (WAV, AIFF, FLAC, Ogg or MP3, also dropped on the window), the sidechain, a saved target, pink noise or a tilted line. Your sound and the sidechain can also be measured at the same time, from the same menu.
 3. Choose what to do:
    - **Match** moves the sound towards the target. The shaded area shows how much recordings differ, and **Only what stands out** corrects only what lies outside it. **Amount** sets how much, and below zero it does the opposite. Drag the two edges on the graph to choose the range. **Moving bands** act only while they are needed.
    - **Width** compares how wide your sound is at each frequency with a stereo recording of your own, and offers up to four bands that act on the sides only. A difference between left and right is shown, not changed.
