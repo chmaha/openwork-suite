@@ -874,6 +874,49 @@ int main (int argc, char** argv)
         h.drop ({ wav.getFullPathName() });
         for (int i = 0; i < 300 && h.reading(); ++i) { juce::Thread::sleep (20); editor.tick(); }
         check ("a dropped recording becomes the target", ! h.reading() && h.target() == wav.getFileNameWithoutExtension());
+        h.turnTo (Helper::width);
+        check ("width asks for a stereo recording when the target is mono", h.trial().empty());
+        {
+            const auto make = [&] (double sides)
+            {
+                const auto file = juce::File::createTempFile (".wav");
+                juce::WavAudioFormat format;
+                std::unique_ptr<juce::OutputStream> stream (file.createOutputStream());
+                const auto writer = format.createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (48000).withNumChannels (2).withBitsPerSample (24));
+                juce::Random mid (5), side (6);
+                for (int k2 = 0; k2 < 1200; ++k2)
+                {
+                    for (int i = 0; i < 512; ++i)
+                    {
+                        const double m = mid.nextDouble() - 0.5, s = sides * (side.nextDouble() - 0.5);
+                        buffer.setSample (0, i, (float) (0.4 * (m + s)));
+                        buffer.setSample (1, i, (float) (0.4 * (m - s)));
+                    }
+                    if (k2 < 600 && sides < 0.3) { auto copy = buffer; juce::MidiBuffer none; p.processBlock (copy, none); if (k2 % 3 == 0) editor.tick(); }
+                    writer->writeFromAudioSampleBuffer (buffer, 0, 512);
+                }
+                return file;
+            };
+            h.listenNow (true);
+            const auto narrow = make (0.2);
+            h.listenNow (false);
+            const auto broad = make (0.4);
+            h.drop ({ broad.getFullPathName() });
+            for (int i = 0; i < 300 && h.reading(); ++i) { juce::Thread::sleep (20); editor.tick(); }
+            h.choose (h.target());
+            double most = 0;
+            for (const auto& b : h.trial()) most = juce::jmax (most, b.gain);
+            check ("width offers to lift the sides towards a wider recording", ! h.trial().empty() && h.trial().size() <= 4 && most > 3 && most < 9 && std::all_of (h.trial().begin(), h.trial().end(), [] (const auto& b) { return b.place == openwork::eq::Place::side; }));
+            if (argc > 2) { for (int i = 0; i < 40; ++i) { play (1); editor.tick(); juce::Thread::sleep (5); } const auto f = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[1])).getSiblingFile ("smart-width.png"); f.deleteFile(); juce::FileOutputStream out (f); juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds()), out); }
+            const int offers = (int) h.trial().size();
+            h.keep();
+            int onSides = 0;
+            for (int i = 0; i < openwork::eq::maxBands; ++i) onSides += p.value (i, P::on) > 0.5f && p.band (i).place == openwork::eq::Place::side ? 1 : 0;
+            check ("  and keeps them as normal bands on the sides", onSides == offers);
+            p.tree.copyState();
+            p.undo.undo();
+            for (const auto& f : { narrow, broad }) f.deleteFile();
+        }
         wav.deleteFile();
         h.cancel();
         check ("cancel forgets everything", ! h.heard() && h.trial().empty() && ! p.attempting (openwork::eq::maxBands - 1));

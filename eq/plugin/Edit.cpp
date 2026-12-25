@@ -583,6 +583,7 @@ std::vector<int> Graph::adopt (const std::vector<Band>& bands)
         set (i, P::gain, (float) b.gain / scale);
         set (i, P::q, (float) b.q);
         set (i, P::slope, (float) b.order * 6);
+        if (b.place != Place::stereo) set (i, P::place, (float) b.place);
         if (std::abs (b.range) > 0) set (i, P::range, (float) b.range / scale);
         set (i, P::on, 1);
         made.push_back (i);

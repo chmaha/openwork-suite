@@ -148,6 +148,52 @@ std::vector<Band> match (const Listen::Curve& heard, const Target& t, const Wish
     return bands;
 }
 
+// Width
+
+bool hasSides (const Listen::Curve& width) { return *std::max_element (width.begin() + 34, width.begin() + 130) > -45; }
+
+std::vector<Band> widen (const Listen::Curve& width, const Listen::Curve& heard, const Target& t, double amount, const std::vector<Band>& present, double rate)
+{
+    if (! t.wide || ! hasSides (width)) return {};
+    Goal g;
+    g.rate = std::max (44100.0, rate);
+    g.most = 4;
+    g.close = 0.6;
+    g.cuts = false;
+    g.tallest = 9;
+    for (int i = 0; i < Listen::points; i += 2) g.hz.push_back (Listen::hertz (i));
+    std::array<std::vector<Band>, 2> own;
+    for (const auto& b : present)
+        if (b.on && (b.place == Place::mid || b.place == Place::side)) own[b.place == Place::side].push_back (b);
+    const auto middle = levels (own[0], g.hz, g.rate), sides = levels (own[1], g.hz, g.rate);
+    const auto mine = broad (width), goal = broad (t.width);
+    const float top = *std::max_element (heard.begin(), heard.end());
+    std::vector<double> wanted (g.hz.size()), sure (g.hz.size());
+    for (size_t k = 0; k < g.hz.size(); ++k)
+    {
+        const size_t i = 2 * k;
+        const double now = mine[i] + sides[k] - middle[k], d = goal[i] - now;
+        wanted[k] = std::clamp (now < -35 ? std::min (0.0, d) : d, -9.0, 9.0);
+        sure[k] = heard[i] > top - 50 && g.hz[k] > 40 && g.hz[k] < std::min (16000.0, rate * 0.45) ? 1 : 0;
+    }
+    for (size_t k = 0; k < g.hz.size(); ++k)
+    {
+        double sum = 0, weight = 1e-9;
+        for (size_t j = 0; j < g.hz.size(); ++j)
+        {
+            const double away = std::log2 (g.hz[j] / g.hz[k]), w = sure[j] * std::exp (-0.5 * std::pow (away / 0.4, 2)) + 1e-6 * sure[j] / (1 + away * away);
+            sum += w * wanted[j];
+            weight += w;
+        }
+        g.db.push_back (sum / weight * std::clamp (amount, 0.0, 1.0));
+        g.weight.push_back (sure[k] > 0 ? 1 : 0.3);
+    }
+    auto bands = fit (g);
+    std::erase_if (bands, [] (const Band& b) { return std::abs (b.gain) < 0.3; });
+    for (auto& b : bands) b.place = Place::side;
+    return bands;
+}
+
 // Resonances
 
 std::vector<Ring> rings (const Listen& l, int most)

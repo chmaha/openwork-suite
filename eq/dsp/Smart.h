@@ -8,7 +8,8 @@ namespace openwork::eq
 {
 struct Target
 {
-    Listen::Curve level {}, spread {};
+    Listen::Curve level {}, spread {}, width {};
+    bool wide = false;
 };
 
 struct Wish
@@ -34,6 +35,8 @@ Target like (const Style&);
 Target average (const std::vector<Listen::Curve>&);
 double offset (const Listen::Curve& heard, const Target&, double low, double high);
 std::vector<Band> match (const Listen::Curve& heard, const Target&, const Wish&, const std::vector<Band>& present, double rate);
+bool hasSides (const Listen::Curve& width);
+std::vector<Band> widen (const Listen::Curve& width, const Listen::Curve& heard, const Target&, double amount, const std::vector<Band>& present, double rate);
 std::vector<Ring> rings (const Listen&, int most = 8);
 Band still (const Ring&, bool onlyWhileRinging);
 Ends ends (const Listen::Curve& heard);

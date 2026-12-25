@@ -28,9 +28,9 @@ static bool take (const juce::var& v, Listen::Curve& c)
 
 Helper::Helper (EqProcessor& p, Graph& g, Skin& skin) : processor (p), graph (g)
 {
-    for (auto* b : { &listen, &menu, &tabs[0], &tabs[1], &tabs[2], &change, &done, &stop }) addAndMakeVisible (*b);
+    for (auto* b : { &listen, &menu, &tabs[0], &tabs[1], &tabs[2], &tabs[3], &change, &done, &stop }) addAndMakeVisible (*b);
     for (auto* b : { &gentle, &moving, &hear, &cut, &skip, &ringing, &low, &high, &earlier, &later }) addChildComponent (*b);
-    for (auto* b : { &gentle, &moving, &hear, &cut, &skip, &ringing, &low, &high, &change, &tabs[0], &tabs[1], &tabs[2] }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (6));
+    for (auto* b : { &gentle, &moving, &hear, &cut, &skip, &ringing, &low, &high, &change, &tabs[0], &tabs[1], &tabs[2], &tabs[3] }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (6));
     for (auto* b : { &listen, &done }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (6));
     for (auto* b : { &gentle, &ringing }) b->setToggleState (true, juce::dontSendNotification);
     for (auto* b : { &gentle, &moving, &ringing, &low, &high, &change, &hear }) b->setClickingTogglesState (true);
@@ -65,7 +65,7 @@ Helper::Helper (EqProcessor& p, Graph& g, Skin& skin) : processor (p), graph (g)
     strength.setTooltip ("Below zero it does the opposite");
     listen.onClick = [this] { if (busy) listenNow (false); else { toSide = false; listenNow (true); } };
     menu.onClick = [this] { targets(); };
-    for (int i = 0; i < 3; ++i) tabs[i].onClick = [this, i] { turnTo ((Task) i); };
+    for (int i = 0; i < 4; ++i) tabs[i].onClick = [this, i] { turnTo ((Task) i); };
     for (auto* b : { &gentle, &moving, &ringing }) b->onClick = [this] { refresh(); };
     low.onClick = [this] { lowOn = low.getToggleState(); refresh(); };
     high.onClick = [this] { highOn = high.getToggleState(); refresh(); };
@@ -141,10 +141,12 @@ void Helper::listenNow (bool on)
         message = {};
     }
     else if (! ear.ready()) message = "Too short, or silent. Play something and try again";
-    else if (toSide) took ("Sidechain", { ear.curve() });
+    else if (toSide) took ("Sidechain", { ear.curve() }, {});
     else
     {
         curve = ear.curve();
+        wideness = ear.width();
+        lean = ear.lean();
         any = true;
         found.clear();
         for (const auto& r : rings (ear)) found.push_back ({ r, 0 });
@@ -207,15 +209,25 @@ void Helper::choose (const juce::String& name)
     refresh();
 }
 
-void Helper::took (const juce::String& name, const std::vector<Listen::Curve>& all)
+void Helper::took (const juce::String& name, const std::vector<Listen::Curve>& all, const std::vector<Listen::Curve>& widths)
 {
     custom = average (all);
+    custom.wide = false;
+    custom.width = {};
+    int count = 0;
+    for (const auto& w : widths)
+        if (hasSides (w))
+        {
+            ++count;
+            for (size_t i = 0; i < w.size(); ++i) custom.width[i] += (w[i] - custom.width[i]) / (float) count;
+        }
+    custom.wide = count > 0;
     choose (name);
 }
 
 void Helper::drop (const juce::StringArray& all)
 {
-    if (aim != names.joinIntoString (", ") && ! aim.endsWith (" files")) { files.clear(); names.clear(); }
+    if (aim != names.joinIntoString (", ") && ! aim.endsWith (" files")) { files.clear(); fileWidths.clear(); names.clear(); }
     for (const auto& f : all)
         if (readable (f)) read (juce::File (f));
     refresh();
@@ -229,7 +241,7 @@ void Helper::read (const juce::File& file)
     {
         juce::AudioFormatManager formats;
         formats.registerBasicFormats();
-        Listen::Curve c {};
+        Listen::Curve c {}, wide {};
         bool good = false;
         if (const std::unique_ptr<juce::AudioFormatReader> in (formats.createReaderFor (file)); in != nullptr && in->numChannels > 0)
         {
@@ -250,10 +262,10 @@ void Helper::read (const juce::File& file)
                 l.add (b.getReadPointer (0), b.getReadPointer (1), n);
             }
             good = l.ready();
-            if (good) c = l.curve();
+            if (good) { c = l.curve(); wide = l.width(); }
         }
         const std::lock_guard lock (desk);
-        finished.push_back ({ file.getFileNameWithoutExtension(), c, good });
+        finished.push_back ({ file.getFileNameWithoutExtension(), c, wide, good });
     });
 }
 
@@ -271,8 +283,9 @@ void Helper::collect()
         else
         {
             files.push_back (f.curve);
+            fileWidths.push_back (f.width);
             names.add (f.name);
-            took (files.size() == 1 ? f.name : juce::String (files.size()) + " files", files);
+            took (files.size() == 1 ? f.name : juce::String (files.size()) + " files", files, fileWidths);
         }
         refresh();
     }
@@ -288,6 +301,7 @@ void Helper::saveTarget()
         auto* o = new juce::DynamicObject();
         o->setProperty ("level", list (t.level));
         o->setProperty ("spread", list (t.spread));
+        if (t.wide) o->setProperty ("width", list (t.width));
         c.getResult().withFileExtension ("openworktarget").replaceWithText (juce::JSON::toString (juce::var (o), true));
     });
 }
@@ -313,13 +327,14 @@ void Helper::targets()
         {
             if (me == nullptr || c.getResults().isEmpty()) return;
             me->files.clear();
+            me->fileWidths.clear();
             me->names.clear();
             for (const auto& f : c.getResults()) me->read (f);
             me->refresh();
         });
     });
     m.addItem ("Listen to the sidechain", ! busy, false, [me] { if (me != nullptr) { me->toSide = true; me->listenNow (true); } });
-    m.addItem ("Use what I just listened to", any, false, [me] { if (me != nullptr) me->took ("What I listened to", { me->curve }); });
+    m.addItem ("Use what I just listened to", any, false, [me] { if (me != nullptr) me->took ("What I listened to", { me->curve }, { me->wideness }); });
     juce::PopupMenu saved;
     for (const auto& f : folder().findChildFiles (juce::File::findFiles, false, "*.openworktarget"))
         saved.addItem (f.getFileNameWithoutExtension(), [me, f]
@@ -331,6 +346,7 @@ void Helper::targets()
             else
             {
                 for (auto& x : t.spread) x = std::max (x, 0.5f);
+                t.wide = take (v["width"], t.width);
                 me->custom = t;
                 me->choose (f.getFileNameWithoutExtension());
             }
@@ -407,12 +423,14 @@ void Helper::refresh()
     if (! shown) return;
     stale = false;
     before.clear();
-    std::vector<Band> present;
+    std::vector<Band> present, placed;
     for (int i = 0; i < maxBands; ++i)
         if (! processor.attempting (i))
         {
             before.push_back (processor.band (i));
-            if (const auto& b = before.back(); b.on && b.place == Place::stereo) present.push_back (b);
+            const auto& b = before.back();
+            if (b.on && b.place == Place::stereo) present.push_back (b);
+            placed.push_back (b);
         }
     const auto t = goal();
     pick = juce::jlimit (0, juce::jmax (0, (int) found.size() - 1), pick);
@@ -420,6 +438,7 @@ void Helper::refresh()
     if (any && ! busy)
     {
         if (task == match) offered = openwork::eq::match (curve, t, { strength.getValue() / 100, lowest, highest, (int) most.getValue(), gentle.getToggleState(), moving.getToggleState() }, present, processor.getSampleRate() > 0 ? processor.getSampleRate() : 48000);
+        if (task == width) offered = widen (wideness, curve, t, strength.getValue() / 100, placed, processor.getSampleRate() > 0 ? processor.getSampleRate() : 48000);
         if (task == resonances)
             for (const auto& f : found)
                 if (f.state == 1) offered.push_back (still (f.ring, ringing.getToggleState()));
@@ -446,6 +465,20 @@ void Helper::refresh()
         else for (size_t i = 56; i < 112; ++i) shift += curve[i] / 56.0;
         for (size_t i = 0; i < curve.size(); ++i) o.heard[i] = curve[i] - (float) shift;
     }
+    if (task == width)
+    {
+        o.level = o.heard = {};
+        o.heardAny = o.heardAny && ! busy && t.wide;
+        o.band = t.wide;
+        double middle = 0;
+        for (size_t i = 34; i < 134; ++i) middle += t.width[i] / 100.0;
+        for (size_t i = 0; i < o.level.size(); ++i)
+        {
+            o.level[i] = t.wide ? t.width[i] - (float) middle : 0;
+            o.heard[i] = wideness[i] - (float) middle;
+            o.spread[i] = 0.2f;
+        }
+    }
     if (task == match) { o.low = lowest; o.high = highest; }
     if (task == resonances && ! busy)
     {
@@ -465,8 +498,9 @@ void Helper::refresh()
     listen.setButtonText (busy ? "Stop" : any ? "Listen again" : "Listen");
     listen.setToggleState (busy || ! any, juce::dontSendNotification);
     menu.setButtonText (pending > 0 ? "Reading..." : aim);
-    for (int i = 0; i < 3; ++i) tabs[i].setToggleState (task == i, juce::dontSendNotification);
-    for (auto* c : std::initializer_list<juce::Component*> { &strength, &strengthName, &most, &mostName, &gentle, &moving }) c->setVisible (task == match);
+    for (int i = 0; i < 4; ++i) tabs[i].setToggleState (task == i, juce::dontSendNotification);
+    for (auto* c : std::initializer_list<juce::Component*> { &most, &mostName, &gentle, &moving }) c->setVisible (task == match);
+    for (auto* c : std::initializer_list<juce::Component*> { &strength, &strengthName }) c->setVisible (task == match || task == width);
     for (auto* c : std::initializer_list<juce::Component*> { &tilt, &tiltName }) c->setVisible (task == match && aim == "Straight tilt");
     for (auto* c : std::initializer_list<juce::Component*> { &hear, &cut, &skip, &ringing, &earlier, &later }) c->setVisible (ringTab);
     low.setVisible (task == cuts && any && ! busy && limits.low > 0);
@@ -496,9 +530,12 @@ void Helper::store() const
     o->setProperty ("target", aim);
     o->setProperty ("level", list (custom.level));
     o->setProperty ("spread", list (custom.spread));
+    if (custom.wide) o->setProperty ("width", list (custom.width));
     if (any)
     {
         o->setProperty ("heard", list (curve));
+        o->setProperty ("sides", list (wideness));
+        o->setProperty ("lean", lean);
         o->setProperty ("seconds", seconds);
         o->setProperty ("progress", progress);
         o->setProperty ("low", limits.low);
@@ -525,10 +562,13 @@ void Helper::recall()
     if (! v.isObject()) return;
     const bool own = take (v["level"], custom.level) && take (v["spread"], custom.spread);
     for (auto& x : custom.spread) x = std::max (x, 0.5f);
+    custom.wide = take (v["width"], custom.width);
     const auto name = v["target"].toString();
     if (name == "Pink noise" || name == "Straight tilt" || own || std::any_of (styles.begin(), styles.end(), [&] (const Style& s) { return name == s.name; })) aim = name;
     any = take (v["heard"], curve);
     if (! any) return;
+    if (! take (v["sides"], wideness)) wideness.fill (-60);
+    lean = juce::jlimit (-60.0, 60.0, (double) v["lean"]);
     seconds = v["seconds"];
     progress = v["progress"];
     limits = { juce::jlimit (0.0, 2000.0, (double) v["low"]), juce::jlimit (0.0, 20000.0, (double) v["high"]) };
@@ -560,7 +600,7 @@ void Helper::resized()
     stop.setBounds (low2);
     d.removeFromRight (24);
     auto top = d.removeFromTop (30);
-    for (auto [t, wide] : { std::pair { &tabs[0], 78 }, std::pair { &tabs[1], 104 }, std::pair { &tabs[2], 68 } }) { t->setBounds (top.removeFromLeft (wide)); top.removeFromLeft (6); }
+    for (auto [t, wide] : { std::pair { &tabs[0], 78 }, std::pair { &tabs[1], 104 }, std::pair { &tabs[2], 68 }, std::pair { &tabs[3], 68 } }) { t->setBounds (top.removeFromLeft (wide)); top.removeFromLeft (6); }
     d.removeFromTop (8);
     auto knobs = d;
     for (auto [k, name] : { std::pair { &strength, &strengthName }, std::pair { &most, &mostName }, std::pair { &tilt, &tiltName } })
@@ -644,6 +684,12 @@ void Helper::paint (juce::Graphics& g)
             g.drawText (juce::String (pick + 1) + " / " + juce::String (found.size()) + "   " + juce::String (juce::roundToInt (f.ring.hz)) + " Hz", juce::Rectangle<int> (earlier.getRight(), earlier.getY(), later.getX() - earlier.getRight(), 32), juce::Justification::centred);
             text (juce::String (f.ring.over, 1) + " dB above its surroundings. " + (f.ring.note ? "Thin as a single tone: probably a held note or hum, not a resonance" : "Steady and wider than a note"), area, Skin::muted, 2);
         }
+    }
+    if (task == width)
+    {
+        const auto r = juce::Rectangle<int> (gentle.getX(), gentle.getY() - 4, change.getX() - 40 - gentle.getX(), 76);
+        const auto side = std::abs (lean) < 0.1 ? juce::String ("Left and right are equally loud.") : juce::String (lean > 0 ? "Left" : "Right") + " is " + juce::String (std::abs (lean), 1) + " dB louder. That is only shown, not changed.";
+        text (busy ? "Listening" : ! any ? "Listen first" : ! goal().wide ? "Width needs a stereo recording of your own as target. Drop one on the graph" : ! hasSides (wideness) ? "Your sound is mono, so there are no sides to change" : (offered.empty() ? juce::String ("The width already fits. ") : juce::String (offered.size()) + (offered.size() == 1 ? " band" : " bands") + " on the sides only. ") + side, r, Skin::muted, 4);
     }
     if (task == cuts) text (! any || busy ? (busy ? "Listening" : "Listen first") : limits.low <= 0 && limits.high <= 0 ? "Your sound fills the whole range, so no cut is needed" : "Placed where your sound ends. Nothing is cut until you switch it on", any && ! busy && (limits.low > 0 || limits.high > 0) ? area : area.withY (hear.getY() + 6));
     text ("Becomes normal bands. One undo removes them", { change.getX(), done.getBottom() + 7, 176, 34 }, Skin::muted, 2);

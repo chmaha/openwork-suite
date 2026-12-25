@@ -5,7 +5,7 @@
 class Helper : public juce::Component
 {
 public:
-    enum Task { match, resonances, cuts };
+    enum Task { match, resonances, cuts, width };
     Helper (EqProcessor&, Graph&, Skin&);
     ~Helper() override;
     void open();
@@ -42,7 +42,7 @@ private:
     bool aimed() const;
     openwork::eq::Target goal() const;
     void read (const juce::File&);
-    void took (const juce::String& name, const std::vector<openwork::Listen::Curve>&);
+    void took (const juce::String& name, const std::vector<openwork::Listen::Curve>&, const std::vector<openwork::Listen::Curve>& widths);
     static juce::File folder() { return store::root().getChildFile ("Targets"); }
 
     EqProcessor& processor;
@@ -52,11 +52,13 @@ private:
     std::vector<Found> found;
     std::vector<openwork::eq::Band> offered, before;
     std::array<bool, openwork::eq::maxBands> lent {};
-    std::vector<openwork::Listen::Curve> files;
+    std::vector<openwork::Listen::Curve> files, fileWidths;
+    openwork::Listen::Curve wideness {};
+    double lean = 0;
     openwork::eq::Target custom;
     double seconds = 0, progress = 0;
     bool stale = false;
-    struct Finished { juce::String name; openwork::Listen::Curve curve {}; bool good = false; };
+    struct Finished { juce::String name; openwork::Listen::Curve curve {}, width {}; bool good = false; };
     std::vector<Finished> finished;
     std::mutex desk;
     void collect();
@@ -70,7 +72,7 @@ private:
     int pick = 0, at = 0, pending = 0;
     double lowest = 40, highest = 16000, slope = -1.5;
     std::vector<float> mids, sides;
-    Tool listen { "Listen" }, menu { "Any music" }, tabs[3] { { "Match" }, { "Resonances" }, { "Cuts" } }, gentle { "Only what stands out" }, moving { "Moving bands" }, hear { "Hear it" }, cut { "Cut it" }, skip { "Leave it" }, ringing { "Only while it rings" }, low { "Low cut" }, high { "High cut" }, change { "Hear only the change" }, done { "Keep" }, stop { "Cancel" }, earlier { "Previous", Skin::Icon::back }, later { "Next", Skin::Icon::next };
+    Tool listen { "Listen" }, menu { "Any music" }, tabs[4] { { "Match" }, { "Resonances" }, { "Cuts" }, { "Width" } }, gentle { "Only what stands out" }, moving { "Moving bands" }, hear { "Hear it" }, cut { "Cut it" }, skip { "Leave it" }, ringing { "Only while it rings" }, low { "Low cut" }, high { "High cut" }, change { "Hear only the change" }, done { "Keep" }, stop { "Cancel" }, earlier { "Previous", Skin::Icon::back }, later { "Next", Skin::Icon::next };
     Dial strength, most, tilt;
     juce::Label strengthName, mostName, tiltName;
     std::unique_ptr<juce::FileChooser> chooser;

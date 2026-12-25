@@ -33,6 +33,8 @@ public:
         total.assign ((size_t) length / 2 + 1, 0);
         steady = total;
         one = total;
+        aside = total;
+        leftPower = rightPower = 0;
         filled = 0;
         frames = heard = 0;
         earlier = {};
@@ -61,6 +63,18 @@ public:
     double spacing() const { return rate / length; }
 
     Curve curve() const { return smooth (total, heard, spacing()); }
+
+    Curve width() const
+    {
+        auto middle = total;
+        for (size_t i = 0; i < middle.size(); ++i) middle[i] = std::max (0.0, middle[i] - aside[i]);
+        const auto s = smooth (aside, heard, spacing()), m = smooth (middle, heard, spacing());
+        Curve out;
+        for (size_t i = 0; i < out.size(); ++i) out[i] = std::clamp (s[i] - m[i], -60.0f, 20.0f);
+        return out;
+    }
+
+    double lean() const { return leftPower > 0 && rightPower > 0 ? 10 * std::log10 (leftPower / rightPower) : 0; }
 
     static Curve smooth (const std::vector<double>& power, double count, double spacing)
     {
@@ -105,6 +119,10 @@ private:
         for (int i = 1; i < half; ++i)
         {
             total[(size_t) i] += one[(size_t) i];
+            const auto [a, b] = Fft::split (work[(size_t) i], work[(size_t) (length - i)]);
+            aside[(size_t) i] += std::norm (b);
+            leftPower += std::norm (a + b);
+            rightPower += std::norm (a - b);
             const int reach = std::max (6, i / 8), low = std::max (1, i - reach), high = std::min (half, i + reach + 1);
             const double around = (running[(size_t) high] - running[(size_t) low]) / (high - low);
             if (one[(size_t) i] > around * 1.8) steady[(size_t) i] += 1;
@@ -122,7 +140,8 @@ private:
     double rate = 48000, drift = 100;
     int length = 0, filled = 0, frames = 0, heard = 0;
     Fft fft;
-    std::vector<double> window, mid, side, total, steady, one, running;
+    std::vector<double> window, mid, side, total, steady, one, running, aside;
+    double leftPower = 0, rightPower = 0;
     std::vector<Complex> work;
     Curve earlier {};
 };

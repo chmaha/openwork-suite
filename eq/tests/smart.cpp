@@ -156,6 +156,49 @@ int main()
     for (const auto& r : rings (hear (tune, 48000))) if (! r.note) { called += 1; std::printf ("     melody: %.0f Hz, %.1f dB\n", r.hz, r.over); }
     check ("a melody is not called a resonance", called, 0);
 
+    // Width
+
+    {
+        Band bass = still ({ 100, 1, 0 }, false), top = bass, tilt = bass;
+        bass.shape = Shape::lowShelf; bass.frequency = 180; bass.q = 0.7; bass.gain = 6;
+        top.shape = Shape::highShelf; top.frequency = 5000; top.q = 0.7; top.gain = -4;
+        const auto pair = [&] (const std::vector<Band>& onSides, double level, double left)
+        {
+            const auto m = pink (48000, 30, {}), s = pink (48000, 30, onSides);
+            auto a = m, b = s;
+            for (size_t i = 0; i < a.size(); ++i)
+            {
+                const double side = level * s[(s.size() / 2 + i) % s.size()], l = left * (m[i] + side), r = m[i] - side;
+                a[i] = (float) ((l + r) / 2);
+                b[i] = (float) ((l - r) / 2);
+            }
+            Listen heard;
+            heard.begin (48000);
+            heard.add (a.data(), b.data(), (int) a.size());
+            return heard;
+        };
+        const auto mine = pair ({ bass, top }, 0.3, 1), other = pair ({}, 0.3, 1);
+        Target t = average ({ other.curve() });
+        t.width = other.width();
+        t.wide = hasSides (t.width);
+        const auto bands = widen (mine.width(), mine.curve(), t, 1, {}, 48000);
+        for (const auto& b : bands) std::printf ("     width: %.0f Hz, %+.1f dB, Q %.2f\n", b.frequency, b.gain, b.q);
+        const std::vector<double> at { 60, 100, 1000, 2000, 9000, 12000 }, wanted { -6, -5.6, 0, 0.1, 3.8, 3.9 };
+        const auto got = levels (bands, at, 48000);
+        double worst = 0;
+        for (size_t i = 0; i < at.size(); ++i) worst = std::max (worst, std::abs (got[i] - wanted[i]));
+        check ("width: the sides move to the target's width, worst dB", worst, 0.9);
+        check ("  with bands on the sides only", (double) std::count_if (bands.begin(), bands.end(), [] (const Band& b) { return b.place != Place::side; }) + (bands.size() > 4 ? 1 : 0), 0);
+        double rest = 0;
+        for (const auto& b : widen (mine.width(), mine.curve(), t, 1, bands, 48000)) rest = std::max (rest, std::abs (b.gain));
+        check ("  bands that are already there count, dB left", rest, 1);
+        const auto half = levels (widen (mine.width(), mine.curve(), t, 0.5, {}, 48000), at, 48000);
+        check ("  half the amount, half the change", std::abs (half[0] / got[0] - 0.5), 0.12);
+        const auto mono = pair ({}, 0, 1), leaning = pair ({}, 0.3, 1.122);
+        check ("  a mono sound or a mono target changes nothing", (double) (widen (mono.width(), mono.curve(), t, 1, {}, 48000).size() + (hasSides (mono.width()) ? 1 : 0)), 0);
+        check ("  a louder left side is seen, dB from 1", std::abs (leaning.lean() - 1), 0.15);
+    }
+
     // Cuts
 
     Band low = edge (true, 60), high = edge (false, 9000);
