@@ -70,10 +70,11 @@ The clipper flattens the tops of peaks, best in front of the limiter: behind it,
 
 Auto release adapts one setting to different sounds. On six recordings at the same loudness it moved the volume as much as a fixed release set to suit, not less.
 
+Surround from LCR to 9.1.6, with the same Speakers panel as the gate. The whole chain follows it: the compressor, the limiter with or without Bands, the high limiter and the last look at the peaks. The clipper always works on each speaker alone. The LFE gets the same Gain as the others but is not limited until it is switched on, so it can pass the ceiling. In stereo every sample is the same as before. Not tried in a host yet.
+
 Postponed:
 
 - Bands and Middle and sides: listening to one range, and Oversampling together with them
-- Surround
 - Factory presets and styles tuned by ear
 - Checks with independent plugin validators and in more hosts
 

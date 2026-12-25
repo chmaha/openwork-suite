@@ -336,17 +336,19 @@ void CompressorProcessor::work (const Block& b)
         std::array<Compressor::Pointers, Speakers::most> audio {};
         std::array<Compressor::Readers, Speakers::most> from {};
         std::array<int, Speakers::most> counts {};
+        std::array<Compressor*, Speakers::most> list {};
         const double* const* outer = source == input ? b.side : inner;
         for (int i = 0; i < b.count; ++i) middle[(size_t) i] = (outer[0][i] + outer[1][i]) / 2;
         for (size_t g = 0; g < pairs.size(); ++g)
         {
             const auto& p = pairs[g];
             engines[g].play (part (p));
+            list[g] = &engines[g];
             counts[g] = p.count();
             audio[g] = { b.audio[p.a], p.single() ? nullptr : b.audio[p.b] };
             from[g] = source == own ? Compressor::Readers { audio[g][0], audio[g][1] } : p.single() ? Compressor::Readers { middle.data(), nullptr } : Compressor::Readers { outer[0], outer[1] };
         }
-        Compressor::process (engines, audio.data(), from.data(), counts.data(), bond(), b.count, watch);
+        Compressor::process ({ list.data(), pairs.size() }, audio.data(), from.data(), counts.data(), bond(), b.count, watch);
         fell (engines);
     }
     heard.store (juce::jmax ((float) top, heard.load (std::memory_order_relaxed) - (float) (60.0 * b.count / speed)), std::memory_order_relaxed);

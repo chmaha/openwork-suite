@@ -13,7 +13,8 @@ public:
     void set (const Settings&);
     int latency() const { return split() + Peaks::delay + limits[0].latency(); }
     int longest() const { return split() + Peaks::delay + limits[0].longest(); }
-    double tick (std::array<double, channels>& x, const std::array<double, channels>* key, int used);
+    using Pair = std::array<double, channels>;
+    static void tick (Bands* const* all, const Crew&, Pair* const* x, const Pair* const* key, double* down);
     double cut (int c) { return -20 * std::log10 (std::exchange (sides[(size_t) c], 1.0)); }
     double cutOf (int band) { return -20 * std::log10 (std::exchange (lowest[(size_t) band], 1.0)); }
 
@@ -26,6 +27,10 @@ private:
     static constexpr int slow = 2;
     int split() const { return bass[0][0].latency(); }
     using Parts = std::array<double, 2 * count>;
+    void measure (const Pair& x, const Pair* key, int used);
+    double act (Pair& x, int used);
+    std::array<Pair, count> levels {};
+    bool turned = false;
     static Parts spread (Parts part, const Parts& weight, double all, double need, double cap);
     std::array<std::array<Bass, slow>, channels> bass;
     std::array<Edge, count - 1 - slow> edges;

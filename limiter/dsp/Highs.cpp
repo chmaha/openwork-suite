@@ -55,9 +55,31 @@ double Highs::wanted (const Side& s, double peak) const
     return over <= -3 ? 0 : 1 - std::pow (10, -(over < 3 ? (over + 3) * (over + 3) / 12 : over) / 20);
 }
 
-void Highs::tick (double* sound, int count)
+void Highs::tick (Highs* const* all, const Crew& crew, double (*sound)[channels])
 {
-    const bool turned = settings.apart && count == 2;
+    for (size_t g = 0; g < crew.size; ++g) all[g]->measure (sound[g], crew.channels[g]);
+    if (crew.all > 0)
+        for (size_t c = 0; c < channels; ++c)
+        {
+            auto some = crew;
+            for (size_t g = 0; g < crew.size; ++g) some.joins[g] = crew.joins[g] && c < (size_t) crew.channels[g];
+            some.share ([&] (size_t g) -> double& { return all[g]->away[c]; });
+        }
+    for (size_t g = 0; g < crew.size; ++g)
+    {
+        auto& a = all[g]->away;
+        if (crew.channels[g] == 2 && ! all[g]->turned)
+        {
+            const double top = std::max (a[0], a[1]);
+            for (double& v : a) v += crew.pairs * (top - v);
+        }
+        all[g]->act (sound[g], crew.channels[g]);
+    }
+}
+
+void Highs::measure (double* sound, int count)
+{
+    turned = settings.apart && count == 2;
     if (turned)
     {
         const double l = sound[0], r = sound[1];
@@ -65,7 +87,7 @@ void Highs::tick (double* sound, int count)
         sound[1] = (l - r) / 2;
     }
     mix += (settings.mix - mix) * pace;
-    std::array<double, channels> away {};
+    away = {};
     for (int c = 0; c < count; ++c)
     {
         auto& s = sides[(size_t) c];
@@ -77,7 +99,10 @@ void Highs::tick (double* sound, int count)
         s.top += (high * high - s.top) * pace;
         away[(size_t) c] = wanted (s, std::abs (high));
     }
-    if (count == 2 && ! turned) away[0] = away[1] = std::max (away[0], away[1]);
+}
+
+void Highs::act (double* sound, int count)
+{
     const int size = reach + 2, now = (head + 2) % size, earlier = (head + 1) % size;
     head = earlier;
     deepest = 0;

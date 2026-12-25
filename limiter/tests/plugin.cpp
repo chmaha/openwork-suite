@@ -1,4 +1,5 @@
 #include "Bench.h"
+#include "Surround.h"
 #include "Advisor.h"
 #include "Rack.h"
 #include "Editor.h"
@@ -586,6 +587,32 @@ int main (int argc, char** argv)
     }
     if (argc > 1) return good ? 0 : 1;
     Bench b (false);
+    surroundings (b, [] (Surround& s) { s.p().put ("gain", 12); s.p().put ("unity", 1); s.p().put ("fast", 100); s.p().put ("slow", 100); });
+    {
+        bool under = true;
+        double most = 0;
+        for (int kind = 0; kind < 7; ++kind)
+            for (const float link : { 0.0f, 50.0f, 100.0f })
+            {
+                std::array<std::vector<double>, 2> out;
+                for (size_t k = 0; k < (link == 50 ? 2u : 1u); ++k)
+                {
+                    Surround s (k == 0 ? juce::AudioChannelSet::create7point1point4() : juce::AudioChannelSet::stereo());
+                    for (const auto& [id, v] : std::initializer_list<std::pair<const char*, float>> { { "gain", 9.0f }, { "speakerlink", link }, { "lfe", 1.0f }, { "over", (float) (kind % 3) } }) s.p().put (id, v);
+                    if (kind == 2) s.p().put ("limitbands", 100);
+                    if (kind == 3) { s.p().put ("limitbands", 100); s.p().put ("limitsides", 1); }
+                    if (kind == 4) { s.p().put ("clip", 1); s.p().put ("high", 1); }
+                    if (kind == 5) s.p().put ("comp", 1);
+                    if (kind == 6) s.p().put ("limit", 0);
+                    out[k] = s.play (60, [link, k] (int c, juce::int64 i) { return c > 1 && link == 50 ? 0.0 : 0.6 * std::sin (0.07 * (double) i * (c + 1)) * (i / 4000 % 2 == 0 ? 1 : 0.2); });
+                    for (int c = 0; c < s.set.size(); ++c) under = under && s.p().speakerPeak (c) <= 1.00001f;
+                }
+                for (size_t c = 0; c < 2 && link == 50; ++c) most = std::max (most, std::abs (out[0][c] - out[1][c]));
+            }
+        std::printf ("     seven chains, 7.1.4 front against stereo: at most %.2g dB apart\n", most);
+        b.check ("no chain lets a speaker over the ceiling", under);
+        b.check ("every chain sounds the same in front", most < 1e-6);
+    }
     b.extras ("gain");
     exporting (check, { { { "gain", 9 } }, { { "gain", 9 }, { "true", 0 } }, { { "gain", 9 }, { "style", 4 }, { "clip", 1 } }, { { "gain", 9 }, { "limitbands", 100 } }, { { "gain", 9 }, { "limit", 0 } } });
     return good ? b.result() : 1;

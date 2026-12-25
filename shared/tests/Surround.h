@@ -93,8 +93,7 @@ template <typename Start> void surroundings (Bench& b, Start&& start)
         auto out = s.tones (200, in);
         for (size_t c = 0; c < out.size(); ++c) out[c] -= in[c];
         const auto of = [&] (const char* n) { return out[(size_t) s.at (n)]; };
-        std::printf ("     link %3.0f: L %.2f R %.2f C %.2f Tbl %.2f LFE %.2f dB\
-", link, of ("L"), of ("R"), of ("C"), of ("Tbl"), of ("LFE"));
+        std::printf ("     link %3.0f: L %.2f R %.2f C %.2f Tbl %.2f LFE %.2f dB\n", link, of ("L"), of ("R"), of ("C"), of ("Tbl"), of ("LFE"));
         return std::array<double, 5> { of ("L"), of ("R"), of ("C"), of ("Tbl"), of ("LFE") };
     };
     const auto works = [] (std::array<double, 5> d, std::array<bool, 5> which)
@@ -112,8 +111,7 @@ template <typename Start> void surroundings (Bench& b, Start&& start)
     for (auto* s : { &many, &two }) start (*s);
     const auto wave = [] (int c, juce::int64 i) { return c > 1 ? 0.0 : 0.5 * std::sin (0.13 * (double) i * (c + 1)) * (i / 9000 % 2 == 0 ? 1 : 0.05); };
     const auto x = many.play (150, wave), y = two.play (150, wave);
-    std::printf ("     5.1 front %.6f %.6f, stereo %.6f %.6f dB\
-", x[0], x[1], y[0], y[1]);
+    std::printf ("     5.1 front %.6f %.6f, stereo %.6f %.6f dB\n", x[0], x[1], y[0], y[1]);
     b.check ("the front pair in 5.1 sounds as in stereo", std::abs (x[0] - y[0]) < 1e-6 && std::abs (x[1] - y[1]) < 1e-6);
     for (const auto& set : { Set::stereo(), Set::create7point1point4(), Set::create9point1point6() })
     {

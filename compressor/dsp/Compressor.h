@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <tuple>
 #include <vector>
 
@@ -158,7 +159,7 @@ public:
     using Readers = std::array<const double*, 2>;
 
     template <typename Watch>
-    static void process (std::vector<Compressor>& all, const Pointers* audio, const Readers* side, const int* channels, const Bond& bond, int count, Watch&& watch)
+    static void process (std::span<Compressor* const> all, const Pointers* audio, const Readers* side, const int* channels, const Bond& bond, int count, Watch&& watch)
     {
         for (int at = 0; at < count; at += chunk)
         {
@@ -166,12 +167,12 @@ public:
             double most = 0;
             for (size_t g = 0; g < all.size(); ++g)
             {
-                all[g].strength = all[g].now.ride ? power (audio[g].data(), channels[g], at, part) : 0;
-                if (all[g].role == Bond::Part::joins) most = std::max (most, all[g].strength);
+                all[g]->strength = all[g]->now.ride ? power (audio[g].data(), channels[g], at, part) : 0;
+                if (all[g]->role == Bond::Part::joins) most = std::max (most, all[g]->strength);
             }
             for (size_t g = 0; g < all.size(); ++g)
             {
-                auto& one = all[g];
+                auto& one = *all[g];
                 if (one.role == Bond::Part::joins) one.strength += bond.all() * (most - one.strength);
                 one.carry (one.strength, part);
                 const double* from[] { side[g][0] + at, channels[g] > 1 ? side[g][1] + at : nullptr };
@@ -189,7 +190,7 @@ private:
     void arrange (int oversample);
     void update();
     void sample (double* in, const double* key, int channels, Seen&);
-    static Seen sample (std::vector<Compressor>&, const Pointers* audio, const int* channels, const Bond&, int at, int n);
+    static Seen sample (std::span<Compressor* const>, const Pointers* audio, const int* channels, const Bond&, int at, int n);
     void open (double* in, const double* key, int channels, Seen&);
     void weigh (const double* in, int channels);
     void close (double* in, const double* key, int channels);

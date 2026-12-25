@@ -18,20 +18,76 @@ public:
     double cutOf (int band) { return chain.cutOf (band); }
     double taken (int block) { return block == (int) Kind::clipper ? clipper.cut() : std::exchange (deep[(size_t) block], 0.0); }
     bool guarded() const { return guard; }
+    void play (Bond::Part p) { if (std::exchange (role, p) != p) clear(); }
+    double fell() { return std::exchange (lately, 0.0); }
+    using Pointers = std::array<double*, channels>;
+    using Readers = std::array<const double*, channels>;
+
+    template <typename Watch> static void process (std::vector<Master>& all, const Pointers* audio, const Readers* key, const int* counts, const Bond& bond, int samples, Watch&& watch)
+    {
+        for (int at = 0; at < samples; at += chunk)
+        {
+            const int part = std::min (chunk, samples - at);
+            Master* list[Crew::most];
+            Pointers sound[Crew::most];
+            Readers side[Crew::most];
+            Crew crew;
+            crew.size = 0;
+            crew.pairs = bond.pairs();
+            crew.all = bond.all();
+            for (size_t g = 0; g < all.size(); ++g)
+            {
+                Pointers here {};
+                Readers beside {};
+                for (size_t c = 0; c < (size_t) counts[g]; ++c)
+                {
+                    here[c] = audio[g][c] + at;
+                    if (key != nullptr) beside[c] = key[g][c] + at;
+                }
+                if (all[g].role == Bond::Part::idle) { all[g].pass (here.data(), counts[g], part); continue; }
+                const auto k = crew.size++;
+                list[k] = &all[g];
+                sound[k] = here;
+                side[k] = beside;
+                crew.channels[k] = counts[g];
+                crew.joins[k] = all[g].role == Bond::Part::joins;
+            }
+            if (crew.size > 0) work (list, crew, sound, key != nullptr ? side : nullptr, part);
+            for (size_t g = 0; g < all.size(); ++g)
+                if (auto& one = all[g]; one.waiting || one.silent > 0 || one.fade < 1)
+                {
+                    Pointers here {};
+                    for (size_t c = 0; c < (size_t) counts[g]; ++c) here[c] = audio[g][c] + at;
+                    one.soften (here.data(), counts[g], part);
+                }
+            for (int n = 0; n < part; ++n)
+            {
+                double most = 0;
+                for (size_t k = 0; k < crew.size; ++k)
+                {
+                    most = std::max (most, list[k]->down[(size_t) n]);
+                    list[k]->lately = std::max (list[k]->lately, list[k]->down[(size_t) n]);
+                }
+                watch (at + n, most);
+            }
+        }
+    }
+
     template <typename Watch> void process (double* const* audio, const double* const* key, int count, int samples, Watch&& watch)
     {
         for (int at = 0; at < samples; at += chunk)
         {
             const int part = std::min (chunk, samples - at);
-            double* sound[channels];
-            const double* side[channels];
-            for (int c = 0; c < count; ++c)
+            Master* one[] { this };
+            Pointers sound {};
+            Readers side {};
+            for (size_t c = 0; c < (size_t) count; ++c)
             {
                 sound[c] = audio[c] + at;
-                side[c] = key != nullptr ? key[c] + at : nullptr;
+                if (key != nullptr) side[c] = key[c] + at;
             }
-            work (sound, key != nullptr ? side : nullptr, count, part);
-            if (waiting || silent > 0 || fade < 1) soften (sound, count, part);
+            work (one, { 1, { count } }, &sound, key != nullptr ? &side : nullptr, part);
+            if (waiting || silent > 0 || fade < 1) soften (sound.data(), count, part);
             for (int n = 0; n < part; ++n) watch (at + n, down[(size_t) n]);
         }
     }
@@ -43,8 +99,14 @@ private:
     void soften (double* const* audio, int count, int samples);
     bool runs (Kind) const;
     int late (Kind) const;
-    void work (double* const* audio, const double* const* key, int count, int samples);
-    void act (Kind, double* const* audio, const double* const* key, int count, int samples, int passed);
+    static void work (Master* const* all, const Crew&, const Pointers* audio, const Readers* key, int samples);
+    static void act (Kind, Master* const* all, const Crew&, const Pointers* audio, const Readers* key, int samples, int passed);
+    static void limit (Master* const* all, const Crew&, const Pointers* audio, const Readers* key, int samples, bool adds);
+    void begin (const double* const* audio, const double* const* key, int count, int samples);
+    void pass (double* const* audio, int count, int samples);
+    void finish (double* const* audio, int count, int samples, int rest, bool louder);
+    Bond::Part role = Bond::Part::joins;
+    double lately = 0;
     struct Ring
     {
         std::array<std::vector<double>, channels> line;

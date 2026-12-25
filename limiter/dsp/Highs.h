@@ -11,10 +11,14 @@ public:
     void reset();
     void set (const Settings::Highs&);
     int latency() const { return reach; }
-    void tick (double* sound, int count);
+    static void tick (Highs* const* all, const Crew&, double (*sound)[channels]);
     double down() const { return deepest; }
 
 private:
+    void measure (double* sound, int count);
+    void act (double* sound, int count);
+    std::array<double, channels> away {};
+    bool turned = false;
     struct Side
     {
         std::vector<double> line, held;

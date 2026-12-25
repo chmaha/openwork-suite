@@ -199,13 +199,11 @@ double Limiter::drawn (Channel& ch, double recover, int from, int length)
     return std::max (held, std::min (0.9999, slow));
 }
 
-double Limiter::tick (double* const* audio, const double* const* key, int count, int n)
+void Limiter::measure (const double* const* audio, const double* const* key, int count, int n)
 {
-    const int size = reach + Peaks::delay + 1, room = 2 * far + 2;
-    const bool draws = settings.style.draw != Style::Draw::none;
+    const int size = reach + Peaks::delay + 1;
     level += (target - level) * glide;
-    std::array<double, channels> peak {};
-    double most = 0, power = 0;
+    most = power = 0;
     for (int c = 0; c < count; ++c)
     {
         auto& ch = channel[(size_t) c];
@@ -218,6 +216,13 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
         peak[(size_t) c] = (settings.truePeak ? std::max (ch.peaks.next (x), exact) : exact) / ceiling;
         most = std::max (most, peak[(size_t) c]);
     }
+}
+
+double Limiter::act (double* const* audio, int count, int n, double pairing)
+{
+    const int size = reach + Peaks::delay + 1, room = 2 * far + 2;
+    const bool draws = settings.style.draw != Style::Draw::none;
+    const double linkFast = settings.linkFast * pairing, linkSlow = settings.linkSlow * pairing;
     average += (power - average) * crest;
     tallest = std::max (power, tallest + (power - tallest) * crest);
     const double recover = ! settings.automatic ? down : std::min (1.0, 1000 / (std::max (0.01, back) * rate) * std::clamp (average > 1e-20 ? tallest / average : usualCrest, leastCrest, mostCrest) / usualCrest);
@@ -229,11 +234,11 @@ double Limiter::tick (double* const* audio, const double* const* key, int count,
     {
         auto& ch = channel[(size_t) c];
         const double own = peak[(size_t) c];
-        ch.needs[(size_t) spot] = away (own + (most - own) * settings.linkFast);
-        ch.raw[(size_t) spot] = away (own + (most - own) * settings.linkSlow);
+        ch.needs[(size_t) spot] = away (own + (most - own) * linkFast);
+        ch.raw[(size_t) spot] = away (own + (most - own) * linkSlow);
         if (draws)
         {
-            ch.lines.next (own + (most - own) * settings.linkFast, ch.needs[(size_t) spot], settings.style.draw == Style::Draw::decibels);
+            ch.lines.next (own + (most - own) * linkFast, ch.needs[(size_t) spot], settings.style.draw == Style::Draw::decibels);
             const bool beside = settings.style.round == Style::Round::beside;
             double taken = drawn (ch, recover, beside ? flat : wait, beside ? still : hold);
             if (beside)

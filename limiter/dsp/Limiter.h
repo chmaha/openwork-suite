@@ -1,4 +1,5 @@
 #pragma once
+#include "Bond.h"
 #include "Lines.h"
 #include "Peaks.h"
 #include "Smooth.h"
@@ -86,7 +87,23 @@ public:
         for (int n = 0; n < samples; ++n) watch (n, tick (audio, key, count, n));
     }
 
+    // Several limiters that share what they hear: measure each, share, then act
+
+    void measure (const double* const* audio, const double* const* key, int count, int n);
+    double act (double* const* audio, int count, int n, double pairing);
+    template <typename Get> static void share (const Crew& crew, Get&& get)
+    {
+        crew.share ([&] (size_t g) -> double& { return get (g).most; });
+        crew.share ([&] (size_t g) -> double& { return get (g).power; });
+    }
+
 private:
+    double tick (double* const* audio, const double* const* key, int count, int n)
+    {
+        measure (audio, key, count, n);
+        return act (audio, count, n, 1);
+    }
+
     struct Channel
     {
         Peaks peaks;
@@ -102,8 +119,9 @@ private:
     void arrange();
     double smoothed (const Channel&) const;
     double drawn (Channel&, double recover, int from, int length);
-    double tick (double* const* audio, const double* const* key, int count, int n);
     std::array<Channel, channels> channel;
+    std::array<double, channels> peak {};
+    double most = 0, power = 0;
     std::array<double, channels> lowest { 1, 1 };
     std::vector<double> kernel;
     Settings settings;

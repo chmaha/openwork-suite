@@ -26,7 +26,14 @@ public:
     void reset();
     void set (double look, double ceiling);
     int latency() const { return reach + Peaks::delay; }
-    double tick (double* sound, int count, bool between = true);
+    double tick (double* sound, int count, bool between = true)
+    {
+        measure (sound, count, between);
+        return act (sound, count);
+    }
+    void measure (const double* sound, int count, bool between);
+    double act (double* sound, int count);
+    double most = 0;
 
 private:
     std::array<Peaks, channels> peaks;
@@ -52,21 +59,33 @@ public:
     double cutOf (int band) { return banded ? bands.cutOf (band) : 0; }
     template <typename Watch> void process (double* const* audio, const double* const* key, int count, int samples, Watch&& watch)
     {
-        for (int n = 0; n < samples; ++n) watch (n, tick (audio, key, count, n));
+        Chain* one[] { this };
+        const Crew crew { 1, { count } };
+        for (int n = 0; n < samples; ++n)
+        {
+            double down = 0;
+            tick (one, crew, &audio, &key, n, &down);
+            watch (n, down);
+        }
     }
+
+    // The same moment for several pairs of speakers
+
+    static void tick (Chain* const* all, const Crew&, double* const* const* audio, const double* const* const* key, int n, double* down);
 
 private:
     int main() const { return banded ? bands.latency() : over == 0 ? plain.latency() : stages[(size_t) over - 1].latency; }
-    double higher (const std::array<double, channels>& x, const double* const* key, int count, int n, std::array<double, channels>& gain);
+    static void higher (Chain* const* all, const Crew&, const double* const* const* key, int n, double* down);
     struct Stage
     {
         Limiter inner;
         std::array<Resample, channels> sound, beside;
         int factor = 2, latency = 0, pick = 0;
+        std::array<std::array<double, 1 << most>, channels> many, others;
     };
 
     static void follow (Stage&);
-    double tick (double* const* audio, const double* const* key, int count, int n);
+    std::array<double, channels> now {}, out {}, aside {}, gain { 1, 1 };
     Limiter plain;
     std::array<Stage, most> stages;
     Trim trim;

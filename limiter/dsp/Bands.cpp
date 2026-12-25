@@ -95,11 +95,34 @@ Bands::Parts Bands::spread (Parts part, const Parts& weight, double all, double 
     return taken;
 }
 
-double Bands::tick (std::array<double, channels>& x, const std::array<double, channels>* key, int used)
+void Bands::tick (Bands* const* all, const Crew& crew, Pair* const* x, const Pair* const* key, double* down)
+{
+    for (size_t g = 0; g < crew.size; ++g) all[g]->measure (*x[g], key[g], crew.channels[g]);
+    for (size_t i = 0; i < count; ++i)
+    {
+        double* sound[Crew::most][channels];
+        for (size_t c = 0; all[0]->apart && crew.all > 0 && c < channels; ++c)
+        {
+            auto some = crew;
+            for (size_t g = 0; g < crew.size; ++g) some.joins[g] = crew.joins[g] && c < (size_t) crew.channels[g];
+            some.share ([&] (size_t g) -> double& { return all[g]->levels[i][c]; });
+        }
+        for (size_t g = 0; g < crew.size; ++g)
+        {
+            for (size_t c = 0; c < channels; ++c) sound[g][c] = &all[g]->levels[i][c];
+            all[g]->limits[i].measure (sound[g], nullptr, crew.channels[g], 0);
+        }
+        Limiter::share (crew, [&] (size_t g) -> Limiter& { return all[g]->limits[i]; });
+        for (size_t g = 0; g < crew.size; ++g) all[g]->limits[i].act (sound[g], crew.channels[g], 0, crew.pairs);
+    }
+    for (size_t g = 0; g < crew.size; ++g) down[g] = all[g]->act (*x[g], crew.channels[g]);
+}
+
+void Bands::measure (const Pair& x, const Pair* key, int used)
 {
     const int size = (int) line[0].size(), room = (int) parts[0][0].size(), delay = split();
     const auto at = [&] (int late) { return (size_t) (((head - late) % size + size) % size); };
-    const auto then = (size_t) ((spot - Peaks::delay + room) % room), last = (size_t) (((spot - Peaks::delay - limits[0].latency()) % room + room) % room);
+    const auto then = (size_t) ((spot - Peaks::delay + room) % room);
     share += (wanted - share) * glide;
     for (auto& e : edges)
         if (e.moving)
@@ -108,7 +131,7 @@ double Bands::tick (std::array<double, channels>& x, const std::array<double, ch
             for (size_t i = 0; i < e.now.size(); ++i) { e.now[i] += (e.target[i] - e.now[i]) * glide; far = std::max (far, std::abs (e.target[i] - e.now[i])); }
             if (far < 1e-9) { e.now = e.target; e.moving = false; }
         }
-    std::array<std::array<double, channels>, count> levels {};
+    levels = {};
     std::array<double, channels> peak {};
     double other = 0;
     for (int c = 0; c < used; ++c)
@@ -137,7 +160,7 @@ double Bands::tick (std::array<double, channels>& x, const std::array<double, ch
         other = std::max (other, beside[k][at (delay + Peaks::delay)] / ceiling);
         if (! apart) levels[0][k] = beside[k][at (delay + Peaks::delay)] / ceiling;
     }
-    const bool turned = apart && used == 2;
+    turned = apart && used == 2;
     if (turned)
         for (size_t i = 0; i < count; ++i)
         {
@@ -182,13 +205,16 @@ double Bands::tick (std::array<double, channels>& x, const std::array<double, ch
                 to = std::max (to, p > 1 ? 1 / (1 - std::min (0.999, off)) : p);
             }
     }
+}
+
+double Bands::act (Pair& x, int used)
+{
+    const int size = (int) line[0].size(), room = (int) parts[0][0].size();
+    const auto last = (size_t) (((spot - Peaks::delay - limits[0].latency()) % room + room) % room);
     x.fill (0);
     double least = 1;
     for (size_t i = 0; i < count; ++i)
     {
-        double* sound[channels];
-        for (int c = 0; c < used; ++c) sound[c] = &levels[i][(size_t) c];
-        limits[i].process (sound, used, 1);
         for (int c = 0; c < used; ++c)
         {
             const double gain = limits[i].gain (c);

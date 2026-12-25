@@ -75,6 +75,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
         turns.add (parts.joinIntoString (", "));
     }
     c.choice ("order", "Stage Order", turns);
+    c.surround();
     c.flag ("bypass", "Bypass");
     return std::move (c.all);
 }
@@ -94,7 +95,10 @@ static std::vector<Preset> factory()
              { "16-bit delivery", { { "gain", 3 }, { "ceiling", -1 }, { "bits", 5 }, { "shape", 2 } } } };
 }
 
-LimiterProcessor::LimiterProcessor() : Base ("Limiter", layout(), factory(), true) { dither[1].seed (0x2545f4914f6cdd1dull); }
+LimiterProcessor::LimiterProcessor() : Base ("Limiter", layout(), factory(), true)
+{
+    for (size_t c = 1; c < dither.size(); ++c) dither[c].seed (0x2545f4914f6cdd1dull * (2 * c - 1));
+}
 
 Settings LimiterProcessor::settings() const
 {
@@ -165,12 +169,18 @@ void LimiterProcessor::match()
     restartMeters();
 }
 
-void LimiterProcessor::begin (double rate, int)
+void LimiterProcessor::begin (double rate, int block)
 {
     caught.prepare (rate);
-    limiter.prepare (rate);
-    limiter.set (settings(), doublings());
-    limiter.reset();
+    if (const auto wanted = std::max ((size_t) 1, speakers().pairs.size()); limiters.size() != wanted) limiters = std::vector<Master> (wanted);
+    const auto now = settings();
+    for (auto& l : limiters)
+    {
+        l.prepare (rate);
+        l.set (now, doublings());
+        l.reset();
+    }
+    for (auto* v : { &front[0], &front[1], &middle }) v->assign ((size_t) block, 0);
     rendered = finest();
     for (auto& w : watch) w.reset();
     for (auto& d : dither) d.tune (rate);
@@ -182,12 +192,12 @@ void LimiterProcessor::begin (double rate, int)
 int LimiterProcessor::update()
 {
     const auto now = settings();
-    limiter.set (now, doublings());
-    if (std::exchange (rendered, finest()) != finest()) limiter.reset();
+    for (auto& l : limiters) l.set (now, doublings());
+    if (std::exchange (rendered, finest()) != finest()) for (auto& l : limiters) l.reset();
     lift = juce::Decibels::decibelsToGain (now.gain);
     raise = now.unity && ! on ("bypass") ? lift : 1;
     blocker.setTargetValue (on ("offset") ? 1 : 0);
-    return limiter.latency();
+    return limiters[0].latency();
 }
 
 void LimiterProcessor::work (const Block& b)
@@ -208,20 +218,59 @@ void LimiterProcessor::work (const Block& b)
             b.audio[c][i] = x + block * (lastOut[k] - x);
         }
     }
-    caught.add (b.audio, b.channels, b.count);
+    const bool around = b.channels > 2;
+    if (! around) caught.add (b.audio, b.channels, b.count);
+    else
+    {
+        for (size_t c = 0; c < 2; ++c) std::copy_n (b.audio[c], b.count, front[c].begin());
+        for (const auto& p : speakers().pairs)
+            if (p.row == Speakers::centre)
+                for (auto& f : front) for (int i = 0; i < b.count; ++i) f[(size_t) i] += b.audio[p.a][i] * juce::MathConstants<double>::sqrt2 / 2;
+        const double* heardNow[] { front[0].data(), front[1].data() };
+        caught.add (heardNow, 2, b.count);
+    }
     for (int i = 0; i < b.count; ++i) waiting[(passed + (size_t) i) % waiting.size()] = (float) b.audio[0][i];
-    limiter.process (b.audio, on ("trigger") ? b.side : nullptr, b.channels, b.count, [&] (int i, double down) { b.level[i] = down; });
+    const auto note = [&] (int i, double down) { b.level[i] = down; };
+    if (! around) limiters[0].process (b.audio, on ("trigger") ? b.side : nullptr, b.channels, b.count, note);
+    else
+    {
+        const auto& pairs = speakers().pairs;
+        std::array<Master::Pointers, Speakers::most> audio {};
+        std::array<Master::Readers, Speakers::most> key {};
+        std::array<int, Speakers::most> counts {};
+        for (int i = 0; i < b.count; ++i) middle[(size_t) i] = (b.side[0][i] + b.side[1][i]) / 2;
+        for (size_t g = 0; g < pairs.size(); ++g)
+        {
+            const auto& p = pairs[g];
+            limiters[g].play (part (p));
+            counts[g] = p.count();
+            audio[g] = { b.audio[p.a], p.single() ? nullptr : b.audio[p.b] };
+            key[g] = p.single() ? Master::Readers { middle.data(), nullptr } : Master::Readers { b.side[0], b.side[1] };
+        }
+        Master::process (limiters, audio.data(), on ("trigger") ? key.data() : nullptr, counts.data(), bond(), b.count, note);
+        for (size_t g = 0; g < pairs.size(); ++g)
+        {
+            const auto fell = (float) limiters[g].fell();
+            for (int c : { pairs[g].a, pairs[g].b }) if (c >= 0) downs[(size_t) c].store (fell, std::memory_order_relaxed);
+        }
+    }
+    const auto deepest = [this] (auto&& what)
+    {
+        double most = 0;
+        for (auto& l : limiters) most = std::max (most, (double) what (l));
+        return (float) most;
+    };
     for (int c = 0; c < 2; ++c)
     {
         auto& kept = cuts[(size_t) c];
-        const float v = c < b.channels ? (float) limiter.cut (c) : cuts[0].load (std::memory_order_relaxed);
+        const float v = c < b.channels ? deepest ([c] (Master& l) { return l.cut (c); }) : cuts[0].load (std::memory_order_relaxed);
         if (v > kept.load (std::memory_order_relaxed)) kept.store (v, std::memory_order_relaxed);
     }
     for (size_t i = 0; i < stripped.size(); ++i)
-        if (const float v = (float) limiter.taken ((int) i); v > stripped[i].load (std::memory_order_relaxed)) stripped[i].store (v, std::memory_order_relaxed);
+        if (const float v = deepest ([i] (Master& l) { return l.taken ((int) i); }); v > stripped[i].load (std::memory_order_relaxed)) stripped[i].store (v, std::memory_order_relaxed);
     for (size_t i = 0; i < ranged.size(); ++i)
-        if (const float v = (float) limiter.cutOf ((int) i); v > ranged[i].load (std::memory_order_relaxed)) ranged[i].store (v, std::memory_order_relaxed);
-    const size_t late = (size_t) limiter.latency();
+        if (const float v = deepest ([i] (Master& l) { return l.cutOf ((int) i); }); v > ranged[i].load (std::memory_order_relaxed)) ranged[i].store (v, std::memory_order_relaxed);
+    const size_t late = (size_t) limiters[0].latency();
     for (int i = 0; i < b.count; ++i)
     {
         before.add (waiting[(passed + (size_t) i + 2 * waiting.size() - late) % waiting.size()]);

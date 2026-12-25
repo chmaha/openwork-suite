@@ -896,7 +896,7 @@ void Compressor::sample (double* in, const double* key, int channels, Seen& seen
 
 // Several pairs of speakers
 
-Compressor::Seen Compressor::sample (std::vector<Compressor>& all, const Pointers* audio, const int* channels, const Bond& bond, int at, int n)
+Compressor::Seen Compressor::sample (std::span<Compressor* const> all, const Pointers* audio, const int* channels, const Bond& bond, int at, int n)
 {
     constexpr size_t most = 16;
     double in[most][2] {}, key[most][2] {};
@@ -906,7 +906,7 @@ Compressor::Seen Compressor::sample (std::vector<Compressor>& all, const Pointer
     double loudest = 0, sum = 0;
     for (size_t g = 0; g < all.size(); ++g)
     {
-        auto& one = all[g];
+        auto& one = *all[g];
         const bool joins = one.role == Bond::Part::joins;
         const double lift = one.role == Bond::Part::idle ? 1 : one.lift[i];
         for (size_t c = 0; c < (size_t) channels[g]; ++c) { in[g][c] = audio[g][c][at + n] * lift; key[g][c] = one.heardKey[c][i]; }
@@ -917,31 +917,31 @@ Compressor::Seen Compressor::sample (std::vector<Compressor>& all, const Pointer
     }
     for (size_t g = 0; g < all.size(); ++g)
     {
-        auto& one = all[g];
+        auto& one = *all[g];
         if (one.role == Bond::Part::joins && share > 0) { one.strength += share * (loudest - one.strength); one.whole += share * (sum - one.whole); }
         one.weigh (in[g], channels[g]);
     }
-    const bool relative = all[0].now.style.loop && ! all[0].now.style.split;
-    for (int step = 0; step < all[0].factor; ++step)
+    const bool relative = all[0]->now.style.loop && ! all[0]->now.style.split;
+    for (int step = 0; step < all[0]->factor; ++step)
     {
-        for (size_t g = 0; g < all.size(); ++g) all[g].measure (step, channels[g], seen[g], bond.pairs());
-        for (int slot = 0; share > 0 && slot < all[0].slots(); ++slot)
+        for (size_t g = 0; g < all.size(); ++g) all[g]->measure (step, channels[g], seen[g], bond.pairs());
+        for (int slot = 0; share > 0 && slot < all[0]->slots(); ++slot)
         {
             double top[2] { -1e9, -1e9 };
             const auto each = [&] (auto&& what)
             {
                 for (size_t g = 0; g < all.size(); ++g)
-                    for (int c = 0; c < channels[g] && all[g].role == Bond::Part::joins; ++c) what (all[g].step.goal[slot][c], top[all[g].parted (channels[g]) ? c : 0], relative ? all[g].step.floor[c] : 0);
+                    for (int c = 0; c < channels[g] && all[g]->role == Bond::Part::joins; ++c) what (all[g]->step.goal[slot][c], top[all[g]->parted (channels[g]) ? c : 0], relative ? all[g]->step.floor[c] : 0);
             };
             each ([] (double goal, double& most, double floor) { most = std::max (most, goal - floor); });
             each ([share] (double& goal, double most, double floor) { goal += share * (most + floor - goal); });
         }
-        for (size_t g = 0; g < all.size(); ++g) all[g].act (step, channels[g], seen[g]);
+        for (size_t g = 0; g < all.size(); ++g) all[g]->act (step, channels[g], seen[g]);
     }
     bool first = true;
     for (size_t g = 0; g < all.size(); ++g)
     {
-        auto& one = all[g];
+        auto& one = *all[g];
         one.close (in[g], key[g], channels[g]);
         for (size_t c = 0; c < (size_t) channels[g]; ++c) audio[g][c][at + n] = in[g][c];
         if (one.role == Bond::Part::idle) continue;

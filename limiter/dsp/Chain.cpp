@@ -92,16 +92,21 @@ void Trim::set (double look, double top)
     Limiter::shape (kernel, taps, 1);
 }
 
-double Trim::tick (double* sound, int count, bool between)
+void Trim::measure (const double* sound, int count, bool between)
 {
-    const int size = latency() + 1, hold = taps + 2, wait = reach - taps;
-    double most = 0;
+    const int size = latency() + 1;
+    most = 0;
     for (int c = 0; c < count; ++c)
     {
         line[(size_t) c][(size_t) head] = sound[c];
         const double found = peaks[(size_t) c].next (sound[c]), exact = std::abs (line[(size_t) c][(size_t) ((head - Peaks::delay + size) % size)]);
         most = std::max (most, (between ? std::max (found, exact) : exact) / ceiling);
     }
+}
+
+double Trim::act (double* sound, int count)
+{
+    const int size = latency() + 1, hold = taps + 2, wait = reach - taps;
     head = (head + 1) % size;
     const double away = highest.next (most > 1 ? 1 - 1 / most : 0, hold);
     quiet = away > 0 ? 0 : std::min (quiet + 1, (int) kernel.size());
@@ -208,71 +213,96 @@ double Chain::cut (int c)
     return stages[(size_t) over - 1].inner.cut (c);
 }
 
-double Chain::higher (const std::array<double, channels>& x, const double* const* key, int count, int n, std::array<double, channels>& gain)
+void Chain::higher (Chain* const* all, const Crew& crew, const double* const* const* key, int n, double* down)
 {
-    auto& s = stages[(size_t) over - 1];
-    std::array<std::array<double, 1 << most>, channels> many, others;
-    double* inner[channels];
-    const double* keys[channels];
-    for (int c = 0; c < count; ++c)
+    double *inner[Crew::most][channels], *keys[Crew::most][channels];
+    const auto stage = [&] (size_t g) -> Stage& { return all[g]->stages[(size_t) all[g]->over - 1]; };
+    for (size_t g = 0; g < crew.size; ++g)
     {
-        const auto k = (size_t) c;
-        s.sound[k].up (x[k], many[k].data());
-        if (key != nullptr) s.beside[k].up (key[c][n] * level, others[k].data());
-        inner[c] = many[k].data();
-        keys[c] = others[k].data();
+        auto& s = stage (g);
+        for (size_t c = 0; c < (size_t) crew.channels[g]; ++c)
+        {
+            s.sound[c].up (all[g]->now[c], s.many[c].data());
+            if (key[g] != nullptr) s.beside[c].up (key[g][c][n] * all[g]->level, s.others[c].data());
+            inner[g][c] = s.many[c].data();
+            keys[g][c] = s.others[c].data();
+        }
+        down[g] = 0;
     }
-    double deepest = 0;
-    s.inner.process (inner, key != nullptr ? keys : nullptr, count, s.factor, [&] (int i, double d)
+    for (int i = 0; i < stage (0).factor; ++i)
     {
-        deepest = std::max (deepest, d);
-        if (i == s.pick) for (int c = 0; c < count; ++c) gain[(size_t) c] = s.inner.gain (c);
-    });
-    return deepest;
+        for (size_t g = 0; g < crew.size; ++g) stage (g).inner.measure (inner[g], key[g] != nullptr ? keys[g] : nullptr, crew.channels[g], i);
+        Limiter::share (crew, [&] (size_t g) -> Limiter& { return stage (g).inner; });
+        for (size_t g = 0; g < crew.size; ++g)
+        {
+            auto& s = stage (g);
+            down[g] = std::max (down[g], s.inner.act (inner[g], crew.channels[g], i, crew.pairs));
+            if (i == s.pick) for (int c = 0; c < crew.channels[g]; ++c) all[g]->gain[(size_t) c] = s.inner.gain (c);
+        }
+    }
 }
 
-double Chain::tick (double* const* audio, const double* const* key, int count, int n)
+void Chain::tick (Chain* const* all, const Crew& crew, double* const* const* audio, const double* const* const* key, int n, double* down)
 {
-    std::array<double, channels> x {}, y {}, gain { 1, 1 };
-    level += (target - level) * glide;
-    const int size = (int) line[0].size();
-    for (int c = 0; c < count; ++c) line[(size_t) c][(size_t) head] = x[(size_t) c] = audio[c][n] * level;
-    double most = 0;
+    const bool banded = all[0]->banded, trims = all[0]->settings.truePeak || banded, between = all[0]->settings.truePeak;
+    for (size_t g = 0; g < crew.size; ++g)
+    {
+        auto& one = *all[g];
+        one.level += (one.target - one.level) * one.glide;
+        one.gain = { 1, 1 };
+        one.now = one.aside = {};
+        for (size_t c = 0; c < (size_t) crew.channels[g]; ++c)
+        {
+            one.line[c][(size_t) one.head] = one.now[c] = audio[g][c][n] * one.level;
+            if (key[g] != nullptr) one.aside[c] = key[g][c][n] * one.level;
+        }
+        one.out = one.now;
+    }
     if (banded)
     {
-        std::array<double, channels> beside {};
-        if (key != nullptr) for (int c = 0; c < count; ++c) beside[(size_t) c] = key[c][n] * level;
-        y = x;
-        most = bands.tick (y, key != nullptr ? &beside : nullptr, count);
+        Bands* list[Crew::most];
+        std::array<double, channels>* sound[Crew::most];
+        const std::array<double, channels>* beside[Crew::most];
+        for (size_t g = 0; g < crew.size; ++g) { list[g] = &all[g]->bands; sound[g] = &all[g]->out; beside[g] = key[g] != nullptr ? &all[g]->aside : nullptr; }
+        Bands::tick (list, crew, sound, beside, down);
     }
-    else if (over == 0)
+    else if (all[0]->over == 0)
     {
-        y = x;
-        std::array<double, channels> beside {};
-        double* sound[channels];
-        const double* keys[channels];
-        for (int c = 0; c < count; ++c)
+        double* sound[Crew::most][channels];
+        const double* keys[Crew::most][channels];
+        for (size_t g = 0; g < crew.size; ++g)
         {
-            sound[c] = &y[(size_t) c];
-            if (key != nullptr) beside[(size_t) c] = key[c][n] * level;
-            keys[c] = &beside[(size_t) c];
+            for (size_t c = 0; c < channels; ++c) { sound[g][c] = &all[g]->out[c]; keys[g][c] = &all[g]->aside[c]; }
+            all[g]->plain.measure (sound[g], key[g] != nullptr ? keys[g] : nullptr, crew.channels[g], 0);
         }
-        plain.process (sound, key != nullptr ? keys : nullptr, count, 1, [&] (int, double d) { most = d; });
+        Limiter::share (crew, [&] (size_t g) -> Limiter& { return all[g]->plain; });
+        for (size_t g = 0; g < crew.size; ++g) down[g] = all[g]->plain.act (sound[g], crew.channels[g], 0, crew.pairs);
     }
     else
     {
-        most = higher (x, key, count, n, gain);
-        const auto then = (size_t) ((head - main() + size) % size);
-        for (size_t c = 0; c < (size_t) count; ++c) y[c] = line[c][then] * gain[c];
+        higher (all, crew, key, n, down);
+        for (size_t g = 0; g < crew.size; ++g)
+        {
+            auto& one = *all[g];
+            const int size = (int) one.line[0].size();
+            const auto then = (size_t) ((one.head - one.main() + size) % size);
+            for (size_t c = 0; c < (size_t) crew.channels[g]; ++c) one.out[c] = one.line[c][then] * one.gain[c];
+        }
     }
-    if (settings.truePeak || banded) trim.tick (y.data(), count, settings.truePeak);
-    const auto late = (size_t) ((head - latency() + size) % size);
-    head = (head + 1) % size;
-    for (int c = 0; c < count; ++c)
+    for (size_t g = 0; g < crew.size && trims; ++g) all[g]->trim.measure (all[g]->out.data(), crew.channels[g], between);
+    if (trims) crew.share ([&] (size_t g) -> double& { return all[g]->trim.most; });
+    for (size_t g = 0; g < crew.size; ++g)
     {
-        const double original = line[(size_t) c][late], kept = std::clamp (y[(size_t) c], -ceiling, ceiling);
-        audio[c][n] = (settings.removed ? original - kept : kept) / (settings.unity ? level : 1);
+        auto& one = *all[g];
+        const int size = (int) one.line[0].size(), count = crew.channels[g];
+        if (trims) one.trim.act (one.out.data(), count);
+        const auto late = (size_t) ((one.head - one.latency() + size) % size);
+        one.head = (one.head + 1) % size;
+        for (int c = 0; c < count; ++c)
+        {
+            const double original = one.line[(size_t) c][late], kept = std::clamp (one.out[(size_t) c], -one.ceiling, one.ceiling);
+            audio[g][c][n] = (one.settings.removed ? original - kept : kept) / (one.settings.unity ? one.level : 1);
+        }
     }
-    return most;
 }
 }

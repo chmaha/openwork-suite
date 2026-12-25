@@ -37,14 +37,17 @@ private:
     size_t passed = 0;
     void begin (double rate, int block) override;
     int update() override;
-    int steady() const override { return std::max (limiter.latency (pick ("over")), limiter.latency (openwork::limiter::Chain::most)); }
+    int steady() const override { return std::max (limiters[0].latency (pick ("over")), limiters[0].latency (openwork::limiter::Chain::most)); }
     int doublings() const { return finest() ? openwork::limiter::Chain::most : pick ("over"); }
     bool rendered = false;
     void work (const Block&) override;
     float finish (const Block&) override;
-    openwork::limiter::Master limiter;
-    std::array<openwork::Peaks, 2> watch;
-    std::array<openwork::Dither, 2> dither;
-    std::array<double, 2> lastIn {}, lastOut {};
+    bool surrounds() const override { return true; }
+    std::vector<openwork::limiter::Master> limiters = std::vector<openwork::limiter::Master> (1);
+    std::array<openwork::Peaks, Speakers::most> watch;
+    std::array<openwork::Dither, Speakers::most> dither;
+    std::array<double, Speakers::most> lastIn {}, lastOut {};
+    std::array<std::vector<double>, 2> front;
+    std::vector<double> middle;
     juce::SmoothedValue<double> blocker;
 };
