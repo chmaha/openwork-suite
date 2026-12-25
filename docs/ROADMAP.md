@@ -39,6 +39,8 @@ Low mono fades the sides out with 24 dB per octave. Without linear phase, the mi
 
 Everything else: one dynamic gain for all that no other dynamic band covers, with threshold, ratio, range, attack and release, adding no delay. With two bands placed, their centres stay within 0.1 dB while the rest is held back by 12 to 16 dB. Where two bands overlap, the place is exempt only once. It listens only to what the bands leave, within 1.4 dB of the true level in the test. The drawn curve differs from the sound by up to 0.6 dB at 17 dB of reduction, because the shape of a bell changes a little with its depth. Tilt bands do not count as covering anything. It has no sidechain input of its own. Nobody has listened yet.
 
+Gestures: the ends of the line make shelves, a double-click far down makes a notch, and one click on the empty graph adds a band while none is selected. Threshold and Range show the level of the band and its change. The headphones have a level of their own, set by dragging up or down. New bands leave the LFE alone.
+
 Surround from LCR to 9.1.6: each band works on all speakers, all but the LFE, or one group (front, centre, wide, sides, rear, tops, LFE, the three in front, all surrounds, or the front, middle or rear tops), and within each pair on both, left, right, middle or sides. The curve and the analyser show the chosen group. A dynamic or spectral band listens to each pair on its own. In stereo every sample is the same as before. Not tried in a host yet.
 
 ### Left for the next round
@@ -91,6 +93,8 @@ Threshold, ratio, range and auto gain match the leading compressor we compared. 
 Surround from LCR to 9.1.6, with the same Speakers panel as the gate. With all speakers together they also share the pause detection, the ridden level and the level a following threshold goes by. In stereo nothing changes. Not tried in a host yet.
 
 Second pass, sidechain: six free filter bands on a graph, each on stereo, mid or side, down to 3 dB per octave. The middle can turn down the sides or the other way round, or both are compressed at once, the sides by how wide the sound is. The link can be tight in the bass only, and the beat can run at half to double speed. Where the reference mixes both sides before it listens, ours hears everything unless Difference is turned down. Width is measured over about 20 ms, so the sides cannot react faster than that when mid and sides are apart.
+
+Third pass, sidechain: the graph takes the same gestures as the one in the EQ, bands have an all-pass shape, and on a surround track each can listen to chosen speakers. Oversampling goes up to 32 times.
 
 Second pass, sound: four new styles (Feedback, Valve, Two-speed, Three-band), auto attack, attack shape, inertia, holding the reduction in sudden pauses, a ratio up to infinity, a soft end to Range, 16x oversampling, a separate dry level, balances for the input, wet and output levels, colour that grows with the reduction, and a part of the sound that can be spared. Weak spots: Clean, Open, Punch and Three-band still react to the fast beating between two close low tones, as the reference's Clean does. The new styles have not been compared with other compressors.
 
@@ -150,6 +154,8 @@ Some of these sounds were also used for tuning Upward and Guitar. Two of the voi
 
 Surround from LCR to 9.1.6: a Speakers panel sets whether each speaker works alone, left and right together, or all of them. The centre can stay out, and the LFE passes unchanged until it is switched on. A sidechain is still stereo: its left and right go to each pair. In stereo nothing changes. Not tried in a host yet.
 
+The sides with the rear, and the tops, can also stay out of what all speakers share. With mid or sides chosen, the balance knobs weigh the middle against the sides, and balance never turns down a single speaker such as the centre.
+
 Second pass: mid and sides gated apart, each side choosing what it hears and with a level of its own, MIDI notes that hold the gate open, gated level, balances, a ratio and range of its own for Upward, the threshold on the moving display, scales, the whole session at a glance and a compact window.
 
 Third pass: each side hears the louder of both channels, and turning its knob fades one of them out, as measured in the reference (within 0.2 dB). A filter picture with edges to drag, a lookahead switch that keeps its value, 2x and 4x oversampling, a threshold of its own for Upward, and lows and highs that close less than the rest. In the reference, oversampling changes how fast the ducking style reacts with the shortest attack. In ours the gain stays the same. How the reference responds to notes was not measured.
@@ -184,6 +190,8 @@ Still to do:
 - Less processor use for Clean: about 8 % of one core at 48 kHz now, against 2 % for Vintage and Plate
 - Matching impulse responses by ear: so far only measured
 
+Output balance, a synced predelay stretched from 50 to 200 %, Movement that leans to the front or the rear, and a choice of what the analyser shows.
+
 ## Openwork Multiband
 
 First version. No delay until lookahead or linear phase is used. Compared with a leading multiband at the same settings:
@@ -215,6 +223,8 @@ Still to do:
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts
 
+Balance of left against right and middle against sides, going in and coming out. The range line can be dragged on any band, and values show where you point.
+
 ## Openwork Meter
 
 First version. On six recordings, integrated loudness, loudness range and true peak agree with FFmpeg's meter to the 0.1 it shows. The usual balance is the same as in the EQ. Music sets the type of music for both pages, with its usual loudness and dynamics. A chosen goal overrides the usual loudness. For popular types these are estimates. Dynamics compares the highest peak with the loudness of the whole piece. The smart gain of the limiter uses another measure, peaks against the last three seconds, so the two numbers differ.
@@ -233,6 +243,8 @@ Postponed:
 - Listening alongside it on whole pieces
 
 ## The whole suite
+
+MIDI links reach every knob, value and stage. In the EQ, the compressor's sidechain and the multiband a link follows the chosen band, or stays with one band.
 
 - Installers and automatic builds for Linux, Windows and macOS
 - Manual and web page

@@ -40,9 +40,13 @@ Around::Around (Base& b, Skin& skin) : base (b)
     const auto flag = [&b] (const char* id) { b.undo.beginNewTransaction(); b.put (id, b.on (id) ? 0 : 1); };
     centre.onClick = [flag] { flag ("centrejoins"); };
     lfe.onClick = [flag] { flag ("lfe"); };
-    for (auto* t : { &centre, &lfe }) t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+    sides.setTooltip ("Off: the pairs beside and behind you never follow the others. Each pair still works together");
+    tops.setTooltip ("Off: the pairs above you never follow the others. Each pair still works together");
+    sides.onClick = [flag] { flag ("sidesjoin"); };
+    tops.onClick = [flag] { flag ("topsjoin"); };
+    for (auto* t : { &centre, &lfe, &sides, &tops }) t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     addAndMakeVisible (done);
-    if (links) for (auto* c : std::initializer_list<juce::Component*> { &link, &centre, &lfe }) addAndMakeVisible (c);
+    if (links) for (auto* c : std::initializer_list<juce::Component*> { &link, &centre, &lfe, &sides, &tops }) addAndMakeVisible (c);
     level.fill (-80);
     hold.fill (-80);
     setVisible (false);
@@ -137,6 +141,10 @@ void Around::advance (double passed)
     lfe.setToggleState (base.on ("lfe"), juce::dontSendNotification);
     centre.setEnabled (base.speakers().has (Speakers::centre));
     lfe.setEnabled (base.speakers().has (Speakers::lfe));
+    sides.setToggleState (base.on ("sidesjoin"), juce::dontSendNotification);
+    tops.setToggleState (base.on ("topsjoin"), juce::dontSendNotification);
+    sides.setEnabled (base.speakers().has (Speakers::sides) || base.speakers().has (Speakers::rear));
+    tops.setEnabled (base.speakers().has (Speakers::tops));
     repaint();
 }
 
@@ -244,9 +252,11 @@ void Around::resized()
         link.setBounds (link.getBounds().withTrimmedLeft ((int) label));
     }
     r.removeFromTop (54);
-    centre.setBounds (r.removeFromTop (30));
-    r.removeFromTop (8);
-    lfe.setBounds (r.removeFromTop (30));
+    for (auto* t : { &centre, &sides, &tops, &lfe })
+    {
+        t->setBounds (r.removeFromTop (30));
+        r.removeFromTop (8);
+    }
 }
 
 void Around::paint (juce::Graphics& g)

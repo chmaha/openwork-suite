@@ -43,6 +43,8 @@ void Controls::surround()
 {
     number ("speakerlink", "Speakers Together", { 0, 100 }, 50, 0, "%");
     flag ("centrejoins", "Centre Joins In", true);
+    flag ("sidesjoin", "Sides and Rear Join In", true);
+    flag ("topsjoin", "Tops Join In", true);
     flag ("lfe", "LFE On Its Own");
 }
 
@@ -50,7 +52,8 @@ openwork::Bond::Part Base::part (const Speakers::Pair& p) const
 {
     using Part = openwork::Bond::Part;
     if (p.row == Speakers::lfe) return guardsLfe() ? (on ("lfe") ? Part::joins : Part::alone) : on ("lfe") ? Part::alone : Part::idle;
-    return p.row == Speakers::centre && ! on ("centrejoins") ? Part::alone : Part::joins;
+    const char* asked = p.row == Speakers::centre ? "centrejoins" : p.row == Speakers::sides || p.row == Speakers::rear ? "sidesjoin" : p.row == Speakers::tops ? "topsjoin" : nullptr;
+    return asked != nullptr && ! on (asked) ? Part::alone : Part::joins;
 }
 
 // Processor
