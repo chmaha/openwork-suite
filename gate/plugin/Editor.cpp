@@ -127,7 +127,8 @@ void Display::type (int which)
     entry->setBounds (juce::Rectangle<int> (92, 26).withCentre (grip (which).toInt()).constrainedWithin (getLocalBounds()));
     entry->selectAll();
     if (isShowing()) entry->grabKeyboardFocus();
-    const auto close = [this] { juce::MessageManager::callAsync ([safe = SafePointer<Display> (this)] { if (safe != nullptr) safe->entry.reset(); }); };
+    entry->setIndents (4, 6);
+    const auto close = [this] { entry->setVisible (false); juce::MessageManager::callAsync ([safe = SafePointer<Display> (this)] { if (safe != nullptr) safe->entry.reset(); }); };
     entry->onReturnKey = [this, id, which, close]
     {
         auto& q = *processor.tree.getParameter (id);

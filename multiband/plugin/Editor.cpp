@@ -172,6 +172,8 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
 void MultibandEditor::header (juce::Rectangle<int>& bar)
 {
     suggest.door.setBounds (bar.removeFromRight (76));
+    bar.removeFromRight (6);
+    set ("phase", bar.removeFromRight (138));
     bar.removeFromRight (12);
 }
 
@@ -235,9 +237,8 @@ bool MultibandEditor::arrange (juce::Rectangle<int> area)
     knob ("output", out + 146);
     k = 0;
     for (const char* id : { "inputbalance", "inputsides", "outputbalance", "outputsides" }) set (id, { out - 4 + 56 * k++, top + 6, 60, 104 });
-    set ("phase", { out - 6, top + 134, 86, 32 });
-    set ("ahead", { out + 84, top + 134, 72, 32 });
-    lean.setBounds (out + 160, top + 134, 62, 32);
+    set ("ahead", { out + 14, top + 134, 92, 32 });
+    lean.setBounds (out + 114, top + 134, 92, 32);
     slim.setBounds (getWidth() - 12 - Slim::wide, top - 6, Slim::wide, 176);
     return true;
 }
