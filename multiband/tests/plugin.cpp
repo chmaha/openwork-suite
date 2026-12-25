@@ -1,4 +1,5 @@
 #include "Bench.h"
+#include "Surround.h"
 #include "Editor.h"
 #include <cmath>
 #include <memory>
@@ -286,6 +287,7 @@ int main (int argc, char** argv)
     b.tone (60, 1000, -10);
     editor.tick();
     b.drawing (g);
+    surroundings (b, [] (Surround& s) { s.p().put ("b1_used", 1); s.p().put ("b1_low", 300); s.p().put ("b1_high", 4000); s.p().put ("b1_threshold", -40); s.p().put ("b1_range", -9); s.p().put ("b1_link", 100); });
     b.common (editor);
     {
         auto& listen = editor.listener();

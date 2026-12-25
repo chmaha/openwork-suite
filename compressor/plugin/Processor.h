@@ -27,18 +27,22 @@ public:
     bool watches() const { return ! hears() || on ("listen") || pick ("source") == input; }
     bool soloed() const override { return on ("removed") || on ("listen"); }
     juce::AudioProcessorEditor* createEditor() override;
+    openwork::Bond::Part part (const Speakers::Pair&) const override;
     std::atomic<float> heard { -100 }, threshold { -18 }, width { -100 }, sideDown { 0 }, recovery { 0 };
     Tap keyBefore, keyAfter;
     Catch caught;
 
 private:
     void begin (double rate, int block) override;
-    int update() override { compressor.set (running()); return compressor.latency(); }
-    int steady() const override { return std::max (compressor.latency (pick ("over")), compressor.latency (openwork::compressor::Compressor::finest)); }
+    int update() override;
+    bool surrounds() const override { return true; }
+    openwork::compressor::Settings fit (openwork::compressor::Settings, size_t pair) const;
+    int steady() const override { return std::max (engines[0].latency (pick ("over")), engines[0].latency (openwork::compressor::Compressor::finest)); }
     openwork::compressor::Settings running() const { auto s = settings(); if (finest()) s.oversample = openwork::compressor::Compressor::finest; return s; }
     void work (const Block&) override;
-    openwork::compressor::Compressor compressor;
+    std::vector<openwork::compressor::Compressor> engines = std::vector<openwork::compressor::Compressor> (1);
     std::array<std::vector<double>, 2> key;
+    std::vector<double> middle;
     std::array<std::array<std::atomic<float>*, fields>, bands> raw {};
     std::array<float, 128> held {};
     float loudest = 0;

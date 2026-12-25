@@ -1,6 +1,7 @@
 #pragma once
 #include "Base.h"
 #include "Catch.h"
+#include "Field.h"
 #include "Gate.h"
 
 class GateProcessor : public Base
@@ -11,6 +12,7 @@ public:
     openwork::gate::Kind kind() const { return openwork::gate::styles[(size_t) pick ("style")].style.kind; }
     bool soloed() const override { return on ("removed") || on ("listen"); }
     juce::AudioProcessorEditor* createEditor() override;
+    openwork::Bond::Part part (const Speakers::Pair&) const override;
     std::atomic<float> heard { -100 };
     std::atomic<bool> open { false };
     bool raises() const { return kind() == openwork::gate::Kind::raise; }
@@ -27,8 +29,7 @@ private:
     void work (const Block&) override;
     double level (const char* id) const { return juce::Decibels::decibelsToGain ((double) value (id)); }
     bool surrounds() const override { return true; }
-    static constexpr size_t most = Speakers::most;
-    openwork::gate::Gate::Seen around (const Block&, int at, bool external, bool forced);
+    Field field;
     std::vector<openwork::gate::Gate> engines { 1 };
     double side (const char* id, const char* balance, int channel) const;
     std::array<double, 2> gainIn { 1, 1 }, gainOut { 1, 1 };

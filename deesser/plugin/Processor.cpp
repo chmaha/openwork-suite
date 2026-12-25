@@ -27,6 +27,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("thumps", "Thumps", { 0, 24 }, 0, 1, "dB");
     c.number ("thumpsbelow", "Thumps Below", Controls::even (50, 300), 120, 0, "Hz");
     c.number ("thumpsmargin", "Thumps Stand Out", { -12, 12 }, 0, 1, "dB");
+    c.surround();
     c.common();
     return std::move (c.all);
 }
@@ -78,10 +79,34 @@ double DeEsserProcessor::side (const char* id, const char* balance, int channel)
     return level (id) * (1 + (channel == 0 ? -std::max (0.0, lean) : std::min (0.0, lean)));
 }
 
+// A single speaker has no sides, so it is left out as far as only the sides are worked on
+
+Settings DeEsserProcessor::fit (Settings s, size_t pair) const
+{
+    const auto& pairs = speakers().pairs;
+    if (pairs.size() > 1 && pairs[pair].single() && s.only < 0) s.range *= 1 + s.only;
+    return s;
+}
+
+openwork::Bond::Part DeEsserProcessor::part (const Speakers::Pair& p) const
+{
+    const auto usual = Base::part (p);
+    return p.single() && value ("only") < 0 && usual == openwork::Bond::Part::joins ? openwork::Bond::Part::alone : usual;
+}
+
+int DeEsserProcessor::update()
+{
+    const auto s = settings();
+    for (size_t g = 0; g < engines.size(); ++g) engines[g].set (fit (s, g));
+    return engines[0].latency();
+}
+
 void DeEsserProcessor::begin (double rate, int)
 {
-    engine.set (settings());
-    engine.prepare (rate);
+    engines.resize (std::max ((size_t) 1, speakers().pairs.size()));
+    update();
+    for (auto& e : engines) e.prepare (rate);
+    field.begin (speakers(), 1 - std::exp (-1 / (0.005 * rate)));
     caught.prepare (rate);
     ease = 1 - std::exp (-1 / (0.005 * rate));
     for (int c = 0; c < 2; ++c)
@@ -95,6 +120,10 @@ void DeEsserProcessor::work (const Block& b)
 {
     const bool external = on ("external");
     const double wantedIn[] { side ("input", "inputbalance", 0), side ("input", "inputbalance", 1) }, wantedOut[] { side ("output", "outputbalance", 0), side ("output", "outputbalance", 1) };
+    const bool around = b.channels > 2;
+    const auto together = bond();
+    for (size_t g = 0; g < engines.size(); ++g) engines[g].play (around ? part (speakers().pairs[g]) : openwork::Bond::Part::joins);
+    field.set (level ("input"), level ("output"));
     double most = -100;
     for (int n = 0; n < b.count; ++n)
     {
@@ -104,16 +133,19 @@ void DeEsserProcessor::work (const Block& b)
             gainIn[c] += ease * (wantedIn[c] - gainIn[c]);
             gainOut[c] += ease * (wantedOut[c] - gainOut[c]);
         }
-        for (int c = 0; c < b.channels; ++c) { x[c] = b.audio[c][n] * gainIn[(size_t) c]; k[c] = external ? b.side[c][n] : x[c]; }
+        if (around) { field.gather (b, n, gainIn, external); field.hear (k); }
+        for (int c = 0; c < b.channels && ! around; ++c) { x[c] = b.audio[c][n] * gainIn[(size_t) c]; k[c] = external ? b.side[c][n] : x[c]; }
         const double* heardNow[] { k, k + 1 };
-        caught.add (heardNow, b.channels, 1);
-        const auto seen = engine.next (x, k, b.channels);
-        for (int c = 0; c < b.channels; ++c) b.audio[c][n] = x[c] * gainOut[(size_t) c];
+        caught.add (heardNow, juce::jmin (2, b.channels), 1);
+        const auto seen = around ? DeEsser::next (engines, field.io.data(), field.key.data(), field.counts.data(), together) : engines[0].next (x, k, b.channels);
+        if (around) field.scatter (b, n, gainOut);
+        for (int c = 0; c < b.channels && ! around; ++c) b.audio[c][n] = x[c] * gainOut[(size_t) c];
         b.level[n] = std::max (seen.down, seen.thump);
         b.extra[n] = seen.level;
         most = juce::jmax (most, seen.level);
         ear.add ((float) seen.ear);
     }
+    if (around) fell (engines);
     loud.store (juce::jmax ((float) most, loud.load (std::memory_order_relaxed) - (float) (60.0 * b.count / speed)), std::memory_order_relaxed);
 }
 

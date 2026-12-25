@@ -342,8 +342,8 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 const double d = dry[m][q], x = main[m][q];
                 in = juce::jmax (in, (float) std::abs (d));
                 out = juce::jmax (out, (float) std::abs (x));
-                sumIn += (float) d / (float) channels;
-                sumOut += (float) x / (float) channels;
+                sumIn += (float) d / (float) juce::jmin (2, channels);
+                sumOut += (float) x / (float) juce::jmin (2, channels);
                 if (channels > 1 && c < 2) { wideIn += (float) (c == 0 ? d : -d) / 2; wideOut += (float) (c == 0 ? x : -x) / 2; }
                 loudest[m] = juce::jmax (loudest[m], (float) (std::abs (x) * raise));
                 audio.getWritePointer (c)[at + i] = (Sample) x;

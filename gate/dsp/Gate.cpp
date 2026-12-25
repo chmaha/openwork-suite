@@ -297,7 +297,7 @@ Gate::Seen Gate::next (std::vector<Gate>& gates, double* const* io, const double
             if (one.role == Bond::Part::idle) continue;
             take (seen, was);
             seen.open = seen.open || was.open;
-            if (g == 0) seen.ear = was.ear;
+            seen.ear += was.ear;
         }
     }
     for (size_t g = 0; g < gates.size() && stages > 0; ++g)
@@ -370,7 +370,7 @@ Gate::Seen Gate::act (double* io, int channels)
     Seen seen;
     if (role == Bond::Part::idle)
     {
-        for (int i = 0; i < channels; ++i) io[i] = was[(size_t) i];
+        for (int i = 0; i < channels; ++i) io[i] = now.removed || now.listen ? 0 : was[(size_t) i];
         lately = 0;
         return seen;
     }

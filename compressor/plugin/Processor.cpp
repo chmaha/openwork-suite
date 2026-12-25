@@ -78,6 +78,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("output", "Output", { -36, 36 }, 0, 1, "dB");
     c.number ("outputbalance", "Output Balance", { -100, 100 }, 0, 0, "%");
     c.flag ("removed", "Hear Removed");
+    c.surround();
     c.flag ("bypass", "Bypass");
     return std::move (c.all);
 }
@@ -237,11 +238,39 @@ Settings CompressorProcessor::settings() const
     return s;
 }
 
+// A single speaker has no sides and no balance
+
+static bool sidesOnly (Target t) { return t == Target::side || t == Target::midToSide; }
+
+Settings CompressorProcessor::fit (Settings s, size_t pair) const
+{
+    const auto& pairs = speakers().pairs;
+    if (pairs.size() < 2 || ! pairs[pair].single()) return s;
+    s.inputBalance = s.outputBalance = s.wetBalance = 0;
+    if (sidesOnly (s.target)) { s.depth *= 1 - s.only; s.makeup *= 1 - s.only; }
+    return s;
+}
+
+openwork::Bond::Part CompressorProcessor::part (const Speakers::Pair& p) const
+{
+    const auto usual = Base::part (p);
+    return p.single() && usual == openwork::Bond::Part::joins && sidesOnly ((Target) pick ("target")) ? openwork::Bond::Part::alone : usual;
+}
+
+int CompressorProcessor::update()
+{
+    const auto s = running();
+    for (size_t g = 0; g < engines.size(); ++g) engines[g].set (fit (s, g));
+    return engines[0].latency();
+}
+
 void CompressorProcessor::begin (double rate, int block)
 {
+    if (const auto wanted = std::max ((size_t) 1, speakers().pairs.size()); engines.size() != wanted) engines = std::vector<openwork::compressor::Compressor> (wanted);
+    middle.assign ((size_t) block, 0);
     for (auto& v : key) v.assign ((size_t) block, 0);
-    compressor.set (running());
-    compressor.prepare (rate);
+    update();
+    for (auto& e : engines) e.prepare (rate);
     caught.prepare (rate);
     held = {};
     loudest = 0;
@@ -249,11 +278,21 @@ void CompressorProcessor::begin (double rate, int block)
 
 void CompressorProcessor::work (const Block& b)
 {
-    caught.add (b.audio, b.channels, b.count);
+    const bool around = b.channels > 2;
+    if (! around) caught.add (b.audio, b.channels, b.count);
+    else
+    {
+        for (int c = 0; c < 2; ++c) std::copy_n (b.audio[c], b.count, key[(size_t) c].begin());
+        for (const auto& p : speakers().pairs)
+            if (p.row == Speakers::centre)
+                for (auto& k : key) for (int i = 0; i < b.count; ++i) k[(size_t) i] += b.audio[p.a][i];
+        const double* heardNow[] { key[0].data(), key[1].data() };
+        caught.add (heardNow, 2, b.count);
+    }
     constexpr double beats[] { 4, 2, 1, 0.5, 0.25 };
     const int source = pick ("source");
     const double each = beats[juce::jlimit (0, 4, pick ("beat"))] * 100 / value ("speed"), from = b.clock.beat / each - value ("shift") / 100, step = b.clock.step / each, length = value ("length") / 100;
-    if (source == own)
+    if (source == own && ! around)
         for (int c = 0; c < b.channels; ++c) std::copy_n (b.audio[c], b.count, key[(size_t) c].begin());
     if (source == beat || source == notes)
     {
@@ -280,7 +319,7 @@ void CompressorProcessor::work (const Block& b)
     const double* inner[] { key[0].data(), key[1].data() };
     double top = -100, wide = -100, sides = 0;
     const double fall = 200 / speed;
-    compressor.process (b.audio, source == input ? b.side : inner, b.channels, b.count, [&] (int i, const Compressor::Seen& seen)
+    const auto watch = [&] (int i, const Compressor::Seen& seen)
     {
         b.level[i] = seen.down;
         b.extra[i] = trigger = juce::jmax (-100.0, seen.level, trigger - fall);
@@ -289,12 +328,34 @@ void CompressorProcessor::work (const Block& b)
         if (std::abs (seen.side) > std::abs (sides)) sides = seen.side;
         keyBefore.add ((float) seen.raw);
         keyAfter.add ((float) seen.key);
-    });
+    };
+    if (! around) engines[0].process (b.audio, source == input ? b.side : inner, b.channels, b.count, watch);
+    else
+    {
+        const auto& pairs = speakers().pairs;
+        std::array<Compressor::Pointers, Speakers::most> audio {};
+        std::array<Compressor::Readers, Speakers::most> from {};
+        std::array<int, Speakers::most> counts {};
+        const double* const* outer = source == input ? b.side : inner;
+        for (int i = 0; i < b.count; ++i) middle[(size_t) i] = (outer[0][i] + outer[1][i]) / 2;
+        for (size_t g = 0; g < pairs.size(); ++g)
+        {
+            const auto& p = pairs[g];
+            engines[g].play (part (p));
+            counts[g] = p.count();
+            audio[g] = { b.audio[p.a], p.single() ? nullptr : b.audio[p.b] };
+            from[g] = source == own ? Compressor::Readers { audio[g][0], audio[g][1] } : p.single() ? Compressor::Readers { middle.data(), nullptr } : Compressor::Readers { outer[0], outer[1] };
+        }
+        Compressor::process (engines, audio.data(), from.data(), counts.data(), bond(), b.count, watch);
+        fell (engines);
+    }
     heard.store (juce::jmax ((float) top, heard.load (std::memory_order_relaxed) - (float) (60.0 * b.count / speed)), std::memory_order_relaxed);
-    recovery.store ((float) compressor.recovery(), std::memory_order_relaxed);
+    double back = 0;
+    for (const auto& e : engines) back = std::max (back, e.recovery());
+    recovery.store ((float) back, std::memory_order_relaxed);
     width.store ((float) wide, std::memory_order_relaxed);
     sideDown.store ((float) sides, std::memory_order_relaxed);
-    threshold.store ((float) compressor.effectiveThreshold(), std::memory_order_relaxed);
+    threshold.store ((float) engines[0].effectiveThreshold(), std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* CompressorProcessor::createEditor() { return new CompressorEditor (*this); }

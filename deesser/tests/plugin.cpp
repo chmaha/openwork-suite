@@ -1,4 +1,5 @@
 #include "Bench.h"
+#include "Surround.h"
 #include "Editor.h"
 #include <cmath>
 #include <memory>
@@ -53,6 +54,7 @@ int main (int argc, char** argv)
     for (const auto& [id, box] : editor.spots()) inside = inside && editor.getLocalBounds().contains (box);
     b.check ("the compact window keeps every control inside", inside && editor.getHeight() < 400);
     editor.setCompact (false);
+    surroundings (b, [] (Surround& s) { s.p().put ("low", 500); s.p().put ("mode", 1); s.p().put ("threshold", -50); s.p().put ("range", 12); s.p().put ("link", 100); });
     b.common (editor);
     b.extras ("threshold");
     {

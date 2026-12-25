@@ -83,6 +83,8 @@ Early version. No delay until lookahead or oversampling is used.
 
 Threshold, ratio, range and auto gain match the leading compressor we compared. The knee follows the published formula, and the reference differs from it slightly. How the styles compare is under "Third pass, styles" below.
 
+Surround from LCR to 9.1.6, with the same Speakers panel as the gate. With all speakers together they also share the pause detection, the ridden level and the level a following threshold goes by. In stereo nothing changes. Not tried in a host yet.
+
 Second pass, sidechain: six free filter bands on a graph, each on stereo, mid or side, down to 3 dB per octave. The middle can turn down the sides or the other way round, or both are compressed at once, the sides by how wide the sound is. The link can be tight in the bass only, and the beat can run at half to double speed. Where the reference mixes both sides before it listens, ours hears everything unless Difference is turned down. Width is measured over about 20 ms, so the sides cannot react faster than that when mid and sides are apart.
 
 Second pass, sound: four new styles (Feedback, Valve, Two-speed, Three-band), auto attack, attack shape, inertia, holding the reduction in sudden pauses, a ratio up to infinity, a soft end to Range, 16x oversampling, a separate dry level, balances for the input, wet and output levels, colour that grows with the reduction, and a part of the sound that can be spared. Weak spots: Clean, Open, Punch and Three-band still react to the fast beating between two close low tones, as the reference's Clean does. The new styles have not been compared with other compressors.
@@ -97,7 +99,6 @@ Third pass, styles: all fourteen styles of a leading compressor now have a count
 
 Postponed:
 
-- Surround
 - Factory presets and styles tuned by ear
 - Checks with independent plugin validators and in more hosts
 
@@ -111,6 +112,8 @@ Compared with a leading de-esser on test signals at the same settings, with one 
 - It reaches half its cut, and lets go of half, in the same time to within about 1 ms
 - In voice mode both switch at the same point on tones. On four recorded voices and three bands the cut differs by about 0.3 dB on average while either would act. On steady white noise ours takes away 0.3 to 0.9 dB more with a range of 12 dB, and 1.7 to 2.6 dB more with 24 dB. A slower switch brings some of those closer but follows voices less well
 - The stereo link, and the way from linked to the middle or the sides only, follow it to within 0.1 dB on steady tones
+
+Surround from LCR to 9.1.6, with the same Speakers panel as the gate. In stereo nothing changes. Not tried in a host yet.
 
 Second pass: a voice mode without a threshold, which looks only at how far the highs stand out from the sound of the same moment, so quiet and loud S sounds are treated alike (tested over 40 dB). A knob for how far they must stand out, a threshold that can be switched off, balances for input and output, the spectrum of what it hears, scales, the whole session at a glance and a compact window. The new mode was tried on tones only, not on recorded voices.
 
@@ -183,6 +186,8 @@ First version. No delay until lookahead or linear phase is used. Compared with a
 
 The voices and drums were partly the same ones used to choose the detector.
 
+Surround from LCR to 9.1.6, with the same Speakers panel as the gate. The linking works for each band. In stereo nothing changes. Not tried in a host yet.
+
 Second pass: mid and sides in one band, a balance for each band, an input level, thresholds down to -90 dB, longer attack and release, scales for the graph, a choice of spectrum with a hold, and bands that get wider or narrower with Ctrl. In all three phase modes the middle and the sides move apart to within 0.01 dB of what is set.
 
 Third pass: each edge of a band has its own slope, from 6 to 48 dB per octave. In dynamic phase the sound follows the wanted curve to within 0.002 dB, or 0.07 dB with a 6 dB edge, for levels from -30 to +18 dB. Six such bands take 6 % of a core. One switch turns off the lookahead of every band.
@@ -196,7 +201,6 @@ Still to do:
 - A side by side comparison on finished music, and of lookahead, the free listening range and the sidechain input
 - One detector for several bands, a link that fades into the middle or the sides, holding Listen or On for a moment
 - Bands high up bend slightly towards the top at 48 kHz, compared with analogue filters. The graph shows it as it is
-- Surround
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts
 

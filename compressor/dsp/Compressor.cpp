@@ -1,5 +1,6 @@
 #include "Compressor.h"
 #include <numbers>
+#include <utility>
 
 namespace openwork::compressor
 {
@@ -638,8 +639,9 @@ double Compressor::linger (Memory& m, double reduction) const
     return reduction + std::max (0.0, m.kept - wanted);
 }
 
-void Compressor::tick (double* io, const double* sense, int channels, Seen& seen)
+void Compressor::measure (int stage, int channels, Seen& seen, double pairing)
 {
+    const double io[2] { many[0][stage], many[1][stage] }, sense[6] { manyKeys[0][stage], manyKeys[1][stage], manyKeys[2][stage], manyKeys[3][stage], manyKeys[4][stage], manyKeys[5][stage] };
     const auto k = (size_t) (head & mask), at = (size_t) ((head - ahead) & mask);
     const bool two = channels == 2, linkLows = lows && two, coded = two && now.target != Target::stereo, apart = coded && now.target == Target::apart;
     const auto& style = now.style;
@@ -650,7 +652,8 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
         if (linkLows) keys[c + 2][k] = sense[c + 2];
         if (style.dual) keys[c + 4][k] = sense[c + 4];
     }
-    double delayed[2] {}, pair[2] {}, reduced[2] {};
+    step = {};
+    auto& delayed = step.delayed;
     fade = std::min (1.0, fade + blend * 0.5);
     for (size_t c = 0; c < (size_t) channels; ++c)
     {
@@ -664,14 +667,14 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
     const auto linked = [&] (double* v)
     {
         if (! two || apart) return;
-        const double most = std::max (v[0], v[1]), share = coded ? 1 : now.link;
+        const double most = std::max (v[0], v[1]), share = coded ? 1 : now.link * pairing;
         for (int c = 0; c < 2; ++c) v[c] += share * (most - v[c]);
     };
     const auto loud = [&] (size_t i) { return level (std::abs (keys[i][at])); };
     if (style.split)
     {
-        std::array<std::array<double, 3>, 2> parts {};
-        double wanted[3][2] {};
+        auto& parts = step.parts;
+        auto& wanted = step.goal;
         for (size_t c = 0; c < (size_t) channels; ++c)
         {
             const auto heardParts = keyParts[c].next (keys[c][at], edges, true);
@@ -684,76 +687,104 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
             }
             delayed[c] = parts[c][0] + parts[c][1] + parts[c][2];
         }
-        for (size_t b = 0; b < 3; ++b)
+        for (auto& w : wanted) linked (w);
+        return;
+    }
+    double db[2] { -140, -140 };
+    auto& floor = step.floor;
+    auto& soften = step.soften;
+    floor[0] = floor[1] = threshold;
+    for (size_t c = 0; c < (size_t) channels; ++c)
+    {
+        db[c] = loud (c);
+        if (style.dual) seen.level = std::max (seen.level, loud (c + 4));
+        else if (! apart || c == 0) seen.level = std::max (seen.level, db[c]);
+    }
+    if (apart)
+    {
+        for (size_t c = 0; c < 2; ++c) spread[c] += widthPace * (keys[c][at] * keys[c][at] - spread[c]);
+        const double side = level (std::sqrt (spread[1])), width = std::clamp (side - level (std::sqrt (spread[0])), -100.0, 24.0);
+        seen.width = std::max (seen.width, width);
+        if (now.filtered)
         {
-            linked (wanted[b]);
+            db[1] = width;
+            floor[1] = now.widthThreshold;
+            soften = std::clamp ((side + 80) / 20, 0.0, 1.0);
+        }
+    }
+    if (style.loop)
+    {
+        if (linkLows)
+        {
+            const double other[2] { std::max (db[0], loud (3)), std::max (db[1], loud (2)) };
+            for (int c = 0; c < 2; ++c) db[c] = other[c];
+        }
+        linked (db);
+        for (size_t c = 0; c < 2; ++c) step.goal[0][c] = db[c];
+        return;
+    }
+    const auto path = [&] (const double* levels, double extra, std::array<Envelope, 2>& all, const Envelope::Speeds& pace, double (&wanted)[2])
+    {
+        const bool fades = pace.law == Law::pump;
+        for (int c = 0; c < channels; ++c) wanted[c] = openwork::compressor::target (now, fades ? all[(size_t) c].heard (levels[c], pace, frozen) : levels[c], floor[c] + extra);
+        wanted[1] *= soften;
+        if (linkLows && extra == 0)
+        {
+            const double other[2] { openwork::compressor::target (now, loud (3), threshold), openwork::compressor::target (now, loud (2), threshold) };
+            for (int c = 0; c < 2; ++c) wanted[c] = std::max (wanted[c], other[c]);
+        }
+        linked (wanted);
+    };
+    path (db, style.dual ? now.margin : 0, envelopes, speeds, step.goal[0]);
+    if (style.dual)
+    {
+        double calm[2] { loud (4), two ? loud (5) : -140 };
+        if (apart && now.filtered) calm[1] = db[1];
+        path (calm, 0, steadies, steady, step.goal[1]);
+    }
+}
+
+void Compressor::act (int stage, int channels, Seen& seen)
+{
+    const bool two = channels == 2, coded = two && now.target != Target::stereo, apart = parted (channels);
+    const auto& style = now.style;
+    const auto& delayed = step.delayed;
+    double pair[2] {}, reduced[2] {};
+    if (role == Bond::Part::idle)
+    {
+        for (int c = 0; c < channels; ++c) many[c][stage] = now.removed ? 0 : delayed[c] * glide.output[c];
+        lately = 0;
+        return;
+    }
+    if (style.split)
+    {
+        const auto& parts = step.parts;
+        auto& wanted = step.goal;
+        for (size_t b = 0; b < 3; ++b)
             for (size_t c = 0; c < (size_t) channels; ++c)
             {
                 const double r = std::clamp (linger (lasting[b][c], style.law == Law::three ? partly[b][c].take (wanted[b][c], speeds) : partly[b][c].next (wanted[b][c], speeds, frozen)) * glide.depth, -60.0, 120.0);
                 pair[c] += parts[c][b] * gain (-r);
                 if (std::abs (r) > std::abs (reduced[c])) reduced[c] = r;
             }
-        }
     }
     else
     {
-        double db[2] { -140, -140 }, floor[2] { threshold, threshold }, soften = 1;
-        for (size_t c = 0; c < (size_t) channels; ++c)
-        {
-            db[c] = loud (c);
-            if (style.dual) seen.level = std::max (seen.level, loud (c + 4));
-            else if (! apart || c == 0) seen.level = std::max (seen.level, db[c]);
-        }
-        if (apart)
-        {
-            for (size_t c = 0; c < 2; ++c) spread[c] += widthPace * (keys[c][at] * keys[c][at] - spread[c]);
-            const double side = level (std::sqrt (spread[1])), width = std::clamp (side - level (std::sqrt (spread[0])), -100.0, 24.0);
-            seen.width = std::max (seen.width, width);
-            if (now.filtered)
-            {
-                db[1] = width;
-                floor[1] = now.widthThreshold;
-                soften = std::clamp ((side + 80) / 20, 0.0, 1.0);
-            }
-        }
+        const auto& goal = step.goal;
+        const double soften = step.soften;
+        const auto& floor = step.floor;
         if (style.loop)
-        {
-            if (linkLows)
-            {
-                const double other[2] { std::max (db[0], loud (3)), std::max (db[1], loud (2)) };
-                for (int c = 0; c < 2; ++c) db[c] = other[c];
-            }
-            linked (db);
-            for (size_t c = 0; c < (size_t) channels; ++c) reduced[c] = envelopes[c].loop (now, c == 1 && soften < 1 ? floor[c] + (db[c] - floor[c]) * soften : db[c], floor[c], speeds, frozen);
-        }
+            for (size_t c = 0; c < (size_t) channels; ++c) reduced[c] = envelopes[c].loop (now, c == 1 && soften < 1 ? floor[c] + (goal[0][c] - floor[c]) * soften : goal[0][c], floor[c], speeds, frozen);
         else
-        {
-            const auto path = [&] (const double* levels, double extra, std::array<Envelope, 2>& all, const Envelope::Speeds& pace)
+            for (size_t c = 0; c < (size_t) channels; ++c)
             {
-                double wanted[2] {};
-                const bool fades = pace.law == Law::pump;
-                for (int c = 0; c < channels; ++c) wanted[c] = openwork::compressor::target (now, fades ? all[(size_t) c].heard (levels[c], pace, frozen) : levels[c], floor[c] + extra);
-                wanted[1] *= soften;
-                if (linkLows && extra == 0)
-                {
-                    const double other[2] { openwork::compressor::target (now, loud (3), threshold), openwork::compressor::target (now, loud (2), threshold) };
-                    for (int c = 0; c < 2; ++c) wanted[c] = std::max (wanted[c], other[c]);
-                }
-                linked (wanted);
-                for (size_t c = 0; c < (size_t) channels; ++c)
-                    if (const double r = fades ? all[c].take (wanted[c], pace) : all[c].next (wanted[c], pace, frozen); &all == &envelopes || r > reduced[c]) reduced[c] = r;
-            };
-            path (db, style.dual ? now.margin : 0, envelopes, speeds);
-            if (style.dual)
-            {
-                double calm[2] { loud (4), two ? loud (5) : -140 };
-                if (apart && now.filtered) calm[1] = db[1];
-                path (calm, 0, steadies, steady);
+                reduced[c] = speeds.law == Law::pump ? envelopes[c].take (goal[0][c], speeds) : envelopes[c].next (goal[0][c], speeds, frozen);
+                if (style.dual) reduced[c] = std::max (reduced[c], steadies[c].next (goal[1][c], steady, frozen));
             }
-        }
         for (size_t c = 0; c < (size_t) channels; ++c) reduced[c] = std::clamp (linger (lasting[0][c], reduced[c]) * glide.depth, -60.0, 120.0);
         for (int c = 0; c < 2; ++c) pair[c] = delayed[c];
     }
+    lately = channels == 2 && std::abs (reduced[1]) > std::abs (reduced[0]) ? reduced[1] : reduced[0];
     for (int c = 0; c < channels; ++c)
         if (auto& shown = apart && c == 1 ? seen.side : seen.down; std::abs (reduced[c]) > std::abs (shown)) shown = reduced[c];
 
@@ -786,18 +817,22 @@ void Compressor::tick (double* io, const double* sense, int channels, Seen& seen
         raised[1] = a - b;
     }
     for (int c = 0; c < channels; ++c)
-        io[c] = (now.removed ? delayed[c] - pair[c] : delayed[c] + glide.mix * (raised[c] - delayed[c]) + glide.dry * delayed[c]) * glide.output[c];
+        many[c][stage] = (now.removed ? delayed[c] - pair[c] : delayed[c] + glide.mix * (raised[c] - delayed[c]) + glide.dry * delayed[c]) * glide.output[c];
 }
 
-void Compressor::carry (const double* const* audio, int channels, int at, int count)
+double Compressor::power (const double* const* audio, int channels, int at, int count)
+{
+    double sum = 0;
+    for (int c = 0; c < channels; ++c)
+        for (int i = at; i < at + count; ++i) sum += audio[c][i] * audio[c][i];
+    return sum / (channels * count);
+}
+
+void Compressor::carry (double power, int count)
 {
     const double start = gain (lifted);
     if (now.ride)
     {
-        double power = 0;
-        for (int c = 0; c < channels; ++c)
-            for (int i = at; i < at + count; ++i) power += audio[c][i] * audio[c][i];
-        power /= channels * count;
         const auto pace = [&] (double seconds) { return 1 - std::exp (-count / (seconds * rate)); };
         if (power > 1e-9)
         {
@@ -849,12 +884,89 @@ void Compressor::hear (const double* const* side, int channels, int count)
 
 void Compressor::sample (double* in, const double* key, int channels, Seen& seen)
 {
+    open (in, key, channels, seen);
+    weigh (in, channels);
+    for (int i = 0; i < factor; ++i)
+    {
+        measure (i, channels, seen, 1);
+        act (i, channels, seen);
+    }
+    close (in, key, channels);
+}
+
+// Several pairs of speakers
+
+Compressor::Seen Compressor::sample (std::vector<Compressor>& all, const Pointers* audio, const int* channels, const Bond& bond, int at, int n)
+{
+    constexpr size_t most = 16;
+    double in[most][2] {}, key[most][2] {};
+    Seen seen[most], whole;
+    const auto i = (size_t) n;
+    const double share = bond.all();
+    double loudest = 0, sum = 0;
+    for (size_t g = 0; g < all.size(); ++g)
+    {
+        auto& one = all[g];
+        const bool joins = one.role == Bond::Part::joins;
+        const double lift = one.role == Bond::Part::idle ? 1 : one.lift[i];
+        for (size_t c = 0; c < (size_t) channels[g]; ++c) { in[g][c] = audio[g][c][at + n] * lift; key[g][c] = one.heardKey[c][i]; }
+        seen[g].raw = one.raw[i];
+        seen[g].lift = lift;
+        one.open (in[g], key[g], channels[g], seen[g]);
+        if (joins) { loudest = std::max (loudest, one.strength); sum = std::max (sum, one.whole); }
+    }
+    for (size_t g = 0; g < all.size(); ++g)
+    {
+        auto& one = all[g];
+        if (one.role == Bond::Part::joins && share > 0) { one.strength += share * (loudest - one.strength); one.whole += share * (sum - one.whole); }
+        one.weigh (in[g], channels[g]);
+    }
+    const bool relative = all[0].now.style.loop && ! all[0].now.style.split;
+    for (int step = 0; step < all[0].factor; ++step)
+    {
+        for (size_t g = 0; g < all.size(); ++g) all[g].measure (step, channels[g], seen[g], bond.pairs());
+        for (int slot = 0; share > 0 && slot < all[0].slots(); ++slot)
+        {
+            double top[2] { -1e9, -1e9 };
+            const auto each = [&] (auto&& what)
+            {
+                for (size_t g = 0; g < all.size(); ++g)
+                    for (int c = 0; c < channels[g] && all[g].role == Bond::Part::joins; ++c) what (all[g].step.goal[slot][c], top[all[g].parted (channels[g]) ? c : 0], relative ? all[g].step.floor[c] : 0);
+            };
+            each ([] (double goal, double& most, double floor) { most = std::max (most, goal - floor); });
+            each ([share] (double& goal, double most, double floor) { goal += share * (most + floor - goal); });
+        }
+        for (size_t g = 0; g < all.size(); ++g) all[g].act (step, channels[g], seen[g]);
+    }
+    bool first = true;
+    for (size_t g = 0; g < all.size(); ++g)
+    {
+        auto& one = all[g];
+        one.close (in[g], key[g], channels[g]);
+        for (size_t c = 0; c < (size_t) channels[g]; ++c) audio[g][c][at + n] = in[g][c];
+        if (one.role == Bond::Part::idle) continue;
+        const auto& was = seen[g];
+        if (std::abs (was.down) > std::abs (whole.down)) whole.down = was.down;
+        if (std::abs (was.side) > std::abs (whole.side)) whole.side = was.side;
+        whole.level = std::max (whole.level, was.level);
+        whole.in = std::max (whole.in, was.in);
+        whole.width = std::max (whole.width, was.width);
+        whole.raw += was.raw;
+        whole.key += was.key;
+        if (std::exchange (first, false)) whole.lift = was.lift;
+    }
+    return whole;
+}
+
+void Compressor::open (double* in, const double* key, int channels, Seen& seen)
+{
     auto* moving = reinterpret_cast<double*> (&glide);
     const auto* goal = reinterpret_cast<const double*> (&aim);
     for (int i = 0; i < glides; ++i) moving[i] = std::abs (goal[i] - moving[i]) < 1e-9 ? goal[i] : moving[i] + blend * factor * (goal[i] - moving[i]);
     const bool two = channels == 2, apart = two && now.target == Target::apart && now.filtered, linkLows = lows && two, dual = now.style.dual;
     seen.key = ! two || apart ? key[0] : (key[0] + key[1]) / 2;
-    double power = 0, sense[6] {};
+    double power = 0;
+    std::fill (std::begin (sense), std::end (sense), 0.0);
     const auto smooth = [&] (size_t i, double x)
     {
         square[i] += average * (quadrature[i].power (x, turn) - square[i]);
@@ -871,18 +983,23 @@ void Compressor::sample (double* in, const double* key, int channels, Seen& seen
         if (dual) sense[c + 4] = smooth (c, x);
         if (! apart || c == 0) power += x * x / (apart ? 1 : channels);
     }
+    strength = power;
+    if (! now.pauses) return;
+    whole = quadrature[4].power (key[0], turn);
+    if (two && ! apart) whole = (whole + quadrature[5].power (key[1], turn)) / 2;
+}
+
+void Compressor::weigh (const double* in, int channels)
+{
+    const double power = strength;
+    const bool linkLows = lows && channels == 2, dual = now.style.dual;
     if (power > 1e-10)
     {
         const double weight = power > heard * 0.01 ? 1 : 0.1;
         warm += weight;
         heard += weight * std::max (drift, 1 / std::max (1.0, warm)) * (power - heard);
     }
-    if (now.pauses)
-    {
-        double whole = quadrature[4].power (key[0], turn);
-        if (two && ! apart) whole = (whole + quadrature[5].power (key[1], turn)) / 2;
-        recent += pausePace * (whole / 2 - recent);
-    }
+    if (now.pauses) recent += pausePace * (whole / 2 - recent);
     frozen = now.pauses && recent < heard * 0.0005;
     if (now.autoAttack)
     {
@@ -892,22 +1009,19 @@ void Compressor::sample (double* in, const double* key, int channels, Seen& seen
         speeds.a = now.attack * usualCrest / crest;
         speeds.attack = pole (speeds.a, inner, now.style.poles > 1 ? 3.88972 : std::numbers::ln10);
     }
-    double a[2][16] {}, b[6][16] {};
     for (size_t c = 0; c < (size_t) channels; ++c)
     {
-        audioSteps[c].up (in[c], stages, a[c]);
+        audioSteps[c].up (in[c], stages, many[c]);
         for (size_t i : { c, c + 2, c + 4 })
-            if (i < 2 || (i < 4 ? linkLows : dual)) keySteps[i].up (sense[i], stages, b[i]);
+            if (i < 2 || (i < 4 ? linkLows : dual)) keySteps[i].up (sense[i], stages, manyKeys[i]);
     }
-    for (int i = 0; i < factor; ++i)
-    {
-        double x[2] { a[0][i], a[1][i] };
-        const double y[6] { b[0][i], b[1][i], b[2][i], b[3][i], b[4][i], b[5][i] };
-        tick (x, y, channels, seen);
-        for (int c = 0; c < channels; ++c) a[c][i] = x[c];
-    }
-    for (size_t c = 0; c < (size_t) channels; ++c) in[c] = audioSteps[c].down (a[c], stages);
+}
+
+void Compressor::close (double* in, const double* key, int channels)
+{
+    const bool apart = channels == 2 && now.target == Target::apart && now.filtered;
+    for (size_t c = 0; c < (size_t) channels; ++c) in[c] = audioSteps[c].down (many[c], stages);
     if (now.listen)
-        for (int c = 0; c < channels; ++c) in[c] = (apart ? (c == 0 ? key[0] + key[1] : key[0] - key[1]) : key[c]) * glide.output[c];
+        for (int c = 0; c < channels; ++c) in[c] = role == Bond::Part::idle ? 0 : (apart ? (c == 0 ? key[0] + key[1] : key[0] - key[1]) : key[c]) * glide.output[c];
 }
 }

@@ -1,4 +1,5 @@
 #include "Bench.h"
+#include "Surround.h"
 #include "Editor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cmath>
@@ -470,6 +471,26 @@ int main (int argc, char** argv)
     }
     if (argc > 1) return good ? 0 : 1;
     Bench b (true);
+    surroundings (b, [] (Surround& s) { s.p().put ("threshold", -30); s.p().put ("ratio", 4); });
+    {
+        double most = 0;
+        bool sane = true;
+        for (int style = 0; style < 15; ++style)
+            for (int target = 0; target < 6; ++target)
+            {
+                std::array<std::vector<double>, 3> out;
+                for (size_t k = 0; k < 3; ++k)
+                {
+                    Surround s (k == 0 ? juce::AudioChannelSet::stereo() : juce::AudioChannelSet::create5point1());
+                    for (const auto& [id, v] : std::initializer_list<std::pair<const char*, float>> { { "style", (float) style }, { "target", (float) target }, { "threshold", -30.0f }, { "look", 3.0f }, { "link", 60.0f }, { "speakerlink", k == 2 ? 100.0f : 50.0f } }) s.p().put (id, v);
+                    out[k] = s.play (40, [k] (int c, juce::int64 i) { return c > 1 && k < 2 ? 0.0 : 0.4 * std::sin (0.1 * (double) i * (c + 1)) * (i / 5000 % 2 == 0 ? 1 : 0.1); });
+                }
+                for (size_t c = 0; c < 2; ++c) most = std::max (most, std::abs (out[0][c] - out[1][c]));
+                for (double v : out[2]) sane = sane && std::isfinite (v) && v < 20;
+            }
+        std::printf ("     15 styles and 6 targets, 5.1 front against stereo: at most %.2g dB apart\n", most);
+        b.check ("every style and target works in surround", most < 1e-6 && sane);
+    }
     b.extras ("ratio");
     exporting (check, { { { "threshold", -30 } }, { { "style", 3 }, { "threshold", -30 }, { "attack", 0.01f }, { "colour", 1 }, { "drive", 6 }, { "look", 3 } } });
     evenly (check, { { "threshold", -30 } });

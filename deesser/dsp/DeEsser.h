@@ -1,4 +1,5 @@
 #pragma once
+#include "Bond.h"
 #include "Matched.h"
 #include "Shelf.h"
 #include "Smooth.h"
@@ -32,9 +33,17 @@ public:
     int latency() const { return late + wait(); }
     struct Seen { double down = 0, level = -100, ear = 0, thump = 0; };
     Seen next (double* io, const double* key, int channels);
+    static Seen next (std::vector<DeEsser>&, double* const* io, const double* const* key, const int* channels, const Bond&);
+    void play (Bond::Part p) { role = p; }
+    double fell() const { return lately; }
     double heard (double hz) const;
 
 private:
+    void sense (const double* io, const double* key, int channels, double pairing);
+    Seen act (double* io, int channels);
+    double goal[2] {}, ears[2] {}, thumpGoal = 0, lately = 0;
+    bool thumps = false;
+    Bond::Part role = Bond::Part::joins;
     struct Channel
     {
         std::array<Section, 5> filter;

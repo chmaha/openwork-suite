@@ -1,4 +1,5 @@
 #pragma once
+#include "Bond.h"
 #include "Engine.h"
 #include "Quadrature.h"
 #include "Steps.h"
@@ -134,7 +135,7 @@ public:
         for (int at = 0; at < count; at += chunk)
         {
             const int part = std::min (chunk, count - at);
-            carry (audio, channels, at, part);
+            carry (now.ride ? power (audio, channels, at, part) : 0, part);
             const double* from[] { side[0] + at, channels > 1 ? side[1] + at : nullptr };
             hear (from, channels, part);
             for (int n = 0; n < part; ++n)
@@ -151,15 +152,59 @@ public:
         }
     }
     struct Seen { double down = 0, level = -1000, in = 0, raw = 0, key = 0, width = -100, side = 0, lift = 1; };
+    void play (Bond::Part p) { role = p; }
+    double fell() const { return lately; }
+    using Pointers = std::array<double*, 2>;
+    using Readers = std::array<const double*, 2>;
+
+    template <typename Watch>
+    static void process (std::vector<Compressor>& all, const Pointers* audio, const Readers* side, const int* channels, const Bond& bond, int count, Watch&& watch)
+    {
+        for (int at = 0; at < count; at += chunk)
+        {
+            const int part = std::min (chunk, count - at);
+            double most = 0;
+            for (size_t g = 0; g < all.size(); ++g)
+            {
+                all[g].strength = all[g].now.ride ? power (audio[g].data(), channels[g], at, part) : 0;
+                if (all[g].role == Bond::Part::joins) most = std::max (most, all[g].strength);
+            }
+            for (size_t g = 0; g < all.size(); ++g)
+            {
+                auto& one = all[g];
+                if (one.role == Bond::Part::joins) one.strength += bond.all() * (most - one.strength);
+                one.carry (one.strength, part);
+                const double* from[] { side[g][0] + at, channels[g] > 1 ? side[g][1] + at : nullptr };
+                one.hear (from, channels[g], part);
+            }
+            for (int n = 0; n < part; ++n) watch (at + n, sample (all, audio, channels, bond, at, n));
+        }
+    }
 
 private:
     static constexpr int chunk = 64;
-    void carry (const double* const* audio, int channels, int at, int count);
+    static double power (const double* const* audio, int channels, int at, int count);
+    void carry (double power, int count);
     void hear (const double* const* side, int channels, int count);
     void arrange (int oversample);
     void update();
     void sample (double* in, const double* key, int channels, Seen&);
-    void tick (double* io, const double* sense, int channels, Seen&);
+    static Seen sample (std::vector<Compressor>&, const Pointers* audio, const int* channels, const Bond&, int at, int n);
+    void open (double* in, const double* key, int channels, Seen&);
+    void weigh (const double* in, int channels);
+    void close (double* in, const double* key, int channels);
+    void measure (int step, int channels, Seen&, double pairing);
+    void act (int step, int channels, Seen&);
+    bool parted (int channels) const { return channels == 2 && now.target == Target::apart; }
+    int slots() const { return now.style.split ? 3 : now.style.dual && ! now.style.loop ? 2 : 1; }
+    struct Step
+    {
+        double goal[3][2] {}, delayed[2] {}, floor[2] {}, soften = 1;
+        std::array<std::array<double, 3>, 2> parts {};
+    } step;
+    double sense[6] {}, many[2][16] {}, manyKeys[6][16] {};
+    double strength = 0, whole = 0, lately = 0;
+    Bond::Part role = Bond::Part::joins;
     void relieve (double* pair, double reduction);
     struct Memory { double near = 0, kept = 0; };
     double linger (Memory&, double reduction) const;

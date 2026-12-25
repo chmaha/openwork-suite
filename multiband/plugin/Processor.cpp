@@ -41,6 +41,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.flag ("ahead", "Lookahead", true);
     c.number ("input", "Input", { -36, 36 }, 0, 1, "dB");
     c.number ("mix", "Mix", { 0, 200 }, 100, 0, "%");
+    c.surround();
     c.common();
     return std::move (c.all);
 }
@@ -161,19 +162,22 @@ bool P::soloed() const
 
 void P::begin (double rate, int)
 {
-    engine.set (settings());
-    engine.prepare (rate);
+    engines.resize (std::max ((size_t) 1, speakers().pairs.size()));
+    update();
+    for (auto& e : engines) e.prepare (rate);
     caught.prepare (rate);
     aside.prepare (rate);
     ease = 1 - std::exp (-1 / (0.005 * rate));
+    field.begin (speakers(), ease);
     gainIn = juce::Decibels::decibelsToGain ((double) input->load());
     gainOut = juce::Decibels::decibelsToGain ((double) output->load());
 }
 
 int P::update()
 {
-    engine.set (settings());
-    return engine.latency();
+    const auto s = settings();
+    for (auto& e : engines) e.set (s);
+    return engines[0].latency();
 }
 
 void P::work (const Block& b)
@@ -181,6 +185,10 @@ void P::work (const Block& b)
     const double wantedOut = juce::Decibels::decibelsToGain ((double) output->load()), wantedIn = juce::Decibels::decibelsToGain ((double) input->load());
     lift = wantedIn;
     multiband::Multiband::Seen seen;
+    const bool around = b.channels > 2;
+    const auto together = bond();
+    for (size_t g = 0; g < engines.size(); ++g) engines[g].play (around ? part (speakers().pairs[g]) : openwork::Bond::Part::joins);
+    field.set (wantedIn, wantedOut);
     std::array<float, bands> top;
     top.fill (-140);
     for (int i = 0; i < b.count; ++i)
@@ -189,19 +197,23 @@ void P::work (const Block& b)
         gainOut += ease * (wantedOut - gainOut);
         double io[2] { b.audio[0][i] * gainIn, b.channels > 1 ? b.audio[1][i] * gainIn : 0 };
         const double key[2] { b.side[0][i], b.channels > 1 ? b.side[1][i] : 0 };
+        if (around) { field.gather (b, i, { gainIn, gainIn }, true); field.hear (io, true); }
         const double *mine[] { io, io + 1 }, *theirs[] { key, key + 1 };
-        caught.add (mine, b.channels, 1);
-        aside.add (theirs, b.channels, 1);
-        engine.next (io, key, b.channels, seen);
+        caught.add (mine, juce::jmin (2, b.channels), 1);
+        aside.add (theirs, juce::jmin (2, b.channels), 1);
+        if (around) multiband::Multiband::next (engines, field.io.data(), field.key.data(), field.counts.data(), together, seen);
+        else engines[0].next (io, key, b.channels, seen);
         double most = 0;
         for (size_t k = 0; k < bands; ++k)
         {
             top[k] = juce::jmax (top[k], (float) seen.level[k]);
             if (std::abs (seen.moved[k]) > std::abs (most)) most = seen.moved[k];
         }
-        for (int c = 0; c < b.channels; ++c) b.audio[c][i] = io[c] * gainOut;
+        if (around) field.scatter (b, i, { gainOut, gainOut });
+        for (int c = 0; c < b.channels && ! around; ++c) b.audio[c][i] = io[c] * gainOut;
         b.level[i] = -most;
     }
+    if (around) fell (engines);
     for (size_t k = 0; k < bands; ++k)
     {
         loud[k].store (juce::jmax (top[k], loud[k].load (std::memory_order_relaxed) - (float) (50 * b.count / speed)), std::memory_order_relaxed);

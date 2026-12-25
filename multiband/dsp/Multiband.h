@@ -1,5 +1,6 @@
 #pragma once
 #include "Blend.h"
+#include "Bond.h"
 #include "Shape.h"
 #include "Slices.h"
 #include <array>
@@ -80,6 +81,9 @@ public:
     void reset();
     int latency() const { return delays[(size_t) spot] + (now.phase == Phase::linear ? slices.latency() : 0); }
     void next (double* io, const double* side, int channels, Seen&);
+    static void next (std::vector<Multiband>&, double* const* io, const double* const* side, const int* channels, const Bond&, Seen&);
+    void play (Bond::Part p) { role = p; }
+    double fell() const { return -lately; }
 
 private:
     using Pair = std::array<double, 2>;
@@ -100,6 +104,13 @@ private:
         std::array<Cell, 32> main;
         int mains = 0;
     };
+    void sense (const double* io, const double* side, int channels, Seen&, double pairing);
+    void act (double* io, int channels, Seen&);
+    std::array<Pair, bands> wishes {};
+    std::array<double, bands> aways {};
+    bool step = false, anySolo = false, anyHear = false;
+    double lately = 0;
+    Bond::Part role = Bond::Part::joins;
     static constexpr int busy = 256, placing = 512;
     static int kindOf (const Band&);
     static bool blended (int kind);

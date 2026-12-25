@@ -151,8 +151,44 @@ double DeEsser::thump (double key)
 
 DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
 {
+    sense (io, key, channels, 1);
+    return act (io, channels);
+}
+
+// Several pairs of speakers
+
+DeEsser::Seen DeEsser::next (std::vector<DeEsser>& all, double* const* io, const double* const* key, const int* channels, const Bond& bond)
+{
+    double top = 0, thump = 0;
+    for (size_t g = 0; g < all.size(); ++g)
+    {
+        auto& one = all[g];
+        one.sense (io[g], key[g], channels[g], bond.pairs());
+        if (one.role != Bond::Part::joins) continue;
+        for (int c = 0; c < channels[g]; ++c) top = std::max (top, one.goal[c]);
+        thump = std::max (thump, one.thumpGoal);
+    }
     Seen seen;
-    double filtered[2] {}, dry[2] {}, down[2] {};
+    for (size_t g = 0; g < all.size(); ++g)
+    {
+        auto& one = all[g];
+        if (one.role == Bond::Part::joins)
+        {
+            for (int c = 0; c < channels[g]; ++c) one.goal[c] += bond.all() * (top - one.goal[c]);
+            one.thumpGoal += bond.all() * (thump - one.thumpGoal);
+        }
+        const auto was = one.act (io[g], channels[g]);
+        if (one.role == Bond::Part::idle) continue;
+        seen.down = std::max (seen.down, was.down);
+        seen.level = std::max (seen.level, was.level);
+        seen.thump = std::max (seen.thump, was.thump);
+        seen.ear += was.ear;
+    }
+    return seen;
+}
+
+void DeEsser::sense (const double* io, const double* key, int channels, double pairing)
+{
     const double drive = std::exp (now.side * 0.11512925464970229);
     const bool wide = channels == 2, coded = wide && now.only != 0;
     const double other = std::abs (now.only);
@@ -161,14 +197,25 @@ DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
     {
         const double m = (key[0] + key[1]) / 2, s = (key[0] - key[1]) / 2;
         if (coded) hears[0] = hears[1] = now.only > 0 ? m : m + other * (s - m);
-        else for (double& h : hears) h += now.link * (m - h);
+        else for (double& h : hears) h += now.link * pairing * (m - h);
     }
+    for (int i = 0; i < channels; ++i) goal[i] = wanted (channel[(size_t) i], hears[i] * drive, ears[i]);
+    thumps = now.thumps > 0 || thumpNow > 0;
+    thumpGoal = thumps ? thump (wide ? (io[0] + io[1]) / 2 : io[0]) : 0;
+}
+
+DeEsser::Seen DeEsser::act (double* io, int channels)
+{
+    Seen seen;
+    double filtered[2] { ears[0], ears[1] }, dry[2] {}, down[2] {};
+    const bool wide = channels == 2, coded = wide && now.only != 0;
+    const double other = std::abs (now.only);
     const size_t size = channel[0].line.size();
     const auto back = [&] (int by) { return ((size_t) head + size - (size_t) by) % size; };
     for (int i = 0; i < channels; ++i)
     {
         auto& c = channel[(size_t) i];
-        const double target = wanted (c, hears[i] * drive, filtered[i]);
+        const double target = goal[i];
         seen.ear += filtered[i] / channels;
         seen.level = std::max (seen.level, c.top > 1e-5 ? 20 * std::log10 (c.top) : -100);
         c.eased += ease * (target - c.eased);
@@ -181,14 +228,20 @@ DeEsser::Seen DeEsser::next (double* io, const double* key, int channels)
         filtered[i] = now.listen ? filtered[i] : low;
         seen.down = std::max (seen.down, down[i]);
     }
-    if (now.thumps > 0 || thumpNow > 0)
+    if (thumps)
     {
-        thumpHeld[(size_t) head] = thump (wide ? (io[0] + io[1]) / 2 : io[0]);
+        thumpHeld[(size_t) head] = thumpGoal;
         const int whole = late + wait();
         seen.thump = thumpHeld[back (whole - std::min (whole, (int) (0.015 * rate)))];
     }
     else thumpHeld[(size_t) head] = 0;
     head = (head + 1) % (int) size;
+    lately = role == Bond::Part::idle ? 0 : std::max (seen.down, seen.thump);
+    if (role == Bond::Part::idle)
+    {
+        for (int i = 0; i < channels; ++i) io[i] = now.removed || now.listen || now.caught ? 0 : dry[i];
+        return seen;
+    }
     double out[2] { dry[0], dry[1] }, low[2] { filtered[0], filtered[1] };
     if (coded)
         for (auto* v : { out, low })

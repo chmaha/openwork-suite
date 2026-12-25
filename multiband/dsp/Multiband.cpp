@@ -303,10 +303,54 @@ Multiband::Pair Multiband::run (Path& p, const Pair& in, const std::array<Pair, 
 
 void Multiband::next (double* io, const double* side, int channels, Seen& seen)
 {
+    sense (io, side, channels, seen, 1);
+    act (io, channels, seen);
+}
+
+// Several pairs of speakers
+
+void Multiband::next (std::vector<Multiband>& all, double* const* io, const double* const* side, const int* channels, const Bond& bond, Seen& seen)
+{
+    std::array<Seen, 16> own;
+    for (size_t g = 0; g < all.size(); ++g) all[g].sense (io[g], side[g], channels[g], own[g], bond.pairs());
+    const double share = bond.all();
+    for (size_t i = 0; i < bands && share > 0; ++i)
+    {
+        const auto& b = all[0].now.band[i];
+        if (! b.active()) continue;
+        const bool under = below (b), sides = b.place == Place::apart;
+        double top[2] { under ? 1e9 : 0, under ? 1e9 : 0 };
+        const auto each = [&] (auto&& what)
+        {
+            for (size_t g = 0; g < all.size(); ++g)
+            {
+                if (all[g].role != Bond::Part::joins || (channels[g] < 2 && b.place == Place::side)) continue;
+                for (size_t c = 0; c < (sides && channels[g] < 2 ? 1u : 2u); ++c) what (all[g].wishes[i][c], top[sides ? c : 0]);
+            }
+        };
+        each ([under] (double wish, double& most) { most = under ? std::min (most, wish) : std::max (most, wish); });
+        each ([share] (double& wish, double most) { wish += share * (most - wish); });
+    }
+    seen.level.fill (-140);
+    seen.moved.fill (0);
+    for (size_t g = 0; g < all.size(); ++g)
+    {
+        all[g].act (io[g], channels[g], own[g]);
+        if (all[g].role == Bond::Part::idle) continue;
+        for (size_t i = 0; i < bands; ++i)
+        {
+            seen.level[i] = std::max (seen.level[i], own[g].level[i]);
+            if (std::abs (own[g].moved[i]) > std::abs (seen.moved[i])) seen.moved[i] = own[g].moved[i];
+        }
+    }
+}
+
+void Multiband::sense (const double* io, const double* side, int channels, Seen& seen, double pairing)
+{
     const Pair in { io[0], channels > 1 ? io[1] : io[0] }, other { side[0], channels > 1 ? side[1] : side[0] };
     const auto at = (size_t) (head & mask);
     line[at] = in;
-    const bool step = count == 0;
+    step = count == 0;
     count = (count + 1) % Shaper::steps;
     if (step && gliding)
     {
@@ -343,7 +387,7 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
 
     // Gains
 
-    bool anySolo = false, anyHear = false;
+    anySolo = anyHear = false;
     mix.next (now.mix, levelStep);
     for (size_t i = 0; i < bands; ++i)
     {
@@ -371,7 +415,7 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
             heard = (int) i;
         }
         const bool single = b.place == Place::mid || b.place == Place::side;
-        const double away = aside[i].next (b.only, levelStep);
+        const double away = aways[i] = aside[i].next (b.only, levelStep);
         Pair k = b.external ? other : in;
         if (b.place == Place::apart && channels > 1) k = { (k[0] + k[1]) / 2, (k[0] - k[1]) / 2 };
         else if (single && channels > 1)
@@ -385,6 +429,21 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
         const double loud[] { decibels (std::abs (late[0])), decibels (std::abs (late[1])) };
         const bool under = below (b);
         const double wanted[] { amount (b, loud[0]), amount (b, loud[1]) }, most = under ? std::min (wanted[0], wanted[1]) : std::max (wanted[0], wanted[1]);
+        for (size_t c = 0; c < 2; ++c) wishes[i][c] = wanted[c] + (single ? 1 : b.link * pairing) * (most - wanted[c]);
+        seen.level[i] = std::max (loud[0], loud[1]);
+    }
+}
+
+void Multiband::act (double* io, int channels, Seen& seen)
+{
+    lately = 0;
+    for (size_t i = 0; i < bands; ++i)
+    {
+        const auto& b = now.band[i];
+        if (! b.active()) continue;
+        const bool single = b.place == Place::mid || b.place == Place::side, under = below (b);
+        const double away = aways[i];
+        const auto& wished = wishes[i];
         level[i].next (b.level, levelStep);
         open[i].next (b.mute ? 0 : 1, quick);
         soloed[i].next (b.solo ? 1 : 0, quick);
@@ -392,13 +451,13 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
         double furthest = 0;
         for (size_t c = 0; c < 2; ++c)
         {
-            const double moved = std::copysign (followers[i][c].next (wanted[c] + (single ? 1 : b.link) * (most - wanted[c]), under, under ? holdBelow : hold, attack[i], release[i]), b.range);
+            const double moved = std::copysign (followers[i][c].next (wished[c], under, under ? holdBelow : hold, attack[i], release[i]), b.range);
             if (std::abs (moved) > std::abs (furthest)) furthest = moved;
             gain[i][c] = gainOf ((level[i].value + moved) * mix.value) * open[i].value * (1 + (c == 0 ? -std::max (0.0, tilt) : std::min (0.0, tilt)));
         }
         if (single) gain[i][b.place == Place::mid ? 1 : 0] = 1 + (gain[i][0] - 1) * (1 - away);
-        seen.level[i] = std::max (loud[0], loud[1]);
         seen.moved[i] = furthest * mix.value;
+        if (std::abs (seen.moved[i]) > std::abs (lately)) lately = seen.moved[i];
     }
 
     // Paths
@@ -409,6 +468,15 @@ void Multiband::next (double* io, const double* side, int channels, Seen& seen)
     {
         const auto& old = line[(size_t) ((head - delays[(size_t) before]) & mask)];
         for (size_t c = 0; c < 2; ++c) x[c] = old[c] + (x[c] - old[c]) * taps;
+    }
+    if (role == Bond::Part::idle)
+    {
+        const bool quiet = anySolo || anyHear;
+        ++head;
+        lately = 0;
+        const auto& plain = line[(size_t) ((head - 1 - latency()) & mask)];
+        for (int c = 0; c < channels; ++c) io[c] = quiet ? 0 : plain[(size_t) c];
+        return;
     }
     std::array<Pair, bands> parts {}, others {};
     auto& path = paths[(size_t) current];

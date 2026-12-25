@@ -1,5 +1,6 @@
 #pragma once
 #include "Bench.h"
+#include <chrono>
 
 // Runs a plugin in a layout with one level for each speaker and returns the levels coming out
 
@@ -74,3 +75,56 @@ struct Surround
     bool fits = false;
     juce::int64 clock = 0;
 };
+
+// What every plugin that turns loud sound down has to do in surround
+
+template <typename Start> void surroundings (Bench& b, Start&& start)
+{
+    using Set = juce::AudioChannelSet;
+    const auto run = [&] (float link, float centre, float lfe)
+    {
+        Surround s (Set::create7point1point4());
+        start (s);
+        s.p().put ("speakerlink", link);
+        s.p().put ("centrejoins", centre);
+        s.p().put ("lfe", lfe);
+        std::vector<double> in (12, -60);
+        in[(size_t) s.at ("L")] = in[(size_t) s.at ("LFE")] = -6;
+        auto out = s.tones (200, in);
+        for (size_t c = 0; c < out.size(); ++c) out[c] -= in[c];
+        const auto of = [&] (const char* n) { return out[(size_t) s.at (n)]; };
+        std::printf ("     link %3.0f: L %.2f R %.2f C %.2f Tbl %.2f LFE %.2f dB\
+", link, of ("L"), of ("R"), of ("C"), of ("Tbl"), of ("LFE"));
+        return std::array<double, 5> { of ("L"), of ("R"), of ("C"), of ("Tbl"), of ("LFE") };
+    };
+    const auto works = [] (std::array<double, 5> d, std::array<bool, 5> which)
+    {
+        for (size_t i = 0; i < 5; ++i) if (which[i] ? d[i] > -2 : std::abs (d[i]) > 0.05) return false;
+        return true;
+    };
+    b.check ("surround, each alone: only the loud speaker is turned down", works (run (0, 1, 0), { true, false, false, false, false }));
+    b.check ("surround, pairs: left takes right along", works (run (50, 1, 0), { true, true, false, false, false }));
+    const auto all = run (100, 1, 0);
+    b.check ("surround, all together: every speaker by the same amount", works (all, { true, true, true, true, false }) && std::abs (all[0] - all[1]) < 0.05 && std::abs (all[0] - all[2]) < 0.05 && std::abs (all[0] - all[3]) < 0.05);
+    b.check ("surround, the centre can stay out", works (run (100, 0, 0), { true, true, false, true, false }));
+    b.check ("surround, the LFE works when asked for", works (run (0, 1, 1), { true, false, false, false, true }));
+    Surround many (Set::create5point1()), two (Set::stereo());
+    for (auto* s : { &many, &two }) start (*s);
+    const auto wave = [] (int c, juce::int64 i) { return c > 1 ? 0.0 : 0.5 * std::sin (0.13 * (double) i * (c + 1)) * (i / 9000 % 2 == 0 ? 1 : 0.05); };
+    const auto x = many.play (150, wave), y = two.play (150, wave);
+    std::printf ("     5.1 front %.6f %.6f, stereo %.6f %.6f dB\
+", x[0], x[1], y[0], y[1]);
+    b.check ("the front pair in 5.1 sounds as in stereo", std::abs (x[0] - y[0]) < 1e-6 && std::abs (x[1] - y[1]) < 1e-6);
+    for (const auto& set : { Set::stereo(), Set::create7point1point4(), Set::create9point1point6() })
+    {
+        Surround busy (set);
+        start (busy);
+        const auto noise = [state = 1u] (int, juce::int64) mutable { state = state * 1664525u + 1013904223u; return 0.3 * ((double) state / 2147483648.0 - 1); };
+        const auto before = std::chrono::steady_clock::now();
+        busy.play (200, noise);
+        std::printf ("     %d speakers use %.1f %% of one core\n", set.size(), std::chrono::duration<double> (std::chrono::steady_clock::now() - before).count() * 100 * 48000 / (200 * 512));
+    }
+    Surround shown (Set::create7point1point4());
+    start (shown);
+    shown.window (b, std::vector<double> (12, -12));
+}

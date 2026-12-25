@@ -41,6 +41,8 @@ struct Controls
     juce::AudioProcessorValueTreeState::ParameterLayout all;
 };
 
+class Field;
+
 class Base : public juce::AudioProcessor, private juce::AsyncUpdater, private juce::AudioProcessorParameter::Listener
 {
 public:
@@ -68,7 +70,7 @@ public:
     virtual void restartMeters() { loudIn.restart(); loudOut.restart(); trace.story.restart(); deepest = 0; highest = 0; }
     const Speakers& speakers() const { return places; }
     openwork::Bond bond() const { return { value ("speakerlink") / 100 }; }
-    openwork::Bond::Part part (const Speakers::Pair&) const;
+    virtual openwork::Bond::Part part (const Speakers::Pair&) const;
     float speakerPeak (int channel) { return tops[(size_t) channel].exchange (0, std::memory_order_relaxed); }
     float peak (int which) { return peaks[(size_t) which].exchange (0, std::memory_order_relaxed); }
     int side() const { return state::Sides::now (tree); }
@@ -118,8 +120,14 @@ public:
     std::atomic<float> deepest { 0 }, now { 0 }, highest { 0 };
     std::atomic<int> chosen { 0 };
     std::array<std::atomic<float>, Speakers::most> downs {};
+    template <typename Engine> void fell (const std::vector<Engine>& engines)
+    {
+        for (size_t g = 0; g < places.pairs.size(); ++g)
+            for (int c : { places.pairs[g].a, places.pairs[g].b }) if (c >= 0) downs[(size_t) c].store ((float) engines[g].fell(), std::memory_order_relaxed);
+    }
 
 protected:
+    friend class Field;
     struct Block { double* const* audio; const double* const* side; const double* const* dry; int channels, count; double* level; double* extra; const juce::MidiBuffer& midi; int offset; Clock clock; };
     virtual void begin (double rate, int block) = 0;
     virtual int update() = 0;

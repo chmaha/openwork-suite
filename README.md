@@ -38,6 +38,7 @@ Plugin settings may change before version 1.0.
 - **Bypass at equal loudness:** right-click the bypass button. The untouched sound then plays as loud as the processed one was over the last three seconds, so you compare the sound and not the volume. The level stays put while bypassed, and the untouched sound is not turned up past full scale.
 - **Highest when exporting:** at the bottom of the Oversampling menu in the limiter, compressor and gate. Work at a light setting, and the exported file is made at the highest one. The delay stays the same in both, so nothing shifts: playback gets the longer delay of the highest rate too. Off by default. The export can sound slightly different from playback, mostly with very fast settings or Colour. The host has to tell the plugin that it is exporting.
 - **Window:** four sizes, scaling from 75 to 200 % and full screen. Escape leaves full screen. The size and scaling are remembered.
+- On a surround track, up to 9.1.6, the gate, compressor, de-esser and multiband have a **Speakers** button at the top. It sets how the speakers work together: each alone, in pairs, or all of them. The centre can stay out, and the LFE is left alone until you switch it on. The other plugins are still mono and stereo.
 
 ## Using the EQ
 
@@ -247,7 +248,6 @@ Raise the **Threshold** until the gaps go quiet but nothing you want is cut off.
 - On the graph, drag the round handle to set the threshold and the square one to set the ratio. The dashed line shows how far the sound may drop before an open gate closes. **Overlay** lays the graph over the moving display.
 - **Classic** opens at once and closes firmly. **Clean** fades out evenly, so tails stay natural. **Vocal** hears breaths and consonants early. **Guitar** stays open longer after loud notes.
 - **Suggest** listens to a part with sound and pauses, shows how often each level occurs, and puts the threshold between background and wanted sound. If the two overlap too much, it says so. Nothing changes until you press the button.
-- On a surround track, **Speakers** at the top sets how the speakers work together: each alone, in pairs, or all of them. The centre can stay out, and the LFE is left alone until you switch it on.
 - **Upward** makes what is above the threshold louder. It has a ratio and range of its own, up to 3:1 and 24 dB. **Ducking** turns down what is above the threshold, and is made for the sidechain input.
 - **Hold** keeps the gate open longer. **Look ahead** opens it before the sound arrives, by the time set with **Lookahead**, and adds 10 ms of delay while it is on.
 - The **Sidechain** page chooses what the gate listens to. Its low cut and high cut do not change the sound itself. Drag their edges on the picture under the graph, or the space between them to move both.
