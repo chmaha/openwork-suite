@@ -448,9 +448,10 @@ void CompressorEditor::follow()
     enable ("relief", stereo || placing);
     enable ("places", hears && ! style.split);
     for (const char* id : { "reliefhz", "reliefshare" }) enable (id, spares);
-    enable ("link", target == Target::stereo);
-    enable ("linkbelow", target == Target::stereo && base.value ("link") < 99.5f);
-    enable ("difference", target == Target::stereo && hears);
+    enable ("link", ! alone() && target == Target::stereo);
+    enable ("linkbelow", ! alone() && target == Target::stereo && base.value ("link") < 99.5f);
+    for (const char* id : { "inputbalance", "outputbalance", "wetbalance" }) enable (id, ! alone());
+    enable ("difference", ! alone() && target == Target::stereo && hears);
     enable ("only", target != Target::stereo && target != Target::apart && ! style.split);
     for (const char* id : { "build", "letgo" }) enable (id, base.on ("linger"));
     enable ("width", target == Target::apart && hears);

@@ -691,7 +691,7 @@ void LimiterEditor::follow()
     if (panel->isVisible()) panel->advance (row->reading (opened));
     for (const char* id : { "style", "attack", "release", "auto", "steady", "trigger" }) enable (id, processor.on ("limit"));
     enable ("over", processor.on ("limit") && processor.value ("limitbands") <= 0 && ! processor.on ("limitsides"));
-    for (const char* id : { "fast", "slow" }) enable (id, processor.on ("limit") && ! processor.on ("limitsides"));
+    for (const char* id : { "fast", "slow" }) enable (id, ! alone() && processor.on ("limit") && ! processor.on ("limitsides"));
     enable ("shape", base.pick ("bits") > 0);
 }
 

@@ -226,7 +226,8 @@ void DeEsserEditor::place (juce::Rectangle<int> area)
 void DeEsserEditor::follow()
 {
     display.follow();
-    enable ("link", std::abs (base.value ("only")) < 0.5f);
+    for (const char* id : { "inputbalance", "outputbalance", "only" }) enable (id, ! alone());
+    enable ("link", ! alone() && std::abs (base.value ("only")) < 0.5f);
     enable ("look", base.on ("ahead"));
     enable ("threshold", base.pick ("mode") != 2 || base.value ("shaping") > 0);
     enable ("colour", base.value ("shaping") > 0);

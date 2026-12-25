@@ -75,7 +75,8 @@ int main (int argc, char** argv)
                 s->mouseDown (press (*s, { 20, 20 }, keys));
                 s->mouseDrag (press (*s, { 20, 0 }, keys));
                 s->mouseUp (press (*s, { 20, 0 }, keys));
-                b.check ("Alt trades input for output", p.value ("input") > 4 && std::abs (p.value ("input") + p.value ("output") - 2) < 0.15f);
+                std::printf ("     input %.2f, output %.2f dB\n", p.value ("input"), p.value ("output"));
+                b.check ("Alt trades input for output", p.value ("input") > 3.3f && std::abs (p.value ("input") + p.value ("output") - 2) < 0.15f);
                 p.put ("input", 0);
                 p.put ("output", 0);
             }

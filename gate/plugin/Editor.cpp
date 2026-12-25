@@ -375,11 +375,12 @@ void GateEditor::follow()
     overlay.setToggleState (base.view ("overlay", 0) != 0, juce::dontSendNotification);
     const int target = base.pick ("target");
     const bool both = target == 0 || target == 3, first = base.view ("page", 0) == 0, up = static_cast<GateProcessor&> (base).raises();
-    for (const char* id : { "side2", "hears1", "hears2" }) enable (id, both);
+    for (const char* id : { "side2", "hears1", "hears2" }) enable (id, both && ! alone());
     if (std::exchange (told, target != 0 ? 1 : 0) != (target != 0 ? 1 : 0))
         for (const auto& [id, where] : { std::pair { "inputbalance", "on the way in" }, { "wetbalance", "of the gated sound" }, { "drybalance", "of the dry sound" }, { "outputbalance", "on the way out" } })
             static_cast<juce::Slider&> (control (id)).setTooltip ((target == 0 ? juce::String ("Turns down the left or right side ") : juce::String ("Turns down the middle or the sides ")) + where);
     enable ("look", base.on ("ahead"));
+    for (const char* id : { "inputbalance", "wetbalance", "drybalance", "outputbalance" }) enable (id, ! alone());
     for (const auto& [usual, raised] : { std::pair { "threshold", "upthreshold" }, { "ratio", "upratio" }, { "range", "uprange" } })
     {
         set (raised, control (usual).getBounds().withTop (control (usual).getY() - 18));

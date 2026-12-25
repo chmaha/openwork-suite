@@ -292,6 +292,7 @@ void MultibandEditor::follow()
     const bool single = (int) processor.value (i, P::place) % 3 != 0;
     show ("*only", single);
     show ("*link", ! single);
+    enable ("*link", ! alone());
     enable ("*balance", (int) processor.value (i, P::place) % 3 == 0);
     split.setEnabled (graph.room());
     remove.setButtonText (graph.picked() > 1 ? "Remove bands" : "Remove band");
