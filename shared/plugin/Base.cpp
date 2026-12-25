@@ -68,6 +68,20 @@ Base::Base (juce::String p, juce::AudioProcessorValueTreeState::ParameterLayout 
     for (auto* q : getParameters()) q->addListener (this);
     choosesPrograms = library.settings.get ("programs") == "1";
     readLinks (library.settings.get ("midi"));
+    for (const auto& name : carried())
+        if (const auto v = library.settings.get ("show_" + name); v.isNotEmpty()) tree.state.setProperty ("view_" + name, v.getIntValue(), nullptr);
+}
+
+const juce::StringArray& Base::carried()
+{
+    static const juce::StringArray names { "before", "after", "outside", "speed", "range", "tilt", "bins", "beside", "preview", "grab", "depth", "seconds", "zero", "marks", "scale", "bars", "exact", "relative", "tail", "tonescale", "keys", "tuning" };
+    return names;
+}
+
+void Base::show (const char* name, int v)
+{
+    tree.state.setProperty (juce::String ("view_") + name, v, nullptr);
+    if (carried().contains (name)) library.settings.set (juce::String ("show_") + name, juce::String (v));
 }
 
 Base::~Base()

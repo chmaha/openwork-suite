@@ -102,6 +102,7 @@ ReverbEditor::ReverbEditor (ReverbProcessor& p)
     addAndMakeVisible (suggest.door);
     addChildComponent (suggest);
     suggest.changed = [this] { follow(); };
+    trade ("input", "output");
     begin (1260, 740, 1200, 600);
 }
 

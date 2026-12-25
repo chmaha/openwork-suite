@@ -204,6 +204,29 @@ bool Library::saveOver()
     return i >= 0 && found[(size_t) i].own() && save (juce::File (found[(size_t) i].file));
 }
 
+bool Library::rename (const Entry& e, const juce::String& name)
+{
+    const auto clean = juce::File::createLegalFileName (name.trim());
+    if (! e.own() || clean.isEmpty()) return false;
+    const auto to = e.file.getSiblingFile (clean + e.file.getFileExtension());
+    if (to == e.file) return true;
+    const bool playing = tree.state.getProperty ("presetKey").toString() == e.key, liked = favourite (e);
+    if (to.existsAsFile() || ! e.file.moveFileTo (to)) return false;
+    if (liked) star (e);
+    if (playing) { tree.state.setProperty ("preset", clean, nullptr); tree.state.setProperty ("presetKey", keyOf (to), nullptr); }
+    scan();
+    if (liked) for (const auto& own : std::vector<Entry> (found)) if (own.file == to) star (own);
+    return true;
+}
+
+bool Library::discard (const Entry& e)
+{
+    if (! e.own() || ! e.file.moveToTrash()) return false;
+    if (favourite (e)) star (e);
+    scan();
+    return true;
+}
+
 void Library::describe (const Entry& e, const Info& info)
 {
     const auto file = e.file;

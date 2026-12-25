@@ -900,7 +900,28 @@ void Frame::link (Control& c)
         }
         auto& s = static_cast<juce::Slider&> (*c.body);
         c.slider = std::make_unique<Tree::SliderAttachment> (base.tree, id, s);
-        s.setDoubleClickReturnValue (true, p->convertFrom0to1 (p->getDefaultValue()));
+        const bool trading = std::any_of (trades.begin(), trades.end(), [&c] (const auto& t) { return t->a == c.item.id; });
+        s.setDoubleClickReturnValue (true, p->convertFrom0to1 (p->getDefaultValue()), trading ? juce::ModifierKeys() : juce::ModifierKeys (juce::ModifierKeys::altModifier));
+    }
+}
+
+void Frame::trade (const juce::String& first, const juce::String& second)
+{
+    for (const auto& [a, b] : { std::pair { first, second }, std::pair { second, first } })
+    {
+        auto* dial = dynamic_cast<Dial*> (&control (a));
+        if (dial == nullptr) continue;
+        auto* t = trades.emplace_back (std::make_unique<Trade> (Trade { a, b })).get();
+        const auto full = [this] (const juce::String& id) { return id[0] == '*' ? prefix + id.substring (1) : id; };
+        dial->setDoubleClickReturnValue (true, dial->getDoubleClickReturnValue(), {});
+        dial->setTooltip (dial->getTooltip() + ". Hold Alt to move " + control (b).getTitle() + " the other way");
+        dial->onDragStart = [this, dial, t, full] { t->from = (float) dial->getValue(); t->other = base.value (full (t->b)); };
+        dial->onValueChange = [this, dial, t, full]
+        {
+            if (dial->getThumbBeingDragged() < 0 || ! juce::ModifierKeys::currentModifiers.isAltDown()) return;
+            const auto& r = base.tree.getParameter (full (t->b))->getNormalisableRange();
+            base.put (full (t->b), juce::jlimit (r.start, r.end, t->other - ((float) dial->getValue() - t->from)));
+        };
     }
 }
 

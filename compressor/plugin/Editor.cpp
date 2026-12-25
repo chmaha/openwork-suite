@@ -375,6 +375,9 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
     showsAll = true;
     slim = { 1040, 340 };
     addAndMakeVisible (overlay);
+    trade ("threshold", "drive");
+    trade ("makeup", "dry");
+    trade ("input", "output");
     begin (1180, 700);
 }
 

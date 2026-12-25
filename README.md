@@ -26,7 +26,8 @@ Plugin settings may change before version 1.0.
 | Action | Result |
 |---|---|
 | Drag a knob, or use the wheel | Change it. Hold Shift for fine moves |
-| Double-click, Ctrl-click or Alt-click a knob | Reset it |
+| Double-click or Ctrl-click a knob | Reset it |
+| Alt-drag Input or Output, Gain or Ceiling, and other pairs | Move both in opposite directions. In the EQ this trades gain for range |
 | Click the number under a knob | Type a value: `1.5k`, `A4` or `C#3+13` for a frequency, `2x` for a gain, `50%` for the middle of the knob |
 | Click the preset name | Open the preset browser. Type to search, use the arrow keys to try presets, click a star to keep a favourite |
 | Right-click the preset name | Favourite, save, copy or paste. In the limiter, keep the gain and output settings while you try presets. In the compressor, keep Follow level |

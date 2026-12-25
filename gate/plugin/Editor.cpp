@@ -320,6 +320,7 @@ GateEditor::GateEditor (GateProcessor& p)
         }
     showsAll = true;
     slim = { 1040, 340 };
+    trade ("input", "output");
     begin (1120, 680);
 }
 

@@ -52,7 +52,29 @@ void Browser::open (juce::Rectangle<int> room, bool showNumbers)
     toFront (false);
     refresh();
     if (now >= 0) nameList.scrollToEnsureRowIsOnscreen (now);
-    if (isShowing()) query.grabKeyboardFocus();
+    if (! isShowing()) return;
+    if (library.settings.get ("typing") != "0") query.grabKeyboardFocus();
+    else
+    {
+        setWantsKeyboardFocus (true);
+        grabKeyboardFocus();
+    }
+}
+
+void Browser::rename()
+{
+    if (! juce::isPositiveAndBelow (now, shown())) return;
+    asker = std::make_unique<juce::AlertWindow> ("Rename preset", juce::String(), juce::MessageBoxIconType::NoIcon, this);
+    asker->setLookAndFeel (&getLookAndFeel());
+    asker->addTextEditor ("name", entry (now).name);
+    asker->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    asker->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    asker->enterModalState (true, juce::ModalCallbackFunction::create ([safe = SafePointer<Browser> (this), e = entry (now)] (int answer)
+    {
+        if (safe == nullptr) return;
+        if (answer == 1) safe->library.rename (e, safe->asker->getTextEditorContents ("name"));
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) { safe->asker.reset(); safe->refresh(); } });
+    }));
 }
 
 void Browser::close()
@@ -179,9 +201,14 @@ void Browser::more()
     juce::PopupMenu m;
     m.setLookAndFeel (&getLookAndFeel());
     const auto again = [safe = SafePointer<Browser> (this)] { if (safe != nullptr) safe->refresh(); };
+    const bool own = juce::isPositiveAndBelow (now, shown()) && entry (now).own();
+    m.addItem ("Rename...", own, false, [this] { rename(); });
+    m.addItem ("Move to trash", own, false, [this, e = own ? entry (now) : Library::Entry()] { library.discard (e); refresh(); });
+    m.addSeparator();
     m.addItem ("Open a preset file...", [this, again] { library.askToOpen (again); });
     m.addItem ("Show the preset folder", [this] { library.folder().createDirectory(); library.folder().revealToUser(); });
     m.addItem ("Use another preset folder...", [this, again] { library.askToMove (again); });
+    m.addItem ("Type to search", true, library.settings.get ("typing") != "0", [this] { library.settings.set ("typing", library.settings.get ("typing") == "0" ? "" : "0"); });
     m.addItem ("Forget the default", library.hasStart(), false, [this] { library.clearStart(); refresh(); });
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (options));
 }

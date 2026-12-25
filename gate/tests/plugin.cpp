@@ -67,6 +67,18 @@ int main (int argc, char** argv)
             knob->mouseUp (press (*knob, { 20, 0 }, keys));
             b.check ("holding Alt first keeps the knob where it was", std::abs (held - 37) < 0.01f);
         }
+        for (auto* c : editor.getChildren())
+            if (auto* s = dynamic_cast<juce::Slider*> (c); s != nullptr && s->getTitle() == "Input")
+            {
+                p.put ("input", 3);
+                p.put ("output", -1);
+                s->mouseDown (press (*s, { 20, 20 }, keys));
+                s->mouseDrag (press (*s, { 20, 0 }, keys));
+                s->mouseUp (press (*s, { 20, 0 }, keys));
+                b.check ("Alt trades input for output", p.value ("input") > 4 && std::abs (p.value ("input") + p.value ("output") - 2) < 0.15f);
+                p.put ("input", 0);
+                p.put ("output", 0);
+            }
         juce::ModifierKeys::currentModifiers = before;
         std::printf ("     both turned with Alt: %.1f and %.1f\n", p.value ("hears1"), p.value ("hears2"));
         b.check ("Alt turns both trigger mixes", knob != nullptr && p.value ("hears1") > 38 && std::abs (p.value ("hears1") + p.value ("hears2")) < 0.1f);

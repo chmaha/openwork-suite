@@ -641,6 +641,7 @@ LimiterEditor::LimiterEditor (LimiterProcessor& p)
     span.toFront (false);
     showsAll = true;
     slim = { 760, 420 };
+    trade ("gain", "ceiling");
     begin (1240, 700, 1080, 640);
 }
 

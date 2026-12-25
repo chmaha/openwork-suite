@@ -11,7 +11,8 @@ public:
     void refresh();
     void paint (juce::Graphics&) override;
     void resized() override;
-    bool keyPressed (const juce::KeyPress&) override { return false; }
+    bool keyPressed (const juce::KeyPress& k) override { return press (k); }
+    void rename();
 
     bool press (const juce::KeyPress&);
     void search (const juce::String& text) { query.setText (text, false); look(); }
@@ -64,6 +65,7 @@ private:
     int side = 0, now = -1;
     bool numbers = false, sure = false, filling = false;
     std::array<juce::TextEditor, 3> info;
+    std::unique_ptr<juce::AlertWindow> asker;
     juce::Rectangle<int> about;
     Tool shut { "Close", Skin::Icon::close }, save { "Save as..." }, start { "Set as default" }, copy { "Copy" }, paste { "Paste" }, options { "More" };
 };

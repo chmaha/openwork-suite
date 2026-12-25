@@ -38,6 +38,8 @@ public:
     void step (int direction);
     bool save (const juce::File&);
     bool saveOver();
+    bool rename (const Entry&, const juce::String& name);
+    bool discard (const Entry&);
     void describe (const Entry&, const Info&);
     void askToSave (std::function<void()> then);
     void askToOpen (std::function<void()> then);

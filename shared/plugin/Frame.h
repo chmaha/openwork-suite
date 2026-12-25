@@ -180,6 +180,7 @@ protected:
     void end();
     void add (Stage& s) { stages.push_back (&s); addAndMakeVisible (s); }
     juce::Component& control (const juce::String& id);
+    void trade (const juce::String& first, const juce::String& second);
     void enable (const juce::String& id, bool on) { control (id).setEnabled (on); }
     void ring (const juce::String& id, float value, const char* kind = "level");
     virtual bool touched (int) const { return false; }
@@ -194,6 +195,8 @@ protected:
 
 
 private:
+    struct Trade { juce::String a, b; float from = 0, other = 0; };
+    std::vector<std::unique_ptr<Trade>> trades;
     struct Control
     {
         Item item;

@@ -311,6 +311,21 @@ public:
         browser.refresh();
         if (! changed || ! asks) std::printf ("     changed %d asks %d value %.2f tags %s\n", changed, asks, q->getValue(), browser.entry (0).info.tags.toRawUTF8());
         check ("saving over asks first and keeps the notes", changed && asks && near (q->getValue(), 0.9f) && browser.entry (0).info.tags == "dusty, wide");
+        {
+            const auto old = browser.entry (0);
+            const bool named = library.rename (old, "Cold room") && ! old.file.existsAsFile() && library.name() == "Cold room";
+            browser.refresh();
+            const bool still = browser.shown() == 1 && browser.entry (0).name == "Cold room" && library.favourite (browser.entry (0)) && library.current() >= 0;
+            library.rename (browser.entry (0), "Warm room");
+            browser.refresh();
+            check ("a preset can be renamed and stays a favourite", named && still && browser.entry (0).name == "Warm room" && ! library.rename (library.entries()[0], "Other"));
+            const int was = p().view ("tuning", 440);
+            p().show ("tuning", 415);
+            p().show ("page", 0);
+            std::unique_ptr<juce::AudioProcessor> other (createPluginFilter());
+            check ("display choices carry over to new instances", dynamic_cast<Base&> (*other).view ("tuning", 440) == 415);
+            p().show ("tuning", was);
+        }
         browser.group (0);
         browser.choose (0);
         browser.press (juce::KeyPress (juce::KeyPress::downKey));

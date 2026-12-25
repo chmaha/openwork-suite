@@ -55,7 +55,8 @@ public:
     int pick (const juce::String& id) const { return (int) value (id); }
     void put (const juce::String& id, float v);
     int view (const char* name, int start) const { return tree.state.getProperty (juce::String ("view_") + name, start); }
-    void show (const char* name, int v) { tree.state.setProperty (juce::String ("view_") + name, v, nullptr); }
+    void show (const char* name, int v);
+    static const juce::StringArray& carried();
     virtual bool soloed() const { return false; }
     virtual bool canMatch() const { return loudIn.whole > -70 && loudOut.whole > -70 && ! on ("bypass") && ! soloed(); }
     float difference() const { return loudOut.whole - loudIn.whole; }

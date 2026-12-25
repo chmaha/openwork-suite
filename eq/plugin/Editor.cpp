@@ -94,6 +94,7 @@ EqEditor::EqEditor (EqProcessor& p)
     graph.changed = [this] { follow(); };
     if (auto* narrow = dynamic_cast<juce::Button*> (&control ("*spectral")))
         narrow->onClick = [this, narrow] { if (narrow->getToggleState() && narrow->isMouseOver() && shown >= 0 && graph.chosen() == shown) processor.parameter (graph.chosen(), P::sloped).setValueNotifyingHost (1); };
+    trade ("*gain", "*range");
     begin (1180, 740, 1040, 580);
 }
 

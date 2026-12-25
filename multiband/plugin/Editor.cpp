@@ -165,6 +165,7 @@ MultibandEditor::MultibandEditor (MultibandProcessor& p)
         b.addMouseListener (&brief, false);
         b.setTooltip (b.getTooltip() + ". Hold it to do so only for a moment");
     }
+    trade ("input", "output");
     begin (1260, 740, 1260, 600);
     ring.toFront (false);
     follow();
