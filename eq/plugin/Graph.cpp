@@ -145,6 +145,7 @@ void Graph::analyse (const Tap& tap, const Tap* wide, Spectrum& s, double passed
     fft->perform (work.data(), bins.data(), false);
     const auto over = [passed] (double each) { return (float) (1 - std::pow (1 - each, 40 * passed)); };
     const int speed = scene.speed;
+    if (resting) return;
     const float rise = over (speed <= 0 ? 0.2 : speed == 1 ? 0.45 : 0.8), fall = scene.frozen ? 0 : over (speed <= 0 ? 0.035 : speed == 1 ? 0.09 : 0.25);
     for (size_t i = 0; i < s.size(); ++i)
     {
@@ -205,6 +206,22 @@ void Graph::findPeaks()
     const std::lock_guard lock (guard);
     peaks.clear();
     for (const auto& f : found) peaks.push_back (f.second);
+}
+
+void Graph::rests (double passed)
+{
+    const auto at = scene.pointer;
+    if (scene.holding && resting) return;
+    bool close = false;
+    if (scene.grabs && at.x >= 0 && ! scene.holding && ! scene.sketching && ! scene.frozen)
+    {
+        const std::lock_guard lock (guard);
+        for (const auto& p : peaks) close = close || (std::abs (toX (p.hz) - at.x) < 70 && std::abs (toLevel (p.level) - at.y) < 50);
+    }
+    if (! close) rested = 0;
+    else if (! resting) rested = at.getDistanceFrom (restAt) < 4 ? rested + passed : 0;
+    if (! resting) restAt = at;
+    resting = close && (resting || rested > 1.2);
 }
 
 int Graph::peakAt (juce::Point<float> at) const
@@ -364,12 +381,13 @@ void Graph::advance (double passed)
         scene = shared;
     }
     if (1 << scene.order != length) resolve (scene.order);
+    rests (passed);
     if (scene.before) analyse (processor.before, &processor.beforeWide, pre, passed);
     analyse (processor.after, &processor.afterWide, post, passed);
     if (scene.outside) analyse (processor.outside, nullptr, side, passed);
     const float slow = (float) (1 - std::exp (-passed / 0.7));
     for (size_t i = 0; i < rest.size(); ++i) rest[i] += (post[i] - rest[i]) * slow;
-    if ((sincePeaks += passed) > 0.15) { sincePeaks = 0; findPeaks(); }
+    if (! resting && (sincePeaks += passed) > 0.15) { sincePeaks = 0; findPeaks(); }
     double most = 0;
     for (int i = 0; i < maxBands; ++i)
         if (const auto b = processor.band (i); b.on && hasGain (b.shape)) most = std::max ({ most, std::abs (b.gain), std::abs (b.gain + b.range) });
@@ -572,6 +590,12 @@ void Graph::drawPeaks (juce::Graphics& g) const
     bool close = false;
     for (const auto& p : all) close = close || (std::abs (toX (p.hz) - scene.pointer.x) < 70 && std::abs (toLevel (p.level) - scene.pointer.y) < 50);
     if (! close) return;
+    if (resting)
+    {
+        g.setColour (Skin::muted);
+        g.setFont (Skin::font (12.5f));
+        g.drawText ("Spectrum held. Drag a peak", juce::Rectangle<float> (220, 18).withPosition ((float) getWidth() / 2 - 110, 10), juce::Justification::centred);
+    }
     for (size_t i = 0; i < all.size(); ++i)
     {
         const juce::Point<float> at (toX (all[i].hz), toLevel (all[i].level));

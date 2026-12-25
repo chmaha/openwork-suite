@@ -738,6 +738,16 @@ void Graph::press (Part p, const juce::MouseEvent&)
     }
 }
 
+void Graph::startSketch (juce::Point<float> at)
+{
+    drag = Drag::sketch;
+    stroke.assign ((size_t) getWidth() / 4 + 1, -1.0f);
+    strokeWay = 0;
+    strokeStart = juce::jlimit (0, (int) stroke.size() - 1, juce::roundToInt (at.x / 4));
+    born = {};
+    sketchTo (at, at);
+}
+
 void Graph::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
@@ -771,12 +781,7 @@ void Graph::mouseDown (const juce::MouseEvent& e)
     }
     if (sketching)
     {
-        drag = Drag::sketch;
-        stroke.assign ((size_t) getWidth() / 4 + 1, -1.0f);
-        strokeWay = 0;
-        strokeStart = juce::jlimit (0, (int) stroke.size() - 1, juce::roundToInt (e.position.x / 4));
-        born = {};
-        sketchTo (e.position, e.position);
+        startSketch (e.position);
         return show();
     }
     edge = edgeAt (e.position);
@@ -856,6 +861,19 @@ void Graph::mouseDrag (const juce::MouseEvent& e)
         else if (target != selected) chooseGroup (target, Group (group));
         if (m.isCommandDown()) { drag = Drag::q; open (target, { P::q }); }
         else startDots (target);
+    }
+    if (drag == Drag::lasso && vacant() == 0 && ! m.isShiftDown() && ! m.isCommandDown())
+    {
+        bool empty = true;
+        for (int i = 0; i < maxBands; ++i) empty = empty && ! used (i);
+        if (empty)
+        {
+            lasso = {};
+            sketching = true;
+            startSketch (e.mouseDownPosition);
+            last = e.mouseDownPosition;
+            if (changed) changed();
+        }
     }
     if (drag == Drag::lasso)
     {

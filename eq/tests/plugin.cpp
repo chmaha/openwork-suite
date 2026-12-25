@@ -674,6 +674,14 @@ int main (int argc, char** argv)
             count = 0;
             for (int i = 0; i < 24; ++i) count += p.value (i, P::on) > 0.5f;
             check ("one undo removes the sketch", count == 0);
+            graph.choose (-1);
+            graph.mouseDown (stroke ({ wide * 0.2f, mid - 60 }, 0));
+            for (float x = wide * 0.2f; x < wide * 0.8f; x += 9) graph.mouseDrag (stroke ({ x, y (x) - 60 * (x < wide * 0.21f) }, 1));
+            graph.mouseUp (stroke ({ wide * 0.8f, y (wide * 0.8f) }, 1));
+            count = 0;
+            for (int i = 0; i < 24; ++i) count += p.value (i, P::on) > 0.5f;
+            check ("dragging across an empty graph sketches too", count >= 1 && ! graph.sketching);
+            key ('z', ctrl);
         }
         {
             using Points = std::vector<juce::Point<float>>;
@@ -760,6 +768,16 @@ int main (int argc, char** argv)
         if (which >= 0)
         {
             const auto spot3 = graph.peakSpot (which);
+            graph.mouseMove (event (spot3, spot3, 0));
+            for (int i = 0; i < 10; ++i) editor.tick();
+            const bool early = graph.rests();
+            for (int i = 0; i < 60; ++i) editor.tick();
+            const bool held = graph.rests();
+            const auto away = juce::Point<float> (spot3.x, spot3.y > (float) graph.getHeight() / 2 ? spot3.y - 120 : spot3.y + 120);
+            graph.mouseMove (event (away, away, 0));
+            for (int i = 0; i < 4; ++i) editor.tick();
+            check ("the spectrum holds still while the mouse rests on it", ! early && held && ! graph.rests());
+            graph.mouseMove (event (spot3, spot3, 0));
             act (0, spot3, spot3.translated (5, 60));
             check ("a peak can be grabbed and pulled down", p.value (0, P::on) > 0.5f && std::abs (p.value (0, P::frequency) - 1500) < 60 && p.value (0, P::gain) < -2 && p.value (0, P::q) > 1);
         }

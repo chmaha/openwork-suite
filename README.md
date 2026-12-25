@@ -57,7 +57,7 @@ Plugin settings may change before version 1.0.
 | Click a coloured area | Select that band |
 | Ctrl-click, Shift-click, or drag a box | Add to the selection, select a run, or select what is in the box |
 | Ctrl-click the background | Add a band and keep the others selected. Alt and Shift work here too |
-| Drag a peak in the spectrum | Point at the spectrum to see its peaks, then pull one up or down to make a bell that fits it |
+| Drag a peak in the spectrum | Point at the spectrum to see its peaks, then pull one up or down to make a bell that fits it. Rest the mouse there for a moment and the spectrum holds still |
 | Drag the frequency scale | Sideways to move along it, up or down to zoom. The mouse wheel zooms too, and a double-click shows everything |
 | Right-click the frequency scale | Piano keys and tuning, from 392 to 466 Hz |
 | Right-click a band | Shape, slope, placement, dynamics, splitting and more |
@@ -71,7 +71,7 @@ When several bands are selected, every knob, button and menu changes all of them
 
 Point at a band to see its controls beside it. Drag its values, or double-click one to type. Hold the headphones and drag sideways to search by ear, up or down for the listening level, or with Ctrl for the Q. A short click keeps them on. Right-click the background to hide these controls.
 
-**Sketch** lets you draw the curve you want in one stroke. Go back while drawing to erase. When you let go, it becomes a few ordinary bands, and one undo removes them all.
+**Sketch** lets you draw the curve you want in one stroke. On an empty graph you can just start drawing. Go back while drawing to erase. When you let go, it becomes a few ordinary bands, and one undo removes them all.
 
 **Keys** shows a piano along the bottom. Bands then snap to notes while you drag, unless you hold Shift. Click a key to move the selected band there.
 

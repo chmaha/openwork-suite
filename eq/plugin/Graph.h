@@ -52,6 +52,7 @@ public:
     int typing() const { return entry.part == Part::none ? -1 : (int) entry.part; }
     bool inGroup (int band) const { return band >= 0 && group[(size_t) band]; }
     bool frozen = false, sketching = false;
+    bool rests() const { return resting; }
     static std::vector<float> smoothed (const std::vector<float>& stroke);
     juce::String noteName (double hz) const;
     double lowEdge() const { return from; }
@@ -208,6 +209,11 @@ private:
     std::vector<juce::dsp::Complex<float>> work, bins;
     Spectrum pre, post, rest, side;
     double sincePeaks = 0;
+    double rested = 0;
+    std::atomic<bool> resting { false };
+    juce::Point<float> restAt;
+    void rests (double passed);
+    void startSketch (juce::Point<float>);
     std::vector<Peak> peaks;
     std::vector<double> total, restLine;
     std::array<openwork::eq::Band, openwork::eq::maxBands> restBands;
