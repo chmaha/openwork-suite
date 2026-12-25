@@ -68,7 +68,7 @@ function(openwork_plugin folder target product code feature)
 endfunction()
 
 enable_testing()
-openwork_plugin(eq OpenworkEQ "Openwork EQ" OwEq "equalizer" VST3 EQ DSP eq/dsp/Bands.cpp eq/dsp/Fit.cpp eq/dsp/Smart.cpp eq/dsp/Engine.cpp eq/dsp/Spectral.cpp eq/dsp/Linear.cpp eq/dsp/Natural.cpp)
+openwork_plugin(eq OpenworkEQ "Openwork EQ" OwEq "equalizer" VST3 EQ SURROUND surround DSP eq/dsp/Bands.cpp eq/dsp/Fit.cpp eq/dsp/Smart.cpp eq/dsp/Engine.cpp eq/dsp/Spectral.cpp eq/dsp/Linear.cpp eq/dsp/Natural.cpp)
 openwork_plugin(limiter OpenworkLimiter "Openwork Limiter" OwLm "limiter;mastering" VST3 Dynamics Mastering SURROUND surround DSP limiter/dsp/Limiter.cpp limiter/dsp/Lines.cpp limiter/dsp/Bass.cpp limiter/dsp/Bands.cpp limiter/dsp/Chain.cpp limiter/dsp/Clipper.cpp limiter/dsp/Highs.cpp limiter/dsp/Stages.cpp limiter/dsp/Forecast.cpp)
 openwork_plugin(compressor OpenworkCompressor "Openwork Compressor" OwCm "compressor" VST3 Dynamics SURROUND surround DSP compressor/dsp/Compressor.cpp compressor/dsp/Suggest.cpp)
 openwork_plugin(deesser OpenworkDeEsser "Openwork De-Esser" OwDs "de-esser" VST3 Dynamics SURROUND surround DSP deesser/dsp/DeEsser.cpp)

@@ -24,6 +24,13 @@ struct Speakers
 
     bool surround() const { return count > 2; }
     bool has (Row) const;
+
+    // A choice of speakers: all, all but the LFE, or one row
+
+    static constexpr int groups = rows + 2;
+    static juce::String groupName (int g) { return g == 0 ? "All" : g == 1 ? "All but LFE" : names[g - 2]; }
+    static bool covers (int group, Row r) { return group == 0 || (group == 1 ? r != lfe : (int) r == group - 2); }
+    bool offers (int group) const { return group < 1 || (group == 1 ? has (lfe) : has ((Row) (group - 2))); }
     static bool supported (const juce::AudioChannelSet&);
     static Speakers of (const juce::AudioChannelSet&);
 };

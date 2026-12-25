@@ -9,7 +9,7 @@
 class EqProcessor : public Base
 {
 public:
-    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, ranged, low, high, moving, linked, crossed, fields };
+    enum Field { on, shape, place, slope, frequency, gain, q, range, threshold, attack, release, external, spectral, density, sloped, active, ranged, low, high, moving, linked, crossed, reach, fields };
 
     EqProcessor();
     static juce::String id (int band, Field field);
@@ -17,7 +17,9 @@ public:
     juce::RangedAudioParameter& parameter (int band, Field field) const { return *handles[(size_t) band][(size_t) field]; }
     float value (int band, Field field) const { return values[(size_t) band][(size_t) field]->load (std::memory_order_relaxed); }
     openwork::eq::Band band (int index) const;
-    double liveGain (int band) const { return std::abs (this->band (band).range) > 1e-6 ? engine.liveGain (band) : 0; }
+    int group (int band) const { return (int) value (band, reach); }
+    bool shows (int band) const;
+    double liveGain (int band) const;
     double spectralGain (double hz) const;
     double gainScale() const { return value ("scale") / 100; }
     bool linearPhase() const { return value ("mode") > 1.5f; }
@@ -38,22 +40,37 @@ private:
     int update() override;
     void work (const Block&) override;
     float finish (const Block&) override;
-    int longest() const override { return linear.latency (openwork::eq::Linear::resolutions - 1); }
+    int longest() const override { return front().linear.latency (openwork::eq::Linear::resolutions - 1); }
     static constexpr int naturalMode = 1, spectralMode = 2, linearMode = 4;
     int wantedMode() const;
     static int resolutionOf (int m) { return m >> 4; }
-    int latencyOf (int m) const { return m & linearMode ? linear.latency (resolutionOf (m)) : (m & spectralMode ? spectra.latency (std::min (resolutionOf (m), openwork::eq::Spectral::resolutions - 1)) : 0) + (m & naturalMode ? openwork::eq::Natural::latency : 0); }
+    int latencyOf (int m) const { return m & linearMode ? front().linear.latency (resolutionOf (m)) : (m & spectralMode ? front().spectra.latency (std::min (resolutionOf (m), openwork::eq::Spectral::resolutions - 1)) : 0) + (m & naturalMode ? openwork::eq::Natural::latency : 0); }
     void choose (int m);
-    std::array<double, 3> gainsOut() const;
+    std::array<double, 4> gainsOut() const;
 
-    openwork::eq::Engine engine;
-    openwork::eq::Spectral spectra;
-    openwork::eq::Linear linear;
-    openwork::eq::Natural natural;
-    openwork::eq::LowMono lowMono;
-    openwork::eq::Character character;
-    std::array<std::array<openwork::SvfState, 2>, 2> hearState;
-    std::array<openwork::SvfState, 2> listenState;
+    struct Voice
+    {
+        openwork::eq::Engine engine;
+        openwork::eq::Spectral spectra;
+        openwork::eq::Linear linear;
+        openwork::eq::Natural natural;
+        openwork::eq::LowMono lowMono;
+        openwork::eq::Character character;
+        std::array<std::array<openwork::SvfState, 2>, 2> hearState;
+        std::array<openwork::SvfState, 2> listenState;
+        bool spectralRan = false, single = false;
+        Speakers::Row row = Speakers::front;
+        std::vector<double> spare;
+    };
+    bool surrounds() const override { return true; }
+    openwork::eq::Band fit (int band, const Voice&) const;
+    void play (Voice&, double* l, double* r, const double* dryLeft, const double* dryRight, const double* sideLeft, const double* sideRight, int count);
+    std::array<std::unique_ptr<Voice>, Speakers::most> voices;
+    std::atomic<int> sounding { 1 };
+    Voice& front() const { return *voices[0]; }
+    std::array<std::vector<double>, 4> glide;
+    std::vector<double> parting, together;
+    bool parts = false;
     std::array<openwork::eq::Band, openwork::eq::maxBands> bands;
     std::array<std::array<juce::RangedAudioParameter*, fields>, openwork::eq::maxBands> handles {};
     std::array<std::array<std::atomic<float>*, fields>, openwork::eq::maxBands> values {};
@@ -62,6 +79,5 @@ private:
     juce::SmoothedValue<double> change;
     int mode = 0, wanted = 0;
     double modeFade = 1, compensation = 1;
-    bool spectralRan = false;
-    std::array<juce::SmoothedValue<double>, 3> level;
+    std::array<juce::SmoothedValue<double>, 4> level;
 };

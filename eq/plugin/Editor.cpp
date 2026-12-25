@@ -52,6 +52,14 @@ EqEditor::EqEditor (EqProcessor& p)
     height.setTooltip ("Height of the graph");
     external.onClick = [this] { sideMenu(); };
     remove.onClick = [this] { graph.removeGroup(); };
+    speakers()->offer ({ [this] { return graph.chosen() < 0 ? juce::String ("In view") : "Band " + juce::String (graph.chosen() + 1) + " works on"; },
+                         [this] { return graph.chosen() >= 0; },
+                         [this] { return graph.chosen() < 0 ? processor.view ("focus", 0) : processor.group (graph.chosen()); },
+                         [this] { return graph.chosen() < 0 ? 0 : (int) processor.value (graph.chosen(), P::place); },
+                         [this] (int g) { if (graph.chosen() < 0) processor.show ("focus", g); else graph.apply (P::reach, (float) g); },
+                         [this] (int part) { graph.apply (P::place, (float) part); },
+                         [this] (int by) { graph.step (by); },
+                         "Click a speaker or a group. The graph and its analyser show the speakers chosen here. A band rests when the layout does not have its speakers, and keeps the choice for later." });
     earlier.onClick = [this] { graph.step (-1); };
     later.onClick = [this] { graph.step (1); };
     analyser.onClick = [this] { analyserMenu(); };
@@ -169,6 +177,7 @@ void EqEditor::follow()
 {
     const int b = graph.chosen();
     const bool any = b >= 0;
+    processor.watch (any ? processor.group (b) : processor.view ("focus", 0));
     graph.follow();
     if (any) bind ("b" + juce::String (b + 1) + "_");
     const auto kind = any ? processor.band (b).shape : Shape::bell;

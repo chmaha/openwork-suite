@@ -286,6 +286,16 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     clock.step = clock.tempo / 60 / speed;
     std::array<float, 4> top {};
     std::array<float, most> loudest {};
+    std::array<bool, most> shown;
+    shown.fill (channels < 3);
+    if (channels > 2)
+    {
+        const int group = places.offers (watching()) ? watching() : 0;
+        for (const auto& pair : places.pairs)
+            for (int c : { pair.a, pair.b }) if (c >= 0) shown[(size_t) c] = Speakers::covers (group, pair.row);
+    }
+    std::array<int, most> hand {};
+    for (const auto& pair : places.pairs) if (pair.b >= 0) { hand[(size_t) pair.a] = 1; hand[(size_t) pair.b] = -1; }
     float deep = 0, high = 0;
     for (int at = 0; at < total; at += room)
     {
@@ -342,9 +352,12 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 const double d = dry[m][q], x = main[m][q];
                 in = juce::jmax (in, (float) std::abs (d));
                 out = juce::jmax (out, (float) std::abs (x));
-                sumIn += (float) d / (float) juce::jmin (2, channels);
-                sumOut += (float) x / (float) juce::jmin (2, channels);
-                if (channels > 1 && c < 2) { wideIn += (float) (c == 0 ? d : -d) / 2; wideOut += (float) (c == 0 ? x : -x) / 2; }
+                if (shown[m])
+                {
+                    sumIn += (float) d / (float) juce::jmin (2, channels);
+                    sumOut += (float) x / (float) juce::jmin (2, channels);
+                    if (channels > 1) { wideIn += (float) (hand[m] * d) / 2; wideOut += (float) (hand[m] * x) / 2; }
+                }
                 loudest[m] = juce::jmax (loudest[m], (float) (std::abs (x) * raise));
                 audio.getWritePointer (c)[at + i] = (Sample) x;
             }

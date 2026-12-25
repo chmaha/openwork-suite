@@ -486,7 +486,7 @@ Frame::Frame (Base& b, juce::String purpose, juce::StringArray names, std::vecto
     notes.setMinimumHorizontalScale (1);
     addAndMakeVisible (notes);
     addAndMakeVisible (levels);
-    if (b.tree.getParameter ("speakerlink") != nullptr)
+    if (b.canSurround())
     {
         around = std::make_unique<Around> (b, skin);
         addChildComponent (around->door);

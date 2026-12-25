@@ -37,9 +37,10 @@ Width in the smart panel: between 17 pairs of recordings, each time one made as 
 
 Low mono fades the sides out with 24 dB per octave. Without linear phase, the middle gets the same change of phase as the sides, as a matching crossover would.
 
+Surround from LCR to 9.1.6: each band works on all speakers, all but the LFE, or one group (front, centre, wide, sides, rear, tops, LFE), and within each pair on both, left, right, middle or sides. The curve and the analyser show the chosen group. A dynamic or spectral band listens to each pair on its own. In stereo every sample is the same as before. Not tried in a host yet.
+
 ### Left for the next round
 
-- Surround
 - Spectral mode: a version without delay
 - Link between tracks: the spectrum of another track behind your own, clashes lit up, and one window for every EQ in the session. Designed, not built
 - Smart panel: learning on several tracks at once, and more listening tests on real music

@@ -362,6 +362,13 @@ void Graph::menu()
     m.addSubMenu ("Shape", shapes);
     m.addSubMenu ("Slope", slopes, hasSlope (kind));
     m.addSubMenu ("Placement", places, ! processor.mono());
+    if (processor.speakers().surround() || processor.group (selected) > 0)
+    {
+        juce::PopupMenu rows;
+        for (int g = 0; g < Speakers::groups; ++g)
+            if (processor.speakers().offers (g) || processor.group (selected) == g) rows.addItem (Speakers::groupName (g), true, processor.group (selected) == g, [this, g] { apply (P::reach, (float) g); });
+        m.addSubMenu ("Speakers", rows);
+    }
     if (processor.mono() && processor.value (selected, P::place) > 1.5f && processor.value (selected, P::place) != (float) Place::mid) m.addItem ("Reset placement", [this] { apply (P::place, 0); });
     if (kind == Shape::bell) m.addItem ("Link gain and Q", true, processor.value (selected, P::linked) > 0.5f, [this] { apply (P::linked, processor.value (selected, P::linked) > 0.5f ? 0.0f : 1.0f); });
     m.addSeparator();

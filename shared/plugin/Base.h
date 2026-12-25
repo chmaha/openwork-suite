@@ -69,6 +69,9 @@ public:
     float evened() const { return evenedBy.load (std::memory_order_relaxed); }
     virtual void restartMeters() { loudIn.restart(); loudOut.restart(); trace.story.restart(); deepest = 0; highest = 0; }
     const Speakers& speakers() const { return places; }
+    bool canSurround() const { return surrounds(); }
+    void watch (int group) { watched.store (group, std::memory_order_relaxed); }
+    int watching() const { return watched.load (std::memory_order_relaxed); }
     openwork::Bond bond() const { return { value ("speakerlink") / 100 }; }
     virtual openwork::Bond::Part part (const Speakers::Pair&) const;
     float speakerPeak (int channel) { return tops[(size_t) channel].exchange (0, std::memory_order_relaxed); }
@@ -155,6 +158,7 @@ private:
     std::array<std::vector<double>, 2> key;
     std::array<std::atomic<float>, most> tops {};
     Speakers places;
+    std::atomic<int> watched { 0 };
     std::vector<double> level, extra;
     std::array<std::atomic<float>, 4> peaks {};
     state::Sides sides;

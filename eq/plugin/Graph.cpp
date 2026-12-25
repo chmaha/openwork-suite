@@ -76,7 +76,7 @@ std::vector<std::pair<Place, float>> Graph::linesAt (float x) const
     for (int i = 0; i < maxBands; ++i)
     {
         const auto b = processor.band (i);
-        if (! b.on) continue;
+        if (! b.on || ! processor.shows (i)) continue;
         const double v = liftOf (i, toHz (x));
         if (b.place == Place::stereo) sum += v;
         else { own[(size_t) b.place] += v; any[(size_t) b.place] = true; }
@@ -236,10 +236,12 @@ void Graph::measure()
         const double gain = b.gain + processor.liveGain (i);
         const Curve lift (b, gain, r, linear);
         auto& sum = b.place == Place::stereo ? total : placed[(size_t) b.place - 1];
-        if (b.place != Place::stereo) any[(size_t) b.place - 1] = true;
+        const bool counts = processor.shows (i);
+        if (b.place != Place::stereo && counts) any[(size_t) b.place - 1] = true;
         for (size_t c = 0; c < columns; ++c)
         {
-            sum[c] += own[c] = lift (toHz ((float) c * 2));
+            own[c] = lift (toHz ((float) c * 2));
+            if (counts) sum[c] += own[c];
         }
     }
     if (const double at = processor.lowMonoAt(); at > 0)
@@ -854,6 +856,12 @@ void Graph::draw (juce::Graphics& g, juce::Rectangle<float> area, float scale)
                 g.setColour (Skin::ivory);
                 g.setFont (Skin::font (11, Skin::bold));
                 g.drawText (letters[where], juce::Rectangle<float> (14, 12).withCentre ({ at.x + r + 5, at.y + r - 1 }), juce::Justification::centred);
+            }
+            if (const int where = processor.group (i); where > 0)
+            {
+                g.setColour (Skin::ivory);
+                g.setFont (Skin::font (10.5f, Skin::bold));
+                g.drawText (Speakers::groupName (where), juce::Rectangle<float> (70, 12).withCentre ({ at.x, at.y + r + 8 }), juce::Justification::centred);
             }
         }
     if (scene.smart.on) drawSmart (g, false);

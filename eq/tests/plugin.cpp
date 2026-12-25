@@ -1,4 +1,5 @@
 #include "Bench.h"
+#include "Surround.h"
 #include "Editor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cmath>
@@ -1030,6 +1031,53 @@ int main (int argc, char** argv)
     }
     if (argc > 1) return good ? 0 : 1;
     Bench b (true);
+    {
+        using Set = juce::AudioChannelSet;
+        using P = EqProcessor;
+        const auto lift = [] (P& q, float group, float place, float mode, float spectral)
+        {
+            for (const auto& [f, v] : std::initializer_list<std::pair<P::Field, float>> { { P::on, 1.0f }, { P::frequency, 1000.0f }, { P::gain, spectral > 0 ? 0.0f : -9.0f }, { P::range, spectral > 0 ? -9.0f : 0.0f }, { P::threshold, -80.0f }, { P::q, 0.5f }, { P::spectral, spectral }, { P::reach, group }, { P::place, place } }) q.put (P::id (0, f), v);
+            q.put ("mode", mode);
+        };
+        bool right = true;
+        for (float mode : { 0.0f, 1.0f, 2.0f })
+            for (float spectral : { 0.0f, 1.0f })
+                for (int group : { 0, 1, 3, 5, 7, 8 })
+                {
+                    Surround s (Set::create7point1point4());
+                    lift (dynamic_cast<P&> (s.p()), (float) group, 0, mode, spectral);
+                    const auto out = s.tones (120, std::vector<double> (12, -12));
+                    for (const auto& pair : s.p().speakers().pairs)
+                        for (int c : { pair.a, pair.b })
+                            if (c >= 0)
+                            {
+                                const double change = out[(size_t) c] + 12;
+                                const bool fine = Speakers::covers (group, pair.row) ? change < -6 : std::abs (change) < 0.02;
+                                if (! fine) std::printf ("     mode %.0f, spectral %.0f, %s: channel %d by %.2f dB\n", mode, spectral, Speakers::groupName (group).toRawUTF8(), c, change);
+                                right = right && fine;
+                            }
+                }
+        b.check ("a band reaches exactly its speakers, in every phase mode, spectral or not", right);
+        Surround s (Set::create5point1());
+        lift (dynamic_cast<P&> (s.p()), 0, 2, 0, 0);
+        const auto rights = s.tones (60, std::vector<double> (6, -12));
+        b.check ("a band on the right leaves the centre and the left speakers alone", rights[(size_t) s.at ("R")] < -18 && rights[(size_t) s.at ("Rs")] < -18 && std::abs (rights[(size_t) s.at ("C")] + 12) < 0.02 && std::abs (rights[(size_t) s.at ("Ls")] + 12) < 0.02);
+        Surround two (Set::stereo());
+        lift (dynamic_cast<P&> (two.p()), 6, 0, 0, 0);
+        const auto rests = two.tones (60, { -12, -12 });
+        b.check ("a band for the rear rests in stereo", std::abs (rests[0] + 12) < 0.02);
+        Surround shown (Set::create7point1point4());
+        lift (dynamic_cast<P&> (shown.p()), 7, 0, 0, 0);
+        shown.window (b, std::vector<double> (12, -12));
+        for (const auto& set : { Set::stereo(), Set::create7point1point4(), Set::create9point1point6() })
+        {
+            Surround busy (set);
+            lift (dynamic_cast<P&> (busy.p()), 0, 0, 2, 1);
+            const auto before = std::chrono::steady_clock::now();
+            busy.tones (200, std::vector<double> ((size_t) set.size(), -12));
+            std::printf ("     linear phase with a spectral band, %d speakers use %.1f %% of one core\n", set.size(), std::chrono::duration<double> (std::chrono::steady_clock::now() - before).count() * 100 * 48000 / (200 * 512));
+        }
+    }
     b.extras ("scale", "gain");
     evenly (check, {});
     return good ? b.result() : 1;
