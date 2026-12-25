@@ -552,6 +552,78 @@ int main()
         check ("relief halves the reduction there and nowhere else", std::max (std::abs (in + whole / 2), std::abs (out + 12)), 0.35);
     }
 
+    // By frequency
+
+    {
+        Sound two;
+        for (int i = 0; i < 96000; ++i)
+            for (auto& c : two) c.push_back (0.5 * std::sin (2 * std::numbers::pi * 100 * i / 48000.0) + 0.003 * std::sin (2 * std::numbers::pi * 6000 * i / 48000.0));
+        const auto change = [&] (const Settings& how, double hz, size_t side = 0) { const auto z = run (two, how); return db (tone (z[side], 60000, 24000, hz, 48000) / tone (two[side], 60000, 24000, hz, 48000)); };
+        s = plain (-26, 4);
+        s.release = 300;
+        const double low = change (s, 100), high = change (s, 6000);
+        s.places = 1;
+        const double lowNow = change (s, 100), highNow = change (s, 6000);
+        s.places = 0.5;
+        const double halfway = change (s, 6000);
+        std::printf ("     a loud 100 Hz and a quiet 6 kHz tone: %.1f and %.1f dB as before, %.1f and %.1f by frequency\n", low, high, lowNow, highNow);
+        check ("the loud tone is still turned down as much, dB", std::abs (lowNow - low), 0.5);
+        check ("the quiet one far away is left nearly alone, dB", highNow > high ? -highNow / -high : 1, 0.35);
+        check ("half way lies in between", halfway > high && halfway < highNow ? 0 : 1, 0);
+        s.places = 1;
+        s.relief = 1;
+        s.reliefHz = 400;
+        s.reliefShare = 0.5;
+        check ("sparing the lows halves it there, dB", std::abs (change (s, 100) - lowNow / 2), 0.6);
+        s.relief = 0;
+
+        std::normal_distribution<double> hiss (0, 0.1);
+        std::mt19937 dice (3);
+        Sound wild;
+        for (int i = 0; i < 24000; ++i) { const double v = hiss (dice) * (i / 3000 % 2 ? 1.5 : 0.2); wild[0].push_back (v); wild[1].push_back (0.7 * v + 0.05 * hiss (dice)); }
+        double most = 0;
+        for (double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
+            for (auto t : { Target::stereo, Target::mid, Target::apart })
+                for (int channels : { 1, 2 })
+                {
+                    auto same = plain (-24, 4);
+                    same.places = 1e-12;
+                    same.target = t;
+                    same.oversample = rate < 50000 ? 2 : 0;
+                    Compressor c;
+                    c.set (same);
+                    c.prepare (rate);
+                    const auto wait = (size_t) (c.latency() - c.latency (same.oversample) + c.places()->latency());
+                    auto late = wild;
+                    for (auto& v : late) { v.insert (v.begin(), wait, 0.0); v.resize (wild[0].size()); }
+                    const auto a = run (wild, same, rate, channels, 173);
+                    same.places = 0;
+                    const auto b = run (late, same, rate, channels, 173);
+                    for (size_t k = 0; k < (size_t) channels; ++k)
+                        for (size_t i = 0; i < a[k].size(); ++i) most = std::max (most, std::abs (a[k][i] - b[k][i]));
+                }
+        check ("the parts add up to the sound, only later", most, 1e-9);
+        for (auto t : { Target::stereo, Target::apart })
+        {
+            s.target = t;
+            s.threshold = 0;
+            s.widthThreshold = 100;
+            const auto quiet = run (wild, s);
+            double off = 0;
+            for (size_t i = 2048; i < quiet[0].size(); ++i) off = std::max (off, std::abs (quiet[0][i] - wild[0][i - 2048]));
+            check ("nothing over the threshold, nothing changed", off, 1e-9);
+        }
+        s = plain (-24, 4);
+        s.places = 1;
+        s.style = styles[4].style;
+        s.oversample = 0;
+        const auto began = std::chrono::steady_clock::now();
+        run (two, s);
+        const double load = std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count() / 2 * 100;
+        std::printf ("     by frequency uses %.1f %% of one core\n", load);
+        check ("by frequency runs fast enough, percent", load, 12);
+    }
+
     // Level following
 
     std::mt19937 random (7);

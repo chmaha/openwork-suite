@@ -328,7 +328,8 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
                { "first", "Colour first", "Puts Colour before the compression", 2, 3 },
                { "grows", "Colour grows", "Adds more colour the more the sound is turned down", 2, 3 },
                { "drive", "Drive", "How hard the colour is driven. Its volume is made up", 2, 3 },
-               { "relief", "Spares", "Turns this part of the sound down less than the rest. Not used while mid and sides are treated differently", 5, 3 },
+               { "places", "By frequency", "Turned up, more and more of the reduction lands only where a frequency is over the line, so a loud bass note no longer dulls the cymbals. Adds about 43 ms of delay above 0 %. Not used with Three-band, the beat or MIDI notes", 0, 3 },
+               { "relief", "Spares", "Turns this part of the sound down less than the rest. While mid and sides are treated differently it needs By frequency", 5, 3 },
                { "reliefhz", "Spare frequency", "Where the spared part lies", 5, 3 },
                { "reliefshare", "Spare amount", "How much of the reduction is given back there", 5, 3 },
                { "input", "Input", "Level going in", 3, 4 },
@@ -342,11 +343,12 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
                { "outputbalance", "Output balance", "Turns down the left or right side on the way out", 3, 4 },
                { "autogain", "Auto gain", "Makes up for the lost level from the threshold and ratio", 0, 4 },
                { "removed", "Removed", "Hear only what the compressor takes away", 2, 4 } }),
-      display (p), ear (p), processor (p), values { Value (p), Value (p), Value (p) }
+      display (p), ear (p), where (p), processor (p), values { Value (p), Value (p), Value (p) }
 {
     bind (CompressorProcessor::prefix (0));
     add (display);
     add (ear);
+    add (where);
     ear.changed = [this] { follow(); };
     shape.onClick = [this] { ear.choices (CompressorProcessor::shape, shape); };
     shape.setTooltip ("What this band does to the sound the compressor hears");
@@ -386,6 +388,7 @@ void CompressorEditor::place (juce::Rectangle<int> area)
     smart->setBounds (getLocalBounds().withTop (area.getY()).withBottom (area.getBottom()));
     auto row = area.removeFromBottom (44).reduced (14, 7);
     ear.setBounds (area);
+    where.setBounds (display.getBounds());
     hint.setBounds (row);
     const auto left = [&row] (juce::Component& c, int wide, int gap) { c.setBounds (row.removeFromLeft (wide)); row.removeFromLeft (gap); };
     left (title, 58, 6);
@@ -434,12 +437,13 @@ void CompressorEditor::follow()
     for (const char* id : { "follow", "listen" }) enable (id, hears);
     for (const char* id : { "beat", "speed", "shift", "length" }) enable (id, source == P::beat);
     const auto& style = styles[(size_t) juce::jlimit (0, (int) styles.size() - 1, base.pick ("style"))].style;
-    const bool stereo = target == Target::stereo || style.split, colours = base.pick ("colour") > 0, spares = stereo && base.pick ("relief") > 0;
+    const bool stereo = target == Target::stereo || style.split, colours = base.pick ("colour") > 0, placing = processor.placing(), spares = (stereo || placing) && base.pick ("relief") > 0, maps = placing && base.view ("page", 0) == 3;
     enable ("target", ! style.split);
     for (const char* id : { "margin", "steady" }) enable (id, style.dual);
     enable ("attackshape", ! style.loop);
     for (const char* id : { "ratio", "knee" }) enable (id, style.law != Law::vocal);
-    enable ("relief", stereo);
+    enable ("relief", stereo || placing);
+    enable ("places", hears && ! style.split);
     for (const char* id : { "reliefhz", "reliefshare" }) enable (id, spares);
     enable ("link", target == Target::stereo);
     enable ("linkbelow", target == Target::stereo && base.value ("link") < 99.5f);
@@ -449,10 +453,11 @@ void CompressorEditor::follow()
     enable ("width", target == Target::apart && hears);
     for (const char* id : { "drive", "first", "grows" }) enable (id, colours);
     overlay.setToggleState (processor.overlaid(), juce::dontSendNotification);
-    overlay.setVisible (! listens && ! small);
-    display.setVisible (! listens && ! small && ! helping());
+    overlay.setVisible (! listens && ! maps && ! small);
+    where.setVisible (maps && ! small && ! helping());
+    display.setVisible (! listens && ! maps && ! small && ! helping());
     ear.setVisible (listens && ! small && ! helping());
-    span.setVisible (! small);
+    span.setVisible (! small && ! maps);
     ear.follow();
     const int i = ear.chosen();
     const bool any = listens && ! small && ! helping() && i >= 0;

@@ -2,6 +2,7 @@
 #include "Bond.h"
 #include "Engine.h"
 #include "Quadrature.h"
+#include "Spread.h"
 #include "Steps.h"
 #include "Tone.h"
 #include <algorithm>
@@ -72,6 +73,7 @@ struct Settings
     bool ride = false, rideKey = true;
     double rideMost = 4;
     double only = 1;
+    double places = 0;
     bool linger = false;
     double build = 500, letGo = 1500;
     Target target = Target::stereo;
@@ -119,8 +121,10 @@ public:
     void prepare (double rate);
     void set (const Settings&);
     void reset();
-    int latency() const { return delays[(size_t) spot] / factor + Steps::delay[(size_t) stages]; }
-    int latency (int oversample) const { return delays[(size_t) spot] / factor + Steps::delay[(size_t) std::clamp (oversample, 0, finest)]; }
+    int latency() const { return latency (stages); }
+    int latency (int oversample) const { return delays[(size_t) spot] / factor + Steps::delay[(size_t) std::clamp (oversample, 0, finest)] + (spreads ? spread.latency() : 0); }
+    static bool spreadsOut (const Settings& s) { return s.places > 0 && s.filtered && ! s.style.split; }
+    const Spread* places() const { return spreads ? &spread : nullptr; }
     static constexpr int finest = 4;
     static constexpr double usualCrest = 6;
     double programme() const { return heard > 0 ? 10 * std::log10 (heard) + 3.01 : -100; }
@@ -139,12 +143,19 @@ public:
             carry (now.ride ? power (audio, channels, at, part) : 0, part);
             const double* from[] { side[0] + at, channels > 1 ? side[1] + at : nullptr };
             hear (from, channels, part);
+            if (spreads)
+            {
+                Compressor* one[] { this };
+                const Pointers sound { audio[0], channels > 1 ? audio[1] : nullptr };
+                scatter (one, &sound, &channels, {}, at, part);
+            }
             for (int n = 0; n < part; ++n)
             {
                 double in[2], key[2] { heardKey[0][(size_t) n], heardKey[1][(size_t) n] };
                 for (int c = 0; c < channels; ++c) in[c] = audio[c][at + n] * lift[(size_t) n];
                 Seen seen;
-                seen.lift = lift[(size_t) n];
+                seen.lift = told[(size_t) n];
+                pick (n);
                 seen.raw = raw[(size_t) n];
                 sample (in, key, channels, seen);
                 for (int c = 0; c < channels; ++c) audio[c][at + n] = in[c];
@@ -178,6 +189,7 @@ public:
                 const double* from[] { side[g][0] + at, channels[g] > 1 ? side[g][1] + at : nullptr };
                 one.hear (from, channels[g], part);
             }
+            if (all[0]->spreads) scatter (all, audio, channels, bond, at, part);
             for (int n = 0; n < part; ++n) watch (at + n, sample (all, audio, channels, bond, at, n));
         }
     }
@@ -187,6 +199,10 @@ private:
     static double power (const double* const* audio, int channels, int at, int count);
     void carry (double power, int count);
     void hear (const double* const* side, int channels, int count);
+    static void scatter (std::span<Compressor* const>, const Pointers* audio, const int* channels, const Bond&, int at, int count);
+    void pick (int n) { if (spreads) for (size_t p = 0; p < extras; ++p) for (size_t c = 0; c < 2; ++c) piece[p][c] = pieces[p][c][(size_t) n]; }
+    void clearPlaces();
+    double moved (size_t slot, int stage, double reduction) const;
     void arrange (int oversample);
     void update();
     void sample (double* in, const double* key, int channels, Seen&);
@@ -227,9 +243,20 @@ private:
     double fade = 1, blend = 0, drift = 0, average = 0;
     Glide aim, glide;
     std::array<double, 4> square {};
-    std::array<double, 2> spread {};
+    std::array<double, 2> widths {};
     std::array<std::array<double, chunk>, 2> heardKey {};
-    std::array<double, chunk> raw {}, lift {};
+    std::array<double, chunk> raw {}, lift {}, told {};
+    static constexpr size_t extras = Spread::parts - 1;
+    static constexpr std::array<double, extras> multiples { Spread::steps[0], Spread::steps[1], Spread::steps[3], Spread::steps[4] };
+    Spread spread;
+    bool spreads = false;
+    std::array<std::array<std::array<double, chunk>, 2>, extras> pieces {};
+    std::array<std::array<double, 2>, extras> piece {};
+    std::array<std::array<std::vector<double>, 2>, extras> pieceLine;
+    std::array<std::array<Steps, 2>, extras> pieceSteps;
+    double manyPieces[extras][2][16] {};
+    std::array<std::vector<double>, 4> kept;
+    int keptAt = 0, pieceHead = 0;
     double lifted = 0, near = 0, far = 0, known = 0;
     std::array<int, 4> delays {};
     std::array<std::vector<double>, 2> line;

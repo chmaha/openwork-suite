@@ -66,6 +66,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.choice ("relief", "Spare", { "Spares nothing", "Spares the lows", "Spares around a pitch", "Spares the highs" });
     c.number ("reliefhz", "Spare Frequency", Controls::even (20, 20000), 120, 1, "Hz");
     c.number ("reliefshare", "Spare Amount", { 0, 100 }, 50, 0, "%");
+    c.number ("places", "By Frequency", { 0, 100 }, 0, 0, "%");
     c.choice ("over", "Oversampling", { "No oversampling", "2x oversampling", "4x oversampling", "8x oversampling", "16x oversampling" });
     c.number ("input", "Input", { -36, 36 }, 0, 1, "dB");
     c.number ("depth", "Depth", { 0, 200 }, 100, 0, "%");
@@ -235,6 +236,7 @@ Settings CompressorProcessor::settings() const
     s.relief = pick ("relief");
     s.reliefHz = value ("reliefhz");
     s.reliefShare = value ("reliefshare") / 100;
+    s.places = value ("places") / 100;
     return s;
 }
 
@@ -351,6 +353,7 @@ void CompressorProcessor::work (const Block& b)
         Compressor::process ({ list.data(), pairs.size() }, audio.data(), from.data(), counts.data(), bond(), b.count, watch);
         fell (engines);
     }
+    tell();
     heard.store (juce::jmax ((float) top, heard.load (std::memory_order_relaxed) - (float) (60.0 * b.count / speed)), std::memory_order_relaxed);
     double back = 0;
     for (const auto& e : engines) back = std::max (back, e.recovery());
@@ -358,6 +361,29 @@ void CompressorProcessor::work (const Block& b)
     width.store ((float) wide, std::memory_order_relaxed);
     sideDown.store ((float) sides, std::memory_order_relaxed);
     threshold.store ((float) engines[0].effectiveThreshold(), std::memory_order_relaxed);
+}
+
+void CompressorProcessor::tell()
+{
+    const auto* first = engines[0].places();
+    placeDelay.store (first ? (float) (1000 * first->latency() / speed) : 0, std::memory_order_relaxed);
+    if (first == nullptr) return;
+    for (size_t i = 0; i < points; ++i)
+    {
+        const double at = juce::jlimit (0.0, first->bins() - 1.001, placeHertz (i) / first->hertz (1));
+        const int bin = (int) at;
+        double loud = 0, down = 0;
+        for (const auto& e : engines)
+        {
+            const auto* s = e.places();
+            if (s == nullptr) continue;
+            const auto between = [&] (double low, double high) { return low + (at - bin) * (high - low); };
+            loud = std::max (loud, between (s->level (bin), s->level (bin + 1)));
+            down = std::max (down, e.fell() * between (s->shown (bin), s->shown (bin + 1)));
+        }
+        placeLevel[i].store ((float) (10 * std::log10 (loud + 1e-10)), std::memory_order_relaxed);
+        placeTaken[i].store ((float) down, std::memory_order_relaxed);
+    }
 }
 
 juce::AudioProcessorEditor* CompressorProcessor::createEditor() { return new CompressorEditor (*this); }

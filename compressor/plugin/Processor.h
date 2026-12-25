@@ -29,6 +29,11 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     openwork::Bond::Part part (const Speakers::Pair&) const override;
     std::atomic<float> heard { -100 }, threshold { -18 }, width { -100 }, sideDown { 0 }, recovery { 0 };
+    static constexpr size_t points = 128;
+    static double placeHertz (size_t i) { return 20 * std::pow (1000.0, (double) i / (points - 1)); }
+    std::array<std::atomic<float>, points> placeLevel {}, placeTaken {};
+    std::atomic<float> placeDelay { 0 };
+    bool placing() const { return openwork::compressor::Compressor::spreadsOut (settings()); }
     Tap keyBefore, keyAfter;
     Catch caught;
 
@@ -40,6 +45,7 @@ private:
     int steady() const override { return std::max (engines[0].latency (pick ("over")), engines[0].latency (openwork::compressor::Compressor::finest)); }
     openwork::compressor::Settings running() const { auto s = settings(); if (finest()) s.oversample = openwork::compressor::Compressor::finest; return s; }
     void work (const Block&) override;
+    void tell();
     std::vector<openwork::compressor::Compressor> engines = std::vector<openwork::compressor::Compressor> (1);
     std::array<std::vector<double>, 2> key;
     std::vector<double> middle;

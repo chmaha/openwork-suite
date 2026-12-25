@@ -3,6 +3,7 @@
 #include "Frame.h"
 #include "Processor.h"
 #include "Smart.h"
+#include "Where.h"
 
 class Display : public Stage, public juce::SettableTooltipClient
 {
@@ -55,6 +56,7 @@ public:
     ~CompressorEditor() override { end(); }
     Display display;
     Ear ear;
+    Where where;
     Smart& helper() { return *smart; }
     bool helping() const { return wise.getToggleState(); }
     void help (bool);

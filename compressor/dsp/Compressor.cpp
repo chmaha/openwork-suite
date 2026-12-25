@@ -477,6 +477,9 @@ void Compressor::prepare (double sampleRate)
         for (size_t k : { c, c + 2, c + 4 }) keys[k].assign ((size_t) size, 0);
     }
     bands.prepare (rate);
+    spread.prepare (rate);
+    for (auto& k : kept) k.assign ((size_t) spread.latency(), 0);
+    for (auto& p : pieceLine) for (auto& l : p) l.assign ((size_t) std::ceil (rooms.back() * rate / 1000) + 2, 0);
     turn = Quadrature::factors (30 / rate);
     arrange (now.oversample);
 }
@@ -519,7 +522,9 @@ void Compressor::set (const Settings& s)
     now = s;
     if (s.style.split) now.target = Target::stereo;
     if (s.attackShape > 0) now.style.poles = s.attackShape;
+    const bool changes = std::exchange (spreads, spreadsOut (now)) != spreads;
     if (line[0].empty()) return;
+    if (changes) reset();
     if (now.oversample != stages) arrange (now.oversample);
     else update();
 }
@@ -559,6 +564,7 @@ void Compressor::update()
         edges[2 * i] = Cook::highCut (cuts[i], 0.70710678, inner);
         edges[2 * i + 1] = Cook::lowCut (cuts[i], 0.70710678, inner);
     }
+    if (spreads) spread.set ({ s.places, effectiveThreshold(), 12, s.relief, s.reliefHz, s.reliefShare, s.link, s.target != Target::stereo, s.target == Target::apart });
     reliefWarp = std::tan (std::numbers::pi * std::min (0.45, s.reliefHz / inner));
     const auto lean = [] (double balance, double* pair, double level)
     {
@@ -592,7 +598,8 @@ void Compressor::reset()
     audioSteps = {};
     keySteps = {};
     square = {};
-    spread = {};
+    widths = {};
+    clearPlaces();
     lifted = near = far = known = 0;
     lasting = {};
     heard = warm = recent = tallest = usual = 0;
@@ -702,8 +709,8 @@ void Compressor::measure (int stage, int channels, Seen& seen, double pairing)
     }
     if (apart)
     {
-        for (size_t c = 0; c < 2; ++c) spread[c] += widthPace * (keys[c][at] * keys[c][at] - spread[c]);
-        const double side = level (std::sqrt (spread[1])), width = std::clamp (side - level (std::sqrt (spread[0])), -100.0, 24.0);
+        for (size_t c = 0; c < 2; ++c) widths[c] += widthPace * (keys[c][at] * keys[c][at] - widths[c]);
+        const double side = level (std::sqrt (widths[1])), width = std::clamp (side - level (std::sqrt (widths[0])), -100.0, 24.0);
         seen.width = std::max (seen.width, width);
         if (now.filtered)
         {
@@ -798,15 +805,16 @@ void Compressor::act (int stage, int channels, Seen& seen)
     if (coded)
     {
         const double m = (pair[0] + pair[1]) / 2, s = (pair[0] - pair[1]) / 2, first = gain (-reduced[0]), second = gain (-reduced[1]);
-        const double a = m * (movesMid (now.target) ? first : rest (second)), b = s * (movesSide (now.target) ? second : rest (first));
+        const double a = m * (movesMid (now.target) ? first : rest (second)) + (movesMid (now.target) ? moved (0, stage, reduced[0]) : (1 - glide.only) * moved (0, stage, reduced[1]));
+        const double b = s * (movesSide (now.target) ? second : rest (first)) + (movesSide (now.target) ? moved (1, stage, reduced[1]) : (1 - glide.only) * moved (1, stage, reduced[0]));
         pair[0] = a + b;
         pair[1] = a - b;
     }
     else
     {
         if (! style.split)
-            for (int c = 0; c < channels; ++c) pair[c] *= gain (-reduced[c]);
-        if (now.relief > 0) relieve (pair, std::max (reduced[0], reduced[1]));
+            for (int c = 0; c < channels; ++c) pair[c] = pair[c] * gain (-reduced[c]) + moved ((size_t) c, stage, reduced[c]);
+        if (now.relief > 0 && ! spreads) relieve (pair, std::max (reduced[0], reduced[1]));
     }
     if (! now.colourFirst) colour();
     double raised[2] { pair[0] * glide.middle, pair[1] * glide.middle };
@@ -848,7 +856,7 @@ void Compressor::carry (double power, int count)
     }
     else if (lifted != 0) lifted = std::abs (lifted) < 1e-4 ? 0 : lifted * std::exp (-count / (0.05 * rate));
     const double step = (gain (lifted) - start) / count;
-    for (int i = 0; i < count; ++i) lift[(size_t) i] = start + step * (i + 1);
+    for (int i = 0; i < count; ++i) lift[(size_t) i] = told[(size_t) i] = start + step * (i + 1);
 }
 
 void Compressor::hear (const double* const* side, int channels, int count)
@@ -882,6 +890,77 @@ void Compressor::hear (const double* const* side, int channels, int count)
     }
 }
 
+void Compressor::clearPlaces()
+{
+    if (kept[0].empty()) return;
+    spread.reset();
+    for (auto& k : kept) std::fill (k.begin(), k.end(), 0);
+    for (auto& p : pieceLine) for (auto& l : p) std::fill (l.begin(), l.end(), 0);
+    pieces = {};
+    piece = {};
+    pieceSteps = {};
+    keptAt = pieceHead = 0;
+}
+
+// Splits the sound by how much of the reduction each frequency should take, and holds back all that goes with it
+
+void Compressor::scatter (std::span<Compressor* const> all, const Pointers* audio, const int* channels, const Bond& bond, int at, int count)
+{
+    std::array<Spread*, 16> list {};
+    std::array<double, 16> reductions {};
+    std::array<bool, 16> joins {};
+    for (size_t g = 0; g < all.size(); ++g)
+    {
+        list[g] = &all[g]->spread;
+        reductions[g] = all[g]->lately;
+        joins[g] = all[g]->role == Bond::Part::joins;
+    }
+    for (int done = 0; done < count;)
+    {
+        const int n = std::min (count - done, list[0]->room());
+        for (size_t g = 0; g < all.size(); ++g)
+        {
+            auto& one = *all[g];
+            const bool two = channels[g] > 1, coded = two && one.now.target != Target::stereo;
+            double sound[2][chunk];
+            for (int c = 0; c < channels[g]; ++c)
+                for (int i = 0; i < n; ++i) sound[c][i] = audio[g][(size_t) c][at + done + i] * (one.role == Bond::Part::idle ? 1 : one.lift[(size_t) (done + i)]);
+            const double *from[] { sound[0], sound[1] }, *side[] { one.heardKey[0].data() + done, one.heardKey[1].data() + done };
+            one.spread.feed (from, side, channels[g], n);
+            std::array<std::array<const double*, 2>, Spread::parts> out;
+            one.spread.next (n, out);
+            for (int i = 0; i < n; ++i)
+            {
+                const auto to = (size_t) (done + i);
+                double whole[2] {};
+                for (size_t p = 0; p < (size_t) Spread::parts; ++p)
+                    for (size_t c = 0; c < 2; ++c)
+                    {
+                        whole[c] += out[p][c][i];
+                        if (p != 2) one.pieces[p < 2 ? p : p - 1][c][to] = out[p][c][i];
+                    }
+                audio[g][0][at + (int) to] = coded ? whole[0] + whole[1] : whole[0];
+                if (two) audio[g][1][at + (int) to] = coded ? whole[0] - whole[1] : whole[1];
+                double* late[] { &one.heardKey[0][to], &one.heardKey[1][to], &one.raw[to], &one.told[to] };
+                for (size_t k = 0; k < one.kept.size(); ++k) std::swap (*late[k], one.kept[k][(size_t) one.keptAt]);
+                one.keptAt = (one.keptAt + 1) % (int) one.kept[0].size();
+            }
+        }
+        Spread::turn ({ list.data(), all.size() }, channels, joins.data(), bond.all(), reductions.data());
+        done += n;
+    }
+    for (auto* one : all) one->lift.fill (1);
+}
+
+double Compressor::moved (size_t slot, int stage, double reduction) const
+{
+    if (! spreads || reduction <= 0) return 0;
+    const double even = gain (-reduction);
+    double sum = 0;
+    for (size_t p = 0; p < extras; ++p) sum += manyPieces[p][slot][stage] * (gain (-reduction * multiples[p]) - even);
+    return sum;
+}
+
 void Compressor::sample (double* in, const double* key, int channels, Seen& seen)
 {
     open (in, key, channels, seen);
@@ -911,7 +990,8 @@ Compressor::Seen Compressor::sample (std::span<Compressor* const> all, const Poi
         const double lift = one.role == Bond::Part::idle ? 1 : one.lift[i];
         for (size_t c = 0; c < (size_t) channels[g]; ++c) { in[g][c] = audio[g][c][at + n] * lift; key[g][c] = one.heardKey[c][i]; }
         seen[g].raw = one.raw[i];
-        seen[g].lift = lift;
+        seen[g].lift = one.role == Bond::Part::idle ? 1 : one.told[i];
+        one.pick (n);
         one.open (in[g], key[g], channels[g], seen[g]);
         if (joins) { loudest = std::max (loudest, one.strength); sum = std::max (sum, one.whole); }
     }
@@ -1008,6 +1088,27 @@ void Compressor::weigh (const double* in, int channels)
         const double crest = usual > 1e-20 ? std::clamp (tallest / usual, 2.0, 24.0) : usualCrest;
         speeds.a = now.attack * usualCrest / crest;
         speeds.attack = pole (speeds.a, inner, now.style.poles > 1 ? 3.88972 : std::numbers::ln10);
+    }
+    if (spreads)
+    {
+        const bool coded = channels == 2 && now.target != Target::stereo;
+        const int size = (int) pieceLine[0][0].size();
+        const auto late = [&] (int place) { return (size_t) ((pieceHead - delays[(size_t) place] / factor + size) % size); };
+        for (size_t p = 0; p < extras; ++p)
+        {
+            auto& x = piece[p];
+            if (coded) x = { ((x[0] + x[1]) * glide.input[0] + (x[0] - x[1]) * glide.input[1]) / 2, ((x[0] + x[1]) * glide.input[0] - (x[0] - x[1]) * glide.input[1]) / 2 };
+            else for (size_t c = 0; c < 2; ++c) x[c] *= glide.input[c];
+            for (size_t c = 0; c < (size_t) channels; ++c)
+            {
+                auto& l = pieceLine[p][c];
+                l[(size_t) pieceHead] = x[c];
+                double v = l[late (spot)];
+                if (fade < 1) v = l[late (before)] * (1 - fade) + v * fade;
+                pieceSteps[p][c].up (v, stages, manyPieces[p][c]);
+            }
+        }
+        pieceHead = (pieceHead + 1) % size;
     }
     for (size_t c = 0; c < (size_t) channels; ++c)
     {

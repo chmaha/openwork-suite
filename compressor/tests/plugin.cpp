@@ -59,6 +59,26 @@ int main (int argc, char** argv)
     check ("bypass passes the input unchanged, only delayed", off == 0);
     fresh();
 
+    set (p, "places", 100);
+    set (p, "threshold", -30);
+    play (60, 0.5f);
+    p.refreshLatency();
+    check ("by frequency reports its delay", p.getLatencySamples() == 2048 && std::abs (p.placeDelay - 42.67f) < 0.1f);
+    check ("the graph hears the tone where it is", [&]
+    {
+        size_t top = 0;
+        for (size_t i = 0; i < CompressorProcessor::points; ++i) if (p.placeTaken[i] > p.placeTaken[top]) top = i;
+        return p.placeTaken[top] > 5 && std::abs (std::log2 (CompressorProcessor::placeHertz (top) / 1000)) < 0.3;
+    }());
+    set (p, "source", CompressorProcessor::beat);
+    play (2, 0.5f);
+    p.refreshLatency();
+    check ("the beat has no frequencies to look at", p.getLatencySamples() == 0 && ! p.placing());
+    fresh();
+    play (2, 0.5f);
+    p.refreshLatency();
+    check ("back at 0 % there is no delay", p.getLatencySamples() == 0);
+
     Host host;
     p.setPlayHead (&host);
     set (p, "source", CompressorProcessor::beat);
@@ -114,6 +134,13 @@ int main (int argc, char** argv)
     const auto grip = d.slope(), aim = grip.translated (0, 40);
     pull (grip, aim);
     check ("dragging the other handle moves the ratio", std::abs (d.slope().y - aim.y) < 4 && p.value ("ratio") > 3);
+    set (p, "places", 60);
+    editor.turnTo (3);
+    editor.tick();
+    check ("the Colour page shows where it is turned down", editor.where.isVisible() && ! d.isVisible());
+    editor.turnTo (0);
+    editor.tick();
+    check ("the other pages keep the usual display", ! editor.where.isVisible() && d.isVisible());
     p.show ("overlay", 1);
     editor.tick();
     fresh();
@@ -446,6 +473,7 @@ int main (int argc, char** argv)
         p.restartMeters();
         p.show ("overlay", argc > 4);
         if (argc > 3) editor.turnTo (juce::String (argv[3]).getIntValue());
+        if (argc > 3 && juce::String (argv[3]) == "3") set (p, "places", 100);
         if (argc > 3 && juce::String (argv[3]) == "1")
         {
             const auto w = (float) editor.ear.getWidth(), h = (float) editor.ear.getHeight();
@@ -491,6 +519,7 @@ int main (int argc, char** argv)
         std::printf ("     15 styles and 6 targets, 5.1 front against stereo: at most %.2g dB apart\n", most);
         b.check ("every style and target works in surround", most < 1e-6 && sane);
     }
+    surroundings (b, [] (Surround& s) { s.p().put ("threshold", -30); s.p().put ("ratio", 4); s.p().put ("places", 100); });
     b.extras ("ratio");
     exporting (check, { { { "threshold", -30 } }, { { "style", 3 }, { "threshold", -30 }, { "attack", 0.01f }, { "colour", 1 }, { "drive", 6 }, { "look", 3 } } });
     evenly (check, { { "threshold", -30 } });

@@ -13,6 +13,7 @@ std::vector<Moment> run (const std::vector<float>& sound, double rate, Settings 
     s.makeup = s.output = s.outputBalance = s.wetBalance = 0;
     s.autoGain = s.removed = s.listen = false;
     s.colour = s.oversample = 0;
+    s.places = 0;
     s.mix = 1;
     s.dry = -100;
     const auto c = std::make_unique<Compressor>();

@@ -220,6 +220,7 @@ The left graph shows how loud each level comes out. The dot is the sound right n
 - **Long parts linger**, on the same page, adds a slow recovery after long loud parts, while short hits still let go as fast as **Release** says. **Builds up** sets how long a part must last to count.
 - **Depth** scales the volume changes. **Mix** blends in the untouched sound, and **Dry** adds it on top.
 - **Colour** adds harmonics, more of them on loud parts with **Colour grows**. Use it with oversampling, which also helps very fast settings.
+- **By frequency**, on the Colour page, moves the reduction to the frequencies that cause it, so a loud bass note no longer dulls the cymbals. How much and how fast the sound is turned down stays the same, only where changes. A graph shows the line set by **Threshold**, which tilts like music does, and what is taken where. **Spares** can protect the lows, the highs or a pitch. It adds about 43 ms of delay as soon as it is above 0 %.
 - **Match** sets Output so that the result is as loud as the input, judged from what has been heard so far. Click the meters to restart the reading.
 - **Smart** proposes settings. Press Listen and play the loudest part, or open a recording. Then say how much the loudest parts should lose and whether to leave it alive or even it out. The knobs move along. **Compare** brings your earlier settings back for a moment, **Use these** keeps the new ones, and closing Smart without it goes back.
 - **Ride level** on the Timing page slowly evens out the level before the compressor.
