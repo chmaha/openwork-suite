@@ -1,0 +1,180 @@
+#include "Around.h"
+#include "Bond.h"
+
+using openwork::Bond;
+
+Around::Around (Base& b, Skin& skin) : base (b), linked (b.tree, "speakerlink", link)
+{
+    setLookAndFeel (&skin);
+    setTitle ("Speakers");
+    door.setTooltip ("How the speakers of this surround layout work together");
+    door.onClick = [this] { turn (! isVisible()); };
+    done.onClick = [this] { turn (false); };
+    link.setSliderStyle (juce::Slider::LinearHorizontal);
+    link.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
+    link.setDoubleClickReturnValue (true, 50);
+    link.setTitle ("Speakers together");
+    link.setTooltip ("Left: every speaker works alone. Middle: left and right work together. Right: all of them do");
+    link.setColour (juce::Slider::trackColourId, Skin::glass (4));
+    link.setColour (juce::Slider::backgroundColourId, Skin::rim);
+    link.setColour (juce::Slider::thumbColourId, Skin::ivory);
+    centre.setTooltip ("Off: the centre works alone, whatever the others do");
+    lfe.setTooltip ("Off: the LFE passes unchanged. On: it is processed by itself and never moves the others");
+    door.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+    const auto flag = [&b] (const char* id) { b.undo.beginNewTransaction(); b.put (id, b.on (id) ? 0 : 1); };
+    centre.onClick = [flag] { flag ("centrejoins"); };
+    lfe.onClick = [flag] { flag ("lfe"); };
+    for (auto* t : { &centre, &lfe }) t->setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
+    for (auto* c : std::initializer_list<juce::Component*> { &link, &centre, &lfe, &done }) addAndMakeVisible (c);
+    level.fill (-80);
+    setVisible (false);
+}
+
+void Around::turn (bool on)
+{
+    on = on && useful();
+    if (on == isVisible()) return;
+    setVisible (on);
+    door.setToggleState (on, juce::dontSendNotification);
+    if (on) toFront (false);
+    if (changed) changed();
+}
+
+void Around::advance (double passed)
+{
+    if (isVisible() && ! useful()) turn (false);
+    if (! isVisible()) return;
+    for (int c = 0; c < base.speakers().count; ++c)
+    {
+        const auto i = (size_t) c;
+        level[i] = juce::jmax (juce::Decibels::gainToDecibels (base.speakerPeak (c), -80.0f), level[i] - (float) (40 * passed));
+        down[i] = base.downs[i].load (std::memory_order_relaxed);
+    }
+    centre.setToggleState (base.on ("centrejoins"), juce::dontSendNotification);
+    lfe.setToggleState (base.on ("lfe"), juce::dontSendNotification);
+    centre.setEnabled (base.speakers().has (Speakers::centre));
+    lfe.setEnabled (base.speakers().has (Speakers::lfe));
+    repaint();
+}
+
+juce::String Around::words() const
+{
+    const auto v = link.getValue();
+    return v < 0.5 ? "Each speaker on its own" : v < 49.5 ? "Left and right partly together" : v < 50.5 ? "Left and right together" : v < 99.5 ? "Pairs together, the rest partly" : "All speakers together";
+}
+
+// Drawing
+
+juce::Colour Around::tint (Speakers::Row r)
+{
+    switch (r)
+    {
+        case Speakers::front: return Skin::glass (5);
+        case Speakers::centre: return Skin::ivory;
+        case Speakers::wide: return Skin::glass (6);
+        case Speakers::sides: return Skin::glass (3);
+        case Speakers::rear: return Skin::glass (1);
+        case Speakers::tops: return Skin::glass (4);
+        default: return Skin::glass (0);
+    }
+}
+
+juce::Rectangle<float> Around::box (int pair, bool second) const
+{
+    const auto& p = base.speakers().pairs[(size_t) pair];
+    const auto a = canvas();
+    const float wide = juce::jmin (62.0f, a.getWidth() / 12), tall = juce::jmin (50.0f, a.getHeight() / 9);
+    const bool bass = p.row == Speakers::lfe;
+    const double angle = juce::degreesToRadians (bass ? 14.5 : p.azimuth), reach = p.elevation > 60 ? 0 : p.elevation > 0 ? 0.52 : 1;
+    const float x = (float) (std::sin (angle) * reach) * (a.getWidth() / 2 - wide) * (second ? 1.0f : -1.0f), y = (float) (std::cos (angle) * reach) * (a.getHeight() / 2 - tall);
+    return juce::Rectangle<float> (wide, tall).withCentre ({ a.getCentreX() + x, a.getCentreY() - y });
+}
+
+void Around::resized()
+{
+    auto r = getLocalBounds().removeFromRight (side).reduced (16, 16);
+    done.setBounds (r.removeFromBottom (30).removeFromRight (76));
+    r.removeFromTop (26);
+    link.setBounds (r.removeFromTop (24));
+    r.removeFromTop (54);
+    centre.setBounds (r.removeFromTop (30));
+    r.removeFromTop (8);
+    lfe.setBounds (r.removeFromTop (30));
+}
+
+void Around::paint (juce::Graphics& g)
+{
+    const auto& speakers = base.speakers();
+    const auto a = canvas();
+    const auto say = [&g] (const juce::String& t, juce::Rectangle<float> at, juce::Justification how, juce::Colour c, float size = 13, Skin::Weight w = Skin::medium)
+    {
+        g.setColour (c);
+        g.setFont (Skin::font (size, w));
+        g.drawText (t, at, how);
+    };
+    g.fillAll (Skin::night);
+    g.setGradientFill (juce::ColourGradient (Skin::dusk, a.getCentreX(), 0, Skin::night, a.getCentreX(), a.getBottom(), false));
+    g.fillRect (a);
+    g.setColour (Skin::rim.withAlpha (0.7f));
+    const auto ring = juce::Rectangle<float> (a.getWidth() - 124, a.getHeight() - 100).withCentre (a.getCentre());
+    g.drawEllipse (ring, 1.2f);
+    if (speakers.has (Speakers::tops)) g.drawEllipse (ring.withSizeKeepingCentre (ring.getWidth() * 0.52f, ring.getHeight() * 0.52f), 1.2f);
+    g.setColour (Skin::muted);
+    g.fillEllipse (juce::Rectangle<float> (14, 14).withCentre (a.getCentre()));
+    say ("You", juce::Rectangle<float> (60, 18).withCentre (a.getCentre().translated (0, 20)), juce::Justification::centred, Skin::muted);
+    const auto together = Bond { link.getValue() / 100 };
+    for (int i = 0; i < (int) speakers.pairs.size(); ++i)
+    {
+        const auto& p = speakers.pairs[(size_t) i];
+        const bool joins = base.part (p) == Bond::Part::joins;
+        if (! p.single() && together.pairs() > 0)
+        {
+            g.setColour (tint (p.row).withAlpha ((float) together.pairs() * 0.55f));
+            g.drawLine ({ box (i, false).getCentre(), box (i, true).getCentre() }, 2);
+        }
+        if (! joins || together.all() <= 0) continue;
+        g.setColour (Skin::ivory.withAlpha ((float) together.all() * 0.35f));
+        for (bool second : { false, true }) if (! second || ! p.single()) g.drawLine ({ box (i, second).getCentre(), a.getCentre() }, 1.5f);
+    }
+    for (int i = 0; i < (int) speakers.pairs.size(); ++i)
+        for (bool second : { false, true })
+        {
+            const auto& p = speakers.pairs[(size_t) i];
+            const int c = second ? p.b : p.a;
+            if (c < 0) continue;
+            const auto at = box (i, second);
+            const auto colour = tint (p.row);
+            juce::Path shape;
+            shape.addRoundedRectangle (at, 9);
+            g.setColour (Skin::night);
+            g.fillPath (shape);
+            {
+                const juce::Graphics::ScopedSaveState keep (g);
+                g.reduceClipRegion (shape);
+                g.setColour (colour.withAlpha (0.32f));
+                g.fillRect (at.withTop (at.getBottom() - at.getHeight() * juce::jlimit (0.0f, 1.0f, level[(size_t) c] / 60 + 1)));
+            }
+            g.setColour (colour);
+            g.strokePath (shape, juce::PathStrokeType (1.6f));
+            const float d = down[(size_t) c];
+            say (speakers.labels[c], at.withHeight (at.getHeight() / 2 + 2).translated (0, 3), juce::Justification::centred, Skin::ivory, 14, Skin::bold);
+            say (base.part (p) == Bond::Part::idle ? juce::String ("off") : std::abs (d) < 0.05f ? juce::String ("0.0") : (d > 0 ? "-" : "+") + juce::String (std::abs (d), 1), at.withTop (at.getCentreY() - 1), juce::Justification::centred, Skin::ivory, 12.5f);
+        }
+    auto r = getLocalBounds().toFloat().removeFromRight ((float) side);
+    g.setColour (Skin::panel);
+    g.fillRect (r);
+    g.setColour (Skin::rim);
+    g.fillRect (r.withWidth (1));
+    r.reduce (16, 16);
+    say ("Speakers together", r.removeFromTop (22), juce::Justification::centredLeft, Skin::ivory, 14, Skin::bold);
+    r.removeFromTop (28);
+    const auto ends = r.removeFromTop (18);
+    say ("Each alone", ends, juce::Justification::centredLeft, Skin::muted, 12);
+    say ("Pairs", ends, juce::Justification::centred, Skin::muted, 12);
+    say ("All", ends, juce::Justification::centredRight, Skin::muted, 12);
+    say (words(), r.removeFromTop (24), juce::Justification::centredLeft, Skin::ivory);
+    r.removeFromTop (92);
+    g.setColour (Skin::muted);
+    g.setFont (Skin::font (12.5f));
+    g.drawFittedText ("The numbers show how many dB each speaker is turned down.", r.removeFromTop (40).toNearestInt(), juce::Justification::topLeft, 2, 1.0f);
+}

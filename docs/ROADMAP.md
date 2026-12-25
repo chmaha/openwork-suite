@@ -137,6 +137,8 @@ Compared with a leading gate at the same settings, on three recorded voices, mad
 
 Some of these sounds were also used for tuning Upward and Guitar. Two of the voices were kept out of the last tuning, and they came out about as close as the others.
 
+Surround from LCR to 9.1.6: a Speakers panel sets whether each speaker works alone, left and right together, or all of them. The centre can stay out, and the LFE passes unchanged until it is switched on. A sidechain is still stereo: its left and right go to each pair. In stereo nothing changes. Not tried in a host yet.
+
 Second pass: mid and sides gated apart, each side choosing what it hears and with a level of its own, MIDI notes that hold the gate open, gated level, balances, a ratio and range of its own for Upward, the threshold on the moving display, scales, the whole session at a glance and a compact window.
 
 Third pass: each side hears the louder of both channels, and turning its knob fades one of them out, as measured in the reference (within 0.2 dB). A filter picture with edges to drag, a lookahead switch that keeps its value, 2x and 4x oversampling, a threshold of its own for Upward, and lows and highs that close less than the rest. In the reference, oversampling changes how fast the ducking style reacts with the shortest attack. In ours the gain stays the same. How the reference responds to notes was not measured.

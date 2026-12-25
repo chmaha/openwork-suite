@@ -43,6 +43,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("drybalance", "Dry Balance", { -100, 100 }, 0, 0, "%");
     c.number ("outputbalance", "Output Balance", { -100, 100 }, 0, 0, "%");
     c.flag ("removed", "Hear Removed");
+    c.surround();
     c.common();
     return std::move (c.all);
 }
@@ -104,8 +105,9 @@ double GateProcessor::side (const char* id, const char* balance, int channel) co
 
 void GateProcessor::begin (double rate, int)
 {
-    engine.set (running());
-    engine.prepare (rate);
+    engines.resize (std::max ((size_t) 1, speakers().pairs.size()));
+    const auto s = running();
+    for (auto& e : engines) { e.set (s); e.prepare (rate); }
     caught.prepare (rate);
     ease = 1 - std::exp (-1 / (0.005 * rate));
     for (int c = 0; c < 2; ++c)
@@ -123,6 +125,9 @@ void GateProcessor::work (const Block& b)
     auto note = b.midi.findNextSamplePosition (b.offset);
     bool sounding = std::find (held.begin(), held.end(), true) != held.end();
     lift = level ("input");
+    const bool wide = b.channels > 2;
+    const int front = juce::jmin (2, b.channels);
+    for (size_t g = 0; g < engines.size(); ++g) engines[g].play (wide ? part (speakers().pairs[g]) : openwork::Bond::Part::joins);
     double top = -100;
     bool opened = false;
     for (int n = 0; n < b.count; ++n)
@@ -140,11 +145,11 @@ void GateProcessor::work (const Block& b)
             gainIn[c] += ease * (wantedIn[c] - gainIn[c]);
             gainOut[c] += ease * (wantedOut[c] - gainOut[c]);
         }
-        for (int c = 0; c < b.channels; ++c) { x[c] = b.audio[c][n] * gainIn[(size_t) c]; k[c] = external ? b.side[c][n] : x[c]; }
+        for (int c = 0; c < front; ++c) { x[c] = b.audio[c][n] * gainIn[(size_t) c]; k[c] = external ? b.side[c][n] : x[c]; }
         const double* heardNow[] { k, k + 1 };
-        caught.add (heardNow, b.channels, 1);
-        const auto seen = engine.next (x, k, b.channels, notes && sounding);
-        for (int c = 0; c < b.channels; ++c) b.audio[c][n] = x[c] * gainOut[(size_t) c];
+        caught.add (heardNow, front, 1);
+        const auto seen = wide ? around (b, n, external, notes && sounding) : engines[0].next (x, k, b.channels, notes && sounding);
+        for (int c = 0; c < b.channels && ! wide; ++c) b.audio[c][n] = x[c] * gainOut[(size_t) c];
         b.level[n] = seen.down;
         ear.add ((float) seen.ear);
         top = std::max (top, seen.level);
@@ -152,6 +157,37 @@ void GateProcessor::work (const Block& b)
     }
     heard.store ((float) top, std::memory_order_relaxed);
     open.store (opened, std::memory_order_relaxed);
+}
+
+Gate::Seen GateProcessor::around (const Block& b, int n, bool external, bool forced)
+{
+    double x[most][2] {}, k[most][2] {};
+    double* io[most];
+    const double* key[most];
+    int counts[most];
+    const auto& pairs = speakers().pairs;
+    for (size_t g = 0; g < pairs.size(); ++g)
+    {
+        const auto& p = pairs[g];
+        const bool single = p.single();
+        counts[g] = p.count();
+        io[g] = x[g];
+        key[g] = k[g];
+        x[g][0] = b.audio[p.a][n] * (single ? lift : gainIn[0]);
+        if (! single) x[g][1] = b.audio[p.b][n] * gainIn[1];
+        for (size_t c = 0; c < 2; ++c) k[g][c] = ! external ? x[g][c] : single ? (b.side[0][n] + b.side[1][n]) / 2 : b.side[c][n];
+    }
+    const auto seen = Gate::next (engines, io, key, counts, bond(), forced);
+    const double plain = level ("output");
+    for (size_t g = 0; g < pairs.size(); ++g)
+    {
+        const auto& p = pairs[g];
+        b.audio[p.a][n] = x[g][0] * (p.single() ? plain : gainOut[0]);
+        if (! p.single()) b.audio[p.b][n] = x[g][1] * gainOut[1];
+        if (n < b.count - 1) continue;
+        for (int c : { p.a, p.b }) if (c >= 0) downs[(size_t) c].store ((float) engines[g].fell(), std::memory_order_relaxed);
+    }
+    return seen;
 }
 
 juce::AudioProcessorEditor* GateProcessor::createEditor() { return new GateEditor (*this); }

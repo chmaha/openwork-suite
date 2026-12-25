@@ -1,4 +1,5 @@
 #pragma once
+#include "Around.h"
 #include "Base.h"
 #include "Browser.h"
 #include "Library.h"
@@ -153,6 +154,7 @@ public:
     void midiMenu();
     void bypassMenu();
     void sizeMenu();
+    Around* speakers() const { return around.get(); }
     Base& base;
     Browser browser;
     Library& library;
@@ -210,6 +212,8 @@ private:
     juce::Rectangle<int> screenArea() const;
     void fill();
     juce::Rectangle<int> room() const;
+    std::unique_ptr<Around> around;
+    void surround();
     Learner learner { *this };
     std::unique_ptr<Screen> screenWindow;
     std::unique_ptr<Frame> big;
@@ -221,7 +225,7 @@ private:
     bool begun = false;
     std::unique_ptr<Tree::ButtonAttachment> bypassLink;
     juce::TooltipWindow tips { nullptr, 600 };
-    int shownPage = -1;
+    int shownPage = -1, shownSpeakers = 0;
     bool showsTime;
     double seen = 0;
     juce::VBlankAttachment screen { this, [this] (double now) { frame (seen > 0 ? juce::jlimit (0.0, 0.25, now - seen) : 0); seen = now; } };

@@ -1,4 +1,5 @@
 #pragma once
+#include "Bond.h"
 #include "Matched.h"
 #include "Smooth.h"
 #include "Steps.h"
@@ -57,6 +58,9 @@ public:
     static constexpr int finest = 2;
     struct Seen { double down = 0, level = -100, ear = 0; bool open = false; };
     Seen next (double* io, const double* key, int channels, bool forced = false);
+    static Seen next (std::vector<Gate>&, double* const* io, const double* const* key, const int* channels, const Bond&, bool forced);
+    void play (Bond::Part p) { role = p; }
+    double fell() const { return lately; }
 
 private:
     struct Channel
@@ -74,6 +78,13 @@ private:
     Heard level (Channel&, double key, bool forced);
     double change (Channel&, const Heard&);
     Seen step (double* io, const double* key, int channels, bool forced);
+    void sense (const double* io, const double* key, int channels, bool forced, double pairing);
+    Seen act (double* io, int channels);
+    void split (const double* io, const double* key, int channels);
+    static void take (Seen& all, const Seen& one);
+    struct Hearing { std::array<double, 2> was {}, sound {}; std::array<Heard, 2> db; } hearing;
+    double many[4][4] {}, lately = 0;
+    Bond::Part role = Bond::Part::joins;
     void arrange();
     std::array<Channel, 2> channel;
     std::array<SvfCoefficients, 10> filters;

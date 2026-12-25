@@ -46,6 +46,8 @@ public:
         settled = false;
     }
 
+    void weigh (const std::vector<double>& w) { for (size_t c = 0; c < weight.size(); ++c) weight[c] = c < w.size() ? w[c] : 1; }
+
     void restart() { again.store (true, std::memory_order_relaxed); }
 
     void process (const double* const* audio, int channels, int samples)
@@ -53,11 +55,12 @@ public:
         if (again.exchange (false, std::memory_order_relaxed)) reset();
         for (int n = 0; n < samples; ++n)
         {
-            for (int c = 0; c < std::min (channels, 2); ++c)
+            for (int c = 0; c < std::min (channels, (int) most); ++c)
             {
+                if (weight[(size_t) c] <= 0) continue;
                 auto& s = state[(size_t) c];
                 const double y = step (step (audio[c][n], shelf, s.data()), cut, s.data() + 2);
-                sum += y * y;
+                sum += weight[(size_t) c] * y * y;
             }
             if (++filled == length) finish();
         }
@@ -147,7 +150,9 @@ private:
 
     static constexpr int bins = 1700;
     Filter shelf {}, cut {};
-    std::array<std::array<double, 4>, 2> state {};
+    static constexpr size_t most = 16;
+    std::array<double, most> weight { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+    std::array<std::array<double, 4>, most> state {};
     std::array<double, 30> blocks {};
     Counts counts {}, spans {};
     std::array<float, 20> course {};

@@ -39,6 +39,20 @@ void Controls::common()
     flag ("bypass", "Bypass");
 }
 
+void Controls::surround()
+{
+    number ("speakerlink", "Speakers Together", { 0, 100 }, 50, 0, "%");
+    flag ("centrejoins", "Centre Joins In", true);
+    flag ("lfe", "LFE On Its Own");
+}
+
+openwork::Bond::Part Base::part (const Speakers::Pair& p) const
+{
+    using Part = openwork::Bond::Part;
+    if (p.row == Speakers::lfe) return on ("lfe") ? Part::alone : Part::idle;
+    return p.row == Speakers::centre && ! on ("centrejoins") ? Part::alone : Part::joins;
+}
+
 // Processor
 
 juce::AudioProcessor::BusesProperties Base::buses (bool side)
@@ -189,7 +203,8 @@ float Base::finish (const Block& b)
 bool Base::isBusesLayoutSupported (const BusesLayout& l) const
 {
     const auto fits = [] (const juce::AudioChannelSet& s) { return s == juce::AudioChannelSet::stereo() || s == juce::AudioChannelSet::mono(); };
-    if (! fits (l.getMainOutputChannelSet()) || l.getMainOutputChannelSet() != l.getMainInputChannelSet()) return false;
+    const auto set = l.getMainOutputChannelSet();
+    if (set != l.getMainInputChannelSet() || ! (fits (set) || (surrounds() && Speakers::supported (set)))) return false;
     return l.inputBuses.size() < 2 || l.inputBuses[1].isDisabled() || fits (l.inputBuses[1]);
 }
 
@@ -204,15 +219,19 @@ void Base::prepareToPlay (double rate, int block)
 {
     speed = rate;
     const auto room = (size_t) juce::jmax (1, block);
-    for (auto* all : { &main, &dry, &key })
-        for (auto& v : *all) v.assign (room, 0);
+    places = Speakers::of (getChannelLayoutOfBus (false, 0));
+    const auto channels = (size_t) juce::jlimit (2, (int) most, places.count);
+    for (auto* all : { &main, &dry })
+        for (size_t c = 0; c < most; ++c) (*all)[c].assign (c < channels ? room : 0, 0);
+    for (auto& v : key) v.assign (room, 0);
     level.assign (room, 0);
     extra.assign (room, 0);
     begin (rate, (int) room);
     const int late = delay();
     wasFinest = finest();
     for (auto* all : { &line, &held })
-        for (auto& v : *all) v.assign ((size_t) juce::nextPowerOfTwo (juce::jmax (late, longest(), (int) (0.1 * rate)) + 16), 0);
+        for (size_t c = 0; c < most; ++c) (*all)[c].assign (c < channels ? (size_t) juce::nextPowerOfTwo (juce::jmax (late, longest(), (int) (0.1 * rate)) + 16) : 0, 0);
+    for (auto* l : { &loudIn, &loudOut }) l->weigh (places.weights);
     loudIn.prepare (rate);
     loudOut.prepare (rate);
     trace.prepare (rate);
@@ -234,7 +253,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     const juce::ScopedNoDenormals quiet;
     auto audio = getBusBuffer (all, true, 0);
     const auto beside = getBusCount (true) > 1 ? getBusBuffer (all, true, 1) : juce::AudioBuffer<Sample>();
-    const int channels = juce::jmin (2, audio.getNumChannels()), total = audio.getNumSamples(), most = (int) main[0].size(), mask = (int) line[0].size() - 1;
+    const int channels = juce::jmin (juce::jmax (2, places.count), audio.getNumChannels()), total = audio.getNumSamples(), room = (int) main[0].size(), mask = (int) line[0].size() - 1;
     if (channels == 0 || mask < 1) return;
     listen (midi);
     const int late = juce::jmin (delay(), mask), behind = juce::jmin (extraDelay, mask);
@@ -266,10 +285,11 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
     if (! (clock.tempo > 1)) clock.tempo = 120;
     clock.step = clock.tempo / 60 / speed;
     std::array<float, 4> top {};
+    std::array<float, most> loudest {};
     float deep = 0, high = 0;
-    for (int at = 0; at < total; at += most)
+    for (int at = 0; at < total; at += room)
     {
-        const int n = juce::jmin (most, total - at);
+        const int n = juce::jmin (room, total - at);
         for (int i = 0; i < n; ++i, ++head)
             for (int c = 0; c < channels; ++c)
             {
@@ -278,17 +298,18 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 main[k][(size_t) i] = x;
                 line[k][(size_t) (head & mask)] = x;
                 dry[k][(size_t) i] = line[k][(size_t) ((head - late) & mask)];
-                top[k] = juce::jmax (top[k], (float) std::abs (x));
+                if (k < 2) top[k] = juce::jmax (top[k], (float) std::abs (x));
             }
         for (int c = 0; c < 2; ++c)
             for (int i = 0; i < n; ++i) key[(size_t) c][(size_t) i] = beside.getNumChannels() > 0 ? (double) beside.getReadPointer (juce::jmin (c, beside.getNumChannels() - 1))[at + i] : 0;
-        const double* clean[] { dry[0].data(), dry[1].data() };
+        const double* clean[most];
+        double* p[most];
+        for (size_t c = 0; c < most; ++c) { clean[c] = dry[c].data(); p[c] = main[c].data(); }
         loudIn.process (clean, channels, n);
         double crest = 0;
         for (int c = 0; c < channels; ++c)
             for (int i = 0; i < n; ++i) crest = juce::jmax (crest, std::abs (clean[c][i]));
         tallest = juce::jmax (crest, tallest * std::exp (-n / (10 * speed)));
-        double* p[] { main[0].data(), main[1].data() };
         const double* k[] { key[0].data(), key[1].data() };
         std::fill_n (level.begin(), n, 0.0);
         std::fill_n (extra.begin(), n, 0.0);
@@ -323,8 +344,8 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 out = juce::jmax (out, (float) std::abs (x));
                 sumIn += (float) d / (float) channels;
                 sumOut += (float) x / (float) channels;
-                if (channels == 2) { wideIn += (float) (c == 0 ? d : -d) / 2; wideOut += (float) (c == 0 ? x : -x) / 2; }
-                top[2 + m] = juce::jmax (top[2 + m], (float) (std::abs (x) * raise));
+                if (channels > 1 && c < 2) { wideIn += (float) (c == 0 ? d : -d) / 2; wideOut += (float) (c == 0 ? x : -x) / 2; }
+                loudest[m] = juce::jmax (loudest[m], (float) (std::abs (x) * raise));
                 audio.getWritePointer (c)[at + i] = (Sample) x;
             }
             if (std::abs (level[q]) > std::abs (deep)) deep = (float) level[q];
@@ -338,6 +359,10 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
         loudOut.process (p, channels, n);
         now.store ((float) level[(size_t) (n - 1)], std::memory_order_relaxed);
     }
+    top[2] = loudest[0];
+    top[3] = loudest[1];
+    for (size_t c = 0; c < (size_t) channels; ++c)
+        if (loudest[c] > tops[c].load (std::memory_order_relaxed)) tops[c].store (loudest[c], std::memory_order_relaxed);
     if (channels == 1) { top[1] = top[0]; top[3] = top[2]; }
     for (size_t c = 0; c < 4; ++c)
         if (top[c] > peaks[c].load (std::memory_order_relaxed)) peaks[c].store (top[c], std::memory_order_relaxed);

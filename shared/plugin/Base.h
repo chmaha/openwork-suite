@@ -1,7 +1,9 @@
 #pragma once
+#include "Bond.h"
 #include "Library.h"
 #include "Links.h"
 #include "Loudness.h"
+#include "Speakers.h"
 #include "State.h"
 #include "Trace.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -35,6 +37,7 @@ struct Controls
     void flag (const juce::String& id, const juce::String& name, bool on = false);
     void choice (const juce::String& id, const juce::String& name, juce::StringArray items, int start = 0);
     void common();
+    void surround();
     juce::AudioProcessorValueTreeState::ParameterLayout all;
 };
 
@@ -63,6 +66,10 @@ public:
     bool exportsFinely() const { return finely; }
     float evened() const { return evenedBy.load (std::memory_order_relaxed); }
     virtual void restartMeters() { loudIn.restart(); loudOut.restart(); trace.story.restart(); deepest = 0; highest = 0; }
+    const Speakers& speakers() const { return places; }
+    openwork::Bond bond() const { return { value ("speakerlink") / 100 }; }
+    openwork::Bond::Part part (const Speakers::Pair&) const;
+    float speakerPeak (int channel) { return tops[(size_t) channel].exchange (0, std::memory_order_relaxed); }
     float peak (int which) { return peaks[(size_t) which].exchange (0, std::memory_order_relaxed); }
     int side() const { return state::Sides::now (tree); }
     void chooseSide (int s) { sides.choose (tree, s); }
@@ -110,6 +117,7 @@ public:
     Tap before, after, beforeWide, afterWide, outside;
     std::atomic<float> deepest { 0 }, now { 0 }, highest { 0 };
     std::atomic<int> chosen { 0 };
+    std::array<std::atomic<float>, Speakers::most> downs {};
 
 protected:
     struct Block { double* const* audio; const double* const* side; const double* const* dry; int channels, count; double* level; double* extra; const juce::MidiBuffer& midi; int offset; Clock clock; };
@@ -118,6 +126,7 @@ protected:
     virtual void work (const Block&) = 0;
     virtual float finish (const Block&);
     virtual int longest() const { return 0; }
+    virtual bool surrounds() const { return false; }
     virtual int steady() const { return 0; }
     bool finest() const { return finely && isNonRealtime(); }
     void bandsAre (const juce::String& first, const juce::String& second);
@@ -133,7 +142,11 @@ private:
     void readLinks (const juce::String&);
     juce::String writeLinks() const;
     static BusesProperties buses (bool side);
-    std::array<std::vector<double>, 2> main, dry, key, line, held;
+    static constexpr size_t most = Speakers::most;
+    std::array<std::vector<double>, most> main, dry, line, held;
+    std::array<std::vector<double>, 2> key;
+    std::array<std::atomic<float>, most> tops {};
+    Speakers places;
     std::vector<double> level, extra;
     std::array<std::atomic<float>, 4> peaks {};
     state::Sides sides;

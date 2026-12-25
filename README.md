@@ -247,6 +247,7 @@ Raise the **Threshold** until the gaps go quiet but nothing you want is cut off.
 - On the graph, drag the round handle to set the threshold and the square one to set the ratio. The dashed line shows how far the sound may drop before an open gate closes. **Overlay** lays the graph over the moving display.
 - **Classic** opens at once and closes firmly. **Clean** fades out evenly, so tails stay natural. **Vocal** hears breaths and consonants early. **Guitar** stays open longer after loud notes.
 - **Suggest** listens to a part with sound and pauses, shows how often each level occurs, and puts the threshold between background and wanted sound. If the two overlap too much, it says so. Nothing changes until you press the button.
+- On a surround track, **Speakers** at the top sets how the speakers work together: each alone, in pairs, or all of them. The centre can stay out, and the LFE is left alone until you switch it on.
 - **Upward** makes what is above the threshold louder. It has a ratio and range of its own, up to 3:1 and 24 dB. **Ducking** turns down what is above the threshold, and is made for the sidechain input.
 - **Hold** keeps the gate open longer. **Look ahead** opens it before the sound arrives, by the time set with **Lookahead**, and adds 10 ms of delay while it is on.
 - The **Sidechain** page chooses what the gate listens to. Its low cut and high cut do not change the sound itself. Drag their edges on the picture under the graph, or the space between them to move both.

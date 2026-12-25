@@ -228,23 +228,32 @@ double Gate::change (Channel& c, const Heard& heard)
     return y.kind == Kind::raise ? db : std::min (0.0, db);
 }
 
-Gate::Seen Gate::next (double* io, const double* key, int channels, bool forced)
+void Gate::take (Seen& all, const Seen& one)
 {
-    if (stages == 0) return step (io, key, channels, forced);
-    double many[4][4];
+    if (std::abs (one.down) >= std::abs (all.down)) all.down = one.down;
+    all.level = std::max (all.level, one.level);
+}
+
+void Gate::split (const double* io, const double* key, int channels)
+{
     for (int c = 0; c < channels; ++c)
     {
         steps[(size_t) c].up (io[c], stages, many[c]);
         steps[(size_t) c + 2].up (key[c], stages, many[c + 2]);
     }
+}
+
+Gate::Seen Gate::next (double* io, const double* key, int channels, bool forced)
+{
+    if (stages == 0) return step (io, key, channels, forced);
+    split (io, key, channels);
     Seen seen, one;
     for (int i = 0; i < factor; ++i)
     {
         double x[2] { many[0][i], many[1][i] };
         const double k[2] { many[2][i], many[3][i] };
         one = step (x, k, channels, forced);
-        if (std::abs (one.down) >= std::abs (seen.down)) seen.down = one.down;
-        seen.level = std::max (seen.level, one.level);
+        take (seen, one);
         for (int c = 0; c < channels; ++c) many[c][i] = x[c];
     }
     for (int c = 0; c < channels; ++c) io[c] = steps[(size_t) c].down (many[c], stages);
@@ -253,10 +262,59 @@ Gate::Seen Gate::next (double* io, const double* key, int channels, bool forced)
     return seen;
 }
 
-Gate::Seen Gate::step (double* io, const double* key, int channels, bool forced)
+// Several pairs of speakers
+
+Gate::Seen Gate::next (std::vector<Gate>& gates, double* const* io, const double* const* key, const int* channels, const Bond& bond, bool forced)
 {
     Seen seen;
-    double heard[2] {}, was[2] {}, out[2] {}, sound[2] {};
+    const int stages = gates[0].stages, factor = stages == 0 ? 1 : gates[0].factor;
+    for (size_t g = 0; g < gates.size() && stages > 0; ++g) gates[g].split (io[g], key[g], channels[g]);
+    for (int i = 0; i < factor; ++i)
+    {
+        const Heard* loudest = nullptr;
+        double x[2], k[2];
+        for (size_t g = 0; g < gates.size(); ++g)
+        {
+            auto& one = gates[g];
+            for (int c = 0; c < channels[g]; ++c) { x[c] = stages == 0 ? io[g][c] : one.many[c][i]; k[c] = stages == 0 ? key[g][c] : one.many[c + 2][i]; }
+            one.sense (x, k, channels[g], forced, bond.pairs());
+            for (size_t c = 0; c < (size_t) channels[g] && one.role == Bond::Part::joins; ++c)
+                if (loudest == nullptr || one.hearing.db[c].level > loudest->level) loudest = &one.hearing.db[c];
+        }
+        const Heard top = loudest != nullptr ? *loudest : Heard {};
+        const double all = bond.all();
+        seen.open = false;
+        for (size_t g = 0; g < gates.size(); ++g)
+        {
+            auto& one = gates[g];
+            for (size_t c = 0; c < (size_t) channels[g] && all > 0 && one.role == Bond::Part::joins; ++c)
+            {
+                auto& own = one.hearing.db[c];
+                own = { own.level + all * (top.level - own.level), own.raw + all * (top.raw - own.raw), own.slope + all * (top.slope - own.slope), own.crisp + all * (top.crisp - own.crisp) };
+            }
+            const auto was = one.act (x, channels[g]);
+            for (int c = 0; c < channels[g]; ++c) (stages == 0 ? io[g][c] : one.many[c][i]) = x[c];
+            if (one.role == Bond::Part::idle) continue;
+            take (seen, was);
+            seen.open = seen.open || was.open;
+            if (g == 0) seen.ear = was.ear;
+        }
+    }
+    for (size_t g = 0; g < gates.size() && stages > 0; ++g)
+        for (int c = 0; c < channels[g]; ++c) io[g][c] = gates[g].steps[(size_t) c].down (gates[g].many[c], stages);
+    return seen;
+}
+
+Gate::Seen Gate::step (double* io, const double* key, int channels, bool forced)
+{
+    sense (io, key, channels, forced, 1);
+    return act (io, channels);
+}
+
+void Gate::sense (const double* io, const double* key, int channels, bool forced, double pairing)
+{
+    auto& [was, sound, db] = hearing;
+    double heard[2] {};
     const double drive = std::exp (now.side * toLinear);
     const bool apart = channels == 2 && now.target == Target::apart, single = channels == 2 && ! apart && now.target != Target::stereo, coded = apart || single;
     const size_t size = channel[0].line.size();
@@ -266,7 +324,7 @@ Gate::Seen Gate::step (double* io, const double* key, int channels, bool forced)
         auto& c = channel[(size_t) i];
         c.line[(size_t) head] = io[i];
         c.keys[(size_t) head] = key[i] * drive;
-        was[i] = c.line[back (late)];
+        was[(size_t) i] = c.line[back (late)];
         heard[i] = c.keys[back (late - early)];
     }
     head = (head + 1) % (int) size;
@@ -281,10 +339,8 @@ Gate::Seen Gate::step (double* io, const double* key, int channels, bool forced)
         auto& c = channel[(size_t) i];
         for (size_t k = 0; k < 4 && lows; ++k) heard[i] = c.filter[k].tick (heard[i], filters[k]);
         for (size_t k = 4; k < 8 && highs; ++k) heard[i] = c.filter[k].tick (heard[i], filters[k]);
-        sound[i] = heard[i];
+        sound[(size_t) i] = heard[i];
     }
-    double gain[2] {};
-    std::array<Heard, 2> db;
     for (int i = 0; i < channels; ++i) db[(size_t) i] = level (channel[(size_t) i], heard[i], forced);
     if (channels == 2 && ! single)
     {
@@ -300,8 +356,25 @@ Gate::Seen Gate::step (double* io, const double* key, int channels, bool forced)
             db[i] = { from.level + shift, from.raw + shift, from.slope * scale, from.crisp * scale };
             if (forced) db[i].level = std::max (db[i].level, 0.0);
             sound[i] = (own0 + (own1 - own0) * (1 + lean) / 2) * (more == 0 ? 1 : std::exp (more * toLinear));
+            if (pairing >= 1) continue;
+            auto& d = db[i];
+            d = { own[i].level + pairing * (d.level - own[i].level), own[i].raw + pairing * (d.raw - own[i].raw), own[i].slope + pairing * (d.slope - own[i].slope), own[i].crisp + pairing * (d.crisp - own[i].crisp) };
         }
     }
+}
+
+Gate::Seen Gate::act (double* io, int channels)
+{
+    const auto& [was, sound, db] = hearing;
+    const bool apart = channels == 2 && now.target == Target::apart, single = channels == 2 && ! apart && now.target != Target::stereo, coded = apart || single;
+    Seen seen;
+    if (role == Bond::Part::idle)
+    {
+        for (int i = 0; i < channels; ++i) io[i] = was[(size_t) i];
+        lately = 0;
+        return seen;
+    }
+    double gain[2] {}, out[2] {};
     seen.ear = channels == 2 && std::abs (sound[1]) > std::abs (sound[0]) ? sound[1] : sound[0];
     for (int i = 0; i < channels; ++i)
     {
@@ -309,7 +382,7 @@ Gate::Seen Gate::step (double* io, const double* key, int channels, bool forced)
         if (std::abs (gain[i]) >= std::abs (seen.down)) seen.down = gain[i];
         seen.level = std::max (seen.level, db[(size_t) i].level);
         seen.open = seen.open || channel[(size_t) i].open;
-        out[i] = was[i];
+        out[i] = was[(size_t) i];
     }
     if (coded)
     {
@@ -343,8 +416,9 @@ Gate::Seen Gate::step (double* io, const double* key, int channels, bool forced)
         near (dry[(size_t) c], part (now.dry, now.dryBalance, c));
         near (wet[(size_t) c], part (now.wet, now.wetBalance, c));
     }
-    for (int i = 0; i < channels; ++i) io[i] = now.listen ? sound[i] : now.removed ? was[i] - out[i] : wet[(size_t) i] * out[i] + dry[(size_t) i] * was[i];
+    for (int i = 0; i < channels; ++i) io[i] = now.listen ? sound[(size_t) i] : now.removed ? was[(size_t) i] - out[i] : wet[(size_t) i] * out[i] + dry[(size_t) i] * was[(size_t) i];
     seen.down = -seen.down;
+    lately = seen.down;
     return seen;
 }
 }

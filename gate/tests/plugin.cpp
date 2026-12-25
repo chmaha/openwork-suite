@@ -1,4 +1,5 @@
 #include "Bench.h"
+#include "Surround.h"
 #include "Editor.h"
 #include <cmath>
 #include <memory>
@@ -92,6 +93,54 @@ int main (int argc, char** argv)
     for (const auto& [id, box] : editor.spots()) inside = inside && editor.getLocalBounds().contains (box);
     b.check ("the compact window keeps every control inside", inside && editor.getHeight() < 400);
     editor.setCompact (false);
+    {
+        using Set = juce::AudioChannelSet;
+        bool all = true;
+        for (const auto& set : { Set::createLCR(), Set::quadraphonic(), Set::create5point0(), Set::create5point1(), Set::create7point1(), Set::create5point1point4(), Set::create7point1point2(), Set::create7point1point4(), Set::create9point1point6() })
+        {
+            Surround s (set);
+            const auto out = s.tones (30, std::vector<double> ((size_t) set.size(), -12));
+            all = all && s.fits && s.p().speakers().count == set.size() && std::all_of (out.begin(), out.end(), [] (double x) { return std::abs (x + 12) < 0.01; });
+        }
+        b.check ("every surround layout from LCR to 9.1.6 passes loud sound unchanged", all);
+        const auto run = [&] (float link, float centre, float lfe, double loudCentre)
+        {
+            Surround s (Set::create7point1point4());
+            s.p().put ("threshold", -30);
+            s.p().put ("range", 20);
+            s.p().put ("speakerlink", link);
+            s.p().put ("centrejoins", centre);
+            s.p().put ("lfe", lfe);
+            std::vector<double> in (12, -40);
+            in[(size_t) s.at ("L")] = -10;
+            in[(size_t) s.at ("C")] = loudCentre;
+            auto out = s.tones (200, in);
+            for (size_t c = 0; c < out.size(); ++c) out[c] -= in[c];
+            return std::array<double, 5> { out[(size_t) s.at ("L")], out[(size_t) s.at ("R")], out[(size_t) s.at ("C")], out[(size_t) s.at ("Tbl")], out[(size_t) s.at ("LFE")] };
+        };
+        const auto near = [] (std::array<double, 5> a, std::array<double, 5> w) { for (size_t i = 0; i < 5; ++i) if (std::abs (a[i] - w[i]) > 0.1) { std::printf ("     %.2f %.2f %.2f %.2f %.2f\n", a[0], a[1], a[2], a[3], a[4]); return false; } return true; };
+        b.check ("each alone: only the loud speaker opens", near (run (0, 1, 0, -40), { 0, -20, -20, -20, 0 }));
+        b.check ("pairs: left opens right", near (run (50, 1, 0, -40), { 0, 0, -20, -20, 0 }));
+        b.check ("all together: one opens every speaker", near (run (100, 1, 0, -40), { 0, 0, 0, 0, 0 }));
+        b.check ("a centre that stays out works alone", near (run (100, 0, 0, -40), { 0, 0, -20, 0, 0 }));
+        b.check ("the LFE is left alone until it is asked for", near (run (100, 1, 1, -40), { 0, 0, 0, 0, -20 }));
+        {
+            Surround s (Set::create9point1point6());
+            s.p().put ("threshold", -30);
+            s.p().put ("speakerlink", 75);
+            std::vector<double> in (16, -34);
+            for (const char* loud : { "L", "R", "C", "Ls" }) in[(size_t) s.at (loud)] = -8;
+            s.window (b, in);
+        }
+        dynamic_cast<Frame&> (editor).tick();
+        b.check ("in stereo there is no speaker panel", ! editor.speakers()->door.isVisible());
+        Surround a (Set::create5point1()), t (Set::stereo());
+        for (auto* s : { &a, &t }) { s->p().put ("ahead", 1); s->p().put ("over", 2); s->p().put ("threshold", -20); }
+        const auto wave = [] (int c, juce::int64 i) { return c > 1 ? 0.0 : 0.3 * std::sin (0.05 * (double) i * (c + 1)) * (i / 9000 % 2 == 0 ? 1 : 0.02); };
+        const auto x = a.play (150, wave), y = t.play (150, wave);
+        std::printf ("     5.1 front %.6f %.6f, stereo %.6f %.6f dB\n", x[0], x[1], y[0], y[1]);
+        b.check ("the front pair in 5.1 sounds as in stereo", std::abs (x[0] - y[0]) < 1e-6 && std::abs (x[1] - y[1]) < 1e-6);
+    }
     b.common (editor);
     b.extras ("threshold");
     {

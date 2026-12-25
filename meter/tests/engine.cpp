@@ -1,3 +1,5 @@
+#include <array>
+#include "Loudness.h"
 #include "Balance.h"
 #include "Dynamics.h"
 #include "Hearing.h"
@@ -168,6 +170,21 @@ int main()
         check ("two speakers sound like 3 dB more, error in %", 100 * std::abs (tone (48000, 1000, 60, 0.1, 9, 2) / tone (48000, 1000, 60 + 10 * std::log10 (2.0), 0.1, 9) - 1), 0.01);
         check ("silence is silent, sone", tone (48000, 1000, -100, 0.1, 9), 1e-6);
         check ("4 sone are 60 phon", std::abs (ear::phon (4) - 60), 1e-9);
+    }
+
+    // Surround loudness, EBU Tech 3341 test signal 6
+
+    {
+        openwork::Loudness l;
+        l.weigh ({ 1, 1, 1, 1.41, 1.41, 0 });
+        l.prepare (48000);
+        std::array<std::vector<double>, 6> x;
+        const double levels[] { -28, -28, -24, -30, -30, 0 };
+        for (size_t c = 0; c < 6; ++c)
+            for (int i = 0; i < 48000 * 20; ++i) x[c].push_back (std::pow (10, levels[c] / 20) * std::sin (2 * std::numbers::pi * 1000 * i / 48000.0));
+        const double* p[] { x[0].data(), x[1].data(), x[2].data(), x[3].data(), x[4].data(), x[5].data() };
+        l.process (p, 6, 48000 * 20);
+        check ("five speakers read -23 LUFS and the LFE does not count, off by", std::abs (l.whole + 23), 0.1);
     }
 
     return good ? 0 : 1;
