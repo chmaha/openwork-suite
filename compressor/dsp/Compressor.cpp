@@ -470,7 +470,7 @@ void Compressor::prepare (double sampleRate)
 {
     rate = sampleRate;
     int size = 1;
-    while (size < 16 * ((int) std::ceil (rooms.back() * rate / 1000) + 1)) size *= 2;
+    while (size < (1 << finest) * ((int) std::ceil (rooms.back() * rate / 1000) + 1)) size *= 2;
     for (size_t c = 0; c < 2; ++c)
     {
         line[c].assign ((size_t) size, 0);
