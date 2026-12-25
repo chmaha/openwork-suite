@@ -359,7 +359,7 @@ void Around::paint (juce::Graphics& g)
     say ("Pairs", ends, juce::Justification::centred, Skin::muted, 12);
     say ("All", ends, juce::Justification::centredRight, Skin::muted, 12);
     say (words(), r.removeFromTop (24), juce::Justification::centredLeft, Skin::ivory);
-    r.removeFromTop (92);
+    r.removeFromTop (168);
     g.setColour (Skin::muted);
     g.setFont (Skin::font (12.5f));
     g.drawFittedText ("The numbers show how many dB each speaker is turned down.", r.removeFromTop (40).toNearestInt(), juce::Justification::topLeft, 2, 1.0f);
