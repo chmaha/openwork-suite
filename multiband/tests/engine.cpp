@@ -387,10 +387,11 @@ int main (int count, char** words)
         k.link = 0;
         auto left = wave (200, -5, 0.6);
         left[1] = wave (200, -60, 0.6)[1];
-        const auto right = [&] { return db (std::abs (tone (run (left, q)[1], 14400, 9600, 200, 48000))) + 60; };
-        const double apart = std::abs (right());
+        const auto side = [&] (size_t c) { return db (std::abs (tone (run (left, q)[c], 14400, 9600, 200, 48000))) + (c == 0 ? 5 : 60); };
+        const double apart = std::abs (side (1));
         k.link = 1;
-        check ("link joins the two sides, dB", std::max (apart, 12 + right()), 0.1);
+        check ("link joins the two sides, dB", std::max ({ apart, std::abs (side (1) - side (0)), 10 + side (1) }), 0.1);
+        check ("a wide knee also softens the way to the range, dB", std::abs (change ({ .threshold = -30, .range = -12, .ratio = 2, .knee = 24 }, 0) + 10.3125), 1e-9);
     }
     }
 

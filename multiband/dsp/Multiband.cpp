@@ -30,7 +30,7 @@ bool below (const Band& b) { return b.expand != (b.range > 0); }
 double amount (const Band& b, double level)
 {
     const double limit = std::abs (b.range), over = below (b) ? b.threshold - b.knee / 2 - level : level - b.threshold;
-    const double wanted = bend (over, b.knee) * (b.expand ? b.ratio - 1 : 1 - 1 / b.ratio), soft = below (b) ? 0 : std::min (12.0, 2 * limit);
+    const double wanted = bend (over, b.knee) * (b.expand ? b.ratio - 1 : 1 - 1 / b.ratio), soft = below (b) ? 0 : std::min (12 + 0.6 * b.knee, 2 * limit);
     return limit > 0 ? std::min (limit, wanted - bend (wanted - limit, soft)) : 0;
 }
 

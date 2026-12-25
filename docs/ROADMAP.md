@@ -183,10 +183,11 @@ Still to do:
 First version. No delay until lookahead or linear phase is used. Compared with a leading multiband at the same settings:
 
 - Band shapes agree to within 0.12 dB from 30 Hz to 18 kHz, with every slope and in all three phase modes
-- On steady tones the amount of compression agrees to within 0.1 dB in most settings, and 0.6 dB at worst with a very wide knee
+- On steady tones the amount of compression agrees to within 0.1 dB when the range is wide. A wide knee also softens the way to the range, in both. With a range smaller than the knee the reference starts later: up to 2 dB apart with a range of 4 dB and a knee of 24
 - On four recorded voices and made-up drums in three bands, the typical (rms) difference in gain is 0.5 to 0.7 dB at medium and slow attack, and 1.1 dB at a fast attack and release. Up to 1.7 dB in the middle band on drums
 - After a jump in level the reference waits a little before it recovers, up to 100 ms or so with a slow release. Ours starts at once
-- Ratios follow the textbook in every mode, so the number means what it says. The reference uses another scale for expansion and for ranges above zero
+- Ratios follow the textbook in every mode, so the number means what it says. Below the threshold the reference also makes the slope gentler when the range is small
+- On ten recordings, from baroque chamber music to pop, in three bands and three frequency ranges: 0.12 and 0.14 dB rms at medium and slow attack, 0.3 at a fast one. Expansion 0.17 and lifting 0.02, once the slope is set the same. With a range of 4 dB and a wide knee 1.6 dB, because the reference starts later
 
 The voices and drums were partly the same ones used to choose the detector.
 
@@ -196,7 +197,7 @@ Second pass: mid and sides in one band, a balance for each band, an input level,
 
 Third pass: each edge of a band has its own slope, from 6 to 48 dB per octave. In dynamic phase the sound follows the wanted curve to within 0.002 dB, or 0.07 dB with a 6 dB edge, for levels from -30 to +18 dB. Six such bands take 6 % of a core. One switch turns off the lookahead of every band.
 
-The reference uses the same curves in dynamic phase, to within 0.01 dB. Two things differ: its slope control bends, so its "12" is really 9.4 dB per octave there, and it never lets a band get narrower than 0.8 octave. In linear phase its 6 dB edges follow another curve than ours.
+The reference uses the same curves in dynamic phase, to within 0.01 dB. Two things differ: its slope control bends, so its "12" is really 9.4 dB per octave there, and it never lets a band get narrower than 0.8 octave. In linear phase its 6 dB edges follow another curve than in dynamic phase. Ours keeps the same curve in both, so that neighbouring bands always add up to the whole sound.
 
 The graph can now change several bands together, push neighbours aside, zoom, take typed values, and add, split, solo and mute bands with buttons. Settings of one band can be saved as a preset, or as the start for new bands.
 
