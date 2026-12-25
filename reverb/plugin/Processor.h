@@ -50,7 +50,7 @@ private:
     std::vector<std::unique_ptr<Voice>> voices;
     openwork::reverb::Halls halls;
     std::array<std::array<std::atomic<float>*, 3>, Speakers::rows> rowRaw {};
-    std::array<std::atomic<float>*, 9> tiltRaw {};
+    std::array<std::atomic<float>*, 10> tiltRaw {};
     std::atomic<float>* shareRaw = nullptr;
     std::array<std::array<std::array<std::atomic<float>*, fields>, bands>, 2> raw {};
     std::vector<float> seen;

@@ -279,6 +279,8 @@ int main (int argc, char** argv)
         auto& ear = editor.ear;
         const auto w = (float) ear.getWidth(), h = (float) ear.getHeight();
         const int second = ear.add ({ w * 0.3f, h * 0.5f });
+        p.put (0, CompressorProcessor::gain, 8);
+        p.put (second, CompressorProcessor::gain, -4);
         p.tree.copyState();
         ear.pick (0, true);
         const float hz = p.value (0, CompressorProcessor::frequency), other = p.value (second, CompressorProcessor::frequency), db = p.value (second, CompressorProcessor::gain), lead = p.value (0, CompressorProcessor::gain);
@@ -288,7 +290,7 @@ int main (int argc, char** argv)
         ear.mouseUp (pointer (to, from));
         p.tree.copyState();
         const float ratio = p.value (0, CompressorProcessor::frequency) / hz;
-        check ("chosen bands move together", ear.picked() == 2 && ratio > 1.05f && std::abs (p.value (second, CompressorProcessor::frequency) / other / ratio - 1) < 0.01f && std::abs (p.value (second, CompressorProcessor::gain) - db - p.value (0, CompressorProcessor::gain) + lead) < 0.05f);
+        check ("chosen bands move together", ear.picked() == 2 && ratio > 1.05f && std::abs (p.value (second, CompressorProcessor::frequency) / other / ratio - 1) < 0.01f && std::abs (p.value (0, CompressorProcessor::gain) - lead) > 0.5f && std::abs (p.value (second, CompressorProcessor::gain) / db - p.value (0, CompressorProcessor::gain) / lead) < 0.03f);
         p.undo.undo();
         check ("  one undo takes both back", std::abs (p.value (0, CompressorProcessor::frequency) / hz - 1) < 0.001f && std::abs (p.value (second, CompressorProcessor::frequency) / other - 1) < 0.001f);
         {

@@ -995,7 +995,7 @@ int Graph::create (juce::Point<float> at, bool moving, bool narrow)
 {
     const double hz = toHz (at.x);
     if (moving) return addMoving (hz < 110 ? Shape::lowShelf : hz > 7000 ? Shape::highShelf : Shape::bell, hz, toDb (at.y), narrow);
-    const auto kind = shapeAt (hz) == Shape::bell && at.y > toY (-0.8 * span) && at.y < foot() ? Shape::notch : shapeAt (hz);
+    const auto kind = shapeAt (hz) == Shape::bell && at.y > toY (-0.75 * span) && at.y < foot() ? Shape::notch : shapeAt (hz);
     return add (kind, hz, hasGain (kind) ? toDb (at.y) : 0);
 }
 

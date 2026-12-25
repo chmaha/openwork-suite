@@ -16,7 +16,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork De-Esser | Early version: a voice mode that reacts only when the highs stand out from the vowels, a mode for whispered and shouted voices alike, or a mode for all highs, turning down the whole sound or only the highs, adjustable band, lookahead, stereo link, gradually to the middle or the sides only, P and T thumps, sidechain input, input level, hear the band, what sets it off or what is removed, presets, A / B |
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, lows and highs gated less, oversampling, mid or side or both apart, each side choosing what it hears, sidechain input with low cut and high cut, MIDI notes that hold it open, dry and gated level with balances, hear the sidechain or what is removed, presets, A / B |
 | Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, notches, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, bass kept in the middle, the fading tail on display, 300 presets, A / B |
-| Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 6 to 48 dB/oct set apart for each edge, lookahead, stereo link, mid or side or both apart, a balance for each band, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
+| Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 6 to 48 dB/oct set apart for each edge, lookahead, stereo link, mid or side or both apart, a balance for each band and for the input and output, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
 | Openwork Meter | First version: large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono, and loudness as heard at your seat, in sone |
 
 Plugin settings may change before version 1.0.
@@ -190,7 +190,7 @@ Click the empty graph to add the first band, and double-click for more, or use t
 | Action | Result |
 |---|---|
 | Drag the numbered handle | Up or down: level. Sideways: the whole band. Alt for both at once, Shift for fine moves. Bands in the way get narrower, then move along |
-| Drag the small hollow handle or the dashed line, or turn the wheel | Range: the most the band may move |
+| Drag the small hollow handle or the dashed line of any band, or turn the wheel | Range: the most the band may move |
 | Drag the numbered handle with Ctrl, or turn the wheel with Ctrl | Make the band wider or narrower |
 | Drag an edge | Move it. It snaps to the band next to it |
 | Drag the two-coloured handle between touching bands | Move both edges at once |
@@ -205,6 +205,7 @@ Click the empty graph to add the first band, and double-click for more, or use t
 | Delete, Ctrl+A | Remove the chosen bands, choose all |
 
 - The dashed line shows how far each band can go. The bright line shows what all bands do to the sound right now, and the number at the top how far each one has moved.
+- **Balance** swaps Input, Mix and Output for four knobs: left against right and middle against sides, going in and coming out.
 - **Threshold** has a blue ring that shows the sound in the band. In the curve beside it, drag the handle for the threshold, or anywhere else, up or down, for the ratio.
 - **Compress** evens out the sound: loud parts go down when **Range** is below zero, quiet parts come up when it is above zero. **Expand** does the opposite: quiet parts go down, or loud parts come up.
 - **External** listens to the sidechain input. **Free range** listens to a range you set in the row above the knobs, or with the blue bar at the bottom of the graph. They work together too. **Listen** lets you hear it.

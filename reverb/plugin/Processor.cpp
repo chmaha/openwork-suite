@@ -84,6 +84,7 @@ juce::String ReverbProcessor::id (int graph, int band, Field f)
 ReverbProcessor::ReverbProcessor() : Base ("Reverb", layout(), reverbPresets(), false)
 {
     shareRaw = tree.getRawParameterValue ("share");
+    static_assert (std::tuple_size_v<decltype (tiltRaw)> == std::tuple_size_v<decltype (tilts)>);
     for (size_t i = 0; i < tilts.size(); ++i) tiltRaw[i] = tree.getRawParameterValue (juce::String ("tilt_") + tilts[i].id);
     for (int r = 0; r < Speakers::rows; ++r)
         for (size_t k = 0; k < 3; ++k) rowRaw[(size_t) r][k] = tree.getRawParameterValue (rowId ((Speakers::Row) r, std::array { "level", "delay", "width" }[k]));
