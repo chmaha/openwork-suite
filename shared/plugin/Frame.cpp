@@ -761,9 +761,23 @@ void Frame::learn (bool on)
     timerCallback();
 }
 
-std::vector<std::pair<juce::String, juce::Rectangle<int>>> Frame::spots() const
+void Frame::gather (const juce::Component& from, Spots& into) const
 {
-    std::vector<std::pair<juce::String, juce::Rectangle<int>>> all;
+    for (const auto* c : from.getChildren())
+    {
+        if (! c->isVisible()) continue;
+        if (const auto id = c->getProperties()["parameter"].toString(); id.isNotEmpty())
+        {
+            const bool follows = base.followsBands() && prefix.isNotEmpty() && id.startsWith (prefix);
+            into.push_back ({ follows ? "*" + id.substring (prefix.length()) : id, getLocalArea (c, c->getLocalBounds()) });
+        }
+        else gather (*c, into);
+    }
+}
+
+Frame::Spots Frame::spots() const
+{
+    Spots all;
     for (const auto& c : controls)
         if (c->body != nullptr && c->body->isVisible())
         {
@@ -771,6 +785,7 @@ std::vector<std::pair<juce::String, juce::Rectangle<int>>> Frame::spots() const
             all.push_back ({ c->item.id, dynamic_cast<const Dial*> (c->body.get()) != nullptr ? body.getUnion (c->label.getBounds().withSizeKeepingCentre (juce::jmin (body.getWidth(), 100), 18)) : body });
         }
     all.push_back ({ "bypass", bypass.getBounds() });
+    gather (*this, all);
     return all;
 }
 
@@ -787,8 +802,14 @@ void Learner::mouseDown (const juce::MouseEvent& e)
     for (const auto& [id, area] : frame.spots())
     {
         if (! area.contains (e.getPosition())) continue;
-        if (e.mods.isPopupMenu()) frame.base.unlink (id);
-        else frame.base.wait (frame.base.waits (id) ? juce::String() : id);
+        const auto own = frame.oneBand (id);
+        if (e.mods.isPopupMenu()) { frame.base.unlink (id); frame.base.unlink (own); }
+        else
+        {
+            const auto wanted = e.mods.isShiftDown() ? own : id;
+            frame.base.wait (frame.base.waits (wanted) ? juce::String() : wanted);
+        }
+        break;
     }
     repaint();
 }
@@ -806,8 +827,9 @@ void Learner::paint (juce::Graphics& g)
     bool waiting = false;
     for (const auto& [id, area] : frame.spots())
     {
-        const int number = frame.base.controller (id);
-        const bool lit = frame.base.waits (id);
+        const auto own = frame.oneBand (id);
+        const int follower = frame.base.controller (id), number = follower >= 0 ? follower : frame.base.controller (own);
+        const bool lit = frame.base.waits (id) || frame.base.waits (own);
         waiting = waiting || lit;
         const auto box = area.toFloat().expanded (1);
         g.setColour (Skin::glass (lit ? 0 : 6).withAlpha (lit ? 0.3f : number >= 0 ? 0.2f : 0.07f));
@@ -820,7 +842,7 @@ void Learner::paint (juce::Graphics& g)
         g.fillRoundedRectangle (tag, 5);
         g.setColour (Skin::night);
         g.setFont (Skin::font (12.5f, Skin::bold));
-        g.drawText (juce::String (number), tag, juce::Justification::centred);
+        g.drawText (juce::String (number) + (follower < 0 && own != id ? "!" : ""), tag, juce::Justification::centred);
     }
     const auto bar = banner().toFloat();
     g.setColour (Skin::raised);
@@ -829,7 +851,7 @@ void Learner::paint (juce::Graphics& g)
     g.drawRoundedRectangle (bar.reduced (0.5f), 9, 1);
     g.setColour (Skin::ivory);
     g.setFont (Skin::font (14.5f));
-    g.drawText (waiting ? "Now move a knob or fader on your controller" : "Click a control to link it. Right-click removes its link", bar.reduced (16, 0), juce::Justification::centredLeft);
+    g.drawText (waiting ? "Now move a knob or fader on your controller" : frame.base.followsBands() ? "Click a control to link it, with Shift for this band only. Right-click removes its link" : "Click a control to link it. Right-click removes its link", bar.reduced (16, 0), juce::Justification::centredLeft);
 }
 
 void Frame::link (Control& c)

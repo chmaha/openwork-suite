@@ -74,7 +74,7 @@ class Value : public juce::Label
 {
 public:
     explicit Value (Base& b) : base (b) { setEditable (false, true); setJustificationType (juce::Justification::centredLeft); setFont (Skin::font (14, Skin::bold)); setMouseCursor (juce::MouseCursor::UpDownResizeCursor); }
-    void bind (const juce::String& parameter) { id = parameter; }
+    void bind (const juce::String& parameter) { id = parameter; getProperties().set ("parameter", id); }
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
@@ -145,7 +145,10 @@ public:
     void bind (const juce::String& prefix);
     void learn (bool);
     bool learning() const { return learner.isVisible(); }
-    std::vector<std::pair<juce::String, juce::Rectangle<int>>> spots() const;
+    using Spots = std::vector<std::pair<juce::String, juce::Rectangle<int>>>;
+    Spots spots() const;
+    juce::String oneBand (const juce::String& id) const { return id.startsWithChar ('*') ? prefix + id.substring (1) : id; }
+    void gather (const juce::Component& from, Spots& into) const;
     void browse();
     void enlarge();
     bool compact() const { return slim.x > 0 && owner == nullptr && base.view ("compact", 0) != 0; }

@@ -416,9 +416,21 @@ public:
             p().chosen = 1;
             controller (22, 127);
             check ("a link to a band knob follows the band you choose", one && near (second->getValue(), 1) && std::abs (first->getValue() - 64.0f / 127) < 0.02f && p().controller ("*" + id) == 22);
+            p().wait ("b1_" + id);
+            controller (23, 32);
+            check ("  and a link to one band stays with it", near (second->getValue(), 1) && std::abs (first->getValue() - 32.0f / 127) < 0.02f && p().controller ("b1_" + id) == 23);
             p().chosen = 0;
         }
         p().unlinkAll();
+        {
+            frame.learn (true);
+            const auto places = frame.spots();
+            bool real = places.size() > 1;
+            for (const auto& [name, area] : places) real = real && p().tree.getParameter (frame.oneBand (name)) != nullptr && ! area.isEmpty();
+            std::printf ("     %d controls can be linked here\n", (int) places.size());
+            check ("every place offered for a link belongs to a setting", real);
+            frame.learn (false);
+        }
 
         fresh();
         p().restartMeters();

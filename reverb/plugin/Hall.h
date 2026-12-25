@@ -24,6 +24,7 @@ public:
         delay.setTooltip ("Starts the reverb in these speakers later");
         width.setTooltip ("Width of the reverb in these speakers, on top of Width");
         links[0] = std::make_unique<Link> (p.tree, "share", share);
+        share.getProperties().set ("parameter", "share");
         for (size_t i = 0; i < knobs.size(); ++i)
         {
             auto& k = knobs[i];
@@ -122,6 +123,7 @@ private:
         {
             links[slot].reset();
             links[slot] = std::make_unique<Link> (processor.tree, id, s);
+            s.getProperties().set ("parameter", id);
         };
         tie (1, juce::String ("tilt_") + P::tilts[knob].id, lean);
         tie (2, P::rowId (chosen, "level"), level);

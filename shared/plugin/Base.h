@@ -92,6 +92,7 @@ public:
     struct Linked { int number; juce::String id, name; };
     std::vector<Linked> linked() const;
     void unlinkAll() { links.clear(); }
+    bool followsBands() const { return stride > 0; }
     void keepLinks();
     void revertLinks();
     bool programs() const { return choosesPrograms; }

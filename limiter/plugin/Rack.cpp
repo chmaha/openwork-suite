@@ -246,6 +246,7 @@ void Panel::turnTo (int k)
     power.setTitle (juce::String (b.name) + " on");
     power.setTooltip (b.help);
     linkPower = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (processor.tree, b.id, power);
+    power.getProperties().set ("parameter", juce::String (b.id));
     for (const auto& i : all[k])
     {
         auto* n = knobs.add (new Knob);
@@ -256,6 +257,7 @@ void Panel::turnTo (int k)
         n->dial.setColour (juce::Slider::rotarySliderFillColourId, tint);
         addAndMakeVisible (n->dial);
         n->link = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (processor.tree, i.id, n->dial);
+        n->dial.getProperties().set ("parameter", juce::String (i.id));
     }
     for (int i = 0; i < (int) modes[k].size(); ++i)
     {

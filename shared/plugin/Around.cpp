@@ -8,10 +8,12 @@ Around::Around (Base& b, Skin& skin) : base (b)
     setLookAndFeel (&skin);
     setTitle ("Speakers");
     const bool links = b.tree.getParameter ("speakerlink") != nullptr;
+    link.getProperties().set ("parameter", "speakerlink");
     if (links) linked = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (b.tree, "speakerlink", link);
     door.setTooltip ("How the speakers of this surround layout work together");
     door.onClick = [this] { turn (! isVisible()); };
     done.onClick = [this] { turn (false); };
+    calm.getProperties().set ("parameter", "speakercalm");
     if (links && b.tree.getParameter ("speakercalm") != nullptr) calmed = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (b.tree, "speakercalm", calm);
     for (auto* l : { &link, &calm })
     {
