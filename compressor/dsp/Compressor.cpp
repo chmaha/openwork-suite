@@ -546,13 +546,14 @@ void Compressor::update()
     average = y.average > 0 ? 1 - pole (y.average, rate, 1) : 0;
     crestPace = 1 - pole (200, rate, 1);
     pausePace = 1 - pole (3, rate, 1);
-    if (const int wanted = room (s.look); wanted != spot)
+    const double look = s.room < 0 ? s.look : std::min (s.look, rooms[(size_t) std::min (s.room, 3)]);
+    if (const int wanted = s.room < 0 ? room (look) : std::min (s.room, 3); wanted != spot)
     {
         before = spot;
         spot = wanted;
         fade = 0;
     }
-    ahead = std::max (0, delays[(size_t) spot] - (int) std::round (s.look * inner / 1000));
+    ahead = std::max (0, delays[(size_t) spot] - (int) std::round (look * inner / 1000));
     for (int i = 0; i < sideBands; ++i) bands.setBand (i, s.bands[(size_t) i]);
     lows = s.target == Target::stereo && ! y.split && s.link < 1 && s.linkBelow > 0;
     below = Cook::highCut (std::max (s.linkBelow, 1.0), 0.70710678, rate);

@@ -70,6 +70,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("reliefhz", "Spare Frequency", Controls::even (20, 20000), 120, 1, "Hz");
     c.number ("reliefshare", "Spare Amount", { 0, 100 }, 50, 0, "%");
     c.number ("places", "By Frequency", { 0, 100 }, 0, 0, "%");
+    c.choice ("room", "Lookahead Delay", { "Delay as needed", "No lookahead", "1 ms of delay", "5 ms of delay", "20 ms of delay" });
     c.choice ("over", "Oversampling", { "No oversampling", "2x oversampling", "4x oversampling", "8x oversampling", "16x oversampling", "32x oversampling" });
     c.number ("input", "Input", { -36, 36 }, 0, 1, "dB");
     c.number ("depth", "Depth", { 0, 200 }, 100, 0, "%");
@@ -211,6 +212,7 @@ Settings CompressorProcessor::settings() const
     s.drive = value ("drive");
     s.colourFirst = on ("first");
     s.oversample = (int) value ("over");
+    s.room = (int) value ("room") - 1;
     s.input = value ("input");
     s.depth = value ("depth") / 100;
     s.makeup = value ("makeup");

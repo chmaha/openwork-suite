@@ -58,6 +58,16 @@ int main (int argc, char** argv)
     for (int i = 0; i < 512; ++i) off = juce::jmax (off, std::abs (buffer.getSample (0, i) - in[(size_t) (1024 + i - 244)]));
     check ("bypass passes the input unchanged, only delayed", off == 0);
     fresh();
+    const auto wait = [&] (float room, float look)
+    {
+        set (p, "room", room);
+        set (p, "look", look);
+        play (4, 0.5f);
+        p.refreshLatency();
+        return p.getLatencySamples();
+    };
+    check ("a chosen lookahead delay stays the same while Lookahead turns", wait (3, 0) == 240 && wait (3, 2) == 240 && wait (3, 20) == 240 && wait (1, 20) == 0 && wait (0, 20) == 960 && wait (0, 0) == 0);
+    fresh();
 
     set (p, "places", 100);
     set (p, "threshold", -30);

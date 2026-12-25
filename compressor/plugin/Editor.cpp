@@ -325,6 +325,7 @@ CompressorEditor::CompressorEditor (CompressorProcessor& p)
                { "letgo", "Slow release", "Time to recover 90 % of the way after long parts. Release sets the recovery after short hits", 4, 2 },
                { "colour", "Colour", "Adds harmonics", 4, 3 },
                { "over", "Oversampling", "Runs at a higher rate to keep fast settings and Colour clean. Uses more of the processor", 4, 3 },
+               { "room", "Lookahead delay", "Keeps the delay the same while you turn Lookahead, which then goes no further than this. As needed: the shortest that does", 5, 3 },
                { "first", "Colour first", "Puts Colour before the compression", 2, 3 },
                { "grows", "Colour grows", "Adds more colour the more the sound is turned down", 2, 3 },
                { "drive", "Drive", "How hard the colour is driven. Its volume is made up", 2, 3 },
@@ -435,6 +436,7 @@ void CompressorEditor::follow()
     if (smart->isVisible()) smart->advance();
     wise.setVisible (! small);
     enable ("ridemost", base.on ("ride"));
+    enable ("look", base.pick ("room") != 1);
     const int source = base.pick ("source");
     const auto target = (Target) base.pick ("target");
     const bool hears = processor.hears(), listens = base.view ("page", 0) == 1;

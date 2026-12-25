@@ -63,7 +63,7 @@ struct Settings
     double depth = 1, mix = 1, input = 0, makeup = 0, output = 0, side = 0;
     double difference = 1, linkBelow = 0, widthThreshold = -12;
     std::array<eq::Band, sideBands> bands;
-    int colour = 0, oversample = 0;
+    int colour = 0, oversample = 0, room = -1;
     double drive = 0;
     double dry = -100, inputBalance = 0, outputBalance = 0, wetBalance = 0;
     double margin = 5, steady = 300, inertia = 0;
