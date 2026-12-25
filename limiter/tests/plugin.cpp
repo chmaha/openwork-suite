@@ -379,6 +379,79 @@ int main (int argc, char** argv)
         for (int k = 0; k < 12; ++k) editor.tick();
         settle();
         check ("a recording becomes the goal, a broken file does not", a.recordings() == 1 && a.outcome().gain < loudest);
+        {
+            const auto wait = [&] { for (int k = 0; k < 6000; ++k) { editor.tick(); if (! a.trying()) break; juce::Thread::sleep (5); } };
+            const auto drums = [&] (int i) { const int in = i % 12000; return 0.05f * std::sin ((float) i * 0.031f) + 0.6f * std::exp (-(float) in / 900) * std::sin ((float) in * 0.05f) + 0.15f * std::exp (-(float) in / 200) * std::sin ((float) in * 0.9f); };
+            set (p, "gain", 0);
+            set (p, "style", 0);
+            a.listen (true);
+            for (int k = 0; k < 800; ++k)
+            {
+                for (int i = 0; i < 512; ++i) for (int c = 0; c < 2; ++c) buffer.setSample (c, i, drums (k * 512 + i));
+                p.processBlock (buffer, midi);
+            }
+            a.listen (false);
+            settle();
+            set (p, "gain", 12);
+            a.turnTo (Advisor::Page::style);
+            wait();
+            const auto even = [&]
+            {
+                int reached = 0;
+                for (const auto& t : a.tries())
+                {
+                    if (! t.result.reached) continue;
+                    ++reached;
+                    if (std::abs (t.result.loudness - a.target()) > 0.101 || t.result.punch < 0 || t.result.punch > 110) return 0;
+                }
+                return reached;
+            };
+            for (const auto& t : a.tries()) std::printf ("     %s: %.1f dB, %.2f LUFS, %.1f %%\n", t.name.toRawUTF8(), t.result.gain, t.result.loudness, t.result.punch);
+            check ("eight styles are tried at one loudness", a.tries().size() == 8 && even() >= 6 && a.current() == 0);
+            check ("trying sets nothing", std::abs (p.value ("gain") - 12) < 0.01f && p.pick ("style") == 0);
+            if (argc > 1)
+            {
+                juce::File shot (juce::File::getCurrentWorkingDirectory().getChildFile ("styles.png"));
+                shot.deleteFile();
+                juce::FileOutputStream out (shot);
+                juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f), out);
+            }
+            a.take (4);
+            const auto bold = a.tries()[4].result;
+            check ("a click takes the style and its Gain", bold.reached && p.pick ("style") == 4 && std::abs (p.value ("gain") - bold.gain) < 0.06);
+            for (int k = 0; k < 14; ++k) editor.tick();
+            check ("and nothing has to be worked out again", ! a.trying() && a.current() == 4);
+            p.undo.undo();
+            check ("one undo takes both back", p.pick ("style") == 0 && std::abs (p.value ("gain") - 12) < 0.01f);
+            a.take (4);
+            a.take (2);
+            a.take (2);
+            check ("a second click goes back to how it was", p.pick ("style") == 0 && std::abs (p.value ("gain") - 12) < 0.01f);
+            const double at = a.target();
+            a.louder (-2);
+            for (int k = 0; k < 14; ++k) editor.tick();
+            wait();
+            check ("a lower loudness needs less Gain", std::abs (a.target() - at + 2) < 1e-9 && even() >= 6 && a.tries()[4].result.gain < bold.gain - 1);
+            a.turnTo (Advisor::Page::release);
+            wait();
+            check ("six releases are tried", a.tries().size() == 6 && even() == 6 && a.current() == 3);
+            const auto was = p.order();
+            using K = openwork::limiter::Kind;
+            p.arrange ({ K::compressor, K::limiter, K::high, K::clipper });
+            a.turnTo (Advisor::Page::clipper);
+            wait();
+            check ("a clipper behind the limiter is not compared", a.tries().size() == 5 && even() == 0);
+            p.arrange ({ K::compressor, K::clipper, K::limiter, K::high });
+            for (int k = 0; k < 14; ++k) editor.tick();
+            wait();
+            const auto& c = a.tries();
+            check ("more clipping leaves the limiter less to do", c.size() == 5 && even() == 5 && a.current() == 0 && c[4].result.punch > c[0].result.punch + 1 && c[3].result.punch > c[1].result.punch);
+            p.arrange (was);
+            a.turnTo (Advisor::Page::gain);
+            for (int k = 0; k < 14; ++k) editor.tick();
+            settle();
+            check ("and the Gain page works as before", a.results().size() == 11 && ! a.working());
+        }
         if (argc > 1)
         {
             juce::File shot (juce::File::getCurrentWorkingDirectory().getChildFile ("smart.png"));
