@@ -16,8 +16,8 @@ enum Set
     tuneWay, tuneA, tuneNote, tuneHz, tuneSide,
     gonioZoom, gonioDots, gonioGlow,
     corrBands, corrTime, corrNarrow,
-    wheelBands, wheelGlow, wheelRange, wheelEven,
-    fieldBands, fieldGlow, fieldRange,
+    wheelBands, wheelGlow, wheelRange, wheelEven, wheelSize, wheelGain,
+    fieldBands, fieldGlow, fieldRange, fieldEven, fieldSize,
     oscView, oscTime, oscScale, oscSync, oscHold,
     sightScene, sightPalette, sightGain, sightSpeed, sightFine, sightLook, sightNames, sightChange,
     settings

@@ -18,6 +18,17 @@ void Board::sync()
     if (now == plan) return;
     plan = std::move (now);
     lay();
+    if (big < 0) listen();
+}
+
+void Board::listen()
+{
+    const bool wanted = big >= 0;
+    if (wanted == getWantsKeyboardFocus()) return;
+    setWantsKeyboardFocus (wanted);
+    if (wanted) return grabKeyboardFocus();
+    if (auto* p = getParentComponent(); p != nullptr && p->getWantsKeyboardFocus()) p->grabKeyboardFocus();
+    else giveAwayKeyboardFocus();
 }
 
 void Board::lay()
@@ -48,9 +59,12 @@ void Board::change (Plan p)
 
 void Board::fill (int module)
 {
-    const std::lock_guard hold (desk);
-    big = big >= 0 ? -1 : module;
-    lay();
+    {
+        const std::lock_guard hold (desk);
+        big = big >= 0 ? -1 : module;
+        lay();
+    }
+    listen();
 }
 
 juce::Rectangle<float> Board::button (juce::Rectangle<float> r, int i) { return { r.getRight() - 25.0f - 23.0f * (float) i, r.getY() + 2, 22, 21 }; }
@@ -75,9 +89,9 @@ juce::String Board::getTooltip()
     switch (over.part)
     {
         case dots: return "Settings of this module";
-        case grow: return big >= 0 ? "Back to all modules" : "Fill the window with this module";
+        case grow: return big >= 0 ? "Back to all modules (Escape)" : "Fill the window with this module";
         case cross: return "Hide this module. Modules brings it back";
-        case name: return big >= 0 ? "Double-click to see all modules again" : "Drag onto another module: near an edge to put it beside, in the middle to trade places. Double-click to fill the window";
+        case name: return big >= 0 ? "Double-click or press Escape to see all modules again" : "Drag onto another module: near an edge to put it beside, in the middle to trade places. Double-click to fill the window";
         case bar: return "Drag to share the space differently";
         default: return {};
     }
@@ -187,7 +201,7 @@ void Board::mouseUp (const juce::MouseEvent& e)
 
 void Board::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (const auto s = at (e.position); s.part == name) fill (s.module);
+    if (const auto s = at (e.position); e.mods.isLeftButtonDown() && (s.part == name || s.part == body)) fill (s.module);
 }
 
 // Settings of a module

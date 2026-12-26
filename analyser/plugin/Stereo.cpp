@@ -1,3 +1,4 @@
+#include "Canvas.h"
 #include "Pane.h"
 
 namespace openwork::analyser
@@ -112,26 +113,56 @@ private:
     Alike alike;
 };
 
-// Both scopes show one moment at a time, in one colour. Only the brightness and size of a dot stand for its level
+// From blue for quiet to red for loud
+
+static Ink warmth (float v, bool deep)
+{
+    static const auto make = [] (float first, float dark)
+    {
+        std::array<Ink, 257> t;
+        for (int i = 0; i <= 256; ++i)
+        {
+            const float q = (float) i / 256, hue = first - 0.72f * q, bright = dark + 0.4f * q, wide = 0.9f * (1 - std::abs (2 * bright - 1));
+            const auto part = [&] (float at) { return bright + wide * (juce::jlimit (0.0f, 1.0f, std::abs (std::fmod (hue + at + 1, 1.0f) * 6 - 3) - 1) - 0.5f); };
+            t[(size_t) i] = { part (0), part (2.0f / 3), part (1.0f / 3) };
+        }
+        return t;
+    };
+    static const auto light = make (0.7f, 0.3f), rich = make (0.68f, 0.2f);
+    return (deep ? rich : light)[(size_t) juce::jlimit (0, 256, (int) (v * 256))];
+}
+
+// The wheel puts a dot at each phase. The other scope draws a bar from the centre to where the frequency sits
 
 class BandPane : public Pane
 {
 public:
     BandPane (AnalyserProcessor& a, bool turning) : Pane (a), round (turning) {}
-    void restart() override { glow.clear(); }
+    void restart() override { glow.fill ({}); loud.clear(); top = 0; }
     void advance (double passed, const Sound& s) override
     {
-        glow.size ((int) (w * juce::jmin (scale, 1.5f)), (int) (h * juce::jmin (scale, 1.5f)));
-        glow.fade (keep (get (round ? wheelGlow : fieldGlow), passed));
-        const int size = s.rate < 60000 ? 4096 : s.rate < 120000 ? 8192 : 16384;
+        const float f = juce::jmin (scale, 1.5f, 1920 / juce::jmax (1.0f, w), 1200 / juce::jmax (1.0f, h));
+        glow.size ((int) (w * f), (int) (h * f));
+        static constexpr float times[] { 0.33f, 1, 4 };
+        const float stay = (float) std::exp (-passed / (times[juce::jlimit (0, 2, get (round ? wheelGlow : fieldGlow))] * (round ? 0.18 : 0.3)));
+        for (auto& c : glow.pixels) c = c * stay;
+        const int size = get (round ? wheelSize : fieldSize) * (s.rate < 60000 ? 1 : s.rate < 120000 ? 2 : 4);
         shot.set (size, 0);
-        if (s.fresh < 1) return;
+        since += passed;
+        if (s.fresh < 1 || (round && since < 0.038)) return;
+        const double span = juce::jmin (0.2, std::exchange (since, 0.0));
         shot.take (s.last (0, size), s.last (1, size));
         const int parts = get (round ? wheelBands : fieldBands);
-        const float range = (float) get (round ? wheelRange : fieldRange), f = (float) glow.h / juce::jmax (1.0f, h);
+        const float range = (float) get (round ? wheelRange : fieldRange);
         const double line = s.rate / size, last = juce::jmin (20000.0, s.rate * 0.48);
+        const double part = 1 - std::exp (-span / 0.38);
+        const float most = round ? (get (wheelGain) == 99 ? (float) juce::jlimit (-20.0, 74.0, -10 * std::log10 (top + 1e-12)) : (float) get (wheelGain) + 6) : 12;
+        const bool lifted = get (round ? wheelEven : fieldEven) != 0;
+        double peak = 0;
+        if (loud.size() != (size_t) size) { loud.assign ((size_t) size, 0); side.assign ((size_t) size, 0); }
         for (int k = juce::jmax (1, (int) (20 / line)); k * line < last;)
         {
+            const int first = k;
             const double from = k * line, to = parts > 0 ? from * std::pow (2.0, 1.0 / parts) : from;
             double l = 0, r = 0, middle = 0;
             Complex both = 0;
@@ -144,24 +175,43 @@ public:
                 both += b * std::conj (a);
                 ++k;
             }
-            while (k * line < to);
-            if (l + r < 1e-14) continue;
-            const double hz = middle / (l + r) * line;
-            const float level = 1 + ((float) (10 * std::log10 (juce::jmax (l, r))) + (! round || get (wheelEven) ? 4 * (float) std::log2 (hz / 1000) : 0) + 14) / range;
+            while (k * line < to && k < size / 2);
+            double power = juce::jmax (l, r);
+            peak = juce::jmax (peak, power);
+            if (round && parts == 0 && juce::jmin (l, r) < std::pow (10, -(80 + most) / 10)) continue;
+            if (! round)
+            {
+                auto &slow = loud[(size_t) first], &lean = side[(size_t) first];
+                if (power < 1e-20) { slow = lean = 0; continue; }
+                slow += part * (power - slow);
+                lean += part * ((std::sqrt (r) - std::sqrt (l)) / std::sqrt (power) - lean);
+                power = slow;
+            }
+            if (power < 1e-14) continue;
+            const double hz = l + r > 0 ? middle / (l + r) * line : from;
+            const float level = 1 + ((float) (10 * std::log10 (power)) + (lifted ? 4 * (float) std::log2 (hz / 1000) : 0) + most) / range;
             if (level <= 0) continue;
-            const float v = juce::jmin (1.2f, level), size2 = (1.2f + (parts > 0 ? 4.5f : 2.5f) * v) * f;
+            const float v = juce::jmin (1.0f, level);
             if (round)
             {
                 const float far = ((float) juce::jmin (glow.w, glow.h) / 2 - 18 * f) * pen::across (hz, 1), t = (float) std::arg (both);
-                glow.dot ((float) glow.w / 2 + far * std::sin (t), (float) glow.h / 2 - far * std::cos (t), v * v * 1.4f, size2);
+                glow.disc ((float) glow.w / 2 + far * std::sin (t), (float) glow.h / 2 - far * std::cos (t), (1.5f + (parts > 0 ? 1.5f * v : 0)) * f, warmth (v, true), 0.3f + 0.7f * v);
             }
             else
             {
-                const double a = std::sqrt (l), b = std::sqrt (r), where = 0.5 + 0.5 * (b - a) / juce::jmax (a, b);
-                const float y = (h - 20) * f - pen::across (hz, (h - 28) * f);
-                glow.dot ((float) (0.05 + 0.9 * where) * (float) glow.w, y, v * v * 1.4f, size2);
+                const auto height = [&] (double at) { return (h - 20) * f - pen::across (juce::jlimit (20.0, 22000.0, at), (h - 28) * f); };
+                const float lean = (float) side[(size_t) first], centre = (float) glow.w / 2, end = centre + 0.45f * lean * (float) glow.w;
+                float upper = height ((k - 0.5) * line), tall = height ((first - 0.5) * line) - upper;
+                if (parts > 0)
+                {
+                    tall = juce::jmin (tall, (std::abs (lean) < 0.1f ? 3.0f : 1.5f) * f);
+                    upper = height (hz) - tall / 2;
+                }
+                const float wide = juce::jmax (2 * f, std::abs (end - centre));
+                glow.rect (std::abs (end - centre) < 2 * f ? centre - f : juce::jmin (centre, end), upper, wide, tall, warmth (v, false), 1 - std::pow (1 - (parts > 0 ? 0.8f : 0.05f + 0.2f * v), (float) (span / 0.04)));
             }
         }
+        top += (1 - std::exp (-span / 1.0)) * (peak - top);
     }
 
     void draw (juce::Graphics& g, float W, float H, float) override
@@ -174,7 +224,7 @@ public:
             g.drawEllipse (cx - r, cy - r, 2 * r, 2 * r, 1);
             g.drawLine (cx - r, cy, cx + r, cy, 1);
             g.drawLine (cx, cy - r, cx, cy + r, 1);
-            glow.draw (g, { W, H }, Skin::glass (6));
+            glow.show (g, { W, H }, true);
             for (double hz : { 100.0, 1000.0, 10000.0 }) { const float q = pen::across (hz, r) * 0.7071f; pen::text (g, hz < 1000 ? "100" : hz < 5000 ? "1k" : "10k", cx + q + 3, cy + q + 5, 9.5f, pen::soft); }
             const auto degree = juce::String::charToString (0x00b0), minus = juce::String::charToString (0x2212);
             pen::text (g, "0" + degree, cx, cy - r - 9, 10.5f, pen::dim, Just::horizontallyCentred);
@@ -195,7 +245,20 @@ public:
         }
         g.setColour (Colour (0xff4b5078));
         g.fillRect (W / 2, 4.0f, 1.0f, H - 24);
-        glow.draw (g, { W, H }, Skin::glass (3));
+        for (int way : { -1, 1 })
+        {
+            float past = W / 2;
+            for (int db : { 1, 3, 6, 10, 20 })
+            {
+                const float x = W / 2 + (float) way * 0.45f * W * (1 - std::pow (10.0f, (float) -db / 20));
+                g.setColour (pen::line);
+                g.fillRect (x, 16.0f, 1.0f, H - 36);
+                if (std::abs (x - past) < (W > 420 ? 26.0f : 13.0f)) continue;
+                past = x;
+                pen::text (g, juce::String (db) + (W > 420 ? " dB" : ""), x, 8, 9.5f, pen::soft, Just::horizontallyCentred);
+            }
+        }
+        glow.show (g, { W, H }, true);
         pen::text (g, "Left", W * 0.05f, H - 9, 10.5f, pen::dim);
         pen::text (g, "Centre", W / 2, H - 9, 10.5f, pen::dim, Just::horizontallyCentred);
         pen::text (g, "Right", W * 0.95f, H - 9, 10.5f, pen::dim, Just::right);
@@ -212,7 +275,9 @@ public:
 private:
     bool round;
     Shot shot;
-    Glow glow;
+    Canvas glow;
+    std::vector<double> loud, side;
+    double top = 0, since = 0;
 };
 
 class ScopePane : public Pane

@@ -40,6 +40,9 @@ static std::array<Option, settings> build()
     const auto octaves = numbers ({ 1, 3, 6, 12, 24 }, "");
     std::vector<Option::Item> bands { { "Every line", 0 } };
     for (const auto& o : octaves) bands.push_back ({ o.value == 1 ? juce::String ("Octaves") : "1/" + o.name + " octave", o.value });
+    const std::vector<Option::Item> sizes { { "256, quickest", 256 }, { "512", 512 }, { "1024", 1024 }, { "2048", 2048 }, { "4096", 4096 }, { "8192", 8192 }, { "16384, exact in pitch", 16384 } };
+    std::vector<Option::Item> gains { { "Automatic", 99 } };
+    for (int g : { 0, 10, 20, 30, 40 }) gains.push_back ({ juce::String (g) + " dB", g });
     const auto glows = list ({ "Short", "Medium", "Long" });
 
     t[loudView] = { loud, "loud_view", "Show", list ({ "Radar", "History", "How often" }), 0 };
@@ -89,13 +92,17 @@ static std::array<Option, settings> build()
     t[corrBands] = { correlation, "corr_bands", "Bands", numbers ({ 4, 8, 16, 24, 32, 48, 64 }, ""), 32 };
     t[corrTime] = { correlation, "corr_time", "Average over", numbers ({ 50, 100, 250, 500, 1000, 2000, 3000 }, " ms"), 1000 };
     t[corrNarrow] = { correlation, "corr_narrow", "Bands are", { { "Side by side", 10 }, { "Narrower", 20 }, { "Wide", 5 } }, 10 };
-    t[wheelBands] = { wheel, "wheel_bands", "Bands", bands, 24 };
+    t[wheelBands] = { wheel, "wheel_bands", "Bands", bands, 0 };
     t[wheelGlow] = { wheel, "wheel_glow", "Afterglow", glows, 1 };
     t[wheelRange] = { wheel, "wheel_range", "Range", numbers ({ 36, 60, 90 }, " dB"), 60 };
-    t[wheelEven] = { wheel, "wheel_even", "Louder highs, like the spectrum", {}, 1 };
-    t[fieldBands] = { field, "field_bands", "Bands", bands, 24 };
+    t[wheelEven] = { wheel, "wheel_even", "Louder highs, like the spectrum", {}, 0 };
+    t[wheelSize] = { wheel, "wheel_size", "Size", sizes, 1024 };
+    t[wheelGain] = { wheel, "wheel_gain", "Gain", gains, 20 };
+    t[fieldBands] = { field, "field_bands", "Bands", bands, 0 };
     t[fieldGlow] = { field, "field_glow", "Afterglow", glows, 1 };
-    t[fieldRange] = { field, "field_range", "Range", numbers ({ 36, 60, 90 }, " dB"), 60 };
+    t[fieldRange] = { field, "field_range", "Range", numbers ({ 40, 60, 80, 100 }, " dB"), 80 };
+    t[fieldEven] = { field, "field_even", "Louder highs, like the spectrum", {}, 0 };
+    t[fieldSize] = { field, "field_size", "Size", sizes, 1024 };
     t[oscView] = { scope, "osc_view", "Show", list ({ "Left and right on one line", "One below the other", "XY, left across and right up" }), 0 };
     t[oscTime] = { scope, "osc_time", "Time across", numbers ({ 1, 2, 5, 10, 20, 50, 100 }, " ms"), 20 };
     t[oscScale] = { scope, "osc_scale", "Zoom", { { "Automatic", 0 }, { "1", 1 }, { "2", 2 }, { "4", 4 }, { "8", 8 }, { "16", 16 } }, 0 };

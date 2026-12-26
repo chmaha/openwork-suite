@@ -139,7 +139,29 @@ int main (int argc, char** argv)
     image = picture ("left");
     const auto& f = board.pane (field);
     const float up = 1 - (20 + pen::across (1000, f.h - 28)) / f.h;
-    b.check ("field: left is left", rgb (image, field, 0.05f, up).getBrightness() > 0.6f && rgb (image, field, 0.95f, up).getBrightness() < 0.4f);
+    const auto lit = [&] (float x) { return rgb (image, field, x, up).getBrightness() > 0.6f; };
+    b.check ("field: left is a bar from the centre to the left", lit (0.07f) && lit (0.27f) && lit (0.47f) && ! lit (0.54f) && ! lit (0.93f));
+    b.check ("field: loud is red", rgb (image, field, 0.27f, up).getRed() > 1.5 * rgb (image, field, 0.27f, up).getBlue() && rgb (image, field, 0.27f, up).getRed() > 1.5 * rgb (image, field, 0.27f, up).getGreen());
+    p.restartMeters();
+    run (2, tone (1000, -82, -120));
+    image = picture ("quiet");
+    b.check ("field: quiet is blue", rgb (image, field, 0.27f, up).getBlue() > 2 * rgb (image, field, 0.27f, up).getRed());
+    const auto spread = [&] (int i, int side)
+    {
+        double v = 0;
+        for (int k = 0; k < 40; ++k)
+        {
+            const double hz = 45 * std::pow (2.0, k * 0.21), lean = 0.8 * std::sin (k * 0.9), t = i / 48000.0;
+            v += 0.12 * std::pow (hz / 45, -0.6) * (1 + (side ? lean : -lean)) * (1 + std::sin (t * (1 + k % 5))) * std::sin (2 * pi * hz * t + (side ? k * 0.3 : 0));
+        }
+        return v + 0.004 * (random.nextDouble() * 2 - 1);
+    };
+    run (4, spread);
+    picture ("spread");
+    p.choose (fieldBands, 24);
+    p.choose (wheelBands, 24);
+    run (3, spread);
+    picture ("spread-bands");
 
     // Every module in every way
 
@@ -256,6 +278,10 @@ int main (int argc, char** argv)
     picture ("filled");
     board.mouseDoubleClick (event (name (loud), name (loud), 2));
     b.check ("and again brings all back", board.cells().size() == 6);
+    board.mouseDoubleClick (event (cell (gonio).getCentre(), cell (gonio).getCentre(), 2));
+    b.check ("so does a double-click on the picture", board.cells().size() == 1 && board.cells()[0].module == gonio && board.getWantsKeyboardFocus());
+    editor.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    b.check ("Escape brings all back", board.cells().size() == 6 && ! board.getWantsKeyboardFocus());
     int asked = 0;
     board.open = [&] (juce::PopupMenu& m, juce::PopupMenu::Options) { for (juce::PopupMenu::MenuItemIterator i (m, true); i.next();) ++asked; };
     press (cell (loud).getTopRight().translated (-60, 12));

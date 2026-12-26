@@ -168,7 +168,7 @@ Put it last on your main output and play the whole piece. It never changes the s
 Put it anywhere. It never changes the sound.
 
 - **Modules** shows and hides modules. A hidden module uses no processor time.
-- Drag a module by its title onto another: near an edge to put it beside, in the middle to trade places. Drag the space between two modules to share it differently. Double-click a title to fill the window with that module, and again to come back.
+- Drag a module by its title onto another: near an edge to put it beside, in the middle to trade places. Drag the space between two modules to share it differently. Double-click anywhere in a module to fill the window with it. Double-click again or press Escape to come back.
 - Right-click a module, or click its dots, for its settings.
 - The name in the middle offers seven layouts. You can save your own, and choose how new instances start. Settings and layout are saved with the session.
 - **Freeze** stops every picture at the same moment. **Restart** clears peaks, numbers and histories.
@@ -177,7 +177,7 @@ Put it anywhere. It never changes the sound.
 - **Bit Meter** shows which bits are in use. A 16-bit file turned up or down by a plugin uses more than 16.
 - **Spectrum** compares left with right or middle with sides, and can show the difference.
 - **Tuner** follows one note at a time. It can also compare with one fixed note or frequency.
-- In **Stereo Phase Scope** a line straight up is mono and a line lying flat cancels in mono. **Multiband Correlation** shows the same for each part of the spectrum: 1 is alike, 0 unrelated, below 0 cancels. In the **Phase/Frequency Wheel**, lows are in the middle and highs at the rim, and the angle is the phase between left and right. The **Stereo/Frequency Scope** shows where each frequency sits between left and right.
+- In **Stereo Phase Scope** a line straight up is mono and a line lying flat cancels in mono. **Multiband Correlation** shows the same for each part of the spectrum: 1 is alike, 0 unrelated, below 0 cancels. In the **Phase/Frequency Wheel**, lows are in the middle and highs at the rim, and the angle is the phase between left and right. The **Stereo/Frequency Scope** draws a bar from the centre to where each frequency sits between left and right. In both, blue is quiet and red is loud.
 - **Sight for Sore Ears** moves with the music. Choose a scene and colours, or let the scenes change by themselves. **Detail** takes more of your computer the higher it goes.
 - On a surround track, Loudness, True Peak and K-Meter show every speaker. The rest shows the mix to stereo, or the group you choose under **Speakers**.
 

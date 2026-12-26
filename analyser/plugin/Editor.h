@@ -40,6 +40,7 @@ private:
     void advance (double) override;
     void draw (juce::Graphics&, juce::Rectangle<float>, float) override;
     void lay();
+    void listen();
     void change (Plan);
     void ask (AnalyserProcessor::Set);
     AnalyserProcessor& processor;

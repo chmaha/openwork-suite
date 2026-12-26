@@ -157,16 +157,23 @@ public:
         }
     }
 
-    void show (juce::Graphics& g, juce::Rectangle<float> area)
+    void show (juce::Graphics& g, juce::Rectangle<float> area, bool through = false)
     {
         if (w == 0) return;
-        if (image.getWidth() != w || image.getHeight() != h) image = juce::Image (juce::Image::RGB, w, h, false, juce::SoftwareImageType());
+        const auto kind = through ? juce::Image::ARGB : juce::Image::RGB;
+        if (image.getWidth() != w || image.getHeight() != h || image.getFormat() != kind) image = juce::Image (kind, w, h, false, juce::SoftwareImageType());
         {
             const juce::Image::BitmapData to (image, juce::Image::BitmapData::writeOnly);
             const Ink* p = pixels.data();
             const auto byte = [] (float v) { return (juce::uint8) (juce::jlimit (0.0f, 1.0f, v) * 255 + 0.5f); };
             for (int y = 0; y < h; ++y)
             {
+                if (through)
+                {
+                    auto* q = reinterpret_cast<juce::PixelARGB*> (to.getLinePointer (y));
+                    for (int x = 0; x < w; ++x, ++p) q[x].setARGB (byte (juce::jmax (p->r, p->g, p->b)), byte (p->r), byte (p->g), byte (p->b));
+                    continue;
+                }
                 auto* q = reinterpret_cast<juce::PixelRGB*> (to.getLinePointer (y));
                 for (int x = 0; x < w; ++x, ++p) q[x].setARGB (255, byte (p->r), byte (p->g), byte (p->b));
             }
