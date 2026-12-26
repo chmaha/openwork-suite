@@ -69,7 +69,7 @@ private:
     void meter (juce::Graphics&, juce::Rectangle<float>, float value, bool reduces, const juce::String& name) const;
     StripProcessor& processor;
     std::array<float, 2> at { -40, -40 };
-    std::array<openwork::strip::Needle, 2> swing;
+    std::array<openwork::Needle, 2> swing;
     double told = 0;
     std::array<juce::String, 3> numbers;
 };

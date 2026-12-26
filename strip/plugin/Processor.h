@@ -30,5 +30,5 @@ private:
     std::array<int, Speakers::most> seats {};
     double ease = 1, entering = 1;
     std::array<double, Speakers::most> gone {};
-    std::array<openwork::strip::Needle, Speakers::most> swing;
+    std::array<openwork::Needle, Speakers::most> swing;
 };

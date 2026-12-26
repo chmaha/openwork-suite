@@ -294,7 +294,7 @@ int main()
     // Needle
     for (double rate : { 44100.0, 192000.0 })
     {
-        Needle needle;
+        openwork::Needle needle;
         needle.prepare (rate);
         double top = 0, reached = 0;
         for (int i = 0; i < (int) (3 * rate); ++i)

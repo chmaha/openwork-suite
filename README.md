@@ -19,6 +19,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 6 to 48 dB/oct set apart for each edge, lookahead, stereo link, mid or side or both apart, a balance for each band and for the input and output, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
 | Openwork Analog Channel Strip | Early version: a console with five circuits, transformer, 24 slightly different channels, hum and hiss, seven output stages, a gate, a five-band equaliser with six desk styles and vintage filters, a compressor with three kinds of detection, all in any order you drag them into, needle meters, sidechain input, loudness match, presets, A / B. Mono, stereo and surround up to 9.1.6 |
 | Openwork Meter | First version: large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono, loudness as heard at your seat, in sone, and reports as PDF, web page or text, of what was played or of whole files |
+| Openwork Analyser | First version: fifteen modules you show, hide, resize and rearrange: loudness, true peak, K-meter, VU meter, five kinds of peak needle meter, bit meter, spectrum, spectrogram, tuner, stereo phase scope, correlation in up to 64 bands, phase and stereo position for each frequency, oscilloscope, and Sight for Sore Ears, a visualizer with 25 scenes. Freeze, full screen, seven layouts and your own |
 
 Plugin settings may change before version 1.0.
 
@@ -159,6 +160,26 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Report** makes a report of what was played, or of files you choose. PDF and plain text are saved where you like. The web page opens in your browser: click its title to change it, and press **Save this page** to keep it as one file that works offline. The opened page is temporary, so save it if you need it later.
 - **As heard** estimates how loud the music sounds in your room. It has to know your volume first: turn your speakers down, press **Test sound**, turn them up to where you usually listen, hold a sound level meter where you sit, then press **Level** and type what it shows. A phone app is good enough for a rough reading. Set the level again when you change the volume. In **sone**, twice the number sounds twice as loud. **Now** shows which frequencies make up the loudness, **Over time** the last minute.
 - The window size button has a **Compact** size with the numbers alone.
+
+## Using the analyser
+
+![Openwork Analyser](docs/img/openwork-analyser.png)
+
+Put it anywhere. It never changes the sound.
+
+- **Modules** shows and hides modules. A hidden module uses no processor time.
+- Drag a module by its title onto another: near an edge to put it beside, in the middle to trade places. Drag the space between two modules to share it differently. Double-click a title to fill the window with that module, and again to come back.
+- Right-click a module, or click its dots, for its settings.
+- The name in the middle offers seven layouts. You can save your own, and choose how new instances start. Settings and layout are saved with the session.
+- **Freeze** stops every picture at the same moment. **Restart** clears peaks, numbers and histories.
+- **Loudness** has a radar, a history and how often each loudness occurred.
+- **VU Meter**: choose the level that reads 0 VU. The standard needle takes 300 ms. **Needle Meter** has the BBC, EBU, DIN and Nordic scales, and the BBC one for middle and sides.
+- **Bit Meter** shows which bits are in use. A 16-bit file turned up or down by a plugin uses more than 16.
+- **Spectrum** compares left with right or middle with sides, and can show the difference.
+- **Tuner** follows one note at a time. It can also compare with one fixed note or frequency.
+- In **Stereo Phase Scope** a line straight up is mono and a line lying flat cancels in mono. **Multiband Correlation** shows the same for each part of the spectrum: 1 is alike, 0 unrelated, below 0 cancels. In the **Phase/Frequency Wheel**, lows are in the middle and highs at the rim, and the angle is the phase between left and right. The **Stereo/Frequency Scope** shows where each frequency sits between left and right.
+- **Sight for Sore Ears** moves with the music. Choose a scene and colours, or let the scenes change by themselves. **Detail** takes more of your computer the higher it goes.
+- On a surround track, Loudness, True Peak and K-Meter show every speaker. The rest shows the mix to stereo, or the group you choose under **Speakers**.
 
 ## Using the reverb
 
