@@ -164,7 +164,7 @@ Opens for: click a few hits and the gate opens only for hits that sound like the
 
 Postponed:
 
-- Opening only for a chosen instrument
+- Opens for on real multitrack recordings
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts
 
@@ -182,14 +182,13 @@ Compared with a leading reverb: its notch has the same depth and shape, and a sh
 
 It can read an impulse response and find settings that sound like it. On nine recordings of halls, rooms and plates, the level of each frequency and how it fades differ by 0.7 to 2.2 dB (rms). Music and noise are refused.
 
-Surround from LCR to 9.1.6: every pair of speakers has a reverb with delays and echoes of its own. One sound in all speakers of 7.1.4 comes back equally loud from each pair, within 0.1 dB, and no two pairs are alike (0.02 at most, 1 would be the same). Share sets how much the pairs hear of each other: at 100 % a copy is about 10.5 dB under, and the level of the whole stays the same. Nine knobs can differ between front and rear. Each row of speakers has a level, a delay and a width. Decay and tone points work on all speakers or one group. Ducking and the gate listen to all speakers together, so the whole room goes down by the same amount. The LFE has no reverb until its level is turned up. In stereo every sample is the same as before. Clean uses about 56 % of one core with 16 speakers, Vintage and Plate about 13 %. Not tried in a host yet.
+Surround from LCR to 9.1.6: every pair of speakers has a reverb with delays and echoes of its own. One sound in all speakers of 7.1.4 comes back equally loud from each pair, within 0.1 dB, and no two pairs are alike (0.02 at most, 1 would be the same). Share sets how much the pairs hear of each other: at 100 % a copy is about 10.5 dB under, and the level of the whole stays the same. Nine knobs can differ between front and rear. Each row of speakers has a level, a delay and a width. Decay and tone points work on all speakers or one group. Ducking and the gate listen to all speakers together, so the whole room goes down by the same amount. The LFE has no reverb until its level is turned up. In stereo every sample is the same as before. Clean uses about 48 % of one core with 16 speakers, Vintage and Plate about 13 %. Not tried in a host yet.
 
 Still to do:
 
-- Less processor use for Clean in large layouts
 - Go through the 300 presets by ear. They were designed and matched in loudness by measurement
 - More than three narrow points at once: the others are drawn deeper than they sound
-- Less processor use for Clean: about 8 % of one core at 48 kHz now, against 2 % for Vintage and Plate
+- Less processor use for Clean: about 5.5 % of one core in stereo at 48 kHz now, against 1.3 % for Vintage and Plate
 - Matching impulse responses by ear: so far only measured
 
 Output balance, a synced predelay stretched from 50 to 200 %, Movement that leans to the front or the rear, and a choice of what the analyser shows.
@@ -219,8 +218,8 @@ The graph can now change several bands together, push neighbours aside, zoom, ta
 
 Still to do:
 
-- A side by side comparison on finished music, and of lookahead, the free listening range and the sidechain input
-- One detector for several bands, a link that fades into the middle or the sides, holding Listen or On for a moment
+- A side by side comparison of lookahead, the free listening range and the sidechain input
+- One detector for several bands
 - Bands high up bend slightly towards the top at 48 kHz, compared with analogue filters. The graph shows it as it is
 - Presets tuned by ear
 - Checks with independent plugin validators and in more hosts
@@ -239,7 +238,7 @@ Surround from LCR to 9.1.6: one bar for each speaker, loudness of the whole layo
 
 Postponed:
 
-- Check against the full set of EBU test files
+- The two EBU test files with real programme material, and the shortest true peak ones. The other signals of EBU Tech 3341 and 3342, made from their descriptions, all pass
 - Saving a report
 - A scrolling spectrum and more displays
 - Listening alongside it on whole pieces
@@ -261,6 +260,8 @@ Left to do:
 ## The whole suite
 
 MIDI links reach every knob, value and stage. In the EQ, the compressor's sidechain and the multiband a link follows the chosen band, or stays with one band.
+
+Each plugin has its own version number, from 0.1 to 0.9, that says how close to finished it is. None becomes 1.0 before people have used it and said what is wrong. The suite carries the year and month of its release.
 
 - Installers and automatic builds for Linux, Windows and macOS
 - Manual and web page

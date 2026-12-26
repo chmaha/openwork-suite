@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(OpenworkSuite VERSION 0.1.0 LANGUAGES C CXX)
+project(OpenworkSuite VERSION 2027.01 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJC OBJCXX)
 endif()
@@ -34,13 +34,14 @@ set_target_properties(OpenworkFonts PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # Plugins
 
 function(openwork_plugin folder target product code feature)
-  cmake_parse_arguments(ARG "" "VST3;SURROUND" "DSP" ${ARGN})
+  cmake_parse_arguments(ARG "" "VERSION;VST3;SURROUND" "DSP" ${ARGN})
   add_library(openwork_${folder}_dsp STATIC ${ARG_DSP})
   target_include_directories(openwork_${folder}_dsp PUBLIC shared/dsp ${folder}/dsp)
   set_target_properties(openwork_${folder}_dsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_compile_options(openwork_${folder}_dsp PRIVATE $<$<NOT:$<BOOL:${MSVC}>>:-O3 -Wall -Wextra>)
   juce_add_plugin(${target}
     PRODUCT_NAME "${product}"
+    VERSION ${ARG_VERSION}
     COMPANY_NAME "chmaha"
     BUNDLE_ID com.github.chmaha.openwork.${folder}
     PLUGIN_MANUFACTURER_CODE Chmh
@@ -68,15 +69,15 @@ function(openwork_plugin folder target product code feature)
 endfunction()
 
 enable_testing()
-openwork_plugin(eq OpenworkEQ "Openwork EQ" OwEq "equalizer" VST3 EQ SURROUND surround DSP eq/dsp/Bands.cpp eq/dsp/Fit.cpp eq/dsp/Smart.cpp eq/dsp/Engine.cpp eq/dsp/Rest.cpp eq/dsp/Spectral.cpp eq/dsp/Linear.cpp eq/dsp/Natural.cpp)
-openwork_plugin(limiter OpenworkLimiter "Openwork Limiter" OwLm "limiter;mastering" VST3 Dynamics Mastering SURROUND surround DSP limiter/dsp/Limiter.cpp limiter/dsp/Lines.cpp limiter/dsp/Bass.cpp limiter/dsp/Bands.cpp limiter/dsp/Chain.cpp limiter/dsp/Clipper.cpp limiter/dsp/Highs.cpp limiter/dsp/Stages.cpp limiter/dsp/Forecast.cpp)
-openwork_plugin(compressor OpenworkCompressor "Openwork Compressor" OwCm "compressor" VST3 Dynamics SURROUND surround DSP compressor/dsp/Compressor.cpp compressor/dsp/Spread.cpp compressor/dsp/Suggest.cpp)
-openwork_plugin(deesser OpenworkDeEsser "Openwork De-Esser" OwDs "de-esser" VST3 Dynamics SURROUND surround DSP deesser/dsp/DeEsser.cpp)
-openwork_plugin(gate OpenworkGate "Openwork Gate" OwGt "gate" VST3 Dynamics SURROUND surround DSP gate/dsp/Gate.cpp)
-openwork_plugin(multiband OpenworkMultiband "Openwork Multiband" OwMb "compressor" VST3 Dynamics SURROUND surround DSP multiband/dsp/Shape.cpp multiband/dsp/Blend.cpp multiband/dsp/Slices.cpp multiband/dsp/Multiband.cpp)
-openwork_plugin(reverb OpenworkReverb "Openwork Reverb" OwRv "reverb" VST3 Reverb SURROUND surround DSP reverb/dsp/Absorb.cpp reverb/dsp/Decay.cpp reverb/dsp/Tank.cpp reverb/dsp/Drift.cpp reverb/dsp/Sheet.cpp reverb/dsp/Early.cpp reverb/dsp/Reverb.cpp reverb/dsp/Match.cpp reverb/dsp/Advise.cpp)
-openwork_plugin(meter OpenworkMeter "Openwork Meter" OwMt "analyzer;mastering" VST3 Analyzer Mastering SURROUND surround DSP meter/dsp/Balance.cpp)
-openwork_plugin(strip OpenworkAnalogChannelStrip "Openwork Analog Channel Strip" OwSt "equalizer;compressor;distortion" VST3 EQ Dynamics Distortion DSP strip/dsp/Strip.cpp strip/dsp/Console.cpp)
+openwork_plugin(eq OpenworkEQ "Openwork EQ" OwEq "equalizer" VERSION 0.8.0 VST3 EQ SURROUND surround DSP eq/dsp/Bands.cpp eq/dsp/Fit.cpp eq/dsp/Smart.cpp eq/dsp/Engine.cpp eq/dsp/Rest.cpp eq/dsp/Spectral.cpp eq/dsp/Linear.cpp eq/dsp/Natural.cpp)
+openwork_plugin(limiter OpenworkLimiter "Openwork Limiter" OwLm "limiter;mastering" VERSION 0.8.0 VST3 Dynamics Mastering SURROUND surround DSP limiter/dsp/Limiter.cpp limiter/dsp/Lines.cpp limiter/dsp/Bass.cpp limiter/dsp/Bands.cpp limiter/dsp/Chain.cpp limiter/dsp/Clipper.cpp limiter/dsp/Highs.cpp limiter/dsp/Stages.cpp limiter/dsp/Forecast.cpp)
+openwork_plugin(compressor OpenworkCompressor "Openwork Compressor" OwCm "compressor" VERSION 0.7.0 VST3 Dynamics SURROUND surround DSP compressor/dsp/Compressor.cpp compressor/dsp/Spread.cpp compressor/dsp/Suggest.cpp)
+openwork_plugin(deesser OpenworkDeEsser "Openwork De-Esser" OwDs "de-esser" VERSION 0.7.0 VST3 Dynamics SURROUND surround DSP deesser/dsp/DeEsser.cpp)
+openwork_plugin(gate OpenworkGate "Openwork Gate" OwGt "gate" VERSION 0.7.0 VST3 Dynamics SURROUND surround DSP gate/dsp/Gate.cpp)
+openwork_plugin(multiband OpenworkMultiband "Openwork Multiband" OwMb "compressor" VERSION 0.7.0 VST3 Dynamics SURROUND surround DSP multiband/dsp/Shape.cpp multiband/dsp/Blend.cpp multiband/dsp/Slices.cpp multiband/dsp/Multiband.cpp)
+openwork_plugin(reverb OpenworkReverb "Openwork Reverb" OwRv "reverb" VERSION 0.7.0 VST3 Reverb SURROUND surround DSP reverb/dsp/Absorb.cpp reverb/dsp/Decay.cpp reverb/dsp/Tank.cpp reverb/dsp/Drift.cpp reverb/dsp/Sheet.cpp reverb/dsp/Early.cpp reverb/dsp/Reverb.cpp reverb/dsp/Match.cpp reverb/dsp/Advise.cpp)
+openwork_plugin(meter OpenworkMeter "Openwork Meter" OwMt "analyzer;mastering" VERSION 0.6.0 VST3 Analyzer Mastering SURROUND surround DSP meter/dsp/Balance.cpp)
+openwork_plugin(strip OpenworkAnalogChannelStrip "Openwork Analog Channel Strip" OwSt "equalizer;compressor;distortion" VERSION 0.3.0 VST3 EQ Dynamics Distortion DSP strip/dsp/Strip.cpp strip/dsp/Console.cpp)
 target_link_libraries(openwork_reverb_dsp PUBLIC openwork_eq_dsp)
 target_link_libraries(openwork_strip_dsp PUBLIC openwork_compressor_dsp)
 target_link_libraries(openwork_meter_dsp PUBLIC openwork_eq_dsp)
