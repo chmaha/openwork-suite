@@ -260,12 +260,23 @@ juce::String face (int weight, const char* data, int size) { return "@font-face{
 
 const char* const styles = R"(*{box-sizing:border-box;margin:0}body{font:500 15px/1.5 Figtree,sans-serif;color:var(--ink);background:var(--paper)}svg{display:block;width:100%;font-family:Figtree,sans-serif;font-weight:500}main{max-width:1080px;margin:auto;padding:40px 28px 60px}
 header{display:flex;align-items:center;gap:16px}.mark{width:54px;flex:none}header div{flex:1;min-width:0}h1{font-weight:300;font-size:32px;line-height:1.2;overflow-wrap:anywhere}header p,.say,footer{color:var(--soft)}h2{font-weight:600;font-size:20px;margin-bottom:4px;overflow-wrap:anywhere}h3{font-weight:600;font-size:14px;margin:22px 0 10px}
-label{display:flex;gap:7px;align-items:center;color:var(--soft);font-size:13.5px;cursor:pointer;white-space:nowrap}input{accent-color:var(--recent);width:16px;height:16px}main:has(#views:not(:checked)) .view{display:none}
+label{display:flex;gap:7px;align-items:center;color:var(--soft);font-size:13.5px;cursor:pointer;white-space:nowrap}input{accent-color:var(--recent);width:16px;height:16px}button{font:inherit;font-size:13.5px;color:#fff;background:#6a3fd1;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;white-space:nowrap}button:hover{background:#7a50df}h1[contenteditable]{border-radius:6px;outline-offset:4px;cursor:text}h1[contenteditable]:hover{outline:1px dashed var(--line)}h1[contenteditable]:focus{outline:2px solid var(--recent)}main:has(#views:not(:checked)) .view{display:none}
 .lead{font-size:19px;font-weight:300;margin:22px 0 26px;max-width:46em}section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin-bottom:18px;overflow-x:auto}section>svg{min-width:680px}.course{cursor:crosshair}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin-top:8px}th,td{text-align:right;padding:8px 0 8px 14px;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--soft);font-size:13.5px;vertical-align:bottom}th small{display:block;font-size:12px}th:first-child,td:first-child{text-align:left;padding-left:0}tbody tr:hover td{background:color-mix(in srgb,var(--ink) 5%,transparent)}.all td{font-weight:600;border:0}td a{color:inherit;text-decoration:none}td a:hover{text-decoration:underline}
 dl{display:flex;flex-wrap:wrap;gap:8px 34px;margin:14px 0 18px}dt{color:var(--soft);font-size:13.5px}dd{font-size:24px;font-weight:600;line-height:1.3;margin:0;white-space:nowrap}dd small{font-size:13px;font-weight:500;color:var(--soft)}
 .key{display:flex;flex-wrap:wrap;gap:4px 19px;color:var(--soft);font-size:13px;margin-top:10px}.key i{display:inline-block;vertical-align:middle;margin-right:7px;width:20px;height:3px;border-radius:2px;background:var(--c)}.key .thin{height:1.5px}.key .dash{height:0;background:none;border-top:1.5px dashed var(--c)}.key .area{height:12px;opacity:.35}.key .pale{opacity:.4}.key .spot{width:9px;height:9px;border-radius:9px}footer{font-size:13px;margin-top:20px}footer p+p{margin-top:6px}
-@media(max-width:600px){main{padding:20px 12px}section{padding:16px}h1{font-size:24px}header{flex-wrap:wrap}}@media print{main{max-width:none;padding:0}section{break-inside:avoid;border:0;padding:0}label{display:none}})";
+@media(max-width:600px){main{padding:20px 12px}section{padding:16px}h1{font-size:24px}header{flex-wrap:wrap}}@media print{main{max-width:none;padding:0}section{break-inside:avoid;border:0;padding:0}label,button{display:none}})";
+
+const char* const keeper = R"((()=>{const kept=document.documentElement.cloneNode(true),h=document.querySelector('h1'),was=h.textContent,name=()=>h.textContent.replace(/\s+/g,' ').trim()||was
+h.onkeydown=e=>{if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();h.blur()}}
+h.onblur=()=>{h.textContent=document.title=name()}
+document.querySelector('#save').onclick=()=>{const all=kept.cloneNode(true),t=name(),top=all.querySelector('h1'),v=document.querySelector('#views')
+all.querySelectorAll('.once').forEach(e=>e.remove())
+for(const a of ['contenteditable','spellcheck','title'])top.removeAttribute(a)
+top.textContent=all.querySelector('title').textContent=t
+if(v)all.querySelector('#views').toggleAttribute('checked',v.checked)
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>\n'+all.outerHTML+'\n'],{type:'text/html'}));a.download=t.replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim()+'.html'
+document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}})())";
 
 const char* const script = R"(const N='http://www.w3.org/2000/svg',f=v=>v<=-70?'silent':v.toFixed(1).replace('-','\u2212')
 const add=(g,n,a,t)=>{const e=document.createElementNS(N,n);for(const k in a)e.setAttribute(k,a[k]);if(t)e.textContent=t;g.append(e)}
@@ -279,7 +290,7 @@ const b=p>X1-190?p-176:p+12;add(g,'rect',{x:b,y:B-110,width:164,height:98,rx:8,s
 ;[['Time',(h?h+':'+String(m).padStart(2,'0'):m)+':'+(w%60).toFixed(1).padStart(4,'0')],['Sample peak',f(d.k[i])],['Momentary',f(d.m[i])],['Short-term',f(d.s[i])]].forEach(([a,t],n)=>{add(g,'text',{x:b+12,y:B-88+n*21,style:'fill:var(--soft);font-size:13px'},a);add(g,'text',{x:b+152,y:B-88+n*21,'text-anchor':'end',style:'fill:var(--ink);font-size:13px;font-weight:600'},t)})}})";
 }
 
-juce::String Paperwork::asPage() const
+juce::String Paperwork::asPage (bool passing) const
 {
     const juce::String dark = "--paper:#0a0b13;--card:#141624;--line:#262a42;--ink:#fbf4e6;--soft:#a3a6c0;--recent:#9a72f5;--momentary:#d08a2a;--wave:#4b5078;--goal:#35d49a",
                        light = "--paper:#fff;--card:#fff;--line:#dfe0ea;--ink:#191b2b;--soft:#575b78;--recent:#6a3fd1;--momentary:#c4760f;--wave:#a9adc6;--goal:#0f8f62";
@@ -289,8 +300,9 @@ juce::String Paperwork::asPage() const
       << ":root{color-scheme:light dark;" << light << "}@media screen and (prefers-color-scheme:dark){:root{" << dark << "}}" << styles << "</style></head><body><main><header><svg class=\"mark\" viewBox=\"-20 -20 40 40\" aria-hidden=\"true\">";
     const char* panes[] { "#f4b13f", "#f2587f", "#a574ff", "#4c9dff" };
     for (int i = 0; i < 4; ++i) o << "<rect x=\"-5\" y=\"-5\" width=\"10\" height=\"10\" rx=\"1.6\" fill=\"" << panes[i] << "\" transform=\"rotate(" << 90 * i << ") translate(0 -9.4) rotate(45)\"/>";
-    o << "</svg><div><h1>" << safe (title) << "</h1><p>" << safe (details()) << "</p></div>";
+    o << "</svg><div><h1" << (passing ? " contenteditable=\"true\" spellcheck=\"false\" title=\"Click to change the title\"" : "") << ">" << safe (title) << "</h1><p>" << safe (details()) << "</p></div>";
     if (compares) o << "<label><input type=\"checkbox\" id=\"views\" checked>Comparisons with other music</label>";
+    if (passing) o << "<button type=\"button\" class=\"once\" id=\"save\">Save this page</button>";
     o << "</header><p class=\"lead\">";
     const auto say = [&] (const Say& s) { return (compares && s.views.isNotEmpty() ? "<span class=\"view\">" + signs (s.views) + " </span>" : juce::String()) + signs (s.facts); };
     o << say (lead()) << "</p>";
@@ -330,8 +342,14 @@ juce::String Paperwork::asPage() const
     }
     o << "<footer>";
     if (compares) o << "<p class=\"view\">" << signs (notes (true)) << "</p>";
-    o << "<p>" << signs (notes (false)) << "</p></footer></main><script>const X0=" << (int) charts::left << ",X1=" << (int) charts::right << ",D=[" << data.toString() << "]\n" << script << "</script></body></html>\n";
+    o << "<p>" << signs (notes (false)) << "</p></footer></main>" << (passing ? "<script class=\"once\">" + juce::String (keeper) + "</script>" : juce::String()) << "<script>const X0=" << (int) charts::left << ",X1=" << (int) charts::right << ",D=[" << data.toString() << "]\n" << script << "</script></body></html>\n";
     return o.toString();
+}
+
+juce::File Paperwork::pass (const juce::File& folder) const
+{
+    const auto file = folder.getNonexistentChildFile ("openwork-report", ".html", false);
+    return file.replaceWithText (asPage (true), false, false, "\n") ? file : juce::File();
 }
 
 bool Paperwork::write (Kind kind, const juce::File& file) const

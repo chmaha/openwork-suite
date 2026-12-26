@@ -327,6 +327,13 @@ int main (int argc, char** argv)
         auto single = editor.report ({ live }, "Session");
         b.check ("what was played can be reported while it goes on", live.whole > -70 && std::abs (live.seconds - 16) < 0.01 && live.trip.columns.size() == 160 && single.asText().contains ("SESSION") && single.asPdf().getSize() > 40000 && ! single.asText().contains ("All together"));
         keep ("single", single);
+        juce::File opened;
+        editor.browse = [&] (const juce::File& f) { opened = f; return true; };
+        editor.save (Paperwork::page, false);
+        const auto shown = opened.loadFileAsString();
+        b.check ("the web page opens at once, from the temporary folder", opened.isAChildOf (juce::File::getSpecialLocation (juce::File::tempDirectory)) && shown.contains ("id=\"save\"") && shown.contains ("<h1 contenteditable") && ! single.asPage().contains ("class=\"once\"") && ! single.asPage().contains (" contenteditable=\"true\""));
+        if (argc > 1) opened.copyFileTo (juce::File::getCurrentWorkingDirectory().getChildFile ("opened.html"));
+        opened.deleteFile();
         if (argc > 3)
         {
             juce::StringArray music;

@@ -94,12 +94,12 @@ void MeterEditor::reportMenu()
 {
     juce::PopupMenu m;
     m.setLookAndFeel (&skin);
-    const char* names[] { "PDF...", "Web page...", "Plain text...", "All three..." };
+    const char* names[] { "Save as PDF...", "Open as web page", "Save as plain text...", "Save all three..." };
     const bool heard = processor.dynamics.loud.whole > -70;
     m.addSectionHeader (heard ? "What was played, " + clockTime (processor.dynamics.loud.seconds) : juce::String ("What was played: nothing yet"));
     for (int i = 0; i < 4; ++i) m.addItem (names[i], heard, false, [this, i] { save (i, false); });
     m.addSectionHeader ("Files you choose");
-    for (int i = 0; i < 4; ++i) m.addItem (names[i], [this, i] { save (i, true); });
+    for (int i = 0; i < 4; ++i) m.addItem (i == Paperwork::page ? "Open as web page..." : names[i], [this, i] { save (i, true); });
     m.addSeparator();
     m.addItem ("Compare with other music", true, processor.view ("compares", 1) != 0, [this] { processor.show ("compares", 1 - processor.view ("compares", 1)); });
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (paper));
@@ -110,12 +110,15 @@ void MeterEditor::save (int kind, bool files)
     format = kind;
     const auto ask = [this] (const juce::String& start, std::function<void()> then)
     {
+        heading = start;
+        if (format == Paperwork::page) return then();
         const juce::String ending = Paperwork::endings[format < Paperwork::kinds ? format : 0];
         chooser = std::make_unique<juce::FileChooser> ("Save the report. Its name becomes the title", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (juce::File::createLegalFileName (start) + ending), "*" + ending);
         chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [this, ending, then] (const juce::FileChooser& c)
         {
             if (c.getResult() == juce::File()) return;
             goesTo = c.getResult().hasFileExtension (ending) ? c.getResult() : c.getResult().getSiblingFile (c.getResult().getFileName() + ending);
+            heading = goesTo.getFileNameWithoutExtension();
             then();
         });
     };
@@ -137,7 +140,13 @@ void MeterEditor::finish (std::vector<Piece> pieces, const juce::StringArray& fa
     shelf.shown = 0;
     const juce::String missing = failed.isEmpty() ? juce::String() : " Could not read " + failed.joinIntoString (", ") + ".";
     if (pieces.empty()) { shelf.message = "No report." + missing; return; }
-    const auto r = report (std::move (pieces), goesTo.getFileNameWithoutExtension());
+    const auto r = report (std::move (pieces), heading);
+    if (format == Paperwork::page)
+    {
+        const auto file = r.pass (juce::File::getSpecialLocation (juce::File::tempDirectory));
+        shelf.message = (file == juce::File() ? juce::String ("Could not write the report.") : browse (file) ? juce::String ("The report opens in your browser. Save it there to keep it.") : "Could not open a browser. The report is in " + file.getFullPathName() + ".") + missing;
+        return;
+    }
     bool good = true;
     for (int k = 0; k < Paperwork::kinds; ++k)
     {

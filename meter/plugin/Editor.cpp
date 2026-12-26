@@ -189,7 +189,7 @@ MeterEditor::MeterEditor (MeterProcessor& p)
                          "Loudness counts all speakers. Those at the sides count 1.5 dB more, and the LFE does not count, as in ITU-R BS.1770. Balance, width and mono show all speakers mixed to stereo, without the LFE, or only the group chosen here. A new choice starts the balance again.",
                          false, true, true });
     addAndMakeVisible (paper);
-    paper.setTooltip ("Save a report as PDF, web page or plain text, of what was played or of whole files");
+    paper.setTooltip ("Make a report as PDF, web page or plain text, of what was played or of whole files");
     paper.onClick = [this] { reportMenu(); };
     restart.onClick = [&p] { p.restartMeters(); };
     pause.onClick = [&p] { p.pause (! p.paused()); };

@@ -27,7 +27,8 @@ public:
 
     bool write (Kind, const juce::File&) const;
     juce::MemoryBlock asPdf() const;
-    juce::String asPage() const;
+    juce::String asPage (bool passing = false) const;
+    juce::File pass (const juce::File& folder) const;
     juce::String asText() const;
     static juce::String today();
 

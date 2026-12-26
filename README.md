@@ -156,6 +156,7 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Balance** compares the average spectrum with the usual range for a kind of music. Being outside is not a fault, only unusual.
 - **Width** is 0 % for mono and 50 % when both sides have nothing in common. **Correlation** below zero means that the sides cancel each other in mono.
 - **Mono loss** shows which frequencies get weaker on a single speaker. A deep, steady dip is worth a look.
+- **Report** makes a report of what was played, or of files you choose. PDF and plain text are saved where you like. The web page opens in your browser: click its title to change it, and press **Save this page** to keep it as one file that works offline. The opened page is temporary, so save it if you need it later.
 - **As heard** estimates how loud the music sounds in your room. It has to know your volume first: turn your speakers down, press **Test sound**, turn them up to where you usually listen, hold a sound level meter where you sit, then press **Level** and type what it shows. A phone app is good enough for a rough reading. Set the level again when you change the volume. In **sone**, twice the number sounds twice as loud. **Now** shows which frequencies make up the loudness, **Over time** the last minute.
 - The window size button has a **Compact** size with the numbers alone.
 

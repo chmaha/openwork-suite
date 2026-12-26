@@ -143,6 +143,8 @@ public:
     bool isInterestedInFileDrag (const juce::StringArray&) override;
     Paperwork report (std::vector<Piece>, const juce::String& title);
     Desk desk;
+    void save (int kind, bool files);
+    std::function<bool (const juce::File&)> browse = [] (const juce::File& f) { return f.startAsProcess(); };
     void filesDropped (const juce::StringArray& files, int, int) override { shelf.add (files); }
 
 private:
@@ -155,7 +157,6 @@ private:
     void filesMenu (juce::PopupMenu&);
     void ask();
     void reportMenu();
-    void save (int kind, bool files);
     void finish (std::vector<Piece>, const juce::StringArray& failed);
     void askSeat();
     bool hears() const { return ! compact() && base.view ("page", 0) == 2; }
@@ -163,6 +164,7 @@ private:
     MeterProcessor& processor;
     Tool restart { "Restart" }, pause { "Pause" }, history { "History" }, goal { "Goal" }, aim { "Target" }, ways[3] { { "Average" }, { "Live" }, { "Peaks" } }, mono { "Mono loss" }, recent { "Last 10 s" }, spans[2] { { "Now" }, { "Over time" } }, noise { "Test sound" }, seat { "Level" }, paper { "Report" };
     juce::File goesTo;
+    juce::String heading;
     int format = 0;
     std::unique_ptr<juce::AlertWindow> box;
     std::unique_ptr<juce::FileChooser> chooser;
