@@ -18,24 +18,40 @@ struct Wide
 };
 #endif
 
-template <int groups> void plain (const Lines& c, const float* in, float* out, int count)
+template <int groups, int together> void plain (const Lines* c, const float* in, float* out, int count)
 {
 #include "Absorb.inc"
+}
+
+void plainAround (const float* from, size_t fromStep, float* to, size_t toStep, size_t rows, size_t columns)
+{
+#include "Around.inc"
 }
 
 #if defined(__x86_64__) && defined(__GNUC__)
-template <int groups> __attribute__ ((target ("avx2,fma"))) void fast (const Lines& c, const float* in, float* out, int count)
+__attribute__ ((target ("avx2,fma"))) void fastAround (const float* from, size_t fromStep, float* to, size_t toStep, size_t rows, size_t columns)
+{
+#include "Around.inc"
+}
+
+const auto around = __builtin_cpu_supports ("avx2") && __builtin_cpu_supports ("fma") ? fastAround : plainAround;
+
+template <int groups, int together> __attribute__ ((target ("avx2,fma"))) void fast (const Lines* c, const float* in, float* out, int count)
 {
 #include "Absorb.inc"
 }
 
-template <int groups> const auto chosen = __builtin_cpu_supports ("avx2") && __builtin_cpu_supports ("fma") ? fast<groups> : plain<groups>;
+template <int groups, int together> const auto chosen = __builtin_cpu_supports ("avx2") && __builtin_cpu_supports ("fma") ? fast<groups, together> : plain<groups, together>;
 #else
-template <int groups> constexpr auto chosen = plain<groups>;
+constexpr auto around = plainAround;
+template <int groups, int together> constexpr auto chosen = plain<groups, together>;
 #endif
 }
 
-template <int groups> void absorbLines (const Lines& c, const float* in, float* out, int count) { chosen<groups> (c, in, out, count); }
-template void absorbLines<2> (const Lines&, const float*, float*, int);
-template void absorbLines<4> (const Lines&, const float*, float*, int);
+void turnAround (const float* from, size_t fromStep, float* to, size_t toStep, size_t rows, size_t columns) { around (from, fromStep, to, toStep, rows, columns); }
+template <int groups, int together> void absorbLines (const Lines* c, const float* in, float* out, int count) { chosen<groups, together> (c, in, out, count); }
+template void absorbLines<2, 1> (const Lines*, const float*, float*, int);
+template void absorbLines<2, 5> (const Lines*, const float*, float*, int);
+template void absorbLines<4, 1> (const Lines*, const float*, float*, int);
+template void absorbLines<4, 5> (const Lines*, const float*, float*, int);
 }

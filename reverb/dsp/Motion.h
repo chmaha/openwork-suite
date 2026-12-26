@@ -39,6 +39,18 @@ struct Glide
     void step() { move = (goal - now) * (0.12f / chunk); }
 };
 
+// Sines of whole turns, many at once, to about 1e-13
+
+OPENWORK_WIDE inline void sines (const double* turns, double* out, size_t count)
+{
+    constexpr double whole = 6755399441055744.0;
+    for (size_t i = 0; i < count; ++i)
+    {
+        const double t = turns[i] - ((turns[i] + whole) - whole), far = std::copysign (0.5, t) - t, x = 2 * std::numbers::pi * (std::abs (t) > 0.25 ? far : t), q = x * x;
+        out[i] = x * (1 + q * (-1.0 / 6 + q * (1.0 / 120 + q * (-1.0 / 5040 + q * (1.0 / 362880 + q * (-1.0 / 39916800 + q * (1.0 / 6227020800 + q * (-1.0 / 1307674368000 + q * (1.0 / 355687428096000)))))))));
+    }
+}
+
 template <size_t count>
 struct Wander
 {
@@ -51,6 +63,19 @@ struct Wander
                 phase[q][i] = random.uniform();
                 speed[q][i] = (q == 0 ? first : second) * (0.7 + 0.6 * random.uniform());
             }
+    }
+    void all (double turns, std::array<double, count>& out)
+    {
+        std::array<double, count> one, two;
+        for (size_t q = 0; q < 2; ++q)
+            for (size_t i = 0; i < count; ++i)
+            {
+                phase[q][i] += speed[q][i] * turns;
+                phase[q][i] -= std::floor (phase[q][i]);
+            }
+        sines (phase[0].data(), one.data(), count);
+        sines (phase[1].data(), two.data(), count);
+        for (size_t i = 0; i < count; ++i) out[i] = 0.65 * one[i] + 0.35 * two[i];
     }
     double next (size_t i, double turns)
     {
@@ -76,11 +101,19 @@ struct Rotor
 
     void step (double depth, double turns)
     {
+        std::array<double, pairs> part, ahead, x, y;
+        wander.all (turns, part);
         for (size_t i = 0; i < pairs; ++i)
         {
-            const double angle = wander.next (i, turns) * depth * std::numbers::pi;
-            dc[i] = ((float) std::cos (angle) - c[i]) / chunk;
-            ds[i] = ((float) std::sin (angle) - s[i]) / chunk;
+            part[i] *= depth / 2;
+            ahead[i] = part[i] + 0.25;
+        }
+        sines (ahead.data(), x.data(), pairs);
+        sines (part.data(), y.data(), pairs);
+        for (size_t i = 0; i < pairs; ++i)
+        {
+            dc[i] = ((float) x[i] - c[i]) / chunk;
+            ds[i] = ((float) y[i] - s[i]) / chunk;
         }
     }
 

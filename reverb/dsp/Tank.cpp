@@ -203,7 +203,9 @@ void Tank::step (double depth, double turns, bool frozen, double drift, double f
     {
         still += ((frozen ? 0.0f : 1.0f) - still) * (float) (1 - std::exp (-chunk / (0.25 * rate)));
         if (still < 1e-4f) still = 0;
-        for (size_t i = 0; i < movers; ++i) move[i] = ((float) (wander.next (i, turns) * drift * rate) * still - offset[i]) / chunk;
+        std::array<double, movers> far;
+        wander.all (turns, far);
+        for (size_t i = 0; i < movers; ++i) move[i] = ((float) (far[i] * drift * rate) * still - offset[i]) / chunk;
     }
     for (auto* rotor : { &feedRotor, &loopRotor }) rotor->step (depth, turns);
     twist.step (frozen ? freely : 0, rate);

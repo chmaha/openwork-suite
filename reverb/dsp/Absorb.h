@@ -9,9 +9,11 @@ namespace openwork::reverb
 inline constexpr int chunk = 32;
 
 struct Lines { float g, k; float *s1, *s2; const float *band, *low; };
-template <int groups> void absorbLines (const Lines&, const float* in, float* out, int count);
-extern template void absorbLines<2> (const Lines&, const float*, float*, int);
-extern template void absorbLines<4> (const Lines&, const float*, float*, int);
+template <int groups, int together> void absorbLines (const Lines*, const float* in, float* out, int count);
+
+// Turns rows into columns in squares of eight
+
+void turnAround (const float* from, size_t fromStep, float* to, size_t toStep, size_t rows, size_t columns);
 
 template <size_t lines>
 class Absorber
@@ -51,14 +53,25 @@ public:
     void process (std::array<std::array<float, chunk>, lines>& rows, int count)
     {
         alignas (32) std::array<std::array<float, lanes>, chunk> x, y;
+        const bool square = lines == lanes && count == chunk;
+        if (square) turnAround (rows[0].data(), chunk, x[0].data(), lanes, lines, chunk);
         for (int n = 0; n < count; ++n)
         {
-            for (size_t i = 0; i < lines; ++i) x[(size_t) n][i] = rows[i][(size_t) n];
-            for (size_t i = lines; i < lanes; ++i) x[(size_t) n][i] = 0;
+            if (! square)
+            {
+                for (size_t i = 0; i < lines; ++i) x[(size_t) n][i] = rows[i][(size_t) n];
+                for (size_t i = lines; i < lanes; ++i) x[(size_t) n][i] = 0;
+            }
             for (size_t i = 0; i < lanes; ++i) y[(size_t) n][i] = x[(size_t) n][i] * now[weights - 1][i];
         }
+        constexpr int together = 5;
+        std::array<Lines, sections> busy;
+        size_t many = 0, from = 0;
         for (size_t q = 0; q < sections; ++q)
-            if (live[q]) absorbLines<lanes / 8> ({ g[q], k[q], s1[q].data(), s2[q].data(), now[q].data(), now[sections + q].data() }, x[0].data(), y[0].data(), count);
+            if (live[q]) busy[many++] = { g[q], k[q], s1[q].data(), s2[q].data(), now[q].data(), now[sections + q].data() };
+        for (; from + together <= many; from += together) absorbLines<lanes / 8, together> (&busy[from], x[0].data(), y[0].data(), count);
+        for (; from < many; ++from) absorbLines<lanes / 8, 1> (&busy[from], x[0].data(), y[0].data(), count);
+        if (square) return turnAround (y[0].data(), lanes, rows[0].data(), chunk, chunk, lines);
         for (int n = 0; n < count; ++n)
             for (size_t i = 0; i < lines; ++i) rows[i][(size_t) n] = y[(size_t) n][i];
     }
