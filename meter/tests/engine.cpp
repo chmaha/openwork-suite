@@ -212,6 +212,59 @@ int main()
         }
     }
 
+    // Signals described in EBU Tech 3341 and 3342
+
+    for (double rate : { 44100.0, 48000.0, 96000.0 })
+    {
+        using Parts = std::vector<std::pair<double, double>>;
+        const auto play = [rate] (const Parts& parts)
+        {
+            auto l = std::make_unique<Loudness>();
+            l->prepare (rate);
+            std::vector<double> x;
+            double done = 0;
+            for (const auto& [level, seconds] : parts)
+            {
+                done += seconds;
+                while (x.size() < (size_t) std::llround (done * rate)) x.push_back (level < -150 ? 0 : std::pow (10, level / 20) * std::sin (2 * std::numbers::pi * 1000 * (double) x.size() / rate));
+            }
+            const double* p[] { x.data(), x.data() };
+            l->process (p, 2, (int) x.size());
+            return l;
+        };
+        const auto off = [] (double value, double wanted) { return std::abs (value - wanted); };
+        std::printf ("     %.0f Hz\n", rate);
+        double whole = off (play ({ { -33, 20 } })->whole, -33);
+        for (const Parts& parts : { Parts { { -23, 20 } }, Parts { { -36, 10 }, { -23, 60 }, { -36, 10 } }, Parts { { -72, 10 }, { -36, 10 }, { -23, 60 }, { -36, 10 }, { -72, 10 } }, Parts { { -26, 20 }, { -20, 20.1 }, { -26, 20 } } }) whole = std::max (whole, off (play (parts)->whole, -23));
+        check ("integrated, 3341 signals 1 to 5, error in LU", whole, 0.1);
+        Parts slow, quick;
+        for (int i = 0; i < 5; ++i) slow.insert (slow.end(), { { -20, 1.34 }, { -30, 1.66 } });
+        for (int i = 0; i < 25; ++i) quick.insert (quick.end(), { { -20, 0.18 }, { -30, 0.22 } });
+        check ("short-term and momentary, signals 9 and 12, error in LU", std::max (off (play (slow)->recent, -23), off (play (quick)->momentary, -23)), 0.1);
+        double longer = 0, shorter = 0;
+        for (int i = 0; i < 20; ++i)
+        {
+            longer = std::max (longer, off (play ({ { -200, 0.15 * i }, { -23, 3 }, { -200, 1 } })->topRecent, -23));
+            shorter = std::max (shorter, off (play ({ { -200, 0.02 * i }, { -23, 0.4 }, { -200, 1 } })->topMomentary, -23));
+        }
+        check ("highest short-term, 20 starting points, signal 10, error in LU", longer, 0.1);
+        check ("highest momentary, 20 starting points, signal 13, error in LU", shorter, 0.1);
+        const double range = std::max ({ off (play ({ { -20, 20 }, { -30, 20 } })->range, 10), off (play ({ { -20, 20 }, { -15, 20 } })->range, 5), off (play ({ { -40, 20 }, { -20, 20 } })->range, 20), off (play ({ { -50, 20 }, { -35, 20 }, { -20, 20 }, { -35, 20 }, { -50, 20 } })->range, 15) });
+        check ("loudness range, 3342 signals 1 to 4, error in LU", range, 1);
+        double over = 0, under = 0;
+        for (const auto& [part, phase, level, wanted] : { std::tuple { 4.0, 0.0, 0.5, -6.0 }, { 4.0, 45.0, 0.5, -6.0 }, { 6.0, 60.0, 0.5, -6.0 }, { 8.0, 67.5, 0.5, -6.0 }, { 4.0, 45.0, 1.41, 3.0 } })
+        {
+            Peaks peaks;
+            double top = 0;
+            const double n = 2 * rate, edge = 0.1 * rate;
+            for (int k = 0; k < (int) n; ++k) top = std::max (top, peaks.next (level * std::min ({ 1.0, k / edge, (n - k) / edge }) * std::sin (2 * std::numbers::pi * k / part + phase * std::numbers::pi / 180)));
+            over = std::max (over, 20 * std::log10 (top) - wanted);
+            under = std::max (under, wanted - 20 * std::log10 (top));
+        }
+        check ("true peak, signals 15 to 19, too high by dB", over, 0.2);
+        check ("  too low by dB", under, 0.4);
+    }
+
     // Surround loudness, EBU Tech 3341 test signal 6
 
     {

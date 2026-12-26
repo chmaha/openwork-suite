@@ -37,6 +37,8 @@ public:
     {
         state = {};
         blocks = {};
+        slices = {};
+        slice = slid = 0;
         counts = spans = {};
         course = {};
         ticks = 0;
@@ -63,7 +65,8 @@ public:
                 const double y = step (step (audio[c][n], shelf, s.data()), cut, s.data() + 2);
                 sum += weight[(size_t) c] * y * y;
             }
-            if (++filled == length) finish();
+            if (++filled * 10LL >= length * (slice % 10 + 1LL)) slide();
+            if (filled == length) finish();
         }
     }
 
@@ -78,6 +81,24 @@ private:
     }
     static double level (double power) { return power > 1e-10 ? -0.691 + 10 * std::log10 (power) : silent; }
     static double power (int bin) { return std::pow (10, (bin * 0.05 - 70 + 0.025 + 0.691) / 10); }
+
+    void slide()
+    {
+        const int at = slice % 10;
+        slices[(size_t) (slice % 300)] = sum - (at == 0 ? 0 : slid);
+        slid = sum;
+        slice = slice == 599 ? 300 : slice + 1;
+        if (paused) return;
+        const auto highest = [&] (int n, std::atomic<float>& top)
+        {
+            if (slice < n) return;
+            double total = 0;
+            for (int i = 0; i < n; ++i) total += slices[(size_t) ((slice - 1 - i + 300) % 300)];
+            top = std::max (top.load(), (float) level (total * 10 / n / length));
+        };
+        highest (40, topMomentary);
+        if (at % 5 == 4) highest (300, topRecent);
+    }
 
     double mean (int n) const
     {
@@ -110,7 +131,6 @@ private:
             momentary = (float) now;
             if (! paused)
             {
-                topMomentary = std::max (topMomentary.load(), (float) now);
                 if (now > -70) { ++counts[(size_t) place (now)]; watch(); }
                 const double loose = gated (counts, 0);
                 whole = loose > 0 ? (float) level (gated (counts, (int) std::ceil ((level (loose) - 10 + 70) * 20))) : silent;
@@ -119,7 +139,6 @@ private:
         recent = (float) level (mean (std::min (seen, 30)));
         if (seen >= 30 && ! paused)
         {
-            topRecent = std::max (topRecent.load(), recent.load());
             if (recent > -70) { ++spans[(size_t) place (recent)]; range = (float) spread(); }
         }
     }
@@ -154,6 +173,9 @@ private:
     std::array<double, most> weight { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
     std::array<std::array<double, 4>, most> state {};
     std::array<double, 30> blocks {};
+    std::array<double, 300> slices {};
+    double slid = 0;
+    int slice = 0;
     Counts counts {}, spans {};
     std::array<float, 20> course {};
     int ticks = 0;
