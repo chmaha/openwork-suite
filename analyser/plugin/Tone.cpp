@@ -1,4 +1,5 @@
 #include "Pane.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 
 namespace openwork::analyser
 {
@@ -22,13 +23,15 @@ class SpectrumPane : public Pane
 {
 public:
     using Pane::Pane;
-    static constexpr int points = 480;
-    void restart() override { for (auto& c : curves) c.hold.assign (points, -200); }
+    static constexpr int points = Kept::points;
+    ~SpectrumPane() override { quit = true; pool.removeAllJobs (true, 10000); }
+    void restart() override { mean.clear(); heard = 0; clear(); }
+    void clear() { for (auto& c : curves) c.hold.assign (points, -200); }
     void advance (double passed, const Sound& s) override
     {
         const auto [first, second] = sides();
         const std::array<int, 4> key { first, second, get (specSize), get (specShape) };
-        if (key != last) { last = key; restart(); }
+        if (key != last) { last = key; clear(); }
         shot.set (get (specSize), get (specShape));
         shot.take (s.last (0, shot.size()), s.last (1, shot.size()));
         reader.set (points, lowest, topmost, s.rate, shot.size(), get (specSlope) / 10.0);
@@ -51,6 +54,22 @@ public:
                 q.hold[i] = get (specHold) == 2 ? juce::jmax (q.hold[i], q.level[i]) : juce::jmax (q.level[i], q.hold[i] - 5 * (float) passed);
             }
         }
+        kept = p.kept();
+        note = juce::jmax (0.0, note - passed);
+        heard = juce::jmin (heard + s.fresh, 1 << 20);
+        if (const int n = Mean::size (s.rate); s.fresh > 0 && heard >= n + 4096 && s.peak (n) > 1e-4f)
+        {
+            const bool same = shot.size() == n && get (specShape) == 0;
+            if (! same) { still.set (n, 0); still.take (s.last (0, n), s.last (1, n)); }
+            mean.add (same ? shot : still);
+            rate = s.rate;
+        }
+        average.clear();
+        if (known())
+        {
+            gather (mean, rate, first, average);
+            if (kept != nullptr) compare (kept->levels[(size_t) first]);
+        }
         apart.resize (points, 0);
         const float slow = 1 - (float) std::exp (-passed * 3);
         if (second >= 0)
@@ -63,6 +82,7 @@ public:
 
     void draw (juce::Graphics& g, float W, float H, float) override
     {
+        if (wanted.exchange (false)) keep();
         const float tall = H - 18, range = (float) get (specRange), high = 3, low = high - range;
         const auto y = [&] (float v) { return (high - v) / range * tall; };
         const auto x = [&] (size_t i) { return (float) i / (points - 1) * W; };
@@ -101,8 +121,13 @@ public:
                 g.strokePath (line, juce::PathStrokeType (1.5f));
             }
             if (second >= 0 && curves[1].level.size() == points) { g.setColour (Skin::glass (6)); g.strokePath (path (curves[1].level), juce::PathStrokeType (1.5f)); }
-            if (get (specApart) && second >= 0 && apart.size() == points)
+            const auto sloped = [&] (std::vector<float> v, float by) { for (size_t i = 0; i < v.size(); ++i) v[i] += by + (float) get (specSlope) / 10 * (float) std::log2 (hertz (i) / 1000); return v; };
+            if (kept != nullptr) { g.setColour (Skin::glass (2)); g.strokePath (path (sloped (kept->levels[(size_t) first], get (specMatch) && known() ? shift : 0)), juce::PathStrokeType (1.4f)); }
+            if ((kept != nullptr || get (specMean)) && average.size() == points) { g.setColour (Skin::glass (3)); g.strokePath (path (sloped (average, 0)), juce::PathStrokeType (1.4f)); }
+            const bool against = differs();
+            if (against || (get (specApart) && second >= 0 && apart.size() == points))
             {
+                const auto& bend = against ? other : apart;
                 const float mid = tall * 0.8f, each = tall * 0.17f / 12;
                 g.setColour (Colour (0xff0c0e18).withAlpha (0.72f));
                 g.fillRect (0.0f, mid - each * 12.6f, W, each * 25.2f);
@@ -111,7 +136,7 @@ public:
                 for (float v : { -12.0f, -6.0f, 6.0f, 12.0f }) { g.setColour (pen::line); g.fillRect (0.0f, mid - v * each, W, 1.0f); pen::text (g, (v > 0 ? "+" : "") + pen::number (v, 0), 4, mid - v * each, 9, pen::dim); }
                 juce::Path q;
                 q.startNewSubPath (0, mid);
-                for (size_t i = 0; i < points; ++i) q.lineTo (x (i), mid - juce::jlimit (-12.0f, 12.0f, apart[i]) * each);
+                for (size_t i = 0; i < points; ++i) q.lineTo (x (i), mid - juce::jlimit (-12.0f, 12.0f, bend[i]) * each);
                 q.lineTo (W, mid);
                 q.closeSubPath();
                 g.setColour (Skin::glass (0).withAlpha (0.55f));
@@ -123,17 +148,48 @@ public:
             static const char* const names[] { "", "Left", "Right", "Middle", "Sides" };
             pen::text (g, names[first], 8, 11, 11, Skin::ivory);
             pen::text (g, names[second], 54, 11, 11, Skin::glass (6));
-            if (get (specApart)) pen::text (g, juce::String (names[first]) + " minus " + juce::String (names[second]).toLowerCase(), 100, 11, 11, Skin::glass (0));
+            if (get (specApart) && ! differs()) pen::text (g, juce::String (names[first]) + " minus " + juce::String (names[second]).toLowerCase(), 100, 11, 11, Skin::glass (0));
+        }
+        controls (g, W, H, second >= 0 ? 27.0f : 11.0f);
+    }
+
+    int button (juce::Point<float> at) const override { return keeps.contains (at) ? 0 : drops.contains (at) ? 1 : -1; }
+    std::vector<Offer> offers() const override
+    {
+        std::vector<Offer> all { { "Keep this spectrum to compare with", 0 }, { "Keep the spectrum of a file...", 2 } };
+        if (p.kept() != nullptr) all.push_back ({ "Forget the kept spectrum", 1 });
+        return all;
+    }
+
+    void press (int i) override
+    {
+        if (i == 0) wanted = true;
+        else if (i == 1) p.hold (nullptr);
+        else
+        {
+            chooser = std::make_unique<juce::FileChooser> ("A recording to compare with", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& c) { if (c.getResult() != juce::File()) hear (c.getResult()); });
         }
     }
 
+    void hear (const juce::File& file) override
+    {
+        if (busy.exchange (true)) return;
+        failed = false;
+        pool.addJob ([this, file] { failed = ! measure (file); busy = false; });
+    }
+
+    double reads (size_t hz) const override { return differs() ? other[(size_t) juce::jlimit (0, points - 1, juce::roundToInt (pen::across ((double) hz, (float) points - 1)))] : -999; }
+
     juce::String words() const override
     {
+        if (keeps.contains (over)) return "Keep the average since Restart, to compare with";
+        if (drops.contains (over)) return "Forget the kept one";
         const float tall = h - 18;
         if (over.x < 0 || over.y > tall) return {};
         const double hz = pen::hertzAt (over.x, w);
         const auto i = (size_t) juce::jlimit (0, points - 1, juce::roundToInt (over.x / w * (points - 1)));
-        return pen::hertz (hz) + "   " + pen::note (hz) + "   " + (curves[0].level.size() == points ? pen::number (curves[0].level[i]) + " dB" : juce::String());
+        return pen::hertz (hz) + "   " + pen::note (hz) + "   " + (curves[0].level.size() == points ? pen::number (curves[0].level[i]) + " dB" : juce::String()) + (differs() ? "   " + juce::String (other[i] > 0.04f ? "+" : "") + pen::number (other[i]) + " dB against the kept one" : juce::String());
     }
 
 private:
@@ -142,7 +198,135 @@ private:
         static constexpr std::pair<int, int> all[] { { 0, -1 }, { 1, 2 }, { 3, 4 }, { 1, -1 }, { 2, -1 }, { 3, -1 }, { 4, -1 } };
         return all[get (specSide)];
     }
+    static double hertz (size_t i) { return lowest * std::pow (topmost / lowest, (double) i / (points - 1)); }
+    bool known() const { return mean.many() >= 15; }
+    bool differs() const { return kept != nullptr && get (specDiffer) != 0 && known() && other.size() == points; }
+
+    void gather (const Mean& from, double at, int side, std::vector<float>& to)
+    {
+        flat.set (points, lowest, topmost, at, Mean::size (at), 0);
+        from.power (side, sums);
+        flat.read (sums, to);
+    }
+
+    void compare (const std::vector<float>& with)
+    {
+        const float top = *std::max_element (average.begin(), average.end()), high = *std::max_element (with.begin(), with.end());
+        weight.resize (points);
+        float sum = 0, all = 0;
+        for (size_t i = 0; i < points; ++i)
+        {
+            const float close = juce::jmin (average[i] - top, with[i] - high) + 3 * (float) std::log2 (hertz (i) / 100);
+            weight[i] = average[i] > top - 80 && with[i] > high - 80 ? std::pow (10.0f, close / 20) : 0;
+            if (hertz (i) < 40 || hertz (i) > 16000) continue;
+            sum += weight[i] * (average[i] - with[i]);
+            all += weight[i];
+        }
+        shift = all > 0 ? sum / all : 0;
+        other.assign (points, 0);
+        for (int i = 0; i < points; ++i)
+        {
+            float v = 0, n = 0;
+            for (int k = juce::jmax (0, i - 4); k <= juce::jmin (points - 1, i + 4); ++k)
+            {
+                v += weight[(size_t) k] * (average[(size_t) k] - with[(size_t) k]);
+                n += weight[(size_t) k];
+            }
+            other[(size_t) i] = n > 0 ? juce::jlimit (-24.0f, 24.0f, v / n - (get (specMatch) ? shift : 0)) : 0;
+        }
+    }
+
+    void keep()
+    {
+        if (! known()) { note = 4; return; }
+        auto k = std::make_shared<Kept>();
+        k->name = "Kept";
+        for (int side = 0; side < Mean::sides; ++side) gather (mean, rate, side, k->levels[(size_t) side]);
+        p.hold (std::move (k));
+        mean.clear();
+        heard = 0;
+        average.clear();
+        other.clear();
+    }
+
+    bool measure (const juce::File& file)
+    {
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        const std::unique_ptr<juce::AudioFormatReader> in (formats.createReaderFor (file));
+        if (in == nullptr || in->sampleRate < 8000 || in->numChannels < 1) return false;
+        const int n = Mean::size (in->sampleRate), wide = juce::jmin (2, (int) in->numChannels);
+        juce::AudioBuffer<float> part (2, n);
+        Shot look;
+        look.set (n, 0);
+        Mean whole;
+        for (juce::int64 at = 0; at < in->lengthInSamples; at += n / 2)
+        {
+            if (quit) return true;
+            part.clear();
+            if (! in->read (part.getArrayOfWritePointers(), wide, at, (int) std::min<juce::int64> (n, in->lengthInSamples - at))) return false;
+            if (wide == 1) part.copyFrom (1, 0, part, 0, 0, n);
+            if (part.getMagnitude (0, n) < 1e-4f) continue;
+            look.take (part.getReadPointer (0), part.getReadPointer (1));
+            whole.add (look);
+        }
+        if (whole.many() == 0) return false;
+        auto k = std::make_shared<Kept>();
+        k->name = file.getFileNameWithoutExtension();
+        Reader to;
+        to.set (points, lowest, topmost, in->sampleRate, n, 0);
+        std::vector<double> power;
+        for (int side = 0; side < Mean::sides; ++side) { whole.power (side, power); to.read (power, k->levels[(size_t) side]); }
+        p.hold (std::move (k));
+        return true;
+    }
+
+    void controls (juce::Graphics& g, float W, float H, float line)
+    {
+        keeps = drops = {};
+        if (W < 170 || H < 90) return;
+        const auto pill = [&] (juce::Rectangle<float>& r, float right, const char* words)
+        {
+            r = { right - 40, 3, 40, 17 };
+            const bool hot = r.contains (over);
+            g.setColour (hot ? Skin::rim : Colour (0xff1a1e33));
+            g.fillRoundedRectangle (r, 5);
+            pen::text (g, words, r.getCentreX(), r.getCentreY(), 10.5f, hot ? Skin::ivory : pen::dim, Just::horizontallyCentred);
+        };
+        pill (keeps, W - 32, "Keep");
+        if (kept != nullptr) pill (drops, W - 76, "Forget");
+        float x = 8;
+        const auto say = [&] (juce::String words, Colour ink)
+        {
+            const float room = W - (line < 20 ? 124.0f : 12.0f) - x;
+            if (room < 30) return;
+            const auto f = Skin::font (11);
+            if (juce::GlyphArrangement::getStringWidth (f, words) > room) { while (words.length() > 3 && juce::GlyphArrangement::getStringWidth (f, words + "...") > room) words = words.dropLastCharacters (1); words = words.trim() + "..."; }
+            pen::text (g, words, x, line, 11, ink);
+            x += juce::GlyphArrangement::getStringWidth (f, words) + 14;
+        };
+        if (busy) return say ("Reading the file...", pen::dim);
+        if (failed) say ("Could not read that file", Skin::glass (2));
+        if (note > 0) say ("Play something first, then keep it", Skin::glass (0));
+        if (average.size() == points && (kept != nullptr || get (specMean))) say ("Average", Skin::glass (3));
+        if (differs()) say ("Difference", Skin::glass (0));
+        if (kept != nullptr) say (kept->name, Skin::glass (2));
+    }
+
     struct Curve { std::vector<float> level, hold; };
+    Mean mean;
+    Shot still;
+    Reader flat;
+    std::shared_ptr<const Kept> kept;
+    std::vector<double> sums;
+    std::vector<float> average, other, weight;
+    juce::Rectangle<float> keeps, drops;
+    double rate = 48000, note = 0;
+    float shift = 0;
+    int heard = 0;
+    std::atomic<bool> wanted { false }, busy { false }, failed { false }, quit { false };
+    std::unique_ptr<juce::FileChooser> chooser;
+    juce::ThreadPool pool { juce::ThreadPoolOptions{}.withThreadName ("Openwork spectrum").withNumberOfThreads (1).withDesiredThreadPriority (juce::Thread::Priority::low) };
     Shot shot;
     Reader reader;
     std::array<Curve, 2> curves;

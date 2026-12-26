@@ -119,6 +119,90 @@ private:
     int was = -1;
 };
 
+// Balance between the sides, what mono loses, and how often the peaks went over
+
+class CheckPane : public Pane
+{
+public:
+    using Pane::Pane;
+    double reads (size_t i) const override { return std::array<double, 4> { now.lean, now.loss, all.lean, all.loss }[i]; }
+    void advance (double, const Sound&) override
+    {
+        const auto take = [] (Tilt& to, const AnalyserProcessor::Tilt& from) { to = { from.heard, from.lean, from.loss }; };
+        take (now, p.lately);
+        take (all, p.since);
+        count = p.overs();
+        last.clear();
+        for (int i = count; --i >= juce::jmax (0, count - 40);) last.push_back (p.over (i));
+    }
+
+    void draw (juce::Graphics& g, float W, float H, float) override
+    {
+        const float each = juce::jmin (86.0f, (H - 8) / 3), size = juce::jlimit (10.0f, 22.0f, each * 0.36f), line = juce::jmin (each / 2, size * 0.5f + 7);
+        const bool bars = each > 42;
+        const auto side = [] (const Tilt& t) { return ! t.heard ? juce::String::charToString (0x2013) : std::abs (t.lean) < 0.05f ? juce::String ("Even") : std::abs (t.lean) > 50 ? juce::String (t.lean < 0 ? "Only left" : "Only right") : (t.lean < 0 ? "Left " : "Right ") + pen::number (std::abs (t.lean)) + " dB"; };
+        const auto loss = [] (const Tilt& t) { return ! t.heard ? juce::String::charToString (0x2013) : t.loss < -50 ? juce::String ("Everything") : pen::number (t.loss > -0.05f ? 0 : t.loss) + " dB"; };
+        const auto row = [&] (int i, const juce::String& name, const juce::String& value, const juce::String& whole, Colour ink)
+        {
+            const float y = 4 + each * (float) i, wide = juce::GlyphArrangement::getStringWidth (Skin::font (size, Skin::light), value), named = juce::GlyphArrangement::getStringWidth (Skin::font (11), name);
+            if (i > 0) { g.setColour (pen::line); g.fillRect (12.0f, y, W - 24, 1.0f); }
+            if (named + wide + 30 < W) pen::text (g, name, 12, y + line, 11, pen::dim);
+            pen::text (g, value, W - 12, y + line, size, ink, Just::right, Skin::light);
+            const auto more = "overall " + whole.substring (0, 1).toLowerCase() + whole.substring (1);
+            if (whole.isNotEmpty() && named + wide + juce::GlyphArrangement::getStringWidth (Skin::font (10), more) + 52 < W) pen::text (g, more, 20 + named, y + line + 0.5f, 10, pen::soft);
+            return juce::Rectangle<float> (12, y + 2 * line + 1, W - 24, juce::jlimit (4.0f, 12.0f, each * 0.16f));
+        };
+        const auto tick = [&] (const juce::Rectangle<float>& bar, float x, const juce::String& words)
+        {
+            g.setColour (Colour (0xff3a3f62));
+            g.fillRect (x - 0.5f, bar.getY(), 1.0f, bar.getHeight());
+            if (bar.getBottom() + 14 < bar.getY() - 2 * line - 1 + each) pen::text (g, words, juce::jlimit (bar.getX() + 5, bar.getRight() - 8, x), bar.getBottom() + 8, 9.5f, pen::soft, Just::horizontallyCentred);
+        };
+        const auto ground = [&] (const juce::Rectangle<float>& bar) { g.setColour (Colour (0xff161a2e)); g.fillRoundedRectangle (bar, 3); };
+
+        const auto balance = row (0, "Balance", side (now), all.heard ? side (all) : juce::String(), Skin::ivory);
+        if (bars)
+        {
+            const auto at = [&] (float v) { return balance.getCentreX() + juce::jlimit (-1.0f, 1.0f, v / 6) * (balance.getWidth() / 2 - 4); };
+            ground (balance);
+            const float here = at (now.lean), middle = at (0);
+            if (now.heard) { g.setColour (Skin::glass (1).withAlpha (0.35f)); g.fillRect (juce::jmin (here, middle), balance.getY(), std::abs (here - middle), balance.getHeight()); }
+            for (float v : { -6.0f, -3.0f, 0.0f, 3.0f, 6.0f }) tick (balance, at (v), v == 0 ? juce::String ("0") : (v < 0 ? "L " : "R ") + pen::number (std::abs (v), 0));
+            if (all.heard) { g.setColour (Skin::ivory.withAlpha (0.7f)); g.fillRect (at (all.lean) - 1, balance.getY(), 2.0f, balance.getHeight()); }
+            if (now.heard) { g.setColour (Skin::glass (1)); g.fillRoundedRectangle (juce::Rectangle<float> (7, balance.getHeight()).withCentre ({ here, balance.getCentreY() }), 2); }
+        }
+        const auto ink = [] (float v) { return v < -6 ? Skin::glass (2) : v < -3.2f ? Skin::glass (0) : Skin::glass (3); };
+        const auto mono = row (1, "Lost in mono", loss (now), all.heard ? loss (all) : juce::String(), now.heard && now.loss < -3.2f ? ink (now.loss) : Skin::ivory);
+        if (bars)
+        {
+            const auto at = [&] (float v) { return mono.getX() + 4 + juce::jlimit (0.0f, 1.0f, -v / 12) * (mono.getWidth() - 8); };
+            ground (mono);
+            if (now.heard) { g.setColour (ink (now.loss)); g.fillRoundedRectangle (mono.withRight (juce::jmax (mono.getX() + 4, at (now.loss))), 3); }
+            for (float v : { 0.0f, -3.0f, -6.0f, -9.0f, -12.0f }) tick (mono, at (v), pen::number (v, 0));
+            if (all.heard) { g.setColour (Skin::ivory.withAlpha (0.7f)); g.fillRect (at (all.loss) - 1, mono.getY(), 2.0f, mono.getHeight()); }
+        }
+        const int limit = get (checkLimit);
+        const auto list = row (2, (W > 230 ? "Peaks over " : "Over ") + pen::number (limit, 0) + " dBTP", count == 0 ? juce::String ("None") : juce::String (count), {}, count > 0 ? Skin::glass (2) : Skin::ivory);
+        const int across = juce::jmax (1, (int) (list.getWidth() / 104)), down = (int) ((H - list.getY() - 2) / 14);
+        for (int i = 0; i < juce::jmin ((int) last.size(), across * down); ++i)
+        {
+            const auto& o = last[(size_t) i];
+            const int t = juce::roundToInt (o.time * 10);
+            const auto when = juce::String (t / 600) + ":" + juce::String (t / 10 % 60).paddedLeft ('0', 2) + "." + juce::String (t % 10);
+            const float x = list.getX() + (float) (i % across) * list.getWidth() / (float) across, y = list.getY() + 7 + (float) (i / across) * 14;
+            pen::text (g, when, x, y, 10.5f, pen::dim);
+            const float db = level (o.top);
+            pen::text (g, (db > 0 ? "+" : "") + pen::number (db) + " dB", x + 48, y, 10.5f, Skin::glass (2));
+        }
+    }
+
+private:
+    struct Tilt { bool heard = false; float lean = 0, loss = 0; };
+    Tilt now, all;
+    int count = 0;
+    std::vector<AnalyserProcessor::Over> last;
+};
+
 class CorrelationPane : public Pane
 {
 public:
@@ -460,6 +544,7 @@ std::unique_ptr<Pane> stereoPane (int kind, AnalyserProcessor& p)
 {
     if (kind == gonio) return std::make_unique<GonioPane> (p);
     if (kind == phase) return std::make_unique<PhasePane> (p);
+    if (kind == mixCheck) return std::make_unique<CheckPane> (p);
     if (kind == correlation) return std::make_unique<CorrelationPane> (p);
     if (kind == scope) return std::make_unique<ScopePane> (p);
     return std::make_unique<BandPane> (p, kind == wheel);

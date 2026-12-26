@@ -40,11 +40,12 @@ class Bits
 public:
     static constexpr int depth = 24;
     using Counts = std::array<long long, depth>;
-    struct Count { Counts set {}; long long samples = 0, finer = 0, over = 0; double low = 0, high = 0; };
+    struct Count { Counts set {}; long long samples = 0, finer = 0, over = 0; double low = 0, high = 0, sum = 0; };
 
     static void add (Count& c, double x)
     {
         ++c.samples;
+        c.sum += x;
         const double size = std::abs (x);
         if (size > c.high) c.high = size;
         if (size == 0) return;
@@ -59,6 +60,7 @@ public:
     {
         for (size_t i = 0; i < all.set.size(); ++i) all.set[i] += c.set[i];
         all.samples += c.samples;
+        all.sum += c.sum;
         all.finer += c.finer;
         all.over += c.over;
         all.high = std::max (all.high, c.high);
@@ -95,6 +97,45 @@ private:
     Fft fft;
     std::vector<double> window;
     std::vector<Complex> work;
+};
+
+// The average of many spectra, for left, right, middle and sides at once
+
+class Mean
+{
+public:
+    static constexpr int sides = 5;
+    static int size (double rate) { return 8192 << std::clamp ((int) std::lround (std::log2 (rate / 48000)), 0, 2); }
+    void clear() { count = 0; }
+
+    void add (const Shot& s)
+    {
+        const auto n = (size_t) s.size() / 2;
+        if (count == 0 || left.size() != n) { count = 0; for (auto* v : { &left, &right, &both }) v->assign (n, 0); }
+        ++count;
+        for (size_t k = 0; k < n; ++k)
+        {
+            left[k] += std::norm (s.one[k]);
+            right[k] += std::norm (s.two[k]);
+            both[k] += (s.one[k] * std::conj (s.two[k])).real();
+        }
+    }
+
+    void power (int side, std::vector<double>& to) const
+    {
+        to.assign (left.size() + 1, 0);
+        for (size_t k = 0; k < left.size(); ++k)
+        {
+            const double l = left[k], r = right[k], c = 2 * both[k];
+            to[k] = (side == 0 ? (l + r) / 2 : side == 1 ? l : side == 2 ? r : (l + r + (side == 3 ? c : -c)) / 4) / std::max (1, count);
+        }
+    }
+
+    int many() const { return count; }
+
+private:
+    int count = 0;
+    std::vector<double> left, right, both;
 };
 
 // How alike left and right are: 1 the same, 0 unrelated, -1 turned over

@@ -361,6 +361,85 @@ int main (int argc, char** argv)
         file.deleteFile();
     }
 
+    // Mix check, dynamics, DC offset and a kept spectrum
+
+    {
+        const auto was = p.plan();
+        show ("h(check,loud,bit)");
+        p.choose (bitMore, 1);
+        auto& check = board.pane (mixCheck);
+        p.restartMeters();
+        run (12, tone (1000, -20, -26));
+        std::printf ("     balance %.2f, loss %.2f, overall %.2f %.2f\n", check.reads (0), check.reads (1), check.reads (2), check.reads (3));
+        b.check ("left 6 dB louder, and what mono loses then", std::abs (check.reads (0) + 6) < 0.05 && std::abs (check.reads (2) + 6) < 0.05 && std::abs (check.reads (1) - 10 * std::log10 (2 * std::pow ((1 + std::pow (10, -0.3)) / 2, 2) / (1 + std::pow (10, -0.6)))) < 0.05);
+        p.restartMeters();
+        run (12, [&] (int i, int c) { return 0.1 * std::sin (2 * pi * (c == 0 ? 1000 : 1500) * i / 48000); });
+        b.check ("unrelated sides lose 3 dB in mono", std::abs (check.reads (1) + 3.01) < 0.05 && std::abs (check.reads (0)) < 0.05);
+        p.restartMeters();
+        run (12, tone (1000, -20, -20, pi));
+        b.check ("turned over, mono loses everything", check.reads (1) < -50);
+        p.restartMeters();
+        run (12, [&] (int i, int c) { const double t = std::fmod (i / 48000.0, 3.0); return 0.01 + (t > 1 && t < 1.02 && c == 1 ? 1.2 : 0.1) * std::sin (2 * pi * 1000 * i / 48000); });
+        const auto piece = p.piece ("x");
+        std::printf ("     %d over, the report says %d, dynamics %.2f %.2f, offset %.4f\n", p.overs(), piece.trip.overs, board.pane (loud).reads (4), board.pane (loud).reads (5), board.pane (bits).reads (0));
+        b.check ("peaks over are counted as in the report, with their height", p.overs() == piece.trip.overs && p.overs() >= 3 && p.overs() <= 5 && std::abs (level (p.over (0).top) - level (1.21)) < 0.3 && p.over (1).time - p.over (0).time > 2.85f && p.over (1).time - p.over (0).time < 3.15f);
+        b.check ("dynamics is the true peak over the loudness", std::abs (board.pane (loud).reads (4) - (piece.peak - piece.whole)) < 0.05);
+        b.check ("DC offset of 1 %", std::abs (board.pane (bits).reads (0) - 0.01) < 0.0003);
+        picture ("check");
+        p.choose (bitMore, 0);
+
+        show ("h(spec)");
+        auto& spec = board.pane (spectrum);
+        const auto chord = [&] (double high) { return [&, high] (int i, int c) { double v = 0; for (double f : { 100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0, 6400.0 }) v += (f > 3000 ? high : 1) * 0.03 * std::sin (2 * pi * f * i / 48000 + c * f); return v; }; };
+        p.restartMeters();
+        run (3, chord (1));
+        spec.press (0);
+        picture ("keeping");
+        run (3, [&] (int i, int c) { return 0.5 * chord (1) (i, c); });
+        b.check ("the same sound more softly is no difference", p.kept() != nullptr && spec.reads (400) > -900 && std::abs (spec.reads (400)) < 0.3 && std::abs (spec.reads (3200)) < 0.3);
+        p.restartMeters();
+        run (3, chord (2));
+        std::printf ("     difference %.2f %.2f\n", spec.reads (400), spec.reads (3200));
+        b.check ("louder highs show as a difference of 6 dB", std::abs (spec.reads (3200) - spec.reads (400) - 6.02) < 0.3);
+        picture ("compared");
+        juce::MemoryBlock state;
+        const auto name = p.kept()->text();
+        p.getStateInformation (state);
+        spec.press (1);
+        run (0.1, chord (2));
+        b.check ("and can be forgotten", p.kept() == nullptr && spec.reads (400) < -900);
+        p.setStateInformation (state.getData(), (int) state.getSize());
+        b.check ("the kept spectrum is saved with the session", p.kept() != nullptr && p.kept()->text() == name);
+        const auto file = juce::File::createTempFile (".wav");
+        {
+            juce::AudioBuffer<float> part (2, 44100 * 5);
+            for (int c = 0; c < 2; ++c) for (int i = 0; i < part.getNumSamples(); ++i) part.setSample (c, i, (float) chord (1) (juce::roundToInt (i * 48000.0 / 44100), c));
+            std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+            juce::WavAudioFormat wav;
+            wav.createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (44100).withNumChannels (2).withBitsPerSample (24))->writeFromAudioSampleBuffer (part, 0, part.getNumSamples());
+        }
+        p.hold (nullptr);
+        spec.hear (file);
+        for (int k = 0; k < 500 && p.kept() == nullptr; ++k) juce::Thread::sleep (10);
+        run (0.5, chord (2));
+        std::printf ("     against the file %.2f %.2f\n", spec.reads (400), spec.reads (3200));
+        b.check ("a file can be the one to compare with", p.kept() != nullptr && std::abs (spec.reads (3200) - spec.reads (400) - 6.02) < 0.5);
+        file.deleteFile();
+        p.restartMeters();
+        run (6, music);
+        spec.press (0);
+        picture ("kept");
+        const auto& clean = p.kept()->levels[0];
+        const auto around = [&] (double hz) { return clean[(size_t) juce::roundToInt (pen::across (hz, 479.0f))]; };
+        b.check ("nothing from before Restart is in the average", std::abs (around (6400) - around (6000)) < 6);
+        std::array<double, 2> before {};
+        run (6, [&] (int i, int c) { const double v = 0.7 * music (i, c), up = v - before[(size_t) c]; before[(size_t) c] = v; return v + 0.8 * up; });
+        picture ("reference");
+        p.hold (nullptr);
+        p.keep (was);
+        editor.tick();
+    }
+
     // Freeze, sessions and own layouts
 
     run (2, music);

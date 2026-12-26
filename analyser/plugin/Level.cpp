@@ -11,7 +11,7 @@ class LoudPane : public Pane
 {
 public:
     using Pane::Pane;
-    double reads (size_t i) const override { return std::array { topRecent, top, truth, sample }[i]; }
+    double reads (size_t i) const override { return std::array { topRecent, top, truth, sample, livelyAll, lively }[i]; }
     void advance (double, const Sound&) override
     {
         const auto& l = p.loudIn;
@@ -26,10 +26,12 @@ public:
         const auto most = [&] (const auto& all) { float v = 0; for (int c = 0; c < p.channels(); ++c) v = juce::jmax (v, all[(size_t) c].load()); return v > 1e-5f ? 20 * std::log10 (v) : -100.0f; };
         for (size_t c = 0; c < 2; ++c) { const auto db = [] (float v) { return v > 1e-5f ? 20 * std::log10 (v) : -100.0f; }; apart[c] = db (p.highest[c]); apart[c + 2] = db (p.sampled[c]); }
         truth = most (p.highest);
+        lively = recent > -70 ? p.dynamics.recent.load() : -1;
+        livelyAll = p.dynamics.overall();
         sample = most (p.sampled);
         const int n = p.moments();
         if (n < filled) { filled = 0; past.clear(); counts.fill (0); }
-        filled = juce::jmax (filled, n - AnalyserProcessor::kept + 1);
+        filled = juce::jmax (filled, n - AnalyserProcessor::stored + 1);
         for (; filled < n; ++filled)
         {
             const auto m = p.moment (filled);
@@ -53,9 +55,12 @@ public:
         std::vector<Row> rows { total, slow, quick, spread };
         const bool wide = W > H * 1.25f, both = get (loudMost) != 0 && (wide ? W > 290 && H > 110 : W > 150 && H > 210);
         if (both) rows = { total, spread, slow, { "Short-term max", say (topRecent) }, quick, { "Momentary max", say (top) }, { "True peak max, dBTP", peak (truth), truth > (float) get (trueTop), pair (0) }, { "Peak max, dBFS", peak (sample), sample >= 0, pair (2) } };
+        const auto gap = [] (float v) { return v < 0 ? pen::number (-100) : pen::number (v) + " dB"; };
+        if (both && get (loudLive) != 0 && H > (wide ? 150.0f : 290.0f))
+            for (const auto& r : { Row { "Dynamics", gap (livelyAll) }, Row { "Dynamics now", gap (lively) } }) rows.push_back (r);
         const int across = wide && ! both ? 1 : 2, down = (int) rows.size() / across;
         juce::Rectangle<float> all (W, H), pic;
-        const float each = wide ? juce::jmin (62.0f, H / (float) down) : juce::jlimit (24.0f, 58.0f, H * (both ? 0.11f : 0.16f));
+        const float each = wide ? juce::jmin (62.0f, H / (float) down) : juce::jlimit (24.0f, 58.0f, H * (rows.size() > 8 ? 0.09f : both ? 0.11f : 0.16f));
         auto text = wide ? all.removeFromLeft (both ? juce::jlimit (190.0f, 290.0f, W * 0.5f) : juce::jlimit (96.0f, 168.0f, W * 0.34f)) : all.removeFromBottom (each * (float) down + 4);
         pic = all;
         const float first = wide ? text.getCentreY() - each * (float) down / 2 : text.getY(), column = (text.getWidth() - 12) / (float) across;
@@ -269,7 +274,7 @@ private:
     }
 
     static constexpr int bins = 70;
-    float now = -100, recent = -100, whole = -100, range = 0, rangeLow = -100, rangeHigh = -100, top = -100, topRecent = -100, truth = -100, sample = -100;
+    float now = -100, recent = -100, whole = -100, range = 0, lively = -1, livelyAll = -1, rangeLow = -100, rangeHigh = -100, top = -100, topRecent = -100, truth = -100, sample = -100;
     juce::Rectangle<float> swap;
     std::array<float, 4> apart { -100, -100, -100, -100 };
     std::vector<AnalyserProcessor::Moment> past;
@@ -543,13 +548,14 @@ class BitPane : public Pane
 public:
     using Pane::Pane;
     void advance (double, const Sound&) override { look = p.look(); }
+    double reads (size_t i) const override { return look.all[i].samples > 0 ? look.all[i].sum / (double) look.all[i].samples : 0; }
     void draw (juce::Graphics& g, float W, float H, float) override
     {
         const auto& from = get (bitWhen) == 1 ? look.all : look.now;
         Bits::Count c;
         for (size_t i = 0; i < 2; ++i) if (get (bitSide) == 0 || get (bitSide) == (int) i + 1) Bits::join (c, from[i]);
         const bool more = get (bitMore) != 0;
-        const float below = more ? 82.0f : 36.0f, tall = H - below - 8, each = (W - 20) / Bits::depth;
+        const float below = more ? (W > 330 ? 97.0f : 102.0f) : 36.0f, tall = H - below - 8, each = (W - 20) / Bits::depth;
         const int used = Bits::used (c);
         for (int i = 0; i < Bits::depth; ++i)
         {
@@ -566,8 +572,9 @@ public:
         const auto say = c.samples == 0 || used == 0 ? juce::String ("Silence") : c.finer > c.samples / 100 ? juce::String ("Finer than 24 bits") : juce::String (used) + " of 24 bits in use";
         pen::text (g, say, W / 2, 8 + tall + 25, 11.5f, Skin::ivory, Just::horizontallyCentred);
         if (! more) return;
-        const juce::String rows[] { "Highest  " + pen::number (level (c.high)) + " dBFS", "Quietest that is not 0  " + pen::number (level (c.low)) + " dBFS", "At full scale or over  " + juce::String (c.over), "Finer than 24 bits  " + part (c.finer) };
-        for (int i = 0; i < 4; ++i) pen::text (g, rows[i], W > 330 ? 12 + (float) (i % 2) * W / 2 : 12, 8 + tall + 42 + (W > 330 ? (float) (i / 2) * 15 : (float) i * 10), W > 330 ? 10.5f : 8.5f, pen::dim);
+        const auto shift = [&] (size_t i) { const auto& a = look.all[i]; return pen::number (a.samples > 0 ? 100 * a.sum / (double) a.samples : 0, 3) + " %"; };
+        const juce::String rows[] { "Highest  " + pen::number (level (c.high)) + " dBFS", "Quietest that is not 0  " + pen::number (level (c.low)) + " dBFS", "At full scale or over  " + juce::String (c.over), "Finer than 24 bits  " + part (c.finer), "DC offset, left  " + shift (0), "DC offset, right  " + shift (1) };
+        for (int i = 0; i < 6; ++i) pen::text (g, rows[i], W > 330 ? 12 + (float) (i % 2) * W / 2 : 12, 8 + tall + 42 + (W > 330 ? (float) (i / 2) * 15 : (float) i * 10), W > 330 ? 10.5f : 8.5f, pen::dim);
     }
 
 private:

@@ -31,6 +31,7 @@ void Studio::study (const Block& b)
         for (int c = 0; c < juce::jmin (b.channels, (int) Speakers::most); ++c) parts[c] = b.audio[c] + at;
         dynamics.process (parts, b.channels, n);
         course.add (dynamics, parts, b.channels, n);
+        if (dynamics.rounded()) beat();
         at += n;
     }
 }

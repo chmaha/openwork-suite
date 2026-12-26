@@ -3,7 +3,7 @@
 
 namespace openwork::analyser
 {
-const char* const titles[modules] { "Loudness", "True Peak", "K-Meter", "VU Meter", "Needle Meter", "Bit Meter", "Spectrum", "Spectrogram", "Tuner", "Stereo Phase Scope", "Correlation Meter", "Multiband Correlation", "Phase/Frequency Wheel", "Stereo/Frequency Scope", "Oscilloscope", "Sight for Sore Ears" };
+const char* const titles[modules] { "Loudness", "True Peak", "K-Meter", "VU Meter", "Needle Meter", "Bit Meter", "Spectrum", "Spectrogram", "Tuner", "Stereo Phase Scope", "Correlation Meter", "Mix Check", "Multiband Correlation", "Phase/Frequency Wheel", "Stereo/Frequency Scope", "Oscilloscope", "Sight for Sore Ears" };
 
 static std::vector<Option::Item> list (std::initializer_list<const char*> names)
 {
@@ -52,6 +52,7 @@ static std::array<Option, settings> build()
     t[loudGoal] = { loud, "loud_goal", "Reference", numbers ({ -9, -12, -14, -16, -18, -20, -23, -24, -27 }, " LUFS"), -23 };
     t[loudWide] = { loud, "loud_wide", "Scale", list ({ "Narrow, 9 LU above the reference", "Wide, 18 LU above the reference" }), 1 };
     t[loudMost] = { loud, "loud_most", "Highest values and peaks", {}, 1 };
+    t[loudLive] = { loud, "loud_live", "Dynamics, peak over loudness", {}, 1 };
     t[trueTop] = { truePeak, "true_top", "Limit", numbers ({ 0, -1, -2, -3, -6 }, " dB"), -1 };
     t[kScale] = { kMeter, "k_scale", "Scale", list ({ "K-12", "K-14", "K-20" }), 1 };
     t[kEvery] = { kMeter, "k_every", "Numbers", {}, 1 };
@@ -75,6 +76,9 @@ static std::array<Option, settings> build()
     t[specHold] = { spectrum, "spec_hold", "Peaks", list ({ "Off", "Fall slowly", "Hold" }), 1 };
     t[specFall] = { spectrum, "spec_fall", "Movement", list ({ "Fast", "Medium", "Slow", "Very slow" }), 1 };
     t[specRange] = { spectrum, "spec_range", "Range", numbers ({ 48, 72, 90, 120 }, " dB"), 90 };
+    t[specMean] = { spectrum, "spec_mean", "Average since Restart", {}, 0 };
+    t[specDiffer] = { spectrum, "spec_differ", "Difference from the kept one", {}, 1 };
+    t[specMatch] = { spectrum, "spec_match", "Kept one at the same level", {}, 1 };
     t[gramLook] = { spectrogram, "gram_look", "Show", list ({ "Scroll", "Waterfall" }), 0 };
     t[gramZoom] = { spectrogram, "gram_zoom", "Frequencies", list ({ "All", "Bass, 20 to 300 Hz", "Middle, 200 Hz to 4 kHz", "Highs, 2 to 22 kHz" }), 0 };
     t[gramTime] = { spectrogram, "gram_time", "Time shown", numbers ({ 3, 6, 12, 24, 60 }, " s"), 12 };
@@ -93,6 +97,8 @@ static std::array<Option, settings> build()
     t[phaseTime] = { phase, "phase_time", "Average over", numbers ({ 50, 100, 300, 500, 1000, 2000, 3000 }, " ms"), 300 };
     t[phaseLow] = { phase, "phase_low", "Listen to", list ({ "All frequencies", "Below 2 kHz, steadier" }), 0 };
     t[phaseWorst] = { phase, "phase_worst", "Mark the lowest since Restart", {}, 1 };
+    t[checkTime] = { mixCheck, "check_time", "Average over", { { "0.3 s", 300 }, { "1 s", 1000 }, { "3 s", 3000 }, { "10 s", 10000 } }, 3000 };
+    t[checkLimit] = { mixCheck, "check_limit", "Count peaks over", numbers ({ 0, -1, -2, -3 }, " dBTP"), 0 };
     t[corrBands] = { correlation, "corr_bands", "Bands", numbers ({ 4, 8, 16, 24, 32, 48, 64 }, ""), 32 };
     t[corrTime] = { correlation, "corr_time", "Average over", numbers ({ 50, 100, 250, 500, 1000, 2000, 3000 }, " ms"), 1000 };
     t[corrNarrow] = { correlation, "corr_narrow", "Bands are", { { "Side by side", 10 }, { "Narrower", 20 }, { "Wide", 5 } }, 10 };

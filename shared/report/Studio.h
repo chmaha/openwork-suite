@@ -32,6 +32,7 @@ public:
     void close();
     void digest();
     virtual void onlyMeasure() {}
+    virtual void beat() {}
     std::atomic<bool> latest { false };
     openwork::Dynamics dynamics;
     openwork::meter::Course course;

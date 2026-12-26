@@ -64,7 +64,58 @@ void AnalyserProcessor::keep (const Plan& p)
 void AnalyserProcessor::setStateInformation (const void* data, int size)
 {
     Base::setStateInformation (data, size);
+    hold (Kept::read (tree.state.getProperty ("view_kept").toString()));
     refer();
+}
+
+void AnalyserProcessor::getStateInformation (juce::MemoryBlock& out)
+{
+    const auto k = kept();
+    tree.state.setProperty ("view_kept", k != nullptr ? k->text() : juce::String(), nullptr);
+    Base::getStateInformation (out);
+}
+
+juce::String Kept::text() const
+{
+    juce::StringArray all { name.removeCharacters ("|") };
+    for (const auto& side : levels)
+    {
+        juce::StringArray v;
+        for (float x : side) v.add (juce::String (juce::roundToInt (10 * x)));
+        all.add (v.joinIntoString (","));
+    }
+    return all.joinIntoString ("|");
+}
+
+std::shared_ptr<const Kept> Kept::read (const juce::String& text)
+{
+    const auto all = juce::StringArray::fromTokens (text, "|", "");
+    auto k = std::make_shared<Kept>();
+    if (all.size() != (int) k->levels.size() + 1) return nullptr;
+    k->name = all[0];
+    for (size_t i = 0; i < k->levels.size(); ++i)
+    {
+        for (const auto& x : juce::StringArray::fromTokens (all[(int) i + 1], ",", "")) k->levels[i].push_back (juce::jlimit (-300.0f, 60.0f, (float) x.getIntValue() / 10));
+        if (k->levels[i].size() != points) return nullptr;
+    }
+    return k;
+}
+
+void AnalyserProcessor::beat()
+{
+    const int limit = get (openwork::analyser::checkLimit);
+    if (std::exchange (overLimit, limit) != limit) { overCount = 0; above = false; }
+    const bool hit = dynamics.last > juce::Decibels::decibelsToGain ((double) limit);
+    if (hit)
+    {
+        const int at = above ? overs() - 1 : overs();
+        auto& o = overAt[(size_t) (at % (int) overAt.size())];
+        const auto top = (float) dynamics.last;
+        if (! above) { o[0] = 0.1f * (float) beats; o[1] = top; overCount.store (at + 1, std::memory_order_release); }
+        else if (top > o[1]) o[1] = top;
+    }
+    above = hit;
+    ++beats;
 }
 
 void AnalyserProcessor::restartMeters()
@@ -79,7 +130,11 @@ void AnalyserProcessor::clear()
     for (auto* all : { &highest, &sampled }) for (auto& h : *all) h = 0;
     for (auto& p : fine) p.reset();
     now = all = {};
-    counted = tenth = 0;
+    counted = tenth = beats = 0;
+    overCount = 0;
+    above = false;
+    glide = total = {};
+    lately.heard = since.heard = false;
     written = 0;
     const juce::SpinLock::ScopedLockType hold (desk);
     shown = {};
@@ -158,6 +213,42 @@ void AnalyserProcessor::work (const Block& b)
             if (ppm) programme[c].push (tall[c]);
         }
     }
+    if (works (mixCheck))
+    {
+        const int group = juce::jlimit (0, Speakers::groups - 1, watching());
+        if (std::exchange (heardGroup, group) != group) glide = total = {};
+        const auto& share = shares[(size_t) group];
+        Sum sum;
+        for (int i = 0; i < b.count; ++i)
+        {
+            double middle = 0, apart = 0;
+            if (channels == 1) middle = b.audio[0][i];
+            else
+                for (size_t c = 0; c < juce::jmin ((size_t) channels, share.size()); ++c) { middle += share[c].middle * b.audio[c][i]; apart += share[c].sides * b.audio[c][i]; }
+            sum.left += (middle + apart) * (middle + apart);
+            sum.right += (middle - apart) * (middle - apart);
+            sum.middle += middle * middle;
+        }
+        const double keep = std::exp (-1000.0 * b.count / (get (checkTime) * speed));
+        const auto show = [] (const Sum& s, double count, Tilt& to)
+        {
+            const double both = s.left + s.right;
+            const bool heard = both > 1e-9 * count;
+            if (heard)
+            {
+                to.lean = (float) juce::jlimit (-60.0, 60.0, 10 * std::log10 ((s.right + 1e-9 * both) / (s.left + 1e-9 * both)));
+                to.loss = (float) juce::jlimit (-60.0, 0.0, 10 * std::log10 (2 * s.middle / both + 1e-9));
+            }
+            to.heard = heard;
+        };
+        for (auto part : { &Sum::left, &Sum::right, &Sum::middle })
+        {
+            glide.*part = keep * glide.*part + (1 - keep) * sum.*part / juce::jmax (1, b.count);
+            total.*part += sum.*part;
+        }
+        show (glide, 1, lately);
+        show (total, 0.1 * speed, since);
+    }
     if (works (bits))
     {
         for (size_t c = 0; c < 2; ++c)
@@ -178,8 +269,8 @@ void AnalyserProcessor::work (const Block& b)
     {
         tenth -= each;
         const int at = written.load (std::memory_order_relaxed);
-        past[(size_t) (at & (kept - 1))].store (loudIn.momentary, std::memory_order_relaxed);
-        pastRecent[(size_t) (at & (kept - 1))].store (loudIn.recent, std::memory_order_relaxed);
+        past[(size_t) (at & (stored - 1))].store (loudIn.momentary, std::memory_order_relaxed);
+        pastRecent[(size_t) (at & (stored - 1))].store (loudIn.recent, std::memory_order_relaxed);
         written.store (at + 1, std::memory_order_release);
     }
 }

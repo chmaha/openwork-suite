@@ -6,17 +6,17 @@ const std::array<Layout, 7>& AnalyserEditor::ready()
 {
     static const std::array<Layout, 7> all {{
         { "Overview", AnalyserProcessor::start },
-        { "Mastering", "h(loud:320,v(spec:620,h(bit:500,corr:500):380):420,v(gonio:450,phase:120,h(true:450,k:550):430):260)" },
-        { "Stereo image", "v(h(gonio:340,wheel:330,field:330):620,h(v(phase:320,corr:680):600,osc:400):380)" },
+        { "Mastering", "h(v(loud:660,check:340):320,v(spec:620,h(bit:500,corr:500):380):420,v(gonio:450,phase:120,h(true:450,k:550):430):260)" },
+        { "Stereo image", "v(h(gonio:340,wheel:330,field:330):620,h(v(phase:320,corr:680):430,check:240,osc:330):380)" },
         { "Old school", "v(h(vu:500,needle:500):520,h(k:250,osc:450,tune:300):480)" },
         { "Tuning and tone", "h(tune:380,v(spec:500,gram:500):620)" },
         { "Visual", "h(sight:760,v(loud:500,gonio:500):240)" },
-        { "Everything", "v(h(loud:240,spec:340,gram:240,gonio:180):400,h(vu:220,needle:220,k:130,true:130,bit:150,tune:150):270,h(v(phase:350,corr:650):240,wheel:160,field:180,osc:220,sight:200):330)" } }};
+        { "Everything", "v(h(loud:240,spec:340,gram:240,gonio:180):400,h(vu:190,needle:190,k:110,true:110,bit:135,tune:130,check:135):270,h(v(phase:350,corr:650):240,wheel:160,field:180,osc:220,sight:200):330)" } }};
     return all;
 }
 
 AnalyserEditor::AnalyserEditor (AnalyserProcessor& p)
-    : Frame (p, "Sixteen meters, scopes and pictures in one window. It never changes the sound", {}, {}, false, false), board (p), processor (p)
+    : Frame (p, "Seventeen meters, scopes and pictures in one window. It never changes the sound", {}, {}, false, false), board (p), processor (p)
 {
     levels.setVisible (false);
     notes.setVisible (false);

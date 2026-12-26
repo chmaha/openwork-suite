@@ -8,9 +8,9 @@
 
 namespace openwork::analyser
 {
-inline constexpr const char* kinds[] { "loud", "true", "k", "vu", "needle", "bit", "spec", "gram", "tune", "gonio", "phase", "corr", "wheel", "field", "osc", "sight" };
-inline constexpr int modules = 16;
-enum Kind { loud, truePeak, kMeter, vu, needle, bits, spectrum, spectrogram, tuner, gonio, phase, correlation, wheel, field, scope, sight };
+inline constexpr const char* kinds[] { "loud", "true", "k", "vu", "needle", "bit", "spec", "gram", "tune", "gonio", "phase", "check", "corr", "wheel", "field", "osc", "sight" };
+inline constexpr int modules = 17;
+enum Kind { loud, truePeak, kMeter, vu, needle, bits, spectrum, spectrogram, tuner, gonio, phase, mixCheck, correlation, wheel, field, scope, sight };
 
 struct Box
 {

@@ -244,6 +244,11 @@ void Board::menu (int module, juce::Component*)
         if (o.typed()) { sub.addSeparator(); sub.addItem ("Another...", [this, s] { ask (s); }); }
         m.addSubMenu (o.name + ":  " + said.upToFirstOccurrenceOf (",", false, false), sub);
     }
+    if (const auto more = panes[(size_t) module]->offers(); ! more.empty())
+    {
+        m.addSeparator();
+        for (const auto& o : more) m.addItem (o.name, [this, module, i = o.press] { panes[(size_t) module]->press (i); });
+    }
     m.addSeparator();
     m.addItem ("Usual settings", [this, module]
     {
