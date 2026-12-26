@@ -1,6 +1,7 @@
 #pragma once
 #include "Balance.h"
 #include "Base.h"
+#include "Course.h"
 #include "Dynamics.h"
 #include "Heard.h"
 #include "Kinds.h"
@@ -17,6 +18,18 @@ struct Record
     openwork::Listen::Curve curve {};
 };
 
+struct Piece
+{
+    juce::String name, loudest;
+    juce::StringArray labels;
+    double rate = 48000, seconds = 0;
+    float whole = -100, range = 0, low = -100, high = -100, recent = -100, momentary = -100, peak = -100, dynamics = -1;
+    openwork::meter::Trip trip;
+    openwork::meter::Picture picture;
+    openwork::Loudness::Tally tally;
+    std::array<int, openwork::Dynamics::levels> often {};
+};
+
 class MeterProcessor : public Base
 {
 public:
@@ -30,9 +43,12 @@ public:
     float highestPeak() const { return juce::Decibels::gainToDecibels (dynamics.top.load(), -100.0f); }
     openwork::meter::Picture picture();
     int pictures() const { return number; }
+    Piece piece (const juce::String& name);
+    void close();
     void digest();
     std::atomic<bool> latest { false };
     openwork::Dynamics dynamics;
+    openwork::meter::Course course;
     openwork::meter::Heard heard;
     std::atomic<float> seat { 0 };
     std::atomic<bool> hissing { false }, listens { false };

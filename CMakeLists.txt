@@ -86,7 +86,7 @@ target_link_libraries(openwork_limiter_dsp PUBLIC openwork_compressor_dsp)
 
 target_sources(OpenworkLimiter PRIVATE limiter/plugin/Advisor.cpp limiter/plugin/Rack.cpp)
 target_link_libraries(OpenworkLimiter PRIVATE juce::juce_audio_formats)
-target_sources(OpenworkMeter PRIVATE meter/plugin/Loud.cpp meter/plugin/Tone.cpp meter/plugin/Sone.cpp)
+target_sources(OpenworkMeter PRIVATE meter/plugin/Loud.cpp meter/plugin/Tone.cpp meter/plugin/Sone.cpp meter/plugin/Report.cpp meter/plugin/Charts.cpp meter/plugin/Paper.cpp meter/plugin/Files.cpp)
 target_link_libraries(OpenworkMeter PRIVATE juce::juce_audio_formats)
 target_link_libraries(meter_plugin PRIVATE juce::juce_audio_formats)
 target_sources(OpenworkCompressor PRIVATE compressor/plugin/Ear.cpp compressor/plugin/Where.cpp compressor/plugin/Smart.cpp)

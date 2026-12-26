@@ -15,8 +15,25 @@ public:
     static constexpr size_t most = 16;
     static constexpr float silent = -100;
     std::atomic<float> momentary { silent }, recent { silent }, whole { silent };
-    std::atomic<float> topMomentary { silent }, topRecent { silent }, range { 0 }, seconds { 0 };
+    std::atomic<float> topMomentary { silent }, topRecent { silent }, range { 0 }, rangeLow { silent }, rangeHigh { silent }, seconds { 0 };
     std::atomic<bool> paused { false }, settled { false };
+
+    using Counts = std::array<long long, 1700>;
+    struct Tally { Counts moments {}, longer {}; };
+    struct Sum { float whole = silent, range = 0; };
+
+    // Only while nothing is processed
+
+    Tally tally() const { return { counts, spans }; }
+
+    static Sum together (const std::vector<const Tally*>& all)
+    {
+        Tally t;
+        for (const auto* one : all)
+            for (size_t i = 0; i < t.moments.size(); ++i) { t.moments[i] += one->moments[i]; t.longer[i] += one->longer[i]; }
+        const auto [low, high] = spread (t.longer);
+        return { overall (t.moments), high - low };
+    }
 
     void prepare (double rate)
     {
@@ -46,6 +63,7 @@ public:
         filled = seen = 0;
         momentary = recent = whole = topMomentary = topRecent = silent;
         range = seconds = 0;
+        rangeLow = rangeHigh = silent;
         settled = false;
     }
 
@@ -107,7 +125,6 @@ private:
         return total / n;
     }
 
-    using Counts = std::array<long long, 1700>;
     static int place (double lufs) { return std::clamp ((int) ((lufs + 70) * 20), 0, bins - 1); }
 
     static double gated (const Counts& counts, int from)
@@ -117,6 +134,12 @@ private:
         for (int i = std::max (0, from); i < bins; ++i)
             if (counts[(size_t) i] > 0) { total += (double) counts[(size_t) i] * power (i); number += counts[(size_t) i]; }
         return number > 0 ? total / (double) number : 0;
+    }
+
+    static float overall (const Counts& counts)
+    {
+        const double loose = gated (counts, 0);
+        return loose > 0 ? (float) level (gated (counts, (int) std::ceil ((level (loose) - 10 + 70) * 20))) : silent;
     }
 
     void finish()
@@ -132,18 +155,24 @@ private:
             if (! paused)
             {
                 if (now > -70) { ++counts[(size_t) place (now)]; watch(); }
-                const double loose = gated (counts, 0);
-                whole = loose > 0 ? (float) level (gated (counts, (int) std::ceil ((level (loose) - 10 + 70) * 20))) : silent;
+                whole = overall (counts);
             }
         }
         recent = (float) level (mean (std::min (seen, 30)));
         if (seen >= 30 && ! paused)
         {
-            if (recent > -70) { ++spans[(size_t) place (recent)]; range = (float) spread(); }
+            if (recent > -70)
+            {
+                ++spans[(size_t) place (recent)];
+                const auto [low, high] = spread (spans);
+                rangeLow = low;
+                rangeHigh = high;
+                range = high - low;
+            }
         }
     }
 
-    double spread() const
+    static std::array<float, 2> spread (const Counts& spans)
     {
         const int from = std::max (0, (int) std::ceil ((level (gated (spans, 0)) - 20 + 70) * 20));
         long long number = 0;
@@ -156,7 +185,8 @@ private:
                 if ((passed += spans[(size_t) i]) > wanted) return i;
             return from;
         };
-        return number > 0 ? (at (0.95) - at (0.10)) * 0.05 : 0;
+        if (number == 0) return { silent, silent };
+        return { (float) (at (0.10) * 0.05 - 70), (float) (at (0.95) * 0.05 - 70) };
     }
 
     void watch()

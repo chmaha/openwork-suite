@@ -261,6 +261,87 @@ int main (int argc, char** argv)
         shown.p().setNonRealtime (true);
         shown.window (b, { -6, -9, -4, -14, -18, -20, -22, -24, -26, -28, -30, -32 });
     }
+    // Reports
+
+    {
+        const auto folder = juce::File::createTempFile ("");
+        folder.createDirectory();
+        const auto save = [&] (const juce::String& name, int channels, double seconds, double rate, auto&& sound)
+        {
+            juce::AudioBuffer<float> part (channels, (int) (seconds * rate));
+            for (int c = 0; c < channels; ++c) for (int i = 0; i < part.getNumSamples(); ++i) part.setSample (c, i, (float) sound (i / rate, c));
+            const auto to = folder.getChildFile (name);
+            std::unique_ptr<juce::OutputStream> stream = to.createOutputStream();
+            juce::WavAudioFormat wav;
+            wav.createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (rate).withNumChannels (channels).withBitsPerSample (24))->writeFromAudioSampleBuffer (part, 0, part.getNumSamples());
+            return to.getFullPathName();
+        };
+        const auto sine = [] (double level, double t) { return std::pow (10, level / 20) * std::sin (2 * juce::MathConstants<double>::pi * 1000 * t); };
+        juce::StringArray files {
+            save ("1 Loud & <soft>.wav", 2, 40.03, 48000, [&] (double t, int c) { return t >= 12.5 && t < 12.52 && c == 1 ? sine (-3, t) : sine (t < 20 ? -20 : -30, t); }),
+            save (juce::String::fromUTF8 ("2 \xc3\x89tude, Dvo\xc5\x99\xc3\xa1k.wav"), 2, 20, 44100, [&] (double t, int) { return sine (-26, t); }),
+            save ("3 Silence.wav", 1, 2, 48000, [] (double, int) { return 0.0; }),
+            save ("4 Six speakers.wav", 6, 15, 48000, [&] (double t, int c) { return c == 3 ? sine (-6, t) : c == 2 ? sine (-20, t) : 0; }) };
+        const auto wrong = folder.getChildFile ("5 broken.wav");
+        wrong.replaceWithText ("not music");
+        files.add (wrong.getFullPathName());
+        p.show ("goal", MeterProcessor::usual);
+        p.show ("target", 11);
+        b.check ("files are measured beside the music", editor.desk.start (files) && ! editor.desk.start (files) && editor.desk.all() == 5);
+        for (int k = 0; k < 2000 && ! editor.desk.ready(); ++k) juce::Thread::sleep (10);
+        juce::StringArray failed;
+        auto r = editor.report (editor.desk.collect (failed), "Late <Pianos> & more");
+        r.date = "1 January 2027";
+        b.check ("  a broken one is named, the others are all there and in order", failed.size() == 1 && failed[0] == "5 broken" && r.pieces.size() == 4 && r.pieces[1].name.startsWith ("2 ") && ! editor.desk.working());
+        const auto& one = r.pieces[0];
+        std::printf ("     %.2f LUFS, range %.2f, peak %.2f at %.1f s, %d over, %d columns\n", one.whole, one.range, one.peak, one.trip.peakAt, one.trip.overs, (int) one.trip.columns.size());
+        b.check ("  length, range, peak and its time are right", std::abs (one.seconds - 40.03) < 0.001 && one.range > 9.9 && one.range < 11.5 && std::abs (one.peak + 3) < 0.4 && std::abs (one.trip.peakAt - 12.5) < 0.05 && one.trip.columns.size() == 401);
+        b.check ("  the time of the loudest three seconds", one.trip.recentAt > 12.4 && one.trip.recentAt < 15.7);
+        b.check ("  six speakers: the centre counts, the LFE only as a peak", r.pieces[3].labels.size() == 6 && std::abs (r.pieces[3].whole + 23) < 0.1 && r.pieces[3].loudest == "LFE" && std::abs (r.pieces[3].peak + 6) < 0.1);
+        b.check ("  silence has no numbers", r.pieces[2].whole <= -70 && r.row (r.pieces[2])[2] == "--" && r.facts (r.pieces[2]).empty());
+        const double strong = std::pow (10, -2.0), weak = std::pow (10, -2.6), low = std::pow (10, -2.3) / 1;
+        const double wanted = -0.691 + 10 * std::log10 ((20 * strong + 20 * strong / 10 + 20 * weak + 15 * low / 2) / 75) + 0.691;
+        std::printf ("     together %.2f, roughly %.2f\n", r.together(), wanted);
+        b.check ("  all together is between the quietest and the loudest", r.together() < one.whole + 1 && r.together() > r.pieces[1].whole);
+        const auto text = r.asText(), page = r.asPage();
+        const auto paper = r.asPdf();
+        const juce::String raw = juce::String::createStringFromData (paper.getData(), (int) juce::jmin ((size_t) 8, paper.getSize()));
+        b.check ("  all three are written", text.contains ("LATE <PIANOS>") && page.contains ("Late &lt;Pianos&gt; &amp; more") && ! page.contains ("Loud & <soft>") && raw == "%PDF-1.7" && paper.getSize() > 50000);
+        b.check ("  comparisons are there, and the page can hide them", text.contains ("usual") && page.contains ("id=\"views\"") && page.contains ("Usual for classical"));
+        const auto keep = [&] (const char* name, const Paperwork& what) { if (argc > 1) for (int k = 0; k < Paperwork::kinds; ++k) what.write ((Paperwork::Kind) k, juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (name) + Paperwork::endings[k])); };
+        keep ("report", r);
+        const auto opinion = [] (const juce::String& s) { bool any = false; for (const char* w : { "usual", "Usual", "denser", "livelier", "suit", "habits", "class=\"view\"", "id=\"views\"" }) any = any || s.contains (w); return any; };
+        r.compares = false;
+        b.check ("  switched off, nothing but measurements is left", ! opinion (r.asText()) && ! opinion (r.asPage()) && r.asText().contains ("LU apart"));
+        keep ("facts", r);
+        p.show ("goal", 3);
+        r.zone = zone (p, editor.shelf);
+        b.check ("  a goal of your own stays, it is a number", ! opinion (r.asPage()) && r.asPage().contains ("the goal") && r.asText().contains ("Goal: -23.5 to -22.5 LUFS"));
+        p.show ("goal", MeterProcessor::usual);
+        p.show ("target", 0);
+        p.setNonRealtime (false);
+        p.restartMeters();
+        play (1500);
+        juce::Thread::sleep (200);
+        const auto live = p.piece ("What was played");
+        auto single = editor.report ({ live }, "Session");
+        b.check ("what was played can be reported while it goes on", live.whole > -70 && std::abs (live.seconds - 16) < 0.01 && live.trip.columns.size() == 160 && single.asText().contains ("SESSION") && single.asPdf().getSize() > 40000 && ! single.asText().contains ("All together"));
+        keep ("single", single);
+        if (argc > 3)
+        {
+            juce::StringArray music;
+            for (int i = 3; i < argc; ++i) music.add (argv[i]);
+            editor.desk.start (music);
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+            while (! editor.desk.ready()) juce::Thread::sleep (10);
+            std::printf ("     measured in %.1f s\n", (juce::Time::getMillisecondCounterHiRes() - start) / 1000);
+            p.show ("target", 11);
+            keep ("music", editor.report (editor.desk.collect (failed), "Music"));
+            p.show ("target", 0);
+        }
+        folder.deleteRecursively();
+    }
+
     const auto began = juce::Time::getMillisecondCounterHiRes();
     for (int k = 0; k < 20; ++k) editor.createComponentSnapshot (editor.getLocalBounds(), true, 1);
     const double each = (juce::Time::getMillisecondCounterHiRes() - began) / 20;

@@ -43,7 +43,15 @@ void MeterProcessor::begin (double rate, int)
 void MeterProcessor::work (const Block& b)
 {
     if (isNonRealtime()) digest();
-    dynamics.process (b.audio, b.channels, b.count);
+    for (int at = 0; at < b.count;)
+    {
+        const int n = juce::jmin (b.count - at, dynamics.left());
+        const double* part[Speakers::most] {};
+        for (int c = 0; c < juce::jmin (b.channels, (int) Speakers::most); ++c) part[c] = b.audio[c] + at;
+        dynamics.process (part, b.channels, n);
+        course.add (dynamics, part, b.channels, n);
+        at += n;
+    }
     if (listens.load (std::memory_order_relaxed) && ! hissing && hissed <= 0 && ! paused()) heard.process (b.audio, b.channels, b.count, seat.load (std::memory_order_relaxed));
     if (isNonRealtime()) hissing = false;
     if (hissing || hissed > 0)
@@ -97,6 +105,34 @@ openwork::meter::Picture MeterProcessor::picture()
 {
     const std::lock_guard lock (desk);
     return balance.picture();
+}
+
+void MeterProcessor::close()
+{
+    dynamics.close();
+    course.close (dynamics);
+    digest();
+}
+
+Piece MeterProcessor::piece (const juce::String& name)
+{
+    const auto& l = dynamics.loud;
+    Piece p { name, {}, speakers().labels, speed };
+    p.trip = course.read();
+    p.seconds = p.trip.seconds;
+    p.whole = l.whole;
+    p.range = l.range;
+    p.low = l.rangeLow;
+    p.high = l.rangeHigh;
+    p.recent = l.topRecent;
+    p.momentary = l.topMomentary;
+    p.peak = highestPeak();
+    p.dynamics = dynamics.overall();
+    p.picture = picture();
+    if (isNonRealtime()) p.tally = l.tally();
+    for (int i = 0; i < openwork::Dynamics::levels; ++i) p.often[(size_t) i] = dynamics.countAt (i);
+    if (speakers().surround()) p.loudest = speakers().labels[dynamics.loudest];
+    return p;
 }
 
 juce::AudioProcessorEditor* MeterProcessor::createEditor() { return new MeterEditor (*this); }

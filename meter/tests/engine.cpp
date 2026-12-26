@@ -4,6 +4,7 @@
 #include "Dynamics.h"
 #include "Hearing.h"
 #include "Heard.h"
+#include "Course.h"
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -263,6 +264,38 @@ int main()
         }
         check ("true peak, signals 15 to 19, too high by dB", over, 0.2);
         check ("  too low by dB", under, 0.4);
+    }
+
+    // The course of a whole piece
+
+    {
+        const auto d = std::make_unique<Dynamics>();
+        const auto course = std::make_unique<Course>();
+        d->prepare (8000);
+        std::vector<double> x (800);
+        const double* p[] { x.data() };
+        const int ticks = 5001;
+        for (int t = 0; t < ticks; ++t)
+        {
+            for (size_t i = 0; i < x.size(); ++i) x[i] = (t == 4321 ? 1.2 : t == 100 || t == 101 ? 1.1 : 0.1) * std::sin (0.3 * (double) i);
+            d->process (p, 1, 800);
+            course->add (*d, p, 1, 800);
+        }
+        const auto trip = course->read();
+        check ("a long piece fits in 2048 columns", trip.columns.size() > 1024 && trip.columns.size() <= 2048 && std::abs (trip.each - 0.4) < 1e-9 ? 0 : 1, 0);
+        check ("  length and time of the highest peak, error in s", std::max (std::abs (trip.seconds - 500.1), std::abs (trip.peakAt - 432.1)), 0.001);
+        check ("  the peak is in its column", std::abs (trip.columns[1080].reach[0].second - 1.2), 0.01);
+        check ("  two moments over full scale", std::abs (trip.overs - 2), 0);
+        d->restart();
+        d->process (p, 1, 800);
+        course->add (*d, p, 1, 800);
+        check ("  a restart empties it", std::abs ((double) course->read().columns.size() - 1), 0);
+        d->loud.paused = true;
+        d->process (p, 1, 800);
+        course->add (*d, p, 1, 800);
+        check ("  a pause holds it", std::abs ((double) course->read().columns.size() - 1), 0);
+        const Loudness::Tally tally = d->loud.tally();
+        check ("  one piece together with nothing is itself", std::abs (Loudness::together ({ &tally }).whole - d->loud.whole), 1e-6);
     }
 
     // Surround loudness, EBU Tech 3341 test signal 6

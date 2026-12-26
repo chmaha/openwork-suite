@@ -24,6 +24,7 @@ public:
 
     void reset()
     {
+        ++starts;
         loud.reset();
         for (auto& p : peaks) p.reset();
         for (auto& c : counts) c.store (0, std::memory_order_relaxed);
@@ -56,6 +57,19 @@ public:
         }
     }
 
+    // For whoever follows along between blocks of a tenth of a second
+
+    int left() const { return length - filled; }
+    bool rounded() const { return filled == 0; }
+    double last = 0;
+    int starts = 0;
+
+    void close()
+    {
+        if (! loud.paused && (float) now > top.load()) { top = (float) now; loudest = from; }
+        last = now;
+    }
+
     float overall() const
     {
         const float peak = top.load (std::memory_order_relaxed), whole = loud.whole;
@@ -73,7 +87,7 @@ private:
     {
         filled = 0;
         blocks[(size_t) (seen % 30)] = (float) now;
-        if (! loud.paused && (float) now > top.load()) { top = (float) now; loudest = from; }
+        close();
         now = 0;
         ++seen;
         if (seen < 30 || loud.recent <= -70) return;

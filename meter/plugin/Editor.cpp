@@ -188,6 +188,9 @@ MeterEditor::MeterEditor (MeterProcessor& p)
     speakers()->offer ({ [] { return juce::String ("Balance shows"); }, [] { return true; }, [&p] { return p.view ("focus", 0); }, [] { return 0; }, nullptr, [&p] (int g) { p.show ("focus", g); }, [] (int) {}, [] (int) {},
                          "Loudness counts all speakers. Those at the sides count 1.5 dB more, and the LFE does not count, as in ITU-R BS.1770. Balance, width and mono show all speakers mixed to stereo, without the LFE, or only the group chosen here. A new choice starts the balance again.",
                          false, true, true });
+    addAndMakeVisible (paper);
+    paper.setTooltip ("Save a report as PDF, web page or plain text, of what was played or of whole files");
+    paper.onClick = [this] { reportMenu(); };
     restart.onClick = [&p] { p.restartMeters(); };
     pause.onClick = [&p] { p.pause (! p.paused()); };
     history.onClick = [&p] { p.show ("history", 1 - p.view ("history", 0)); };
@@ -239,6 +242,14 @@ void MeterEditor::follow()
     processor.watch (processor.view ("focus", 0));
     if (shelf.collect()) { shelf.shown = 0; repaint(); }
     if (shelf.message.isNotEmpty() && ++shelf.shown > 160) { shelf.message = {}; tone.repaint(); }
+    if (desk.working() && desk.ready())
+    {
+        juce::StringArray failed;
+        auto pieces = desk.collect (failed);
+        finish (std::move (pieces), failed);
+    }
+    paper.setButtonText (desk.working() ? juce::String (desk.done()) + " of " + juce::String (desk.all()) : juce::String ("Report"));
+    paper.setEnabled (! desk.working());
     const int g = processor.view ("goal", MeterProcessor::usual);
     const auto z = zone (processor, shelf);
     if (z.usual) goal.setButtonText ("Goal: usual, " + juce::String (z.low, z.low == std::round (z.low) ? 0 : 1) + " to " + juce::String (z.high, z.high == std::round (z.high) ? 0 : 1) + " LUFS");
@@ -280,12 +291,14 @@ bool MeterEditor::arrange (juce::Rectangle<int> area)
     const auto left = [&] (juce::Component& c, int wide) { c.setBounds (row.removeFromLeft (wide)); row.removeFromLeft (6); };
     if (! small)
     {
-        for (auto* p : pages) left (*p, 92);
-        row.removeFromLeft (14);
+        for (auto* p : pages) left (*p, 84);
+        row.removeFromLeft (10);
     }
     left (restart, 76);
     left (pause, 68);
-    if (! small && ! second && ! third) left (history, 78);
+    paper.setVisible (! small && ! third);
+    if (! small && ! third) left (paper, 70);
+    if (! small && ! second && ! third) left (history, 72);
     if (second)
     {
         row.removeFromLeft (14);
@@ -304,7 +317,7 @@ bool MeterEditor::arrange (juce::Rectangle<int> area)
         noise.setBounds (row.removeFromRight (100));
         return true;
     }
-    if (! small) aim.setBounds (row.removeFromRight (juce::jmin (row.getWidth(), 220)));
+    if (! small) aim.setBounds (row.removeFromRight (juce::jmin (second ? row.getWidth() : row.getWidth() * 44 / 100, 220)));
     if (! small) row.removeFromRight (6);
     if (! second) goal.setBounds (small ? row : row.removeFromRight (juce::jmin (row.getWidth(), 270)));
     tone.setBounds (area);
