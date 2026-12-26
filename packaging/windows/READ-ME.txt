@@ -1,6 +1,6 @@
 Openwork Suite @VERSION@ for Windows
 
-Seven plugins: EQ, Limiter, Compressor, De-Esser, Gate, Reverb and Multiband, as VST3 and CLAP.
+Nine plugins: EQ, Limiter, Compressor, De-Esser, Gate, Reverb, Multiband, Meter and Analog Channel Strip, as VST3 and CLAP.
 
 To install
 Copy the contents of VST3 to C:\Program Files\Common Files\VST3 and of CLAP to

@@ -13,7 +13,7 @@ for p in "$build"/Openwork*_artefacts/Release/VST3/*.vst3 "$build"/Openwork*_art
     if [ "$system" = macos ] && command -v codesign >/dev/null; then codesign --force --deep --sign - "$work/$kind/$(basename "$p")"; fi
     count=$((count + 1))
 done
-[ "$count" -eq 14 ] || { echo "expected 14 plugins, found $count" >&2; exit 1; }
+[ "$count" -eq 18 ] || { echo "expected 18 plugins, found $count" >&2; exit 1; }
 cp LICENSE "$work/LICENSE.txt"
 cp shared/fonts/OFL.txt "$work/licences/Figtree-OFL.txt"
 cp libs/JUCE/LICENSE.md "$work/licences/JUCE.md"

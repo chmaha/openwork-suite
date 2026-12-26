@@ -17,6 +17,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Gate | Early version: four ways to gate, one that adds punch and one for ducking, ratio, range, knee, hold, lookahead, lows and highs gated less, oversampling, mid or side or both apart, each side choosing what it hears, sidechain input with low cut and high cut, MIDI notes that hold it open, dry and gated level with balances, hear the sidechain or what is removed, presets, A / B |
 | Openwork Reverb | Early version with three styles, Clean, Vintage and Plate: a reverb whose decay you draw for each frequency, a tone curve, notches, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, bass kept in the middle, the fading tail on display, 300 presets, A / B |
 | Openwork Multiband | Early version: up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 6 to 48 dB/oct set apart for each edge, lookahead, stereo link, mid or side or both apart, a balance for each band and for the input and output, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
+| Openwork Analog Channel Strip | Early version: a console with five circuits, transformer, 24 slightly different channels, hum and hiss, seven output stages, a gate, a five-band equaliser with six desk styles and vintage filters, a compressor with three kinds of detection, all in any order you drag them into, needle meters, sidechain input, loudness match, presets, A / B. Mono and stereo |
 | Openwork Meter | First version: large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono, and loudness as heard at your seat, in sone |
 
 Plugin settings may change before version 1.0.
@@ -275,6 +276,31 @@ Raise the **Threshold** until the gaps go quiet but nothing you want is cut off.
 - **Mid and sides apart** gates the middle and the sides separately. **Left hears** and **Right hears** choose what each part reacts to. In the middle it is the louder of the two, so both open together. Turned all the way out, each reacts only to itself. Hold Alt to turn both knobs apart at once. When the gate works on the middle or the sides, the balance knobs weigh those two instead of left and right.
 - With **Notes open it**, a MIDI note holds the gate open for as long as it sounds.
 - Right-click the graph to change its scale.
+
+## Using the analog channel strip
+
+![Openwork Analog Channel Strip](docs/img/openwork-strip.png)
+
+One channel of a mixing desk. The sound goes through the sections from left to right, and **Out** is always last.
+
+- **Order:** drag a section by its name, or drag its block in the **Signal path** box. The lamp in the box switches a section on or off.
+- **Console** is the sound of the desk. **Op-amp** is the cleanest, **Discrete** is warm when pushed, **FET** is rich even at low levels, **Valve** adds mostly even harmonics and **Tape** rounds off peaks. **Drive** pushes the sound into the circuit and keeps the volume about the same.
+- **Iron** adds a transformer, which bends the bass first. **Channel** picks one of 24 channels that differ a little, with left and right never quite equal. **Exact** is a perfect one. **Hum** and **Hiss** are off until you turn them up.
+- **Output stage**, in Out, is the last amplifier in the desk, and **Push** drives it. **Clean** adds nothing. **Fine** is barely there, **Soft** rounds off peaks, **Sweet** adds mostly even harmonics and **Tape** is tape without its softer highs. **Core** is a transformer that gives way in the bass, and **Steel** is one with magnetic memory, so it colours quiet sound too.
+- **Equaliser:** the menu next to the name chooses how the desk behaves:
+  - **Exact** does just what the knobs say.
+  - **Firm** keeps small moves focused.
+  - **Supple** is wide for small moves and tighter for big ones, and its shelves dip a little before they rise.
+  - **Punch** gets narrow when you push it.
+  - **Round** boosts broadly, cuts more narrowly and has soft shelves.
+  - **Sweep** has wide bells and filters that lift the sound just before they cut.
+- **Peak** lifts the sound where the low cut and high cut begin. With **Vintage** on, that peak gives way when the sound gets loud.
+- On the curve, drag a dot for frequency and gain. The wheel changes its Q.
+- **Gate** turns down what is below its threshold. Both the gate and the compressor can listen to the sidechain input.
+- **Compressor:** **Peak** follows every peak, **Average** is smoother and **Feedback** listens to its own output. **Key low cut** makes it ignore the bass. **Auto** adapts attack and release to the sound.
+- **Needles** move like a real VU meter, and 0 VU is -18 dBFS. They can show the level going out, or how much the gate and the compressor turn down.
+
+It adds 8 samples of delay at 44.1 and 48 kHz, 6 at 88.2 and 96 kHz, and none above that.
 
 ## Build
 

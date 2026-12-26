@@ -244,6 +244,20 @@ Postponed:
 - A scrolling spectrum and more displays
 - Listening alongside it on whole pieces
 
+## Openwork Analog Channel Strip
+
+Early version. The harmonics of Op-amp, Discrete and FET are within 0.2 dB of the console plugin they were fitted to, for a 1 kHz tone at -18 dBFS with 20 and 30 dB of drive. Other levels and drives were not compared.
+
+The desk styles, Valve, Tape, Iron, the output stages and the vintage filters are our own settings, not matched to any hardware. The gate and compressor were not compared with a reference.
+
+The needles reach 99 % in about 300 ms and go 1 to 1.5 % too far, as the VU standard asks.
+
+Left to do:
+
+- Listening tests, and presets tuned by ear
+- Surround
+- Checks with independent plugin validators and in more hosts
+
 ## The whole suite
 
 MIDI links reach every knob, value and stage. In the EQ, the compressor's sidechain and the multiband a link follows the chosen band, or stays with one band.
