@@ -191,6 +191,7 @@ MeterEditor::MeterEditor (MeterProcessor& p)
     addAndMakeVisible (paper);
     paper.setTooltip ("Make a report as PDF, web page or plain text, of what was played or of whole files");
     paper.onClick = [this] { reportMenu(); };
+    press.tell = [this] (const juce::String& s) { shelf.shown = 0; shelf.message = s; };
     restart.onClick = [&p] { p.restartMeters(); };
     pause.onClick = [&p] { p.pause (! p.paused()); };
     history.onClick = [&p] { p.show ("history", 1 - p.view ("history", 0)); };
@@ -242,14 +243,7 @@ void MeterEditor::follow()
     processor.watch (processor.view ("focus", 0));
     if (shelf.collect()) { shelf.shown = 0; repaint(); }
     if (shelf.message.isNotEmpty() && ++shelf.shown > 160) { shelf.message = {}; tone.repaint(); }
-    if (desk.working() && desk.ready())
-    {
-        juce::StringArray failed;
-        auto pieces = desk.collect (failed);
-        finish (std::move (pieces), failed);
-    }
-    paper.setButtonText (desk.working() ? juce::String (desk.done()) + " of " + juce::String (desk.all()) : juce::String ("Report"));
-    paper.setEnabled (! desk.working());
+    press.follow (paper);
     const int g = processor.view ("goal", MeterProcessor::usual);
     const auto z = zone (processor, shelf);
     if (z.usual) goal.setButtonText ("Goal: usual, " + juce::String (z.low, z.low == std::round (z.low) ? 0 : 1) + " to " + juce::String (z.high, z.high == std::round (z.high) ? 0 : 1) + " LUFS");
@@ -420,4 +414,31 @@ void MeterEditor::ask()
         }
         safe->box->setVisible (false);
     }));
+}
+
+// Report
+
+Paperwork MeterEditor::report (std::vector<Piece> pieces, const juce::String& title)
+{
+    Paperwork r;
+    r.title = title;
+    r.pieces = std::move (pieces);
+    r.zone = zone (processor, shelf);
+    r.target = tone.target();
+    const int music = processor.view ("target", 0);
+    const auto plain = [] (const juce::String& name) { return name == "R&B" ? name : name.toLowerCase(); };
+    r.music = plain (openwork::meter::spans[(size_t) openwork::meter::broad (music)].name);
+    r.tone = plain (openwork::eq::styles[(size_t) juce::jlimit (0, (int) openwork::eq::styles.size() - 1, music)].name);
+    r.compares = processor.view ("compares", 1) != 0;
+    return r;
+}
+
+void MeterEditor::reportMenu()
+{
+    juce::PopupMenu m;
+    m.setLookAndFeel (&skin);
+    press.offer (m);
+    m.addSeparator();
+    m.addItem ("Compare with other music", true, processor.view ("compares", 1) != 0, [this] { processor.show ("compares", 1 - processor.view ("compares", 1)); });
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (paper));
 }

@@ -153,7 +153,7 @@ juce::String Paperwork::details() const
 juce::String Paperwork::notes (bool views) const
 {
     if (! views)
-        return "Integrated, short-term and momentary loudness after ITU-R BS.1770, the range after EBU Tech 3342. Dynamics is the highest true peak over the integrated loudness. A short-term reading covers the three seconds before its time, a momentary one 0.4 seconds." + (zone.chosen() ? " Goal: " + decimal (zone.low) + " to " + decimal (zone.high) + " LUFS, peaks up to " + decimal (zone.peak, 0) + " dBTP." : juce::String()) + " Made with Openwork Meter.";
+        return "Integrated, short-term and momentary loudness after ITU-R BS.1770, the range after EBU Tech 3342. Dynamics is the highest true peak over the integrated loudness. A short-term reading covers the three seconds before its time, a momentary one 0.4 seconds." + (zone.chosen() ? " Goal: " + decimal (zone.low) + " to " + decimal (zone.high) + " LUFS, peaks up to " + decimal (zone.peak, 0) + " dBTP." : juce::String()) + " Made with " + maker + ".";
     juce::String all;
     if (zone.any && ! zone.chosen()) all = usual() + ": " + decimal (zone.low) + " to " + decimal (zone.high) + " LUFS. ";
     return all + (zone.alike ? juce::String ("Dynamics like your recordings: ") : "Dynamics usual for " + kind() + ": ") + decimal (zone.least) + " to " + decimal (zone.most) + " dB. These are habits, not rules.";

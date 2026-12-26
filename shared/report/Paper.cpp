@@ -191,7 +191,7 @@ public:
         return y + 11;
     }
 
-    juce::MemoryBlock file (const juce::String& title);
+    juce::MemoryBlock file (const juce::String& title, const juce::String& maker);
 
 private:
     static constexpr double alphas[] { 0.14, 0.16, 0.35, 0.4, 0.8 };
@@ -226,7 +226,7 @@ juce::String unicode (const juce::String& s)
     return out;
 }
 
-juce::MemoryBlock Paper::file (const juce::String& title)
+juce::MemoryBlock Paper::file (const juce::String& title, const juce::String& maker)
 {
     juce::MemoryOutputStream out;
     std::vector<juce::int64> places;
@@ -286,7 +286,7 @@ juce::MemoryBlock Paper::file (const juce::String& title)
     const int root = open();
     out << "<</Type/Catalog/Pages " << tree << " 0 R/Lang(en)/ViewerPreferences<</DisplayDocTitle true>>>>\nendobj\n";
     const int info = open();
-    out << "<</Title<FEFF" << unicode (title) << ">/Creator(Openwork Meter)/CreationDate(D:" << juce::Time::getCurrentTime().formatted ("%Y%m%d%H%M%S") << ")>>\nendobj\n";
+    out << "<</Title<FEFF" << unicode (title) << ">/Creator(" << maker << ")/CreationDate(D:" << juce::Time::getCurrentTime().formatted ("%Y%m%d%H%M%S") << ")>>\nendobj\n";
     const auto table = out.getPosition();
     out << "xref\n0 " << (int) places.size() + 1 << "\n0000000000 65535 f \n";
     for (auto p : places) out << juce::String (p).paddedLeft ('0', 10) << " 00000 n \n";
@@ -412,5 +412,5 @@ juce::MemoryBlock Paperwork::asPdf() const
         pages[(size_t) k] += std::exchange (p.pages, {}).front();
     }
     p.pages = std::move (pages);
-    return p.file (title);
+    return p.file (title, maker);
 }

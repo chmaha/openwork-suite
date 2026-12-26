@@ -1,3 +1,4 @@
+#include <juce_audio_formats/juce_audio_formats.h>
 #include "Bench.h"
 #include "Surround.h"
 #include "Editor.h"
@@ -322,6 +323,44 @@ int main (int argc, char** argv)
     b.check ("the dots open the settings", asked > 20);
     b.check ("the menus are filled", editor.moduleMenu().getNumItems() >= 15 && editor.layoutMenu().getNumItems() >= 8);
 
+    // Reports
+
+    {
+        p.restartMeters();
+        run (16, tone (1000, -20, -20));
+        juce::Thread::sleep (100);
+        const auto live = p.piece ("What was played");
+        const auto r = editor.report ({ live }, "Session");
+        const auto text = r.asText(), page = r.asPage();
+        std::printf ("     %.2f LUFS, peak %.2f, %.1f s, correlation %.2f\n", live.whole, live.peak, live.seconds, live.picture.images[3].correlation);
+        b.check ("report: what was played, loudness, length and peak", std::abs (live.whole + 20) < 0.1 && std::abs (live.peak + 20) < 0.7 && std::abs (live.seconds - 16) < 0.2 && live.picture.ready);
+        bool views = false;
+        for (const char* w : { "usual", "Usual", "denser", "livelier", "the goal", "Goal:", "id=\"views\"" }) views = views || text.contains (w) || page.contains (w);
+        b.check ("report: only measurements, and it names this plugin", ! views && text.contains ("Openwork Analyser") && ! text.contains ("Openwork Meter") && r.asPdf().getSize() > 40000);
+        juce::File opened;
+        editor.press.browse = [&] (const juce::File& f) { opened = f; return true; };
+        editor.press.save (Paperwork::page, false);
+        b.check ("report: the web page opens at once", opened.loadFileAsString().contains ("id=\"save\""));
+        picture ("told");
+        if (argc > 1) { opened.copyFileTo (juce::File::getCurrentWorkingDirectory().getChildFile ("report.html")); r.write (Paperwork::pdf, juce::File::getCurrentWorkingDirectory().getChildFile ("report.pdf")); }
+        opened.deleteFile();
+        const auto file = juce::File::createTempFile (".wav");
+        {
+            juce::AudioBuffer<float> part (2, 48000 * 12);
+            for (int i = 0; i < part.getNumSamples(); ++i) for (int c = 0; c < 2; ++c) part.setSample (c, i, (float) (0.1 * std::sin (2 * pi * 1000 * i / 48000)));
+            std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+            juce::WavAudioFormat wav;
+            wav.createWriterFor (stream, juce::AudioFormatWriterOptions{}.withSampleRate (48000).withNumChannels (2).withBitsPerSample (24))->writeFromAudioSampleBuffer (part, 0, part.getNumSamples());
+        }
+        const auto before = p.plan().text();
+        editor.press.desk.start ({ file.getFullPathName() });
+        for (int k = 0; k < 1000 && ! editor.press.desk.ready(); ++k) juce::Thread::sleep (10);
+        juce::StringArray failed;
+        const auto all = editor.press.desk.collect (failed);
+        b.check ("report: a file is measured beside the music", all.size() == 1 && failed.isEmpty() && std::abs (all[0].whole + 20) < 0.1 && std::abs (all[0].seconds - 12) < 0.001 && p.plan().text() == before);
+        file.deleteFile();
+    }
+
     // Freeze, sessions and own layouts
 
     run (2, music);
@@ -371,7 +410,7 @@ int main (int argc, char** argv)
             editor.tick();
             board.createComponentSnapshot (board.getLocalBounds());
             run (0.1, music);
-            for (const auto& q : board.cells()) whole = whole && q.box.w > 20 && q.box.h > 20;
+            for (const auto& q : board.cells()) whole = whole && board.pane (q.module).w > 24 && board.pane (q.module).h > board.pane (q.module).least();
             if (l.name == "Everything" || l.name == "Overview") picture (l.name.toLowerCase() + juce::String (size.x));
         }
     b.check ("every layout fits small and large windows", whole);

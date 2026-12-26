@@ -1,10 +1,10 @@
 #pragma once
-#include "Base.h"
 #include "Measure.h"
 #include "Options.h"
 #include "Peaks.h"
+#include "Studio.h"
 
-class AnalyserProcessor : public Base
+class AnalyserProcessor : public Studio
 {
 public:
     using Set = openwork::analyser::Set;
@@ -12,6 +12,7 @@ public:
     AnalyserProcessor();
     juce::AudioProcessorEditor* createEditor() override;
     void restartMeters() override;
+    void onlyMeasure() override { keep ({}); }
     void setStateInformation (const void*, int) override;
     int get (Set s) const { return values[(size_t) s].load (std::memory_order_relaxed); }
     void choose (Set, int);

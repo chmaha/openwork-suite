@@ -68,6 +68,7 @@ class PhasePane : public Pane
 public:
     using Pane::Pane;
     void restart() override { kin.clear(); }
+    float least() const override { return 12; }
     double reads (size_t) const override { return kin.now(); }
     void advance (double, const Sound& s) override
     {
@@ -101,6 +102,7 @@ public:
             if (std::abs (q) < 1) g.fillRect (line (q, 1));
             if (std::abs (q) == 0.5f && room < 120) continue;
             const auto words = (q > 0 ? "+" : "") + pen::number (q, std::abs (q) == 0.5f ? 1 : 0);
+            if (flat && H < 24) continue;
             if (flat) pen::text (g, words, at (q), bar.getBottom() + 9, 10, pen::soft, Just::horizontallyCentred);
             else pen::text (g, words, bar.getRight() + 5, at (q), 10, pen::soft);
         }

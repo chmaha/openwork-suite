@@ -1,6 +1,7 @@
 #pragma once
 #include "Frame.h"
 #include "Pane.h"
+#include "Press.h"
 #include "Sight.h"
 #include "Stage.h"
 #include <mutex>
@@ -16,6 +17,7 @@ public:
     void sync();
     void menu (int module, juce::Component* from = nullptr);
     void fill (int module);
+    void say (const juce::String& words) { const std::lock_guard hold (desk); message = words; shown = 7; }
     int filled() const { return big; }
     void resized() override;
     juce::String getTooltip() override;
@@ -59,6 +61,8 @@ private:
     bool moving = false;
     int target = -1, side = -1;
     std::unique_ptr<juce::AlertWindow> question;
+    juce::String message;
+    double shown = 0;
 };
 
 class AnalyserEditor : public Frame
@@ -75,6 +79,8 @@ public:
     void forget (const juce::String& name);
     juce::PopupMenu layoutMenu();
     juce::PopupMenu moduleMenu();
+    Paperwork report (std::vector<Piece>, const juce::String& title) const;
+    Press press { *this, static_cast<Studio&> (base), [this] (std::vector<Piece> all, const juce::String& title) { return report (std::move (all), title); } };
     void toggle (int module);
     bool keyPressed (const juce::KeyPress&) override;
 
@@ -85,6 +91,6 @@ private:
     void follow() override;
     bool changed() const;
     AnalyserProcessor& processor;
-    Tool earlier { "Previous layout", Skin::Icon::back }, later { "Next layout", Skin::Icon::next }, layouts { "Layout" }, freeze { "Freeze" }, restart { "Restart" }, modules { "Modules" };
+    Tool earlier { "Previous layout", Skin::Icon::back }, later { "Next layout", Skin::Icon::next }, layouts { "Layout" }, freeze { "Freeze" }, restart { "Restart" }, modules { "Modules" }, paper { "Report" };
     std::unique_ptr<juce::AlertWindow> box;
 };

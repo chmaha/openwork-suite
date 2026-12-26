@@ -277,6 +277,7 @@ void Board::ask (AnalyserProcessor::Set s)
 void Board::advance (double passed)
 {
     const std::lock_guard hold (desk);
+    shown = juce::jmax (0.0, shown - passed);
     if (const int now = processor.restarts(); now != serial)
     {
         serial = now;
@@ -289,7 +290,7 @@ void Board::advance (double passed)
     {
         auto& q = *panes[(size_t) c.module];
         q.scale = scale;
-        if (q.w > 24 && q.h > 24) q.advance (passed, sound);
+        if (q.w > 24 && q.h > q.least()) q.advance (passed, sound);
     }
 }
 
@@ -320,7 +321,7 @@ void Board::draw (juce::Graphics& g, juce::Rectangle<float> area, float s)
             const juce::Graphics::ScopedSaveState keep (g);
             g.reduceClipRegion (juce::Rectangle<float> (x, y, q.w, q.h).getSmallestIntegerContainer());
             g.addTransform (juce::AffineTransform::translation (x, y));
-            if (q.w > 24 && q.h > 24) q.draw (g, q.w, q.h, s);
+            if (q.w > 24 && q.h > q.least()) q.draw (g, q.w, q.h, s);
         }
         const auto words = hot ? q.words() : juce::String();
         const float room = r.getWidth() - (hot ? 84.0f : 14.0f);
@@ -353,6 +354,14 @@ void Board::draw (juce::Graphics& g, juce::Rectangle<float> area, float s)
     {
         g.setColour (Skin::glass (4));
         g.fillRoundedRectangle (box (look.bars[(size_t) i].box), 3);
+    }
+    if (shown > 0)
+    {
+        const float wide = juce::jmin (area.getWidth() - 20, juce::GlyphArrangement::getStringWidth (Skin::font (13), message) + 36);
+        const auto r = juce::Rectangle<float> (wide, 34).withCentre ({ area.getCentreX(), area.getBottom() - 34 });
+        g.setColour (Colour (0xf0262a44));
+        g.fillRoundedRectangle (r, 8);
+        pen::text (g, message, r.getCentreX(), r.getCentreY(), 13, Skin::ivory, juce::Justification::horizontallyCentred);
     }
     if (! moving) return;
     for (const auto& c : look.cells)

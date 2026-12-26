@@ -21,11 +21,14 @@ AnalyserEditor::AnalyserEditor (AnalyserProcessor& p)
     levels.setVisible (false);
     notes.setVisible (false);
     add (board);
-    for (auto* t : { &earlier, &later, &layouts, &freeze, &restart, &modules }) addAndMakeVisible (t);
+    for (auto* t : { &earlier, &later, &layouts, &freeze, &restart, &modules, &paper }) addAndMakeVisible (t);
     freeze.setColour (juce::TextButton::buttonOnColourId, Skin::glass (1));
     freeze.setTooltip ("Stop every picture at the same moment. The numbers go on in the background");
     restart.setTooltip ("Clear the numbers, peaks and histories and start again");
     modules.setTooltip ("Show or hide modules. Hidden ones use no processor time");
+    paper.setTooltip ("Make a report as PDF, web page or plain text, of what was played or of whole files");
+    paper.onClick = [this] { juce::PopupMenu m; m.setLookAndFeel (&skin); press.offer (m); m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (paper)); };
+    press.tell = [this] (const juce::String& s) { board.say (s); };
     layouts.setTooltip ("Ready-made layouts and your own");
     earlier.onClick = [this] { step (-1); };
     later.onClick = [this] { step (1); };
@@ -55,6 +58,16 @@ void AnalyserEditor::load (const Layout& l)
     processor.keep (Plan::read (l.plan.toStdString()));
     processor.called (l.name);
     follow();
+}
+
+Paperwork AnalyserEditor::report (std::vector<Piece> pieces, const juce::String& title) const
+{
+    Paperwork r;
+    r.title = title;
+    r.pieces = std::move (pieces);
+    r.maker = "Openwork Analyser";
+    r.compares = false;
+    return r;
 }
 
 void AnalyserEditor::step (int by)
@@ -183,6 +196,7 @@ void AnalyserEditor::follow()
 {
     processor.watch (processor.view ("focus", 0));
     board.sync();
+    press.follow (paper);
     const auto name = processor.layoutName() + (changed() ? "  (changed)" : "");
     if (layouts.getButtonText() != name) layouts.setButtonText (name);
     freeze.setToggleState (processor.frozen, juce::dontSendNotification);
@@ -191,6 +205,7 @@ void AnalyserEditor::follow()
 void AnalyserEditor::header (juce::Rectangle<int>& bar)
 {
     const auto right = [&] (juce::Component& c, int wide, int gap) { c.setBounds (bar.removeFromRight (wide)); bar.removeFromRight (gap); };
+    right (paper, 70, 6);
     right (modules, 78, 6);
     right (restart, 72, 6);
     right (freeze, 68, 6);

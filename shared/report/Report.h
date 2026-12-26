@@ -1,6 +1,6 @@
 #pragma once
-#include "Processor.h"
 #include "Smart.h"
+#include "Studio.h"
 
 struct Zone
 {
@@ -21,7 +21,7 @@ public:
     std::vector<Piece> pieces;
     Zone zone;
     openwork::eq::Target target;
-    juce::String music, tone;
+    juce::String music, tone, maker = "Openwork Meter";
     bool compares = true;
     bool letter = juce::SystemStats::getUserRegion() == "US" || juce::SystemStats::getUserRegion() == "CA";
 

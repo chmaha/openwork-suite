@@ -1,5 +1,6 @@
-#include "Editor.h"
-#include <juce_audio_formats/juce_audio_formats.h>
+#include "Press.h"
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
 // Files
 
@@ -24,7 +25,8 @@ bool Desk::start (const juce::StringArray& files)
             const int channels = (int) job->in->numChannels;
             auto set = job->in->getChannelLayout();
             if (channels <= 2 || set.isDiscreteLayout()) set = juce::AudioChannelSet::canonicalChannelSet (channels);
-            job->meter = std::make_unique<MeterProcessor>();
+            job->meter.reset (dynamic_cast<Studio*> (createPluginFilter()));
+            job->meter->onlyMeasure();
             auto layout = job->meter->getBusesLayout();
             layout.inputBuses.getReference (0) = layout.outputBuses.getReference (0) = set;
             job->meter->setNonRealtime (true);
@@ -75,37 +77,29 @@ std::vector<Piece> Desk::collect (juce::StringArray& failed)
 
 // Report
 
-Paperwork MeterEditor::report (std::vector<Piece> pieces, const juce::String& title)
+void Press::offer (juce::PopupMenu& m)
 {
-    Paperwork r;
-    r.title = title;
-    r.pieces = std::move (pieces);
-    r.zone = zone (processor, shelf);
-    r.target = tone.target();
-    const int music = processor.view ("target", 0);
-    const auto plain = [] (const juce::String& name) { return name == "R&B" ? name : name.toLowerCase(); };
-    r.music = plain (openwork::meter::spans[(size_t) openwork::meter::broad (music)].name);
-    r.tone = plain (openwork::eq::styles[(size_t) juce::jlimit (0, (int) openwork::eq::styles.size() - 1, music)].name);
-    r.compares = processor.view ("compares", 1) != 0;
-    return r;
-}
-
-void MeterEditor::reportMenu()
-{
-    juce::PopupMenu m;
-    m.setLookAndFeel (&skin);
     const char* names[] { "Save as PDF...", "Open as web page", "Save as plain text...", "Save all three..." };
-    const bool heard = processor.dynamics.loud.whole > -70;
-    m.addSectionHeader (heard ? "What was played, " + clockTime (processor.dynamics.loud.seconds) : juce::String ("What was played: nothing yet"));
+    const bool heard = studio.dynamics.loud.whole > -70;
+    m.addSectionHeader (heard ? "What was played, " + clockTime (studio.dynamics.loud.seconds) : juce::String ("What was played: nothing yet"));
     for (int i = 0; i < 4; ++i) m.addItem (names[i], heard, false, [this, i] { save (i, false); });
     m.addSectionHeader ("Files you choose");
     for (int i = 0; i < 4; ++i) m.addItem (i == Paperwork::page ? "Open as web page..." : names[i], [this, i] { save (i, true); });
-    m.addSeparator();
-    m.addItem ("Compare with other music", true, processor.view ("compares", 1) != 0, [this] { processor.show ("compares", 1 - processor.view ("compares", 1)); });
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (paper));
 }
 
-void MeterEditor::save (int kind, bool files)
+void Press::follow (juce::TextButton& button)
+{
+    if (desk.working() && desk.ready())
+    {
+        juce::StringArray failed;
+        auto pieces = desk.collect (failed);
+        finish (std::move (pieces), failed);
+    }
+    button.setButtonText (desk.working() ? juce::String (desk.done()) + " of " + juce::String (desk.all()) : juce::String ("Report"));
+    button.setEnabled (! desk.working());
+}
+
+void Press::save (int kind, bool files)
 {
     format = kind;
     const auto ask = [this] (const juce::String& start, std::function<void()> then)
@@ -122,7 +116,7 @@ void MeterEditor::save (int kind, bool files)
             then();
         });
     };
-    if (! files) return ask ("Loudness report " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d"), [this] { finish ({ processor.piece ("What was played") }, {}); });
+    if (! files) return ask ("Loudness report " + juce::Time::getCurrentTime().formatted ("%Y-%m-%d"), [this] { finish ({ studio.piece ("What was played") }, {}); });
     chooser = std::make_unique<juce::FileChooser> ("Files to measure", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems, [this, ask] (const juce::FileChooser& c)
     {
@@ -131,20 +125,19 @@ void MeterEditor::save (int kind, bool files)
         if (all.isEmpty()) return;
         all.sortNatural();
         const auto name = all.size() == 1 ? juce::File (all[0]).getFileNameWithoutExtension() : juce::File (all[0]).getParentDirectory().getFileName();
-        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MeterEditor> (this), ask, all, name] { if (safe != nullptr) ask (name, [safe, all] { if (safe != nullptr) safe->desk.start (all); }); });
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<juce::Component> (&owner), this, ask, all, name] { if (safe != nullptr) ask (name, [safe, this, all] { if (safe != nullptr) desk.start (all); }); });
     });
 }
 
-void MeterEditor::finish (std::vector<Piece> pieces, const juce::StringArray& failed)
+void Press::finish (std::vector<Piece> pieces, const juce::StringArray& failed)
 {
-    shelf.shown = 0;
     const juce::String missing = failed.isEmpty() ? juce::String() : " Could not read " + failed.joinIntoString (", ") + ".";
-    if (pieces.empty()) { shelf.message = "No report." + missing; return; }
+    if (pieces.empty()) return tell ("No report." + missing);
     const auto r = report (std::move (pieces), heading);
     if (format == Paperwork::page)
     {
         const auto file = r.pass (juce::File::getSpecialLocation (juce::File::tempDirectory));
-        shelf.message = (file == juce::File() ? juce::String ("Could not write the report.") : browse (file) ? juce::String ("The report opens in your browser. Save it there to keep it.") : "Could not open a browser. The report is in " + file.getFullPathName() + ".") + missing;
+        tell ((file == juce::File() ? juce::String ("Could not write the report.") : browse (file) ? juce::String ("The report opens in your browser. Save it there to keep it.") : "Could not open a browser. The report is in " + file.getFullPathName() + ".") + missing);
         return;
     }
     bool good = true;
@@ -155,5 +148,5 @@ void MeterEditor::finish (std::vector<Piece> pieces, const juce::StringArray& fa
         if (format == Paperwork::kinds && k > 0) file = file.getNonexistentSibling();
         good = r.write ((Paperwork::Kind) k, file) && good;
     }
-    shelf.message = (good ? "Report saved in " + goesTo.getParentDirectory().getFileName() + "." : juce::String ("Could not save the report there.")) + missing;
+    tell ((good ? "Report saved in " + goesTo.getParentDirectory().getFileName() + "." : juce::String ("Could not save the report there.")) + missing);
 }

@@ -1,8 +1,7 @@
 #pragma once
 #include "Frame.h"
 #include "Processor.h"
-#include "Report.h"
-#include <juce_audio_formats/juce_audio_formats.h>
+#include "Press.h"
 
 class Shelf
 {
@@ -30,34 +29,6 @@ private:
 };
 
 Zone zone (MeterProcessor&, const Shelf&);
-
-// Measures whole files beside the music, each in a meter of its own
-
-class Desk
-{
-public:
-    ~Desk();
-    bool start (const juce::StringArray& files);
-    bool working() const { return ! jobs.empty(); }
-    bool ready() const;
-    int done() const;
-    int all() const { return (int) jobs.size(); }
-    std::vector<Piece> collect (juce::StringArray& failed);
-
-private:
-    struct Job
-    {
-        juce::String name;
-        std::unique_ptr<juce::AudioFormatReader> in;
-        std::unique_ptr<MeterProcessor> meter;
-        Piece piece;
-        std::atomic<bool> done { false }, good { false };
-    };
-    void measure (Job&);
-    std::vector<std::unique_ptr<Job>> jobs;
-    std::atomic<bool> quit { false };
-    juce::ThreadPool pool { juce::ThreadPoolOptions{}.withThreadName ("Openwork report").withNumberOfThreads (2).withDesiredThreadPriority (juce::Thread::Priority::low) };
-};
 
 class Map : public juce::Component, public juce::SettableTooltipClient
 {
@@ -142,9 +113,7 @@ public:
     Sones sones;
     bool isInterestedInFileDrag (const juce::StringArray&) override;
     Paperwork report (std::vector<Piece>, const juce::String& title);
-    Desk desk;
-    void save (int kind, bool files);
-    std::function<bool (const juce::File&)> browse = [] (const juce::File& f) { return f.startAsProcess(); };
+    Press press { *this, static_cast<Studio&> (base), [this] (std::vector<Piece> all, const juce::String& title) { return report (std::move (all), title); } };
     void filesDropped (const juce::StringArray& files, int, int) override { shelf.add (files); }
 
 private:
@@ -157,15 +126,11 @@ private:
     void filesMenu (juce::PopupMenu&);
     void ask();
     void reportMenu();
-    void finish (std::vector<Piece>, const juce::StringArray& failed);
     void askSeat();
     bool hears() const { return ! compact() && base.view ("page", 0) == 2; }
     bool balances() const { return ! compact() && base.view ("page", 0) == 1; }
     MeterProcessor& processor;
     Tool restart { "Restart" }, pause { "Pause" }, history { "History" }, goal { "Goal" }, aim { "Target" }, ways[3] { { "Average" }, { "Live" }, { "Peaks" } }, mono { "Mono loss" }, recent { "Last 10 s" }, spans[2] { { "Now" }, { "Over time" } }, noise { "Test sound" }, seat { "Level" }, paper { "Report" };
-    juce::File goesTo;
-    juce::String heading;
-    int format = 0;
     std::unique_ptr<juce::AlertWindow> box;
     std::unique_ptr<juce::FileChooser> chooser;
 };

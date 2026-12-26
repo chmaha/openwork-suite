@@ -287,12 +287,12 @@ int main (int argc, char** argv)
         files.add (wrong.getFullPathName());
         p.show ("goal", MeterProcessor::usual);
         p.show ("target", 11);
-        b.check ("files are measured beside the music", editor.desk.start (files) && ! editor.desk.start (files) && editor.desk.all() == 5);
-        for (int k = 0; k < 2000 && ! editor.desk.ready(); ++k) juce::Thread::sleep (10);
+        b.check ("files are measured beside the music", editor.press.desk.start (files) && ! editor.press.desk.start (files) && editor.press.desk.all() == 5);
+        for (int k = 0; k < 2000 && ! editor.press.desk.ready(); ++k) juce::Thread::sleep (10);
         juce::StringArray failed;
-        auto r = editor.report (editor.desk.collect (failed), "Late <Pianos> & more");
+        auto r = editor.report (editor.press.desk.collect (failed), "Late <Pianos> & more");
         r.date = "1 January 2027";
-        b.check ("  a broken one is named, the others are all there and in order", failed.size() == 1 && failed[0] == "5 broken" && r.pieces.size() == 4 && r.pieces[1].name.startsWith ("2 ") && ! editor.desk.working());
+        b.check ("  a broken one is named, the others are all there and in order", failed.size() == 1 && failed[0] == "5 broken" && r.pieces.size() == 4 && r.pieces[1].name.startsWith ("2 ") && ! editor.press.desk.working());
         const auto& one = r.pieces[0];
         std::printf ("     %.2f LUFS, range %.2f, peak %.2f at %.1f s, %d over, %d columns\n", one.whole, one.range, one.peak, one.trip.peakAt, one.trip.overs, (int) one.trip.columns.size());
         b.check ("  length, range, peak and its time are right", std::abs (one.seconds - 40.03) < 0.001 && one.range > 9.9 && one.range < 11.5 && std::abs (one.peak + 3) < 0.4 && std::abs (one.trip.peakAt - 12.5) < 0.05 && one.trip.columns.size() == 401);
@@ -328,8 +328,8 @@ int main (int argc, char** argv)
         b.check ("what was played can be reported while it goes on", live.whole > -70 && std::abs (live.seconds - 16) < 0.01 && live.trip.columns.size() == 160 && single.asText().contains ("SESSION") && single.asPdf().getSize() > 40000 && ! single.asText().contains ("All together"));
         keep ("single", single);
         juce::File opened;
-        editor.browse = [&] (const juce::File& f) { opened = f; return true; };
-        editor.save (Paperwork::page, false);
+        editor.press.browse = [&] (const juce::File& f) { opened = f; return true; };
+        editor.press.save (Paperwork::page, false);
         const auto shown = opened.loadFileAsString();
         b.check ("the web page opens at once, from the temporary folder", opened.isAChildOf (juce::File::getSpecialLocation (juce::File::tempDirectory)) && shown.contains ("id=\"save\"") && shown.contains ("<h1 contenteditable") && ! single.asPage().contains ("class=\"once\"") && ! single.asPage().contains (" contenteditable=\"true\""));
         if (argc > 1) opened.copyFileTo (juce::File::getCurrentWorkingDirectory().getChildFile ("opened.html"));
@@ -338,12 +338,12 @@ int main (int argc, char** argv)
         {
             juce::StringArray music;
             for (int i = 3; i < argc; ++i) music.add (argv[i]);
-            editor.desk.start (music);
+            editor.press.desk.start (music);
             const auto start = juce::Time::getMillisecondCounterHiRes();
-            while (! editor.desk.ready()) juce::Thread::sleep (10);
+            while (! editor.press.desk.ready()) juce::Thread::sleep (10);
             std::printf ("     measured in %.1f s\n", (juce::Time::getMillisecondCounterHiRes() - start) / 1000);
             p.show ("target", 11);
-            keep ("music", editor.report (editor.desk.collect (failed), "Music"));
+            keep ("music", editor.report (editor.press.desk.collect (failed), "Music"));
             p.show ("target", 0);
         }
         folder.deleteRecursively();

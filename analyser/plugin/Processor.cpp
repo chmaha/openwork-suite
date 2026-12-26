@@ -11,7 +11,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     return std::move (c.all);
 }
 
-AnalyserProcessor::AnalyserProcessor() : Base ("Analyser", layout(), { { "Default", {} } }, false)
+AnalyserProcessor::AnalyserProcessor() : Studio ("Analyser", layout(), { { "Default", {} } }, false)
 {
     for (size_t i = 0; i < usual.size(); ++i) usual[i] = options()[i].start;
     if (const auto kept = juce::StringArray::fromTokens (store::Settings ("Analyser").get ("start"), "|", ""); kept.size() == 3)
@@ -69,7 +69,7 @@ void AnalyserProcessor::setStateInformation (const void* data, int size)
 
 void AnalyserProcessor::restartMeters()
 {
-    Base::restartMeters();
+    Studio::restartMeters();
     again = true;
     ++serial;
 }
@@ -95,12 +95,14 @@ void AnalyserProcessor::begin (double rate, int)
     count = juce::jlimit (1, (int) Speakers::most, getMainBusNumOutputChannels());
     refer();
     clear();
+    ready (rate);
     ++serial;
 }
 
 void AnalyserProcessor::work (const Block& b)
 {
     if (again.exchange (false)) clear();
+    study (b);
     const int channels = juce::jmin (b.channels, (int) Speakers::most);
     for (size_t c = 0; c < (size_t) channels; ++c)
     {

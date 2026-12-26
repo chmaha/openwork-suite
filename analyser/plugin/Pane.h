@@ -63,6 +63,7 @@ public:
     virtual ~Pane() = default;
     virtual void advance (double, const Sound&) {}
     virtual void draw (juce::Graphics&, float w, float h, float scale) = 0;
+    virtual float least() const { return 24; }
     virtual void restart() {}
     virtual juce::String words() const { return {}; }
     virtual int button (juce::Point<float>) const { return -1; }
