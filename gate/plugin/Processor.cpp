@@ -43,6 +43,8 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("drybalance", "Dry Balance", { -100, 100 }, 0, 0, "%");
     c.number ("outputbalance", "Output Balance", { -100, 100 }, 0, 0, "%");
     c.flag ("removed", "Hear Removed");
+    c.flag ("picks", "Opens for Examples");
+    c.number ("near", "Likeness Needed", { 1, 6 }, 3, 1, "dB");
     c.surround();
     c.common();
     return std::move (c.all);
@@ -61,7 +63,47 @@ static std::vector<Preset> factory()
              { "Duck to the sidechain", { { "style", 5 }, { "external", 1 }, { "threshold", -30 }, { "ratio", 2 }, { "range", 10 }, { "attack", 5 }, { "hold", 40 }, { "release", 250 } } } };
 }
 
-GateProcessor::GateProcessor() : Base ("Gate", layout(), factory(), true) {}
+GateProcessor::GateProcessor() : Base ("Gate", layout(), factory(), true) { tree.state.addListener (this); }
+
+// Examples of the hits to open for
+
+const juce::Identifier GateProcessor::lesson ("examples");
+
+void GateProcessor::teach (const Examples& e)
+{
+    juce::StringArray words;
+    for (int i = 0; i < e.count; ++i)
+    {
+        words.add (juce::String (e.print[(size_t) i].loud, 1));
+        for (float v : e.print[(size_t) i].db) words.add (juce::String (v, 2));
+    }
+    tree.state.setProperty (lesson, words.joinIntoString (" "), &undo);
+}
+
+void GateProcessor::read()
+{
+    const auto words = juce::StringArray::fromTokens (tree.state.getProperty (lesson).toString(), " ", {});
+    constexpr int each = 1 + (int) Print::bands;
+    Examples e;
+    for (; e.count < Examples::most && (e.count + 1) * each <= words.size(); ++e.count)
+    {
+        auto& p = e.print[(size_t) e.count];
+        p.loud = words[e.count * each].getFloatValue();
+        for (int b = 0; b < (int) Print::bands; ++b) p.db[(size_t) b] = words[e.count * each + 1 + b].getFloatValue();
+    }
+    const juce::SpinLock::ScopedLockType guard (desk);
+    examples = e;
+    lessonChanged = true;
+}
+
+int GateProcessor::update()
+{
+    const auto s = running();
+    for (auto& e : engines) e.set (s);
+    if (const juce::SpinLock::ScopedTryLockType guard (desk); guard.isLocked() && lessonChanged.exchange (false)) used = examples;
+    finder.set (used, value ("near"));
+    return engines[0].latency();
+}
 
 Settings GateProcessor::settings() const
 {
@@ -94,6 +136,7 @@ Settings GateProcessor::settings() const
     s.firstHears = value ("hears1") / 100;
     s.secondHears = value ("hears2") / 100;
     s.removed = on ("removed");
+    s.picks = on ("picks");
     return s;
 }
 
@@ -109,6 +152,7 @@ void GateProcessor::begin (double rate, int)
     const auto s = running();
     for (auto& e : engines) { e.set (s); e.prepare (rate); }
     caught.prepare (rate);
+    finder.prepare (rate);
     ease = 1 - std::exp (-1 / (0.005 * rate));
     field.begin (speakers(), ease);
     entering.begin (ease);
@@ -139,6 +183,7 @@ void GateProcessor::work (const Block& b)
     field.set (lift, level ("output"));
     double top = -100;
     bool opened = false;
+    const bool picks = on ("picks"), finds = picks || looks.load (std::memory_order_relaxed), sides = pick ("target") == (int) Target::side;
     for (int n = 0; n < b.count; ++n)
     {
         double x[2] {}, k[2] {};
@@ -158,6 +203,12 @@ void GateProcessor::work (const Block& b)
         for (int c = 0; c < front && ! wide; ++c) { x[c] = b.audio[c][n] * gainIn[(size_t) c]; k[c] = external ? b.side[c][n] : x[c]; }
         const double* heardNow[] { k, k + 1 };
         caught.add (heardNow, front, 1);
+        if (finds && finder.next (front < 2 ? k[0] : (k[0] + (sides ? -k[1] : k[1])) / 2))
+        {
+            const auto& hit = finder.last();
+            if (picks) for (auto& e : engines) e.judge (hit.passed);
+            fifo.write (1).forEach ([&] (int i) { queue[(size_t) i] = hit.print; });
+        }
         const auto seen = wide ? Gate::next (engines, field.io.data(), field.key.data(), field.counts.data(), together, notes && sounding) : engines[0].next (x, k, b.channels, notes && sounding);
         for (int c = 0; c < b.channels && ! wide; ++c) b.audio[c][n] = x[c] * gainOut[(size_t) c];
         if (wide) field.scatter (b, n, gainOut);

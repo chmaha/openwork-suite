@@ -1,5 +1,6 @@
 #pragma once
 #include "Frame.h"
+#include "Picker.h"
 #include "Processor.h"
 #include "Suggest.h"
 
@@ -59,6 +60,7 @@ public:
     ~GateEditor() override { end(); }
     Display display;
     Suggest suggest;
+    Picker picker;
 
 private:
     void place (juce::Rectangle<int> area) override;

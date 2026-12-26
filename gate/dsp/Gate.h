@@ -39,7 +39,7 @@ struct Settings
     double second = 0, firstHears = 0, secondHears = 0, wetBalance = 0, dryBalance = 0;
     double lowShare = 1, highShare = 1, lowEdge = 200, highEdge = 4000;
     int oversample = 0;
-    bool ahead = false, listen = false, removed = false;
+    bool ahead = false, listen = false, removed = false, picks = false;
     Target target = Target::stereo;
     int style = 0;
 };
@@ -49,31 +49,34 @@ double curve (const Settings&, double level, bool open);
 class Gate
 {
 public:
-    static constexpr double room = 10, longestHold = 500;
+    static constexpr double room = 10, pause = 12, longestHold = 500;
     void prepare (double rate);
     void set (const Settings&);
     void reset();
     int latency() const { return late / factor + Steps::delay[(size_t) stages]; }
-    int latency (int oversample) const { const int n = std::clamp (oversample, 0, finest); return (now.ahead ? (int) std::round (room * outer * (1 << n) / 1000) >> n : 0) + Steps::delay[(size_t) n]; }
+    int latency (int oversample) const { const int n = std::clamp (oversample, 0, finest); return (behind (outer * (1 << n)) >> n) + Steps::delay[(size_t) n]; }
     static constexpr int finest = 2;
     struct Seen { double down = 0, level = -100, ear = 0; bool open = false; };
     Seen next (double* io, const double* key, int channels, bool forced = false);
     static Seen next (std::vector<Gate>&, double* const* io, const double* const* key, const int* channels, const Bond&, bool forced);
     void play (Bond::Part p) { role = p; }
+    void judge (bool wanted);
     double fell() const { return lately; }
 
 private:
+    static constexpr double none = 1000;
     struct Channel
     {
         std::array<SvfState, 10> filter;
         std::array<SvfState, 2> part;
         Highest highest;
         std::vector<double> line, keys;
-        double top = 0, power = 0, body = 0, mild = 0, trail = -140, slope = 0, crisp = 0, plain = 0, last = 0, long1 = 0, long2 = 0, first = 1, second = 1, kept = 1;
+        double top = 0, power = 0, body = 0, mild = 0, trail = -140, slope = 0, crisp = 0, plain = 0, last = 0, long1 = 0, long2 = 0, first = 1, second = 1, kept = 1, loud = -140, roof = none;
         int waiting = 0;
         bool open = false;
     };
     void shape();
+    int behind (double hz) const { return (int) std::round (((now.ahead ? room : 0) + (now.picks ? pause : 0)) * hz / 1000); }
     struct Heard { double level = -140, raw = -140, slope = 0, crisp = 0; };
     Heard level (Channel&, double key, bool forced);
     double change (Channel&, const Heard&);
@@ -96,7 +99,7 @@ private:
     double fall = 0, rise = 0, mean = 0, up = 0, down = 0, drag = 0, ring = 0, quick = 0, grow = 0, charge = 0, swell = 0, lag = 0;
     std::array<double, 2> dry {}, wet { 1, 1 };
     double part (double level, double balance, int channel) const;
-    bool lows = false, highs = false;
+    bool lows = false, highs = false, held = false;
     int stages = 0, factor = 1, late = 0, early = 0, head = 0, window = 1, stay = 0, shown = -1;
 };
 }

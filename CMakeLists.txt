@@ -93,6 +93,7 @@ target_sources(OpenworkMultiband PRIVATE multiband/plugin/Graph.cpp multiband/pl
 foreach(target OpenworkGate OpenworkDeEsser OpenworkMultiband OpenworkReverb)
   target_sources(${target} PRIVATE shared/plugin/Adviser.cpp)
 endforeach()
+target_sources(OpenworkGate PRIVATE gate/plugin/Picker.cpp)
 target_sources(OpenworkReverb PRIVATE reverb/plugin/Graph.cpp)
 target_link_libraries(OpenworkReverb PRIVATE juce::juce_audio_formats)
 target_link_libraries(reverb_plugin PRIVATE juce::juce_audio_formats)

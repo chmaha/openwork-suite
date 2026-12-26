@@ -338,12 +338,15 @@ GateEditor::GateEditor (GateProcessor& p)
                { "dry", "Dry", "Adds the sound from before the gate. All the way down it is off", 5, 2 }, { "drybalance", "Dry balance", "Turns down the left or right side of the dry sound", 5, 2 },
                { "output", "Output", "Level going out", 3, 2 }, { "outputbalance", "Output balance", "Turns down the left or right side on the way out", 3, 2 },
                { "lowedge", "Lows below", "Where the lows end", 3, 3 }, { "lowshare", "Lows gated", "How much of the change the lows get. At 0 % they always pass", 2, 3 }, { "highshare", "Highs gated", "How much of the change the highs get. At 0 % they always pass, so the air of the room stays", 2, 3 }, { "highedge", "Highs above", "Where the highs begin", 3, 3 } }),
-      display (p), suggest (p, skin)
+      display (p), suggest (p, skin), picker (p, skin)
 {
     add (display);
     addAndMakeVisible (suggest.door);
     addChildComponent (suggest);
-    suggest.changed = [this] { follow(); };
+    suggest.changed = [this] { if (suggest.open()) picker.turn (false); follow(); };
+    addAndMakeVisible (picker.door);
+    addChildComponent (picker);
+    picker.changed = [this] { if (picker.open()) suggest.turn (false); follow(); };
     overlay.setTooltip ("Show the curve on top of the moving display, which then fills the whole width");
     overlay.setColour (juce::TextButton::buttonOnColourId, Skin::glass (4));
     overlay.onClick = [this] { base.show ("overlay", base.view ("overlay", 0) == 0); follow(); };
@@ -369,6 +372,9 @@ void GateEditor::place (juce::Rectangle<int> area)
     strip.removeFromRight (6);
     suggest.door.setBounds (strip.removeFromRight (76));
     suggest.setBounds (area);
+    strip.removeFromRight (6);
+    picker.door.setBounds (strip.removeFromRight (88));
+    picker.setBounds (area);
 }
 
 void GateEditor::follow()
@@ -389,13 +395,14 @@ void GateEditor::follow()
         show (usual, first && ! up);
         show (raised, first && up);
     }
-    if (compact()) suggest.turn (false);
+    if (compact()) { suggest.turn (false); picker.turn (false); }
     suggest.door.setVisible (! compact());
-    display.setVisible (! compact() && ! suggest.open());
+    picker.door.setVisible (! compact());
+    display.setVisible (! compact() && ! suggest.open() && ! picker.open());
     overlay.setVisible (! compact());
     span.setVisible (! compact());
 }
 
-void GateEditor::moved (double) { suggest.advance(); for (const char* id : { "threshold", "upthreshold" }) ring (id, static_cast<GateProcessor&> (base).heard); }
+void GateEditor::moved (double) { suggest.advance(); picker.advance(); for (const char* id : { "threshold", "upthreshold" }) ring (id, static_cast<GateProcessor&> (base).heard); }
 
 juce::String GateEditor::note() { return styles[(size_t) base.pick ("style")].purpose; }

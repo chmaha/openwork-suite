@@ -29,7 +29,7 @@ double curve (const Settings& s, double level, bool open)
 void Gate::prepare (double r)
 {
     outer = r;
-    const auto most = (size_t) std::ceil (4 * room * outer / 1000) + 2;
+    const auto most = (size_t) std::ceil (4 * (room + pause) * outer / 1000) + 2;
     for (auto& c : channel)
     {
         c.line.assign (most, 0);
@@ -60,7 +60,8 @@ void Gate::reset()
         c.filter = {};
         c.part = {};
         c.top = c.power = c.body = c.mild = c.slope = c.crisp = c.plain = c.last = c.long1 = c.long2 = 0;
-        c.trail = -140;
+        c.trail = c.loud = -140;
+        c.roof = none;
         c.waiting = 0;
         c.open = false;
         const bool gated = styles[(size_t) now.style].style.kind == Kind::gate;
@@ -95,8 +96,9 @@ void Gate::set (const Settings& s)
                 for (auto* v : { &c.first, &c.second, &c.kept }) *v = was ? std::max (-140.0, decibels (*v)) : std::exp (*v * toLinear);
     }
     shown = now.style;
-    late = now.ahead ? (int) std::round (room * rate / 1000) : 0;
-    early = std::min (late, (int) std::round (now.look * rate / 1000));
+    late = behind (rate);
+    early = now.ahead ? std::min (late, (int) std::round (now.look * rate / 1000)) : 0;
+    if (! now.picks) judge (true);
     window = std::max (1, (int) std::round ((y.peak + y.held * now.hold / 1000) * rate));
     stay = (int) std::round ((y.wait + (y.careful ? now.hold / 1000 : 0)) * rate);
     fall = pole (y.fall, rate);
@@ -228,6 +230,13 @@ double Gate::change (Channel& c, const Heard& heard)
     return y.kind == Kind::raise ? db : std::min (0.0, db);
 }
 
+// A hit that is not wanted cannot raise the level the gate goes by
+
+void Gate::judge (bool wanted)
+{
+    for (auto& c : channel) c.roof = wanted ? none : std::min (c.roof, c.loud);
+}
+
 void Gate::take (Seen& all, const Seen& one)
 {
     if (std::abs (one.down) >= std::abs (all.down)) all.down = one.down;
@@ -320,6 +329,7 @@ Gate::Seen Gate::step (double* io, const double* key, int channels, bool forced)
 void Gate::sense (const double* io, const double* key, int channels, bool forced, double pairing)
 {
     auto& [was, sound, db] = hearing;
+    held = forced;
     double heard[2] {};
     const double drive = std::exp (now.side * toLinear);
     const bool apart = channels == 2 && now.target == Target::apart, single = channels == 2 && ! apart && now.target != Target::stereo, coded = apart || single;
@@ -371,7 +381,7 @@ void Gate::sense (const double* io, const double* key, int channels, bool forced
 
 Gate::Seen Gate::act (double* io, int channels)
 {
-    const auto& [was, sound, db] = hearing;
+    auto& [was, sound, db] = hearing;
     const bool apart = channels == 2 && now.target == Target::apart, single = channels == 2 && ! apart && now.target != Target::stereo, coded = apart || single;
     Seen seen;
     if (role == Bond::Part::idle)
@@ -384,7 +394,11 @@ Gate::Seen Gate::act (double* io, int channels)
     seen.ear = channels == 2 && std::abs (sound[1]) > std::abs (sound[0]) ? sound[1] : sound[0];
     for (int i = 0; i < channels; ++i)
     {
-        gain[i] = change (channel[(size_t) i], db[(size_t) i]);
+        auto& c = channel[(size_t) i];
+        auto& h = db[(size_t) i];
+        c.loud = h.level;
+        if (! held) h = { std::min (h.level, c.roof), std::min (h.raw, c.roof), h.slope, h.crisp };
+        gain[i] = change (c, h);
         if (std::abs (gain[i]) >= std::abs (seen.down)) seen.down = gain[i];
         seen.level = std::max (seen.level, db[(size_t) i].level);
         seen.open = seen.open || channel[(size_t) i].open;

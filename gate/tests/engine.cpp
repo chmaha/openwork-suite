@@ -1,4 +1,5 @@
 #include "Gate.h"
+#include "Pick.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -321,5 +322,119 @@ int main()
         worst = std::max (worst, 100 * std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count() / 4);
     }
     check ("part of one core used in real time, percent", worst, 3);
+// Opens for chosen hits
+
+    {
+        const auto drums = [] (double rate, unsigned seed, bool both)
+        {
+            std::mt19937 random (seed);
+            std::uniform_real_distribution<double> noise (-1, 1), even (0, 1);
+            std::vector<double> x ((size_t) (8 * rate));
+            std::vector<std::pair<size_t, bool>> hits;
+            for (auto& v : x) v = 0.0003 * noise (random);
+            for (int n = 0; n < 30; ++n)
+            {
+                const bool low = n % 2 == 0;
+                const auto start = (size_t) ((0.2 + 0.25 * n + 0.01 * even (random)) * rate);
+                const double loud = 0.25 + 0.2 * even (random);
+                hits.push_back ({ start, low });
+                double turn = 0, last = 0;
+                for (size_t i = 0; i < (size_t) (0.2 * rate); ++i)
+                {
+                    const double t = (double) i / rate, v = noise (random);
+                    turn += 2 * std::numbers::pi * (55 + 90 * std::exp (-t / 0.02)) / rate;
+                    if (low || both) x[start + i] += loud * (low ? std::sin (turn) * std::exp (-t / 0.05) : 0.6 * (v - last) * std::exp (-t / 0.03));
+                    last = v;
+                }
+            }
+            return std::pair { x, hits };
+        };
+        Settings t;
+        t.threshold = -30;
+        t.range = 80;
+        t.hold = 20;
+        t.release = 60;
+        t.picks = true;
+        for (const double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
+            for (const int over : { 0, 2 })
+            {
+                t.oversample = over;
+                const auto [x, hits] = drums (rate, 5, true);
+                Pick pick;
+                pick.prepare (rate);
+                Examples wanted;
+                int found = 0;
+                for (size_t i = 0; i < x.size(); ++i)
+                    if (pick.next (x[i]))
+                    {
+                        ++found;
+                        if (wanted.count < 3 && found % 2 == 1) wanted.print[(size_t) wanted.count++] = pick.last().print;
+                    }
+                check ("every hit is found once, hits off", std::abs (found - 30), 0);
+                pick.reset();
+                pick.set (wanted, 3);
+                Gate g;
+                g.set (t);
+                g.prepare (rate);
+                const auto back = (size_t) g.latency();
+                check ("waiting for the hit is reported as delay, samples off", std::abs (g.latency() - g.latency (over)) + std::abs ((double) back - (over == 0 ? std::round (0.012 * rate) : (double) back)), 0);
+                const auto alone = drums (rate, 5, false).first;
+                Gate ideal;
+                ideal.set (t);
+                ideal.prepare (rate);
+                std::vector<double> y (x.size()), z (x.size());
+                for (size_t i = 0; i < x.size(); ++i)
+                {
+                    if (pick.next (x[i])) g.judge (pick.last().passed);
+                    double io[2] { x[i], x[i] }, same[2] { x[i], x[i] };
+                    const double key[2] { x[i], x[i] }, chosen[2] { alone[i], alone[i] };
+                    g.next (io, key, 2);
+                    ideal.next (same, chosen, 2);
+                    y[i] = io[0];
+                    z[i] = same[0];
+                }
+                double kept = 0, left = -200, more = 0;
+                const auto length = (size_t) (0.05 * rate);
+                for (const auto& [at, low] : hits)
+                {
+                    const double change = db (size (y, at + back, at + back + length) / size (x, at, at + length));
+                    if (low) kept = std::max (kept, std::abs (change));
+                    else { left = std::max (left, change); more = std::max (more, change - db (size (z, at + back, at + back + length) / size (x, at, at + length))); }
+                }
+                check ("chosen hits pass whole, dB lost", kept, 0.3);
+                check ("other hits just as loud stay out, dB left", left, -25);
+                check ("no louder than if the gate never heard them, dB more", more, 1);
+            }
+        t.oversample = 0;
+        const auto quiet = [&] (const Examples& wanted, bool forced)
+        {
+            const auto [x, hits] = drums (48000, 5, true);
+            Pick pick;
+            pick.prepare (48000);
+            pick.set (wanted, 3);
+            Gate g;
+            g.set (t);
+            g.prepare (48000);
+            double most = 0;
+            std::vector<double> y (x.size());
+            for (size_t i = 0; i < x.size(); ++i)
+            {
+                if (pick.next (x[i])) g.judge (pick.last().passed);
+                double io[2] { x[i], x[i] };
+                const double key[2] { x[i], x[i] };
+                g.next (io, key, 2, forced);
+                y[i] = io[0];
+            }
+            for (const auto& [at, low] : hits) most = std::max (most, std::abs (db (size (y, at + 576, at + 2976) / size (x, at, at + 2400))));
+            return most;
+        };
+        Examples none, other;
+        other.count = 1;
+        other.print[0].db.fill (0);
+        check ("without examples every hit passes, dB lost", quiet (none, false), 0.3);
+        check ("a held note opens it for every hit, dB lost", quiet (other, true), 0.3);
+        check ("with an example like none of them all stay out, dB left", -quiet (other, false), -40);
+    }
+
     return good ? 0 : 1;
 }

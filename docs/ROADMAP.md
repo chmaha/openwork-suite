@@ -160,6 +160,8 @@ Second pass: mid and sides gated apart, each side choosing what it hears and wit
 
 Third pass: each side hears the louder of both channels, and turning its knob fades one of them out, as measured in the reference (within 0.2 dB). A filter picture with edges to drag, a lookahead switch that keeps its value, 2x and 4x oversampling, a threshold of its own for Upward, and lows and highs that close less than the rest. In the reference, oversampling changes how fast the ducking style reacts with the shortest attack. In ours the gain stays the same. How the reference responds to notes was not measured.
 
+Opens for: click a few hits and the gate opens only for hits that sound like them. Tried on made-up drum tracks with spill, against a gate that hears the wanted drum alone, with thresholds from -40 to -20 dB. On toms every hit came through and 11 to 26 dB less of the spill. On snares 94 to 100 % of the hits came through and 1 to 5 dB less spill, on kicks 78 to 97 % and 0 to 11 dB. Spill that comes while the wanted drum still rings gets through. Not tried on real recordings yet.
+
 Postponed:
 
 - Opening only for a chosen instrument

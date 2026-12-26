@@ -222,6 +222,87 @@ int main (int argc, char** argv)
         editor.suggest.aim (1);
         b.check ("  the slider moves it", editor.suggest.threshold() > low + 1);
     }
+    {
+        b.fresh();
+        auto& panel = editor.picker;
+        int at = 0;
+        const auto drums = [&] (int blocks)
+        {
+            juce::Random random (9);
+            double v = 0;
+            return b.play (blocks, [&] (int i, int c)
+            {
+                at = i + 1;
+                if (c == 0) v = random.nextDouble() * 2 - 1;
+                const double t = (i % 12000) / 48000.0;
+                return (i / 12000) % 2 == 0 ? 0.5 * std::sin (2 * juce::MathConstants<double>::pi * (60 * t + 1.8 * (1 - std::exp (-t / 0.02)))) * std::exp (-t / 0.05) : 0.4 * v * std::exp (-t / 0.03);
+            });
+        };
+        panel.turn (true);
+        editor.tick();
+        b.check ("opens for: the panel covers the display and changes nothing", panel.isVisible() && ! d.isVisible() && ! p.on ("picks"));
+        for (int i = 0; i < 20; ++i) { drums (15); editor.tick(); }
+        b.check ("  every hit becomes a dot", panel.hits().size() >= 10 && panel.hits().size() <= 14);
+        const auto click = [&] (juce::Point<float> at) { pull (panel, at, at); editor.tick(); };
+        auto dark = panel.hits().front().print, bright = dark;
+        for (const auto& h : panel.hits()) { if (h.print.bright() < dark.bright()) dark = h.print; if (h.print.bright() > bright.bright()) bright = h.print; }
+        auto& gate = dynamic_cast<GateProcessor&> (p);
+        p.undo.clearUndoHistory();
+        click (panel.place (dark));
+        b.check ("  a click makes it an example", gate.taught().count == 1 && gate.taught().apart (dark) < 1);
+        p.undo.undo();
+        b.check ("  one undo takes it back", gate.taught().count == 0);
+        p.undo.redo();
+        click (panel.place (gate.taught().print[0]));
+        b.check ("  and so does a second click", gate.taught().count == 0);
+        click (panel.place (dark));
+        p.put ("picks", 1);
+        p.put ("range", 80);
+        p.put ("hold", 0);
+        p.put ("release", 10);
+        b.play (4, [] (int, int) { return 0.0; });
+        p.refreshLatency();
+        b.check ("  the wait for the hit is reported as delay", p.getLatencySamples() == 576);
+        const auto loudest = [&] (int from)
+        {
+            float top = -200;
+            for (int block = 0; block < 94; ++block)
+            {
+                const int start = at % 24000;
+                drums (1);
+                if (start >= from + 576 && start < from + 2400) top = juce::jmax (top, b.level (0));
+            }
+            return top;
+        };
+        loudest (0);
+        const float kept = loudest (0), out = loudest (12000);
+        std::printf ("     chosen %.1f dB, other %.1f dB\n", kept, out);
+        b.check ("  the chosen drum passes and the other stays out", kept > -10 && out < -40);
+        juce::MemoryBlock saved;
+        p.getStateInformation (saved);
+        gate.teach ({});
+        const bool gone = gate.taught().count == 0;
+        p.setStateInformation (saved.getData(), (int) saved.getSize());
+        b.check ("  examples are kept in the session", gone && gate.taught().count == 1 && gate.taught().apart (dark) < 1);
+        gate.teach ({});
+        const float free = loudest (12000);
+        b.check ("  without examples everything passes", free > -20);
+        if (argc > 1)
+        {
+            gate.teach ({});
+            click (panel.place (dark));
+            for (int i = 0; i < 20; ++i) { drums (15); editor.tick(); }
+            juce::PNGImageFormat png;
+            const juce::File file (juce::String (argv[1]).replace (".png", "_opens.png"));
+            file.deleteFile();
+            juce::FileOutputStream stream (file);
+            png.writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds()), stream);
+            gate.teach ({});
+        }
+        panel.turn (false);
+        b.check ("  closing it brings the display back", d.isVisible());
+        p.refreshLatency();
+    }
     exporting ([&] (const char* name, bool ok) { b.check (name, ok); }, { { { "style", 5 }, { "attack", 0 } }, { { "threshold", -20 }, { "ahead", 1 }, { "look", 2 } } });
     b.drawing (d);
     if (argc > 4) { p.show ("overlay", 1); argc = 4; }

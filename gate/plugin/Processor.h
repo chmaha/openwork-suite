@@ -4,11 +4,13 @@
 #include "Field.h"
 #include "Lean.h"
 #include "Gate.h"
+#include "Pick.h"
 
-class GateProcessor : public Base
+class GateProcessor : public Base, private juce::ValueTree::Listener
 {
 public:
     GateProcessor();
+    ~GateProcessor() override { tree.state.removeListener (this); }
     openwork::gate::Settings settings() const;
     openwork::gate::Kind kind() const { return openwork::gate::styles[(size_t) pick ("style")].style.kind; }
     bool soloed() const override { return on ("removed") || on ("listen"); }
@@ -21,10 +23,24 @@ public:
     const char* threshold() const { return raises() ? "upthreshold" : "threshold"; }
     Tap ear;
     Catch caught;
+    openwork::gate::Examples taught() const { const juce::SpinLock::ScopedLockType guard (desk); return examples; }
+    void teach (const openwork::gate::Examples&);
+    template <typename Take> void collect (Take&& take) { fifo.read (fifo.getNumReady()).forEach ([&] (int i) { take (queue[(size_t) i]); }); }
+    std::atomic<bool> looks { false };
 
 private:
     void begin (double rate, int) override;
-    int update() override { const auto s = running(); for (auto& e : engines) e.set (s); return engines[0].latency(); }
+    int update() override;
+    void read();
+    void valueTreePropertyChanged (juce::ValueTree& t, const juce::Identifier& name) override { if (t == tree.state && name == lesson) read(); }
+    void valueTreeRedirected (juce::ValueTree&) override { read(); }
+    static const juce::Identifier lesson;
+    openwork::gate::Pick finder;
+    openwork::gate::Examples examples, used;
+    juce::SpinLock desk;
+    std::atomic<bool> lessonChanged { true };
+    std::array<openwork::gate::Print, 128> queue;
+    juce::AbstractFifo fifo { 128 };
     int steady() const override { return std::max (engines[0].latency (pick ("over")), engines[0].latency (openwork::gate::Gate::finest)); }
     openwork::gate::Settings running() const { auto s = settings(); if (finest()) s.oversample = openwork::gate::Gate::finest; return s; }
     void work (const Block&) override;
