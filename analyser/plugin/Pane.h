@@ -65,6 +65,8 @@ public:
     virtual void draw (juce::Graphics&, float w, float h, float scale) = 0;
     virtual void restart() {}
     virtual juce::String words() const { return {}; }
+    virtual int button (juce::Point<float>) const { return -1; }
+    virtual void press (int) {}
     virtual double reads (size_t = 0) const { return 0; }
     static float turn (int needleStyle, double above);
     juce::Point<float> over { -1, -1 };

@@ -2,7 +2,7 @@
 
 using namespace openwork::analyser;
 
-const char* const AnalyserProcessor::start = "h(v(loud:600,true:400):270,v(spec:500,gram:500):460,v(gonio:620,corr:380):270)";
+const char* const AnalyserProcessor::start = "h(v(loud:600,true:400):270,v(spec:500,gram:500):460,v(gonio:550,phase:130,corr:320):270)";
 
 static juce::AudioProcessorValueTreeState::ParameterLayout layout()
 {
@@ -76,7 +76,7 @@ void AnalyserProcessor::restartMeters()
 
 void AnalyserProcessor::clear()
 {
-    for (auto& h : highest) h = 0;
+    for (auto* all : { &highest, &sampled }) for (auto& h : *all) h = 0;
     for (auto& p : fine) p.reset();
     now = all = {};
     counted = tenth = 0;
@@ -105,7 +105,13 @@ void AnalyserProcessor::work (const Block& b)
     for (size_t c = 0; c < (size_t) channels; ++c)
     {
         const double* x = b.audio[c];
-        if (works (truePeak))
+        if (works (loud))
+        {
+            double top = 0;
+            for (int i = 0; i < b.count; ++i) top = juce::jmax (top, std::abs (x[i]));
+            if ((float) top > sampled[c].load (std::memory_order_relaxed)) sampled[c] = (float) top;
+        }
+        if (works (truePeak) || works (loud))
         {
             double top = 0;
             for (int i = 0; i < b.count; ++i) top = juce::jmax (top, fine[c].next (x[i]));

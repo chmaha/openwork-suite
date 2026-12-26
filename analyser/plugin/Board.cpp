@@ -97,15 +97,24 @@ juce::String Board::getTooltip()
     }
 }
 
+int Board::touched (int module, juce::Point<float> at) const
+{
+    const std::lock_guard hold (desk);
+    for (const auto& c : look.cells)
+        if (c.module == module) return panes[(size_t) module]->button (at.translated (-std::floor ((float) c.box.x + 1), -std::floor ((float) c.box.y + title)));
+    return -1;
+}
+
 void Board::mouseMove (const juce::MouseEvent& e)
 {
     const auto now = at (e.position);
+    const bool live = now.part == body && touched (now.module, e.position) >= 0;
     const std::lock_guard hold (desk);
     over = now;
     pointer = e.position;
     const auto wanted = over.part == bar ? (look.bars[(size_t) over.bar].across ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::UpDownResizeCursor)
                       : over.part == name && big < 0 ? juce::MouseCursor::DraggingHandCursor
-                      : over.part > name ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor;
+                      : over.part > name || live ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor;
     setMouseCursor (wanted);
 }
 
@@ -188,6 +197,8 @@ void Board::mouseUp (const juce::MouseEvent& e)
         else p.put (was.module, to, (Plan::Side) edge);
         return change (p);
     }
+    if (was.part == body && was.module >= 0 && ! e.mouseWasDraggedSinceMouseDown())
+        if (const int i = touched (was.module, e.position); i >= 0) { panes[(size_t) was.module]->press (i); return; }
     if (was.part <= name || ! (at (e.position) == was)) return;
     if (was.part == dots) menu (was.module);
     else if (was.part == grow) fill (was.module);
@@ -201,7 +212,7 @@ void Board::mouseUp (const juce::MouseEvent& e)
 
 void Board::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (const auto s = at (e.position); e.mods.isLeftButtonDown() && (s.part == name || s.part == body)) fill (s.module);
+    if (const auto s = at (e.position); e.mods.isLeftButtonDown() && (s.part == name || (s.part == body && touched (s.module, e.position) < 0))) fill (s.module);
 }
 
 // Settings of a module

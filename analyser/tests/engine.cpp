@@ -139,6 +139,14 @@ int main()
         }
         check ("correlation: equal, turned over and unrelated", one && minus && none);
         check ("correlation: bass together and treble apart are told apart", low > 0.99 && high < -0.99);
+        for (size_t i = 0; i < l.size(); ++i) { const double t = 2 * pi * (double) i / rate; l[i] = (float) (0.2 * std::sin (100 * t) + 0.2 * std::sin (15000 * t)); r[i] = (float) (0.2 * std::sin (100 * t) - 0.2 * std::sin (15000 * t)); }
+        Kinship wide, narrow;
+        wide.process (l.data(), r.data(), (int) l.size(), 0.3, false, rate);
+        narrow.process (l.data(), r.data(), (int) l.size(), 0.3, true, rate);
+        check ("correlation: highs turned over cancel the bass, unless only the lows are heard", std::abs (wide.now()) < 0.01 && narrow.now() > 0.95);
+        const std::vector<float> none2 (96000, 0.0f);
+        wide.process (none2.data(), none2.data(), 96000, 0.05, false, rate);
+        check ("correlation: silence is silent and keeps the lowest", ! wide.heard() && wide.settled());
         Alike a;
         a.set (64, 1, rate);
         const auto from = std::chrono::steady_clock::now();

@@ -6,7 +6,7 @@ namespace openwork::analyser
 {
 enum Set
 {
-    loudView, loudTime, loudSource, loudUnit, loudGoal, loudWide,
+    loudView, loudTime, loudSource, loudUnit, loudGoal, loudWide, loudMost,
     trueTop, kScale, kEvery,
     vuZero, vuRise, vuFall, vuOne, vuDark,
     needleStyle, needleTest, needleSide, needleOne,
@@ -15,6 +15,7 @@ enum Set
     gramLook, gramZoom, gramTime, gramColour, gramRange, gramSize, gramSide,
     tuneWay, tuneA, tuneNote, tuneHz, tuneSide,
     gonioZoom, gonioDots, gonioGlow,
+    phaseTime, phaseLow, phaseWorst,
     corrBands, corrTime, corrNarrow,
     wheelBands, wheelGlow, wheelRange, wheelEven, wheelSize, wheelGain,
     fieldBands, fieldGlow, fieldRange, fieldEven, fieldSize,

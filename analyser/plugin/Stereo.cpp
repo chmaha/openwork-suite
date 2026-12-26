@@ -63,6 +63,60 @@ private:
     float held = 0.5f;
 };
 
+class PhasePane : public Pane
+{
+public:
+    using Pane::Pane;
+    void restart() override { kin.clear(); }
+    double reads (size_t) const override { return kin.now(); }
+    void advance (double, const Sound& s) override
+    {
+        const int now = get (phaseLow) * 10000 + get (phaseTime);
+        if (std::exchange (was, now) != now) kin.clear();
+        kin.process (s.last (0, s.fresh), s.last (1, s.fresh), s.fresh, get (phaseTime) / 1000.0, get (phaseLow) == 1, s.rate);
+    }
+
+    void draw (juce::Graphics& g, float W, float H, float) override
+    {
+        const bool flat = W > H * 0.9f, heard = kin.heard(), named = flat ? H > 44 : W > 44;
+        const float size = juce::jlimit (14.0f, 34.0f, (flat ? H : W) * 0.24f), above = named ? size + 8 : 5, v = (float) kin.now();
+        const auto ink = [] (float q) { return q < 0 ? Skin::glass (2) : q < 0.4f ? Skin::glass (0) : Skin::glass (3); };
+        if (named) pen::text (g, heard ? (v > 0.004f ? "+" : "") + pen::number (v, 2) : juce::String::charToString (0x2013), W / 2, above / 2 + 1, size, heard ? (v < 0 ? ink (v) : Skin::ivory) : pen::soft, Just::horizontallyCentred, Skin::light);
+        const auto bar = flat ? juce::Rectangle<float> (18, above, W - 36, juce::jlimit (6.0f, 46.0f, H - above - 20))
+                              : juce::Rectangle<float> (juce::jlimit (8.0f, 60.0f, W * 0.45f), H - above - 18).withPosition (0, above + 9).withX (W / 2 - juce::jlimit (8.0f, 60.0f, W * 0.45f) / 2 - 8);
+        const auto at = [&] (float q) { return flat ? bar.getX() + (q + 1) / 2 * bar.getWidth() : bar.getY() + (1 - q) / 2 * bar.getHeight(); };
+        const auto line = [&] (float q, float thick) { return flat ? juce::Rectangle<float> (thick, bar.getHeight()).withCentre ({ at (q), bar.getCentreY() }) : juce::Rectangle<float> (bar.getWidth(), thick).withCentre ({ bar.getCentreX(), at (q) }); };
+        g.setColour (Colour (0xff161a2e));
+        g.fillRoundedRectangle (bar, 3);
+        if (heard)
+        {
+            const float a = juce::jmin (at (v), at (0)), b = juce::jmax (at (v), at (0));
+            g.setColour (ink (v).withAlpha (0.3f));
+            g.fillRect (flat ? bar.withX (a).withWidth (b - a) : bar.withY (a).withHeight (b - a));
+        }
+        const float room = flat ? bar.getWidth() : bar.getHeight();
+        for (float q : { -1.0f, -0.5f, 0.0f, 0.5f, 1.0f })
+        {
+            g.setColour (q == 0 ? Colour (0xff6a70a0) : Colour (0xff3a3f62));
+            if (std::abs (q) < 1) g.fillRect (line (q, 1));
+            if (std::abs (q) == 0.5f && room < 120) continue;
+            const auto words = (q > 0 ? "+" : "") + pen::number (q, std::abs (q) == 0.5f ? 1 : 0);
+            if (flat) pen::text (g, words, at (q), bar.getBottom() + 9, 10, pen::soft, Just::horizontallyCentred);
+            else pen::text (g, words, bar.getRight() + 5, at (q), 10, pen::soft);
+        }
+        if (kin.settled() && get (phaseWorst)) { g.setColour (ink ((float) kin.lowest())); g.fillRect (line ((float) kin.lowest(), 2)); }
+        if (! heard) return;
+        g.setColour (ink (v));
+        g.fillRoundedRectangle (line (v, 7), 2);
+    }
+
+    juce::String words() const override { return kin.settled() ? "Lowest " + pen::number (kin.lowest(), 2) : juce::String(); }
+
+private:
+    Kinship kin;
+    int was = -1;
+};
+
 class CorrelationPane : public Pane
 {
 public:
@@ -403,6 +457,7 @@ private:
 std::unique_ptr<Pane> stereoPane (int kind, AnalyserProcessor& p)
 {
     if (kind == gonio) return std::make_unique<GonioPane> (p);
+    if (kind == phase) return std::make_unique<PhasePane> (p);
     if (kind == correlation) return std::make_unique<CorrelationPane> (p);
     if (kind == scope) return std::make_unique<ScopePane> (p);
     return std::make_unique<BandPane> (p, kind == wheel);

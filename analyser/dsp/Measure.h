@@ -97,6 +97,38 @@ private:
     std::vector<Complex> work;
 };
 
+// How alike left and right are: 1 the same, 0 unrelated, -1 turned over
+
+class Kinship
+{
+public:
+    void clear() { *this = {}; }
+
+    void process (const float* left, const float* right, int n, double seconds, bool low, double rate)
+    {
+        const double pace = 1 - std::exp (-1 / (seconds * rate)), turn = 1 - std::exp (-2 * std::numbers::pi * 2000 / rate);
+        for (int i = 0; i < n; ++i)
+        {
+            l += turn * (left[i] - l);
+            r += turn * (right[i] - r);
+            const double a = low ? l : left[i], b = low ? r : right[i];
+            both += pace * (a * b - both);
+            one += pace * (a * a - one);
+            two += pace * (b * b - two);
+        }
+        time = heard() ? time + n / rate : 0;
+        if (time > 2 * seconds) worst = std::min (worst, now());
+    }
+
+    bool heard() const { return one + two > 1e-9; }
+    bool settled() const { return worst <= 1; }
+    double now() const { return heard() ? std::clamp (both / std::sqrt (one * two + 1e-30), -1.0, 1.0) : 0; }
+    double lowest() const { return worst; }
+
+private:
+    double l = 0, r = 0, both = 0, one = 0, two = 0, time = 0, worst = 2;
+};
+
 // How alike left and right are, band by band
 
 class Alike

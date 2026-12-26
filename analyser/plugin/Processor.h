@@ -29,7 +29,7 @@ public:
     Moment moment (int i) const { const auto k = (size_t) (i & (kept - 1)); return { past[k].load (std::memory_order_relaxed), pastRecent[k].load (std::memory_order_relaxed) }; }
     int channels() const { return count.load(); }
     std::array<openwork::analyser::Held, Speakers::most> tops, averages, peaks;
-    std::array<std::atomic<float>, Speakers::most> highest {};
+    std::array<std::atomic<float>, Speakers::most> highest {}, sampled {};
     std::array<openwork::analyser::Held, 2> swing, programme;
     struct Look { std::array<openwork::analyser::Bits::Count, 2> now, all; };
     Look look() const { const juce::SpinLock::ScopedLockType hold (desk); return shown; }

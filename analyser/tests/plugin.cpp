@@ -122,11 +122,32 @@ int main (int argc, char** argv)
     p.restartMeters();
     run (0.5, tone (12000, 0, 0, pi / 4));
     b.check ("true peak sees between the samples", std::abs (level (p.highest[1])) < 0.1);
+    b.check ("sample peak sees only the samples", std::abs (level (p.sampled[1]) + 3.01) < 0.05);
+    p.restartMeters();
+    run (4, tone (997, -10, -10));
+    run (4, tone (997, -30, -30));
+    std::printf ("     highest: %.2f %.2f %.2f %.2f\n", board.pane (loud).reads (0), board.pane (loud).reads (1), board.pane (loud).reads (2), board.pane (loud).reads (3));
+    b.check ("loudness: the highest short-term and momentary values stay", std::abs (board.pane (loud).reads (0) + 10) < 0.2 && std::abs (board.pane (loud).reads (1) + 10) < 0.2 && std::abs (board.pane (loud).reads (3) + 10) < 0.05 && board.pane (loud).reads (2) > -10.05 && board.pane (loud).reads (2) < -9);
+    picture ("graph");
     const auto sixteen = [&] (int i, int) { return std::round (0.3 * std::sin (i * 0.05) * 32768) / 32768; };
     p.restartMeters();
     run (1, sixteen);
     b.check ("16-bit sound shows 16 bits", Bits::used (p.look().now[0]) == 16);
 
+    show ("v(phase,h(gonio,corr))");
+    run (3, tone (1000, -12, -12));
+    b.check ("correlation: the same on both sides reads 1", board.pane (phase).reads() > 0.999);
+    run (3, tone (1000, -12, -12, pi));
+    b.check ("correlation: turned over reads -1", board.pane (phase).reads() < -0.999);
+    p.restartMeters();
+    run (3, tone (1000, -12, -24, pi / 3));
+    b.check ("correlation: 60 degrees apart reads 0.5, whatever the levels", std::abs (board.pane (phase).reads() - 0.5) < 0.005);
+    show ("h(phase:120,v(osc,gonio):880)");
+    run (1, music);
+    picture ("phase-upright");
+    show ("v(phase:140,h(osc,gonio):860)");
+    run (2, music);
+    picture ("phase-flat");
     show ("h(gonio,wheel,field,corr)");
     p.choose (wheelBands, 0);
     run (1.5, tone (1000, -12, -12, pi / 2));
@@ -232,7 +253,8 @@ int main (int argc, char** argv)
         editor.load (l);
         editor.tick();
         picture ("warm");
-        run (i == 0 ? 14 : 5, music);
+        const auto swell = [&] (int n, int c) { const double t = n / 48000.0; return music (n, c) * (0.45 + 0.35 * std::sin (t * 0.11) + 0.2 * std::sin (t * 0.37)); };
+        run (i == 0 ? 135 : 5, swell);
         double cost = 0;
         for (int k = 0; k < 20; ++k) { b.play (2, music); cost += seconds ([&] { editor.tick (1 / 60.0); }) / 20; }
         const double drawing = seconds ([&] { picture (l.name.replaceCharacter (' ', '-').toLowerCase()); });
@@ -257,7 +279,7 @@ int main (int argc, char** argv)
     b.check ("dropped in the middle, two modules trade places", cell (gonio) == a && cell (loud) == c);
     drag (name (truePeak), cell (spectrum).getCentre().withX (cell (spectrum).getX() + 20));
     drop (name (truePeak), cell (spectrum).getCentre().withX (cell (spectrum).getX() + 20));
-    b.check ("dropped near an edge, it goes beside", cell (truePeak).getRight() < cell (spectrum).getX() && std::abs (cell (truePeak).getY() - cell (spectrum).getY()) < 0.1f && p.plan().all().size() == 6);
+    b.check ("dropped near an edge, it goes beside", cell (truePeak).getRight() < cell (spectrum).getX() && std::abs (cell (truePeak).getY() - cell (spectrum).getY()) < 0.1f && p.plan().all().size() == 7);
     for (const auto& bar : board.bars())
         if (bar.across)
         {
@@ -273,15 +295,27 @@ int main (int argc, char** argv)
     b.check ("the cross hides", ! p.plan().has (spectrum) && ! p.works (spectrum));
     editor.toggle (spectrum);
     b.check ("the menu brings it back", p.plan().has (spectrum));
+    int spot = 0;
+    for (int x = 0; x < (int) cell (loud).getWidth(); x += 4)
+        for (int y = 26; y < (int) cell (loud).getHeight() && spot == 0; y += 4)
+            if (board.pane (loud).button ({ (float) x, (float) y - 25 }) == 0) spot = x * 10000 + y;
+    const auto flip = cell (loud).getTopLeft().translated ((float) (spot / 10000), (float) (spot % 10000));
+    press (flip);
+    b.check ("the switch shows the radar", spot > 0 && p.get (loudView) == 0);
+    picture ("radar");
+    board.mouseDoubleClick (event (flip, flip, 2));
+    b.check ("a double-click on the switch does not fill the window", board.cells().size() == 7);
+    press (flip);
+    b.check ("and the moving graph again", p.get (loudView) == 1);
     board.mouseDoubleClick (event (name (loud), name (loud), 2));
     b.check ("double-click fills the window", board.cells().size() == 1 && board.cells()[0].module == loud);
     picture ("filled");
     board.mouseDoubleClick (event (name (loud), name (loud), 2));
-    b.check ("and again brings all back", board.cells().size() == 6);
+    b.check ("and again brings all back", board.cells().size() == 7);
     board.mouseDoubleClick (event (cell (gonio).getCentre(), cell (gonio).getCentre(), 2));
     b.check ("so does a double-click on the picture", board.cells().size() == 1 && board.cells()[0].module == gonio && board.getWantsKeyboardFocus());
     editor.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
-    b.check ("Escape brings all back", board.cells().size() == 6 && ! board.getWantsKeyboardFocus());
+    b.check ("Escape brings all back", board.cells().size() == 7 && ! board.getWantsKeyboardFocus());
     int asked = 0;
     board.open = [&] (juce::PopupMenu& m, juce::PopupMenu::Options) { for (juce::PopupMenu::MenuItemIterator i (m, true); i.next();) ++asked; };
     press (cell (loud).getTopRight().translated (-60, 12));

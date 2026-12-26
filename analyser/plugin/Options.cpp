@@ -3,7 +3,7 @@
 
 namespace openwork::analyser
 {
-const char* const titles[modules] { "Loudness", "True Peak", "K-Meter", "VU Meter", "Needle Meter", "Bit Meter", "Spectrum", "Spectrogram", "Tuner", "Stereo Phase Scope", "Multiband Correlation", "Phase/Frequency Wheel", "Stereo/Frequency Scope", "Oscilloscope", "Sight for Sore Ears" };
+const char* const titles[modules] { "Loudness", "True Peak", "K-Meter", "VU Meter", "Needle Meter", "Bit Meter", "Spectrum", "Spectrogram", "Tuner", "Stereo Phase Scope", "Correlation Meter", "Multiband Correlation", "Phase/Frequency Wheel", "Stereo/Frequency Scope", "Oscilloscope", "Sight for Sore Ears" };
 
 static std::vector<Option::Item> list (std::initializer_list<const char*> names)
 {
@@ -45,12 +45,13 @@ static std::array<Option, settings> build()
     for (int g : { 0, 10, 20, 30, 40 }) gains.push_back ({ juce::String (g) + " dB", g });
     const auto glows = list ({ "Short", "Medium", "Long" });
 
-    t[loudView] = { loud, "loud_view", "Show", list ({ "Radar", "History", "How often" }), 0 };
-    t[loudTime] = { loud, "loud_time", "Time shown", numbers ({ 30, 60, 120, 240, 300, 600 }, " s"), 240 };
+    t[loudView] = { loud, "loud_view", "Show", { { "Moving graph", 1 }, { "Radar", 0 }, { "How often", 2 } }, 1 };
+    t[loudTime] = { loud, "loud_time", "Time shown", numbers ({ 30, 60, 120, 240, 300, 600 }, " s"), 120 };
     t[loudSource] = { loud, "loud_source", "Picture follows", list ({ "Short-term", "Momentary" }), 0 };
     t[loudUnit] = { loud, "loud_unit", "Numbers in", list ({ "LUFS", "LU, distance from the reference" }), 0 };
     t[loudGoal] = { loud, "loud_goal", "Reference", numbers ({ -9, -12, -14, -16, -18, -20, -23, -24, -27 }, " LUFS"), -23 };
     t[loudWide] = { loud, "loud_wide", "Scale", list ({ "Narrow, 9 LU above the reference", "Wide, 18 LU above the reference" }), 1 };
+    t[loudMost] = { loud, "loud_most", "Highest values and peaks", {}, 1 };
     t[trueTop] = { truePeak, "true_top", "Limit", numbers ({ 0, -1, -2, -3, -6 }, " dB"), -1 };
     t[kScale] = { kMeter, "k_scale", "Scale", list ({ "K-12", "K-14", "K-20" }), 1 };
     t[kEvery] = { kMeter, "k_every", "Numbers", {}, 1 };
@@ -89,6 +90,9 @@ static std::array<Option, settings> build()
     t[gonioZoom] = { gonio, "gonio_zoom", "Zoom", { { "Automatic", 0 }, { "1", 1 }, { "2", 2 }, { "4", 4 }, { "8", 8 } }, 0 };
     t[gonioDots] = { gonio, "gonio_dots", "Draw", list ({ "Lines", "Dots" }), 0 };
     t[gonioGlow] = { gonio, "gonio_glow", "Afterglow", glows, 1 };
+    t[phaseTime] = { phase, "phase_time", "Average over", numbers ({ 50, 100, 300, 500, 1000, 2000, 3000 }, " ms"), 300 };
+    t[phaseLow] = { phase, "phase_low", "Listen to", list ({ "All frequencies", "Below 2 kHz, steadier" }), 0 };
+    t[phaseWorst] = { phase, "phase_worst", "Mark the lowest since Restart", {}, 1 };
     t[corrBands] = { correlation, "corr_bands", "Bands", numbers ({ 4, 8, 16, 24, 32, 48, 64 }, ""), 32 };
     t[corrTime] = { correlation, "corr_time", "Average over", numbers ({ 50, 100, 250, 500, 1000, 2000, 3000 }, " ms"), 1000 };
     t[corrNarrow] = { correlation, "corr_narrow", "Bands are", { { "Side by side", 10 }, { "Narrower", 20 }, { "Wide", 5 } }, 10 };

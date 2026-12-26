@@ -35,6 +35,7 @@ private:
     enum Part { nothing, body, name, dots, grow, cross, bar };
     struct Spot { Part part = nothing; int module = -1, bar = -1; bool operator== (const Spot&) const = default; };
     Spot at (juce::Point<float>) const;
+    int touched (int module, juce::Point<float>) const;
     static juce::Rectangle<float> box (const openwork::analyser::Box& b) { return juce::Rectangle<double> (b.x, b.y, b.w, b.h).toFloat(); }
     static juce::Rectangle<float> button (juce::Rectangle<float>, int);
     void advance (double) override;

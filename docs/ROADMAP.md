@@ -247,7 +247,7 @@ Postponed:
 
 ## Openwork Analyser
 
-First version, with fifteen modules in one window. None of them changes the sound. A hidden module uses no processor time. With all of them on show the audio side takes about 3 % of one core.
+First version, with sixteen modules in one window. None of them changes the sound. A hidden module uses no processor time. With all of them on show the audio side takes about 3 % of one core.
 
 Needles: a tone reaches 99 % on the VU after 0.3 s and goes 1.2 % too far, within the 1 to 1.5 % the standard asks. Bursts of 10, 5, 3 and 0.4 ms read 0.8, 2.1, 3.6 and 14.5 dB low on the DIN and Nordic scales, and bursts of 10, 5, 1.5 and 0.5 ms read 2.0, 3.9, 9.4 and 16.6 dB low on the BBC and EBU ones. The tables these were compared with are second-hand: the standards themselves were not at hand.
 
