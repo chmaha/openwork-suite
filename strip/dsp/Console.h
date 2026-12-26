@@ -99,6 +99,7 @@ public:
     void prepare (double rate);
     void set (const Settings&);
     void reset();
+    void grain (std::uint32_t from) { seed = from; }
     int latency() const { return Steps::delay[(size_t) stages]; }
     void process (double* const* audio, int channels, int count);
     double heat() const { return hot; }

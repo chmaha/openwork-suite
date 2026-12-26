@@ -85,6 +85,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("width", "Width", { 0, 200 }, 100, 0, "%");
     c.number ("balance", "Balance", { -100, 100 }, 0, 0, "%");
     c.flag ("flip", "Flip Polarity");
+    c.surround();
     c.common();
     return std::move (c.all);
 }
@@ -170,51 +171,95 @@ Settings StripProcessor::settings() const
     return s;
 }
 
-double StripProcessor::leaving (int channel) const
+double StripProcessor::leaving (int seat) const
 {
     const double lean = getMainBusNumOutputChannels() > 1 ? value ("balance") / 100 : 0;
-    return level ("output") * (on ("flip") ? -1 : 1) * (1 + (channel == 0 ? -std::max (0.0, lean) : std::min (0.0, lean)));
+    return level ("output") * (on ("flip") ? -1 : 1) * (1 + (seat == left ? -std::max (0.0, lean) : seat == right ? std::min (0.0, lean) : 0));
 }
 
 int StripProcessor::update()
 {
-    engine.set (settings());
-    return engine.latency();
+    const auto s = settings();
+    for (size_t g = 0; g < engines.size(); ++g)
+    {
+        engines[g].play (engines.size() > 1 ? part (speakers().pairs[g]) : openwork::Bond::Part::joins);
+        engines[g].set (s);
+    }
+    return engines[0].latency();
 }
 
-void StripProcessor::begin (double rate, int)
+void StripProcessor::begin (double rate, int block)
 {
-    engine.set (settings());
-    engine.prepare (rate);
+    const auto& pairs = speakers().pairs;
+    if (const auto wanted = std::max ((size_t) 1, pairs.size()); engines.size() != wanted) engines = std::vector<Strip> (wanted);
+    for (size_t g = 0; g < engines.size(); ++g) engines[g].seat ((int) g);
+    update();
+    for (auto& e : engines) e.prepare (rate);
+    middle.assign ((size_t) block, 0);
+    seats = { left, right };
+    if (speakers().surround())
+        for (const auto& p : pairs)
+        {
+            seats[(size_t) p.a] = ! p.single() ? left : p.row == Speakers::lfe ? below : between;
+            if (! p.single()) seats[(size_t) p.b] = right;
+        }
     ease = 1 - std::exp (-1 / (0.005 * rate));
     entering = level ("input");
-    for (int c = 0; c < 2; ++c) gone[(size_t) c] = leaving (c);
+    for (size_t c = 0; c < gone.size(); ++c) gone[c] = leaving (seats[c]);
     for (auto& s : swing) s.prepare (rate);
 }
 
 void StripProcessor::work (const Block& b)
 {
-    const double in = level ("input"), out[] { leaving (0), leaving (1) };
+    const double in = level ("input"), out[] { leaving (left), leaving (right), leaving (between), leaving (below) };
     lift = in;
     for (int n = 0; n < b.count; ++n)
     {
         entering += ease * (in - entering);
         for (int c = 0; c < b.channels; ++c) b.audio[c][n] *= entering;
     }
-    engine.process (b.audio, b.side, b.channels, b.count, b.level);
-    for (int n = 0; n < b.count; ++n)
-        for (int c = 0; c < b.channels; ++c)
+    if (b.channels <= 2) engines[0].process (b.audio, b.side, b.channels, b.count, b.level);
+    else
+    {
+        const auto& pairs = speakers().pairs;
+        std::array<Strip::Pointers, Speakers::most> audio {};
+        std::array<Strip::Readers, Speakers::most> beside {};
+        std::array<int, Speakers::most> counts {};
+        for (int n = 0; n < b.count; ++n) middle[(size_t) n] = (b.side[0][n] + b.side[1][n]) / 2;
+        for (size_t g = 0; g < pairs.size(); ++g)
         {
-            auto& g = gone[(size_t) c];
-            g += ease * (out[c] - g);
-            b.audio[c][n] *= g;
-            swing[(size_t) c].add (b.audio[c][n]);
+            const auto& p = pairs[g];
+            counts[g] = p.count();
+            audio[g] = { b.audio[p.a], p.single() ? nullptr : b.audio[p.b] };
+            beside[g] = p.single() ? Strip::Readers { middle.data(), nullptr } : Strip::Readers { b.side[0], b.side[1] };
         }
-    for (size_t c = 0; c < 2; ++c) needle[c].store ((float) (20 * std::log10 (swing[c < (size_t) b.channels ? c : 0].at() * juce::MathConstants<double>::halfPi + 1e-9) - zero), std::memory_order_relaxed);
-    heat.store ((float) engine.heat(), std::memory_order_relaxed);
+        Strip::process (engines, audio.data(), beside.data(), counts.data(), bond(), b.count, b.level);
+        fell (engines);
+    }
+    std::array<double, 2> tops {};
+    for (int c = 0; c < b.channels; ++c)
+    {
+        auto& g = gone[(size_t) c];
+        auto& s = swing[(size_t) c];
+        const int seat = seats[(size_t) c];
+        for (int n = 0; n < b.count; ++n)
+        {
+            g += ease * (out[seat] - g);
+            b.audio[c][n] *= g;
+            s.add (b.audio[c][n]);
+        }
+        for (int k : { left, right }) if (seat == k || seat == between || b.channels == 1) tops[(size_t) k] = std::max (tops[(size_t) k], (double) s.at());
+    }
+    for (size_t k = 0; k < 2; ++k) needle[k].store ((float) (20 * std::log10 (tops[k] * juce::MathConstants<double>::halfPi + 1e-9) - zero), std::memory_order_relaxed);
+    double hot = 0;
     const auto keep = [] (std::atomic<float>& to, double v) { to.store (std::max ((float) v, to.load (std::memory_order_relaxed)), std::memory_order_relaxed); };
-    keep (gateDown, engine.taken (Module::gate));
-    keep (compDown, engine.taken (Module::comp));
+    for (auto& e : engines)
+    {
+        hot = std::max (hot, e.heat());
+        keep (gateDown, e.taken (Module::gate));
+        keep (compDown, e.taken (Module::comp));
+    }
+    heat.store ((float) hot, std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* StripProcessor::createEditor() { return new StripEditor (*this); }

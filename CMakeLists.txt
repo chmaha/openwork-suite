@@ -77,7 +77,7 @@ openwork_plugin(gate OpenworkGate "Openwork Gate" OwGt "gate" VERSION 0.7.0 VST3
 openwork_plugin(multiband OpenworkMultiband "Openwork Multiband" OwMb "compressor" VERSION 0.7.0 VST3 Dynamics SURROUND surround DSP multiband/dsp/Shape.cpp multiband/dsp/Blend.cpp multiband/dsp/Slices.cpp multiband/dsp/Multiband.cpp)
 openwork_plugin(reverb OpenworkReverb "Openwork Reverb" OwRv "reverb" VERSION 0.7.0 VST3 Reverb SURROUND surround DSP reverb/dsp/Absorb.cpp reverb/dsp/Decay.cpp reverb/dsp/Tank.cpp reverb/dsp/Drift.cpp reverb/dsp/Sheet.cpp reverb/dsp/Early.cpp reverb/dsp/Reverb.cpp reverb/dsp/Match.cpp reverb/dsp/Advise.cpp)
 openwork_plugin(meter OpenworkMeter "Openwork Meter" OwMt "analyzer;mastering" VERSION 0.6.0 VST3 Analyzer Mastering SURROUND surround DSP meter/dsp/Balance.cpp)
-openwork_plugin(strip OpenworkAnalogChannelStrip "Openwork Analog Channel Strip" OwSt "equalizer;compressor;distortion" VERSION 0.3.0 VST3 EQ Dynamics Distortion DSP strip/dsp/Strip.cpp strip/dsp/Console.cpp)
+openwork_plugin(strip OpenworkAnalogChannelStrip "Openwork Analog Channel Strip" OwSt "equalizer;compressor;distortion" VERSION 0.4.0 VST3 EQ Dynamics Distortion SURROUND surround DSP strip/dsp/Strip.cpp strip/dsp/Console.cpp)
 target_link_libraries(openwork_reverb_dsp PUBLIC openwork_eq_dsp)
 target_link_libraries(openwork_strip_dsp PUBLIC openwork_compressor_dsp)
 target_link_libraries(openwork_meter_dsp PUBLIC openwork_eq_dsp)

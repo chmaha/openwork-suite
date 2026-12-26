@@ -263,7 +263,7 @@ Needles::Needles (StripProcessor& p) : processor (p)
     addAndMakeVisible (match);
     match.setTooltip ("Sets the output so the strip is as loud as the sound going in");
     match.onClick = [this] { processor.match(); };
-    setTooltip ("On the needles 0 VU is -18 dBFS. Click to start the loudness numbers again");
+    setTooltip ("On the needles 0 VU is -18 dBFS. On a surround track each shows the loudest speaker on its side, and the centre counts for both. Click to start the loudness numbers again");
 }
 
 void Needles::mouseDown (const juce::MouseEvent&) { processor.restartMeters(); }
@@ -535,7 +535,7 @@ StripEditor::StripEditor (StripProcessor& p)
                { "compauto", "Auto", "Attack and release adapt to the sound", 1, 0 }, { "compside", "Sidechain", "The compressor listens to the sidechain input", 1, 0 },
                { "input", "Input", "Level coming in, before everything else. Hold Alt to turn the output the other way", 2, 0 }, { "output", "Output", "Level going out", 2, 0 },
                { "stage", "Output stage", "The last amplifier in the desk. Clean adds nothing", 2, 0 }, { "push", "Push", "How hard the sound is pushed into the output stage. The volume stays about the same", 2, 0 },
-               { "width", "Width", "0 % is mono, 200 % is extra wide", 6, 0 }, { "balance", "Balance", "Turns down the left or right side", 6, 0 },
+               { "width", "Width", "0 % is mono, 200 % is extra wide", 6, 0 }, { "balance", "Balance", "Turns down the left or right side. Centre speakers stay as they are", 6, 0 },
                { "flip", "Flip polarity", "Turns the wave upside down", 6, 0 } },
              true, false),
       curve (p), needles (p), path (p), heads { Head { *this, 0 }, Head { *this, 1 }, Head { *this, 2 }, Head { *this, 3 } }, processor (p)

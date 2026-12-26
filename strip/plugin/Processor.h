@@ -21,10 +21,14 @@ private:
     void begin (double rate, int) override;
     int update() override;
     void work (const Block&) override;
+    bool surrounds() const override { return true; }
     double level (const char* id) const { return juce::Decibels::decibelsToGain ((double) value (id)); }
-    double leaving (int channel) const;
-    openwork::strip::Strip engine;
+    double leaving (int seat) const;
+    std::vector<openwork::strip::Strip> engines { 1 };
+    std::vector<double> middle;
+    enum { left, right, between, below };
+    std::array<int, Speakers::most> seats {};
     double ease = 1, entering = 1;
-    std::array<double, 2> gone { 1, 1 };
-    std::array<openwork::strip::Needle, 2> swing;
+    std::array<double, Speakers::most> gone {};
+    std::array<openwork::strip::Needle, Speakers::most> swing;
 };

@@ -251,12 +251,14 @@ Early version. The harmonics of Op-amp, Discrete and FET are within 0.2 dB of th
 
 The desk styles, Valve, Tape, Iron, the output stages and the vintage filters are our own settings, not matched to any hardware. The gate and compressor were not compared with a reference.
 
+Surround from LCR to 9.1.6, with the same Speakers panel as the gate. It sets how the gate and the compressor work together across speakers. The console, equaliser and output stage are the same for all, but with a channel chosen each pair gets a desk channel of its own, and each speaker its own hiss. The LFE passes unchanged, sample for sample, until it is switched on; then it goes through the whole strip. Width works within each pair, and balance leaves the centre alone. In stereo nothing changes. 16 speakers with the compressor on take about 18 % of one core.
+
 The needles reach 99 % in about 300 ms and go 1 to 1.5 % too far, as the VU standard asks.
 
 Left to do:
 
 - Listening tests, and presets tuned by ear
-- Surround
+- Trying the surround layouts in a host
 - Checks with independent plugin validators and in more hosts
 
 ## The whole suite

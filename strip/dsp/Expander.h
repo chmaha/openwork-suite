@@ -16,10 +16,16 @@ public:
     void set (const Settings& s) { if (s != now) { now = s; fit(); } }
     void reset() { peak = 0; down = 0; waits = 0; open = false; }
 
-    double next (double loudest)
+    double next (double loudest) { return act (sense (loudest)); }
+
+    double sense (double loudest)
     {
         peak = std::max (loudest, peak * fall);
-        const double level = 20 * std::log10 (peak + 1e-9);
+        return 20 * std::log10 (peak + 1e-9);
+    }
+
+    double act (double level)
+    {
         if (level >= now.threshold) { open = true; waits = stay; }
         else if (level >= now.threshold - gap && open) waits = stay;
         else if (waits > 0) --waits;
