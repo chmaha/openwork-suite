@@ -13,6 +13,14 @@ constexpr double loudness = 0.98, vintageLoudness = 0.66, plateLoudness = 0.392;
 double gain (double db) { return std::pow (10, db / 20); }
 double decibels (double x) { return 20 * std::log10 (std::abs (x) + 1e-12); }
 
+double arriving (const std::array<double, taps>& spread, double decay, double stretch)
+{
+    constexpr std::array<double, taps> at { 0.0025, 0.01425, 0.03625, 0.06575 };
+    double sum = 0;
+    for (size_t t = 0; t < taps; ++t) sum += spread[t] * spread[t] * std::pow (10, -6 * stretch * at[t] / decay);
+    return sum;
+}
+
 std::array<double, taps> buildUp (double decay, double distance, double build)
 {
     constexpr std::array<std::array<double, taps>, 4> marks { { { 0.35, 0.45, 0.2, 0 }, { 0.1, 0.38, 0.4, 0.12 }, { 0, 0.15, 0.45, 0.4 }, { 0, 0, 0.25, 0.75 } } };
@@ -155,8 +163,8 @@ void Reverb::plan (bool now)
     }
     else for (auto& t : tanks)
     {
-        const double pass = std::pow (10, -0.6 / size);
-        b.level = even * loudness * std::pow (size / 2, 0.25) * std::sqrt (1 - pass);
+        const double pass = std::pow (10, -0.3 / size);
+        b.level = even * loudness * std::pow (size / 2, 0.25) * std::sqrt ((1 - pass) * arriving (b.spread, size, 2) / arriving (b.spread, size, 1)) * gain (-0.35);
         t.balance (b, now);
     }
     const double tail = even * loudness * std::pow (size / 2, 0.25);
@@ -258,7 +266,7 @@ int Reverb::pace (int left, const Room::Loud* all)
         }
         const double m = settings.movement;
         if (parts[0].running)
-            for (auto& t : tanks) t.step (m * (0.05 + m * (0.1 + 0.6 * m)), (0.7 + 4.5 * m * m) * chunk / rate, settings.freeze, 0.00025 * std::min (m, 0.3) + 0.0003 * m * m * m * m * m, m);
+            for (auto& t : tanks) t.step (m * (0.05 + m * (0.1 + 0.6 * m)), (0.7 + 4.5 * m * m) * chunk / rate, settings.freeze, 0.00025 * std::min (m, 0.3) + 0.00021 * m * m * m * m * m, m);
         if (parts[1].running) drift.step (0.0022 * m * (0.15 + 0.85 * m), (0.8 + 0.5 * m) * chunk / rate, settings.freeze, m);
         if (parts[2].running) sheet.step (0.001 * m * (0.3 + 0.7 * m), 1, settings.freeze, m);
         room.step (settings.ducking * settings.focus, all);

@@ -9,8 +9,8 @@ namespace openwork::reverb
 {
 namespace
 {
-constexpr std::array<double, 5> onsetMs { 3, 7, 47, 88, 118 };
-constexpr double scatterMs = 9, totalSeconds = 3.2, stretch = 2.6;
+constexpr std::array<double, 5> onsetMs { 1.5, 3.5, 23.5, 44, 59 };
+constexpr double scatterMs = 4.5, totalSeconds = 1.6, stretch = 2.6;
 
 OPENWORK_WIDE void mix (Rows& rows, int count)
 {

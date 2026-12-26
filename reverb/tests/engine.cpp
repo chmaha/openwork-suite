@@ -201,6 +201,7 @@ int main()
     for (auto style : { Style::clean, Style::vintage, Style::plate })
     {
         s.style = style;
+        const auto still = run (s, tone);
         const auto swept = run (s, tone, 48000, 480, [] (Settings& q, size_t at)
         {
             if (at < 120000) return;
@@ -209,7 +210,7 @@ int main()
             q.decay = 6 + 3 * std::sin (3 * t);
         });
         check ("dragging the decay curve makes no clicks, dB against the tail", db (high (swept[0], 110000, 280000) / size (swept[0], 100000, 118000)), -50);
-        check ("the tail rings on while the curve moves, dB lost", db (size (swept[0], 100000, 118000) / size (swept[0], 122000, 140000)), 9);
+        check ("the tail rings on while the curve moves, dB lost against the tail left alone", db (size (still[0], 122000, 140000) / size (swept[0], 122000, 140000)), 1.5);
     }
     auto steady = tone;
     for (auto& c : steady) for (size_t i = 0; i < c.size(); ++i) c[i] = 0.2 * std::sin (2 * std::numbers::pi * 220 * (double) i / 48000) * std::min (1.0, (double) i / 4800);
@@ -420,7 +421,7 @@ int main()
         return (double) std::distance (sum.begin(), std::lower_bound (sum.begin(), sum.end(), 0.1 * sum.back())) / 48;
     };
     check ("Plate lets high notes arrive first, 8 kHz less 500 Hz in ms", arrival (8000) - arrival (500), -4);
-    check ("Plate is dense at once, echo density short of Clean", 1 - density (metal[0]) / density (tail[0]), 0.1);
+    check ("Plate is dense at once, echo density short of white noise", 1 - density (metal[0]), 0.2);
 
     // Suggestion
 
