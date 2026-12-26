@@ -260,6 +260,19 @@ Left to do:
 - Try it in hosts and on slow graphics cards. Drawing was only timed without one: 0.2 to 7 ms for each module at full size
 - Settings of the scenes, such as sensitivity, to be judged with real music
 
+## Openwork Monitor
+
+First version. The six seats come from published recordings of real rooms, with left and right chosen so that both speakers stand at the same angle, about 30 degrees, and matched in tone and level. Some single positions in the recordings were faulty and are left out. The small studio is also corrected for the tone of its dummy head. The way to the ears stays as recorded.
+
+Measured: a room uses about 2 to 4 % of one core at 48 kHz, a codec about 1 %. The rooms add no delay. Same loudness is within 0.1 dB after eight seconds of steady sound, and within 0.5 dB in the first second. An export with it switched on is the same as the input, sample for sample. The very quiet check follows the equal-loudness curves between 80 and 50 phon to within 0.3 dB from 50 Hz to 8 kHz.
+
+Left to do:
+
+- Listen to every room and speaker with music. The everyday speakers are set by hand and were not compared with real ones
+- A small, dry control room. The recordings used here are livelier than most of them
+- Try it in hosts, above all whether each tells it about exports
+- Codecs in the browser and on phones differ a little from the ones used here. HE-AAC is left out
+
 ## Openwork Analog Channel Strip
 
 Early version. The harmonics of Op-amp, Discrete and FET are within 0.2 dB of the console plugin they were fitted to, for a 1 kHz tone at -18 dBFS with 20 and 30 dB of drive. Other levels and drives were not compared.

@@ -20,6 +20,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Analog Channel Strip | Early version: a console with five circuits, transformer, 24 slightly different channels, hum and hiss, seven output stages, a gate, a five-band equaliser with six desk styles and vintage filters, a compressor with three kinds of detection, all in any order you drag them into, needle meters, sidechain input, loudness match, presets, A / B. Mono, stereo and surround up to 9.1.6 |
 | Openwork Meter | First version: large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono, loudness as heard at your seat, in sone, and reports as PDF, web page or text, of what was played or of whole files |
 | Openwork Analyser | First version: seventeen modules you show, hide, resize and rearrange: loudness, true peak, K-meter, VU meter, five kinds of peak needle meter, bit meter, spectrum, spectrogram, tuner, stereo phase scope, correlation as one number and in up to 64 bands, phase and stereo position for each frequency, oscilloscope, and Sight for Sore Ears, a visualizer with 25 scenes. Reports as PDF, web page or text. Freeze, full screen, seven layouts and your own |
+| Openwork Monitor | First version: hear your mix on headphones as if in four recorded rooms, on seven everyday speakers from a phone to a club, or through MP3, AAC and Opus. Crossfeed, five checks such as mono and very quiet, a reference song, headphone profiles, everything equally loud, and exports that stay untouched. Stereo and mono |
 
 Plugin settings may change before version 1.0.
 
@@ -160,6 +161,24 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Report** makes a report of what was played, or of files you choose. PDF and plain text are saved where you like. The web page opens in your browser: click its title to change it, and press **Save this page** to keep it as one file that works offline. The opened page is temporary, so save it if you need it later.
 - **As heard** estimates how loud the music sounds in your room. It has to know your volume first: turn your speakers down, press **Test sound**, turn them up to where you usually listen, hold a sound level meter where you sit, then press **Level** and type what it shows. A phone app is good enough for a rough reading. Set the level again when you change the volume. In **sone**, twice the number sounds twice as loud. **Now** shows which frequencies make up the loudness, **Over time** the last minute.
 - The window size button has a **Compact** size with the numbers alone.
+
+## Using the monitor
+
+![Openwork Monitor](docs/img/openwork-monitor.png)
+
+Put it last on the master track. It changes only what you hear.
+
+- **The row at the top** is the way of the sound. The round lights switch the codec, the room or speaker, and the headphone correction on and off.
+- **Exports stay clean.** While the host exports, the sound passes through untouched. A few hosts do not tell plug-ins that they export: there, click **Monitoring on** to switch it off first.
+- **Rooms** are recordings of real loudspeakers in real rooms, made with a dummy head. They work on headphones only. **Amount** sets how much of the room you hear. The classroom and the lecture hall have two seats.
+- **Plain crossfeed** lets each ear hear a little of the other side, without a room.
+- **Everyday speakers** are typical examples of their kind, set by hand, not copies of a product. **Loudness** is how far the speaker is turned up: small ones give up when they are loud. **Faults** adds its distortion and uneven tone. On headphones they also get some crossfeed.
+- **Checks**: mono, only the sides, only the bass, only the highs, and how it sounds when played very quietly.
+- **Codec** really encodes and decodes while you listen. That delays the sound by about 26 ms (Opus), 85 ms (AAC) or 119 ms (MP3) at 48 kHz, which the host makes up for. YouTube mostly uses Opus at up to 160 kbit/s. **Hear only what gets lost** plays the difference.
+- **Reference** plays a song you choose, as loud as your mix. You can drop the file on the window.
+- **Headphone correction** reads a text file with one filter in each line, as [AutoEq](https://autoeq.app) offers for thousands of headphones (choose the parametric equaliser). Drop it on the window.
+- **Same loudness** keeps every room, speaker and codec equally loud, so louder never wins. Sides, bass and highs alone are left as they are. If something would clip, it is turned down and a line at the bottom right says so.
+- `[` and `]` step through the list. A second click on the chosen one switches it off and on.
 
 ## Using the analyser
 

@@ -5,3 +5,12 @@
 	path = libs/clap-juce-extensions
 	url = https://github.com/free-audio/clap-juce-extensions.git
 	ignore = dirty
+[submodule "libs/opus"]
+	path = libs/opus
+	url = https://github.com/xiph/opus
+[submodule "libs/faac"]
+	path = libs/faac
+	url = https://github.com/knik0/faac
+[submodule "libs/faad2"]
+	path = libs/faad2
+	url = https://github.com/knik0/faad2
