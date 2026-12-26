@@ -253,6 +253,10 @@ The desk styles, Valve, Tape, Iron, the output stages and the vintage filters ar
 
 Surround from LCR to 9.1.6, with the same Speakers panel as the gate. It sets how the gate and the compressor work together across speakers. The console, equaliser and output stage are the same for all, but with a channel chosen each pair gets a desk channel of its own, and each speaker its own hiss. The LFE passes unchanged, sample for sample, until it is switched on; then it goes through the whole strip. Width works within each pair, and balance leaves the centre alone. In stereo nothing changes. 16 speakers with the compressor on take about 18 % of one core.
 
+A new circuit, output stage, kind of detection or order takes over while the old one still plays, so there is no gap: the level of a steady tone moves by 0.05 dB at most. A new order or detection is heard after about a fifth of a second.
+
+Iron is a core that Drive pushes too. On ten recordings with Drive at 0, full Iron changes the sound by 26 to 40 dB under the music, most where there is bass. Full hum is at -32 dBFS and full hiss at -41 dBFS.
+
 The needles reach 99 % in about 300 ms and go 1 to 1.5 % too far, as the VU standard asks.
 
 Left to do:

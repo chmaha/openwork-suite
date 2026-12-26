@@ -1,4 +1,5 @@
 #include "Console.h"
+#include <iterator>
 
 namespace openwork::strip
 {
@@ -94,6 +95,7 @@ void Console::process (double* const* audio, int channels, int count)
             m.bent = bent;
             m.flat = y;
             m.flux += core * (y - m.flux);
+            y += now.body * iron * m.flux;
             const double flux = m.flux * load;
             y -= iron * 5 * flux * flux * flux / (1 + 5 * flux * flux) / load;
             if (steel > 1e-6)
@@ -106,17 +108,33 @@ void Console::process (double* const* audio, int channels, int count)
             m.last = y;
             out[c] = m.still * gain[(size_t) c];
         }
-        const auto size = [] (double share) { return std::pow (10, (-96 + 42 * share) / 20) * std::min (1.0, share * 50); };
+        const auto size = [] (double share, double top) { return std::pow (10, (-96 + (96 + top) * share) / 20) * std::min (1.0, share * 50); };
         if (hum > 1e-6)
         {
             phase += 50 / rate;
             phase -= std::floor (phase);
-            const double wave = size (hum) * (0.5 * std::sin (turn * phase) + 0.35 * std::sin (3 * turn * phase) + 0.12 * std::sin (5 * turn * phase));
+            constexpr double parts[] { 0.5, 0.3, 0.35, 0.12, 0.14, 0.07, 0.09, 0.04, 0.05, 0.03, 0.03 };
+            static const auto mains = [&]
+            {
+                std::array<std::array<double, 2>, std::size (parts)> all {};
+                for (size_t k = 0; k < all.size(); ++k) all[k] = { parts[k] * std::cos (0.7 * (double) (k * k)), parts[k] * std::sin (0.7 * (double) (k * k)) };
+                return all;
+            }();
+            const double up = std::sin (turn * phase), on = std::cos (turn * phase);
+            double a = up, b = on, wave = 0;
+            for (const auto& [own, shifted] : mains)
+            {
+                wave += own * a + shifted * b;
+                const double next = a * on + b * up;
+                b = b * on - a * up;
+                a = next;
+            }
+            wave *= size (hum, -26);
             for (int c = 0; c < channels; ++c) out[c] += wave;
         }
         if (hiss > 1e-6)
         {
-            const double grain = size (hiss);
+            const double grain = size (hiss, -36);
             for (int c = 0; c < channels; ++c) out[c] += grain * noise();
         }
         if (channels == 2 && now.channel > 0)

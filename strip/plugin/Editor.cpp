@@ -509,7 +509,7 @@ StripEditor::StripEditor (StripProcessor& p)
     : Frame (p, "A whole mixing desk channel in one place", { "Strip" },
              { { "console", "In", "Switches the console on. It is the sound of the desk itself", 5, 0 },
                { "drive", "Drive", "How hard the sound is pushed into the circuit. The volume stays about the same", 5, 0 },
-               { "iron", "Iron", "Adds a transformer, which bends the bass first", 8, 0 },
+               { "iron", "Iron", "Adds a transformer. Quiet bass gets a little fuller and loud bass bends. Drive pushes it harder", 8, 0 },
                { "channel", "Channel", "Picks one of 24 channels. Each is a little different, and left and right are never quite equal. Exact is a perfect one", 8, 0 },
                { "hum", "Hum", "Adds the low hum of mains power", 9, 0 }, { "hiss", "Hiss", "Adds the soft noise of old equipment", 9, 0 },
                { "gate", "In", "Switches the gate on. It turns the sound down when it gets quiet", 4, 0 },

@@ -34,16 +34,17 @@ void Strip::prepare (double rate)
     vintage.prepare (rate);
     comp.prepare (rate);
     step = 1 / (0.005 * rate);
-    calm = (int) (0.01 * rate);
+    turn = 1 / (0.04 * rate);
     pace = 1 - std::exp (-1 / (0.01 * rate));
     ready = true;
-    apply (wanted);
     reset();
 }
 
 void Strip::reset()
 {
-    if (std::exchange (waiting, false)) apply (wanted);
+    playing = false;
+    circuits.share = stages.share = 1;
+    apply (wanted);
     for (int m = 0; m < modules; ++m)
     {
         clear ((Module) m);
@@ -52,8 +53,6 @@ void Strip::reset()
     line = final = {};
     last.reset();
     deep = {};
-    fade = 1;
-    hush = 0;
     width = now.width;
 }
 
@@ -68,8 +67,6 @@ void Strip::clear (Module m)
     }
 }
 
-// A new order or another curve starts from silence, so nothing clicks
-
 void Strip::set (const Settings& asked)
 {
     auto s = asked;
@@ -81,26 +78,34 @@ void Strip::set (const Settings& asked)
         s.width = 1;
     }
     wanted = s;
-    if (! ready) return;
-    if (waiting || ! alike (s, now))
-    {
-        waiting = true;
-        auto rest = s;
-        rest.order = now.order;
-        rest.console.circuit = now.console.circuit;
-        rest.comp.way = now.comp.way;
-        rest.finish.stage = now.finish.stage;
-        return apply (rest);
-    }
-    apply (s);
+    if (ready) apply (s);
+}
+
+// The transformer sits after the circuit, so Drive reaches it too
+
+static Console::Settings sound (Console::Settings c)
+{
+    c.load = c.drive + 18 * c.iron * (2 - c.iron);
+    c.body = 0.3;
+    return c;
 }
 
 void Strip::apply (const Settings& s)
 {
+    const auto was = now;
     now = s;
     for (auto& g : gate) g.set (s.gate);
-    console.set (s.console);
-    last.set (Console::finish (s.finish.stage, s.finish.push));
+    if (circuits.busy()) now.console.circuit = was.console.circuit;
+    if (stages.busy()) now.finish.stage = was.finish.stage;
+    const int rest = 2 * (int) (1 / turn);
+    if (playing && wet[(size_t) Module::console] > 0 && now.console.circuit != was.console.circuit) circuits.begin (console, rest);
+    if (playing && now.finish.stage != was.finish.stage)
+    {
+        stages.begin (last, rest);
+        before = was.finish.stage;
+    }
+    console.set (sound (now.console));
+    last.set (Console::finish (now.finish.stage, now.finish.push));
     const bool alike = s.eq.channel <= 0;
     const auto left = curves (s.eq, 0), right = curves (s.eq, 1);
     for (int i = 0; i < bands; ++i)
@@ -167,7 +172,7 @@ void Strip::act (Module m, double* const* audio, const double* const* beside, in
             }
             break;
         }
-        case Module::console: console.process (audio, channels, count); break;
+        case Module::console: colour (audio, channels, count); break;
         case Module::eq:
             if (channels == 1) std::copy_n (audio[0], count, single.data());
             if (! vintage.rests()) vintage.process (audio, channels, count);
@@ -177,6 +182,32 @@ void Strip::act (Module m, double* const* audio, const double* const* beside, in
             comp.process (audio, now.compBeside ? beside : audio, channels, count, [&] (int n, const auto& seen) { take (m, n, seen.down); });
             break;
     }
+}
+
+void Strip::colour (double* const* audio, int channels, int count)
+{
+    if (! circuits.busy()) return console.process (audio, channels, count);
+    blend (circuits, audio, channels, count, [&] (double* const* a) { circuits.old.process (a, channels, count); }, [&] (double* const* a) { console.process (a, channels, count); });
+}
+
+void Strip::finish (Console& c, Stage stage, double* const* audio, int channels, int count)
+{
+    if (stage == Stage::clean) late (final, tail, audio, channels, count);
+    else c.process (audio, channels, count);
+}
+
+template <typename Old, typename New> void Strip::blend (Swap& swap, double* const* audio, int channels, int count, Old&& old, New&& fresh)
+{
+    double* aside[] { other[0].data(), other[1].data() };
+    for (int c = 0; c < channels; ++c) std::copy_n (audio[c], count, aside[c]);
+    old (aside);
+    fresh (audio);
+    for (int n = 0; n < count; ++n)
+    {
+        const double share = swap.next (turn);
+        for (int c = 0; c < channels; ++c) audio[c][n] = aside[c][n] + share * (audio[c][n] - aside[c][n]);
+    }
+    if (! swap.busy()) apply (wanted);
 }
 
 void Strip::leave (Module m, double* const* audio, int channels, int count)
@@ -204,23 +235,8 @@ void Strip::close (double* const* sound, int channels, int count)
             sound[1][n] = middle - side;
         }
     }
-    if (now.finish.stage == Stage::clean) late (final, tail, sound, channels, count);
-    else last.process (sound, channels, count);
-    for (int n = 0; n < count; ++n)
-    {
-        if (! waiting && fade >= 1) continue;
-        if (! waiting && hush > 0) --hush;
-        else fade = std::clamp (fade + (waiting ? -step : step), 0.0, 1.0);
-        for (int c = 0; c < channels; ++c) sound[c][n] *= fade;
-    }
-    if (waiting && fade <= 0)
-    {
-        waiting = false;
-        apply (wanted);
-        for (int m = 0; m < modules; ++m) clear ((Module) m);
-        last.reset();
-        hush = calm;
-    }
+    if (! stages.busy()) finish (last, now.finish.stage, sound, channels, count);
+    else blend (stages, sound, channels, count, [&] (double* const* a) { finish (stages.old, before, a, channels, count); }, [&] (double* const* a) { finish (last, now.finish.stage, a, channels, count); });
 }
 
 void Strip::process (double* const* audio, const double* const* beside, int channels, int count, double* down)
@@ -233,6 +249,7 @@ void Strip::process (double* const* audio, const double* const* beside, int chan
 void Strip::process (std::span<Strip> all, const Pointers* audio, const Readers* beside, const int* counts, const Bond& bond, int count, double* down)
 {
     const size_t size = all.size();
+    for (auto& s : all) s.playing = true;
     std::array<Pointers, most> sound {};
     std::array<Readers, most> key {}, heard {};
     std::array<compressor::Compressor*, most> comps {};

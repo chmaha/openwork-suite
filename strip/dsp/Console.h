@@ -80,7 +80,7 @@ struct Slope
 class Console
 {
 public:
-    struct Settings { Circuit circuit = Circuit::discrete; double drive = 0, iron = 0, hum = 0, hiss = 0; int channel = 0; double steel = 0, load = 0; bool operator== (const Settings&) const = default; };
+    struct Settings { Circuit circuit = Circuit::discrete; double drive = 0, iron = 0, hum = 0, hiss = 0; int channel = 0; double steel = 0, load = 0, body = 0; bool operator== (const Settings&) const = default; };
 
     static Settings finish (Stage s, double push)
     {

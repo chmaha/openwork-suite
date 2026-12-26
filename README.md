@@ -286,7 +286,7 @@ One channel of a mixing desk. The sound goes through the sections from left to r
 
 - **Order:** drag a section by its name, or drag its block in the **Signal path** box. The lamp in the box switches a section on or off.
 - **Console** is the sound of the desk. **Op-amp** is the cleanest, **Discrete** is warm when pushed, **FET** is rich even at low levels, **Valve** adds mostly even harmonics and **Tape** rounds off peaks. **Drive** pushes the sound into the circuit and keeps the volume about the same.
-- **Iron** adds a transformer, which bends the bass first. **Channel** picks one of 24 channels that differ a little, with left and right never quite equal. **Exact** is a perfect one. **Hum** and **Hiss** are off until you turn them up.
+- **Iron** adds a transformer. It makes quiet bass a little fuller and bends loud bass, more so with more Drive. Sound with little bass hardly changes. **Channel** picks one of 24 channels that differ a little, with left and right never quite equal. **Exact** is a perfect one. **Hum** and **Hiss** are off until you turn them up. The lower half is what a good console might have, and near the top they are plainly heard.
 - **Output stage**, in Out, is the last amplifier in the desk, and **Push** drives it. **Clean** adds nothing. **Fine** is barely there, **Soft** rounds off peaks, **Sweet** adds mostly even harmonics and **Tape** is tape without its softer highs. **Core** is a transformer that gives way in the bass, and **Steel** is one with magnetic memory, so it colours quiet sound too.
 - **Equaliser:** the menu next to the name chooses how the desk behaves:
   - **Exact** does just what the knobs say.

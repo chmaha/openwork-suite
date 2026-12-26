@@ -48,16 +48,36 @@ public:
     void play (Bond::Part p) { role = p; }
     void seat (int pair);
     double fell() const { return lately; }
+    void follow (const Strip& other) { gate = other.gate; }
     double taken (Module m) { return std::exchange (deep[(size_t) m], 0.0); }
     double heat() const { return now.on[0] ? console.heat() : 0; }
 
 private:
     static constexpr int chunk = 64;
-    static bool alike (const Settings& a, const Settings& b) { return a.order == b.order && a.console.circuit == b.console.circuit && a.comp.way == b.comp.way && a.finish.stage == b.finish.stage; }
+
+    // A new circuit warms up unheard, then takes over while the old one fades
+
+    struct Swap
+    {
+        Console old;
+        double share = 1;
+        int warm = 0;
+        bool busy() const { return share < 1; }
+        void begin (Console& now, int rest) { old = now; now.reset(); share = 0; warm = rest; }
+        double next (double pace)
+        {
+            if (warm > 0) { --warm; return 0; }
+            share = std::min (1.0, share + pace);
+            return share * share * (3 - 2 * share);
+        }
+    };
+    template <typename Old, typename New> void blend (Swap&, double* const* audio, int channels, int count, Old&&, New&&);
     void apply (const Settings&);
     bool enter (Module, double* const* audio, int channels, int count);
     void act (Module, double* const* audio, const double* const* beside, int channels, int count);
     void leave (Module, double* const* audio, int channels, int count);
+    void colour (double* const* audio, int channels, int count);
+    void finish (Console&, Stage, double* const* audio, int channels, int count);
     void close (double* const* audio, int channels, int count);
     void take (Module m, int n, double v) { change[(size_t) n] = v; deep[(size_t) m] = std::max (deep[(size_t) m], v); }
     static void gates (std::span<Strip>, const bool* busy, const Pointers* audio, const Readers* beside, const int* counts, const Bond&, int count);
@@ -68,6 +88,8 @@ private:
     Settings now, wanted;
     std::array<Expander, 2> gate;
     Console console, last;
+    Swap circuits, stages;
+    Stage before = Stage::clean;
     Vintage vintage;
     eq::Engine eq;
     compressor::Compressor comp;
@@ -75,10 +97,11 @@ private:
     std::array<std::array<double, chunk>, 2> kept {};
     std::array<double, chunk> single {}, change {}, total {};
     Line line {}, final {};
-    double step = 0.004, fade = 1, width = 1, pace = 0.01;
-    int head = 0, tail = 0, hush = 0, calm = 480, place = 0;
+    std::array<std::array<double, chunk>, 2> other {};
+    double step = 0.004, turn = 0.0005, width = 1, pace = 0.01;
+    int head = 0, tail = 0, place = 0;
     double lately = 0;
     Bond::Part role = Bond::Part::joins;
-    bool waiting = false, ready = false;
+    bool ready = false, playing = false;
 };
 }

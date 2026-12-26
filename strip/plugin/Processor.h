@@ -1,7 +1,7 @@
 #pragma once
 #include "Base.h"
 #include "Needle.h"
-#include "Strip.h"
+#include "Rack.h"
 
 class StripProcessor : public Base
 {
@@ -24,7 +24,7 @@ private:
     bool surrounds() const override { return true; }
     double level (const char* id) const { return juce::Decibels::decibelsToGain ((double) value (id)); }
     double leaving (int seat) const;
-    std::vector<openwork::strip::Strip> engines { 1 };
+    openwork::strip::Rack rack;
     std::vector<double> middle;
     enum { left, right, between, below };
     std::array<int, Speakers::most> seats {};

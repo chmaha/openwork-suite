@@ -1,4 +1,4 @@
-#include "Strip.h"
+#include "Rack.h"
 #include "Needle.h"
 #include <chrono>
 #include <complex>
@@ -15,9 +15,9 @@ int main()
 {
     bool good = true;
     const auto check = [&] (const char* name, double value, double limit) { const bool ok = value <= limit; good = good && ok; std::printf ("%-4s %-58s %.4g (limit %.4g)\n", ok ? "ok" : "FAIL", name, value, limit); };
-    const auto run = [] (Sound x, const Settings& s, double rate = 48000, int block = 256, int channels = 2, const std::function<void (Strip&, size_t)>& turn = {})
+    const auto run = [] (Sound x, const Settings& s, double rate = 48000, int block = 256, int channels = 2, const std::function<void (Rack&, size_t)>& turn = {})
     {
-        Strip e;
+        Rack e;
         e.set (s);
         e.prepare (rate);
         std::vector<double> down ((size_t) block);
@@ -72,7 +72,7 @@ int main()
     // Resting
     {
         Settings s;
-        Strip e;
+        Rack e;
         e.prepare (48000);
         check ("all off is a pure delay", apart (run (noise, s), noise, e.latency()), 0);
         for (auto rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
@@ -82,7 +82,7 @@ int main()
             const auto y = run (x, s, rate);
             std::complex<double> sum;
             for (size_t i = (size_t) rate; i < 2 * (size_t) rate; ++i) sum += y[0][i] * std::polar (1.0, -2 * std::numbers::pi * 1000 * (double) i / rate);
-            Strip at;
+            Rack at;
             at.prepare (rate);
             const double late = -(std::arg (sum) + std::numbers::pi / 2) / (2 * std::numbers::pi * 1000) * rate;
             check ("console arrives when it says (samples)", std::abs (late - at.latency()), 0.5);
@@ -252,12 +252,31 @@ int main()
         const auto leap = [] (const Sound& y) { double most = 0; for (size_t i = 9601; i < y[0].size(); ++i) most = std::max (most, std::abs (y[0][i] - y[0][i - 1])); return most; };
         const auto x = tone (100, -12);
         const double still = leap (run (x, s));
-        const auto change = [&] (const std::function<void (Settings&)>& f) { return leap (run (x, s, 48000, 256, 2, [&] (Strip& e, size_t i) { if (i == 48128) { auto t = s; f (t); e.set (t); } })); };
+        const auto change = [&] (const std::function<void (Settings&)>& f) { return leap (run (x, s, 48000, 256, 2, [&] (Rack& e, size_t i) { if (i == 48128) { auto t = s; f (t); e.set (t); } })); };
         check ("reordering does not click", change ([] (Settings& t) { t.order = { Module::comp, Module::eq, Module::gate, Module::console }; }) / still, 2);
         check ("another circuit does not click", change ([] (Settings& t) { t.console.circuit = Circuit::tape; }) / still, 2);
         check ("switching sections does not click", change ([] (Settings& t) { t.on = { false, false, false, false }; }) / still, 2);
         check ("switching a desk does not click", change ([] (Settings& t) { t.eq.desk = 4; }) / still, 2);
         check ("another output stage does not click", change ([] (Settings& t) { t.finish = { Stage::steel, 12 }; }) / still, 2);
+        for (double hz : { 60.0, 220.0, 1000.0 })
+        {
+            const auto sound = tone (hz, -12);
+            const size_t wide = std::max<size_t> (1, (size_t) (hz / 100)) * (size_t) (48000 / hz);
+            double most = 0;
+            const auto level = [&] (const Sound& y, size_t from) { double sum = 0; for (size_t i = from; i < from + wide; ++i) sum += y[0][i] * y[0][i]; return 10 * std::log10 (sum); };
+            for (const auto& f : std::vector<std::function<void (Settings&)>> { [] (Settings& t) { t.console.circuit = Circuit::valve; }, [] (Settings& t) { t.console.circuit = Circuit::tape; }, [] (Settings& t) { t.finish = { Stage::steel, 12 }; }, [] (Settings& t) { t.finish = { Stage::sweet, 12 }; }, [] (Settings& t) { t.comp.way = Way::loop; }, [] (Settings& t) { t.order = { Module::comp, Module::eq, Module::gate, Module::console }; } })
+            {
+                auto base = s;
+                base.comp.threshold = -30;
+                auto to = base;
+                f (to);
+                const auto y = run (sound, base, 48000, 256, 2, [&] (Rack& e, size_t i) { if (i == 48128) e.set (to); });
+                const double from = level (y, 45600), end = level (y, y[0].size() - 2 * wide);
+                for (size_t i = 48000; i < 48000 + 19200 && i + 2 * wide < y[0].size(); i += 48) { const double now = level (y, i); most = std::max ({ most, std::min (from, end) - now, now - std::max (from, end) }); }
+            }
+            std::printf ("     changing circuit, stage, detection or order at %.0f Hz: %.2f dB at most\n", hz, most);
+            check ("no gap when something else is chosen (dB)", most, 0.3);
+        }
         check ("vintage switch does not click", change ([] (Settings& t) { t.eq.vintage = t.eq.lowOn = true; }) / still, 2);
         check ("turning drive does not click", change ([] (Settings& t) { t.console.drive = 24; }) / still, 2);
         auto t = s;
