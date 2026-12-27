@@ -74,7 +74,7 @@ int main (int argc, char** argv)
     Song song;
     p.setPlayHead (&song);
     const double rate = 48000, begins = 100;
-    const auto play = [&] (double from, double to, double gain = 1, auto&& each)
+    const auto play = [&] (double from, double to, double gain, auto&& each)
     {
         for (auto i = (juce::int64) (from * rate); i < (juce::int64) (to * rate); i += 512)
         {
