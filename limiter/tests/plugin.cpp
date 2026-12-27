@@ -723,7 +723,7 @@ int main (int argc, char** argv)
     }
     std::printf ("     scrolls %.2f to %.2f steps a frame, 3.33 is even\n", slowest, fastest);
     check ("display scrolls evenly with large audio blocks", slowest > 2.9 && fastest < 3.8);
-    juce::Image canvas (juce::Image::ARGB, d.getWidth(), d.getHeight(), true);
+    juce::Image canvas (juce::Image::ARGB, d.getWidth(), d.getHeight(), true, juce::SoftwareImageType());
     const double began = juce::Time::getMillisecondCounterHiRes();
     for (int k = 0; k < 60; ++k) { juce::Graphics g (canvas); d.paint (g); }
     const double cost = (juce::Time::getMillisecondCounterHiRes() - began) / 60;

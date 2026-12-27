@@ -616,7 +616,7 @@ public:
 
     void drawing (juce::Component& stage)
     {
-        juce::Image canvas (juce::Image::ARGB, stage.getWidth(), stage.getHeight(), true);
+        juce::Image canvas (juce::Image::ARGB, stage.getWidth(), stage.getHeight(), true, juce::SoftwareImageType());
         const double began = juce::Time::getMillisecondCounterHiRes();
         for (int k = 0; k < 40; ++k) { juce::Graphics g (canvas); stage.paint (g); }
         const double cost = (juce::Time::getMillisecondCounterHiRes() - began) / 40;

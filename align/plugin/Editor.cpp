@@ -140,7 +140,7 @@ void Board::refresh()
         case Verdict::nothing: t = processor.deaf() ? "Only this microphone is heard. In your host, send the main pair to the sidechain of this plugin." : processor.listening() ? "Keep playing. The first answer comes after 15 seconds of sound." : "Nothing was heard yet. Nothing is delayed."; c = -1; break;
         case Verdict::few: t = share + "Keep playing until there are at least three."; c = -1; break;
         case Verdict::clear: t = "Clear. " + share; c = 3; break;
-        case Verdict::likely: t = "Likely, but not certain. " + share + "Listen to a part where this instrument plays alone."; break;
+        case Verdict::likely: t = "Likely, but not certain. " + share + (a.passages.size() < 6 ? "Keep playing until there are at least six." : "Listen to a part where this instrument plays alone."); break;
         case Verdict::unclear: t = "Not clear. " + share + "Many players, or a lot of other sound in this microphone. Measure with a tape, or set the line by ear."; break;
         case Verdict::room: t = "The main pair hears this sound first. " + share + "It looks like a room microphone. Better leave it as it is."; break;
     }

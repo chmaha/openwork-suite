@@ -351,7 +351,7 @@ int main (int argc, char** argv)
     {
         p.show ("tail", 0);
         editor.tick();
-        juce::Image canvas (juce::Image::ARGB, c.getWidth(), c.getHeight(), true);
+        juce::Image canvas (juce::Image::ARGB, c.getWidth(), c.getHeight(), true, juce::SoftwareImageType());
         juce::Graphics g (canvas);
         c.paint (g);
         const auto at = c.handle (0);
@@ -368,12 +368,12 @@ int main (int argc, char** argv)
         p.show ("tail", 1);
         b.play (3000, [] (int, int) { return 0.0; });
         for (int i = 0; i < 200; ++i) editor.tick();
-        juce::Image still (juce::Image::ARGB, c.getWidth(), c.getHeight(), true);
+        juce::Image still (juce::Image::ARGB, c.getWidth(), c.getHeight(), true, juce::SoftwareImageType());
         juce::Graphics h (still);
         c.paint (h);
         p.show ("tail", 0);
         editor.tick();
-        juce::Image bare (juce::Image::ARGB, c.getWidth(), c.getHeight(), true);
+        juce::Image bare (juce::Image::ARGB, c.getWidth(), c.getHeight(), true, juce::SoftwareImageType());
         juce::Graphics k (bare);
         c.paint (k);
         p.show ("tail", 1);

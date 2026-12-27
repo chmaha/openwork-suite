@@ -280,7 +280,7 @@ int main (int argc, char** argv)
         };
         const auto sine = [] (double level, double t) { return std::pow (10, level / 20) * std::sin (2 * juce::MathConstants<double>::pi * 1000 * t); };
         juce::StringArray files {
-            save ("1 Loud & <soft>.wav", 2, 40.03, 48000, [&] (double t, int c) { return t >= 12.5 && t < 12.52 && c == 1 ? sine (-3, t) : sine (t < 20 ? -20 : -30, t); }),
+            save ("1 Loud & soft.wav", 2, 40.03, 48000, [&] (double t, int c) { return t >= 12.5 && t < 12.52 && c == 1 ? sine (-3, t) : sine (t < 20 ? -20 : -30, t); }),
             save (juce::String::fromUTF8 ("2 \xc3\x89tude, Dvo\xc5\x99\xc3\xa1k.wav"), 2, 20, 44100, [&] (double t, int) { return sine (-26, t); }),
             save ("3 Silence.wav", 1, 2, 48000, [] (double, int) { return 0.0; }),
             save ("4 Six speakers.wav", 6, 15, 48000, [&] (double t, int c) { return c == 3 ? sine (-6, t) : c == 2 ? sine (-20, t) : 0; }) };
@@ -308,7 +308,7 @@ int main (int argc, char** argv)
         const auto text = r.asText(), page = r.asPage();
         const auto paper = r.asPdf();
         const juce::String raw = juce::String::createStringFromData (paper.getData(), (int) juce::jmin ((size_t) 8, paper.getSize()));
-        b.check ("  all three are written", text.contains ("LATE <PIANOS>") && page.contains ("Late &lt;Pianos&gt; &amp; more") && ! page.contains ("Loud & <soft>") && raw == "%PDF-1.7" && paper.getSize() > 50000);
+        b.check ("  all three are written", text.contains ("LATE <PIANOS>") && page.contains ("Late &lt;Pianos&gt; &amp; more") && page.contains ("Loud &amp; soft") && ! page.contains ("Loud & soft") && raw == "%PDF-1.7" && paper.getSize() > 50000);
         b.check ("  comparisons are there, and the page can hide them", text.contains ("usual") && page.contains ("id=\"views\"") && page.contains ("Usual for classical"));
         const auto keep = [&] (const char* name, const Paperwork& what) { if (argc > 1) for (int k = 0; k < Paperwork::kinds; ++k) what.write ((Paperwork::Kind) k, juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (name) + Paperwork::endings[k])); };
         keep ("report", r);

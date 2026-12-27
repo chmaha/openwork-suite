@@ -98,6 +98,7 @@ int main (int argc, char** argv)
     const auto spot = [&] (long long n) { return music[(size_t) n % music.size()] + 0.1f * other[(size_t) n % music.size()]; };
     const auto main = [&] (long long n) { return (n < late ? 0.0f : 0.6f * music[(size_t) (n - late) % music.size()]) + other[(size_t) n % music.size()]; };
     const int blocks = (int) music.size() / 512;
+    const int longer = juce::jmax (blocks, 95 * 48000 / 512);
     Wire w;
     e.tick();
     b.check ("nothing heard, nothing to use", ! e.apply.isEnabled() && e.board.words().startsWith ("Nothing was heard"));
@@ -108,7 +109,7 @@ int main (int argc, char** argv)
     e.ear.onClick();
     p.forget();
     e.ear.onClick();
-    w.play (p, 0, blocks, spot, main);
+    w.play (p, 0, longer, spot, main);
     e.ear.onClick();
     e.tick();
     std::printf ("     found %.2f ms, %d of %d: %s\n", p.mark(), agreeing (p.view()->answer, p.mark()), (int) p.view()->answer.passages.size(), e.board.words().toRawUTF8());
@@ -170,7 +171,7 @@ int main (int argc, char** argv)
     {
         bool inside = true;
         p.listen (true);
-        w.play (p, 0, blocks, spot, main);
+        w.play (p, 0, longer, spot, main);
         p.listen (false);
         for (const auto& [wide, tall] : { std::pair { 1060, 600 }, std::pair { 1240, 760 }, std::pair { 1900, 1000 } })
         {

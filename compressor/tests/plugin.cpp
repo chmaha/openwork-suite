@@ -279,7 +279,7 @@ int main (int argc, char** argv)
     editor.ear.mouseUp (pointer (goal, spot));
     check ("dragging moves it", editor.ear.node (0).getDistanceFrom (goal) < 2);
     editor.tick();
-    juce::Image view (juce::Image::ARGB, editor.ear.getWidth(), editor.ear.getHeight(), true);
+    juce::Image view (juce::Image::ARGB, editor.ear.getWidth(), editor.ear.getHeight(), true, juce::SoftwareImageType());
     const double from = juce::Time::getMillisecondCounterHiRes();
     for (int k = 0; k < 60; ++k) { juce::Graphics g (view); editor.ear.paint (g); }
     const double each = (juce::Time::getMillisecondCounterHiRes() - from) / 60;
@@ -496,7 +496,7 @@ int main (int argc, char** argv)
         editor.tick();
     }
 
-    juce::Image canvas (juce::Image::ARGB, d.getWidth(), d.getHeight(), true);
+    juce::Image canvas (juce::Image::ARGB, d.getWidth(), d.getHeight(), true, juce::SoftwareImageType());
     const double began = juce::Time::getMillisecondCounterHiRes();
     for (int k = 0; k < 60; ++k) { juce::Graphics g (canvas); d.paint (g); }
     const double cost = (juce::Time::getMillisecondCounterHiRes() - began) / 60;

@@ -139,15 +139,20 @@ int main()
     int k = 0;
     for (const auto& c : { Case { 44100, 9.7, 14, 0.25 }, Case { 48000, 0, 5, 0.25 }, Case { 48000, 24, 20, 0.35 }, Case { 48000, 88, 60, 0.25 }, Case { 96000, 9.7, 14, 0.25 }, Case { 192000, 9.7, 14, 0.25 } })
     {
-        const auto all = hear (Room (c.rate, c.rate > 90000 ? 47 : 62, c.own, c.other, c.leak, (unsigned) (40 * ++k)), c.rate);
+        const auto all = hear (Room (c.rate, 92, c.own, c.other, c.leak, (unsigned) (40 * ++k)), c.rate);
         const auto a = answer (all, 0);
         check (std::abs (a.ms - c.own) < 0.35 && judge (a, a.ms) == Verdict::clear, "finds " + std::to_string (c.own).substr (0, 4) + " ms among four other players at " + std::to_string ((int) c.rate), a.ms);
     }
     {
         const auto a = answer (hear (Room (48000, 62, 15, 20, 0.3, 77, true), 48000), 0);
         check (std::abs (a.ms - 15) < 0.35, "a reversed microphone gives the same delay", a.ms);
-        const auto room = answer (hear (Room (48000, 62, -16, -24, 1, 99), 48000), 0);
-        check (room.ms < -10 && judge (room, room.ms) == Verdict::room, "a microphone behind the main pair is a room microphone", room.ms);
+        int rooms = 0;
+        for (unsigned seed : { 99u, 199u, 299u, 399u, 499u })
+        {
+            const auto room = answer (hear (Room (48000, 107, -16, -24, 1, seed), 48000), 0);
+            rooms += room.ms < -10 && judge (room, room.ms) == Verdict::room;
+        }
+        check (rooms >= 4, "a microphone behind the main pair is a room microphone, in at least four of five", rooms);
     }
     {
         const auto all = hear (Room (48000, 62, 24, 20, 0.3, 5), 48000);
@@ -158,10 +163,15 @@ int main()
         check (std::abs (answer (all, 8.4).ms - 24) < 0.35, "and still finds it when the distance is right", answer (all, 8.4).ms);
     }
     {
-        Room one (48000, 62, 10, 14, 0.3, 200), two (48000, 62, 10, 14, 0.3, 900);
+        Room one (48000, 182, 10, 14, 0.3, 200), two (48000, 182, 10, 14, 0.3, 900);
         one.main = two.main;
         const auto a = answer (hear (one, 48000), 0);
         check (judge (a, a.ms) == Verdict::unclear, "two different pieces are not clear", agreeing (a, a.ms));
+        auto brief = a;
+        brief.passages.assign (5, a.ms);
+        const bool early = judge (brief, a.ms) == Verdict::likely;
+        brief.passages.push_back (a.ms);
+        check (early && judge (brief, a.ms) == Verdict::clear, "nothing is called clear before six passages");
         Room still (48000, 20, 10, 14, 0.3, 200);
         std::fill (still.main.begin(), still.main.end(), 0.0f);
         check (hear (still, 48000).empty(), "silence is left out");

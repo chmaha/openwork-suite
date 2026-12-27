@@ -176,6 +176,6 @@ Verdict judge (const Answer& a, double ms)
     if (all == 0) return Verdict::nothing;
     if (all < 3) return Verdict::few;
     if (ms < -1) return n >= 0.45 * all ? Verdict::room : Verdict::unclear;
-    return n >= 0.7 * all ? Verdict::clear : n >= 0.45 * all ? Verdict::likely : Verdict::unclear;
+    return n >= 0.7 * all && all >= 6 ? Verdict::clear : n >= 0.45 * all ? Verdict::likely : Verdict::unclear;
 }
 }
