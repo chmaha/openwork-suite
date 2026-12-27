@@ -212,7 +212,12 @@ int main (int argc, char** argv)
     p.restartMeters();
     run (2, tone (1000, -12, -12));
     image = picture ("cloud-middle");
+    b.check ("cloud: the loudest is red", rgb (image, field, 0.49f, middle).getRed() > 2 * rgb (image, field, 0.49f, middle).getBlue());
     b.check ("cloud: the same on both sides gathers in the middle", seen (0.49f) > 0.5f && seen (0.05f) < 0.4f && seen (0.95f) < 0.4f);
+    p.restartMeters();
+    run (3, [&] (int i, int side) { return tone (200, -12, -12) (i, side) + tone (1000, -70, -70) (i, side); });
+    image = picture ("cloud-quiet");
+    b.check ("cloud: far quieter than the loudest is blue, whatever its frequency", rgb (image, field, 0.49f, middle).getBlue() > 1.5 * rgb (image, field, 0.49f, middle).getRed());
     p.choose (fieldColour, 1);
     p.restartMeters();
     run (2, tone (1000, -90, -12));

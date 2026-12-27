@@ -279,15 +279,15 @@ class BandPane : public Pane
 {
 public:
     BandPane (AnalyserProcessor& a, bool turning) : Pane (a), round (turning) {}
-    void restart() override { glow.fill ({}); std::fill (mist.begin(), mist.end(), 0.0f); loud.clear(); top = 0; }
+    void restart() override { glow.fill ({}); mist.clear(); loud.clear(); top = 0; }
     void advance (double passed, const Sound& s) override
     {
         const bool cloud = ! round && get (fieldLook) == 1;
         const float f = juce::jmin (scale, 1.5f, (cloud ? 1000 : 1920) / juce::jmax (1.0f, w), (cloud ? 800 : 1200) / juce::jmax (1.0f, h));
-        if (glow.size ((int) (w * f), (int) (h * f)) || mist.size() != glow.pixels.size()) mist.assign (glow.pixels.size(), 0);
+        if (glow.size ((int) (w * f), (int) (h * f)) || mist.size() != glow.pixels.size()) { mist.assign (glow.pixels.size(), 0); tint = mist; }
         static constexpr float times[] { 0.33f, 1, 4 };
         const float stay = (float) std::exp (-passed / (times[juce::jlimit (0, 2, get (round ? wheelGlow : fieldGlow))] * (round ? 0.18 : 0.3)));
-        if (cloud) spread (stay, passed, f);
+        if (cloud) { spread (mist, stay, passed, f); if (get (fieldColour) == 0) spread (tint, stay, passed, f); }
         else for (auto& c : glow.pixels) c = c * stay;
         const int size = get (round ? wheelSize : fieldSize) * (s.rate < 60000 ? 1 : s.rate < 120000 ? 2 : 4);
         shot.set (size, 0);
@@ -301,6 +301,7 @@ public:
             deep.set (longer, 0);
             deep.take (s.last (0, longer), s.last (1, longer));
             bright = juce::jmax (-54.0f, bright - (float) span * 4);
+            loudest = juce::jmax (-54.0f, loudest - (float) span * 4);
             return drift (s.rate, size, longer, f, (float) juce::jmin (3.0, span / 0.04));
         }
         const int parts = get (round ? wheelBands : fieldBands);
@@ -431,21 +432,25 @@ private:
     {
         const double last = juce::jmin (20000.0, rate * 0.48);
         const float range = (float) get (fieldRange), foot = (h - 20) * f, tall = (h - 28) * f, soft = juce::jmax (1.2f * f, 0.006f * (float) glow.w), wide = 3.5f * soft;
-        const float slope = get (fieldEven) != 0 ? 6 : 4, open = bright;
+        const float slope = get (fieldEven) != 0 ? 6 : 4, open = bright, most = loudest;
+        const bool tinted = get (fieldColour) == 0;
         const int reach = (int) std::ceil (wide * 2.4f);
         const auto drop = [&] (int y, double l, double r, double hz, float share)
         {
             const double power = juce::jmax (l, r);
             if (power < 1e-14) return;
-            const float loudness = (float) (10 * std::log10 (power) + slope * std::log2 (hz / 1000)), v = juce::jlimit (0.0f, 1.0f, 1 + (loudness - open + 6) / range);
+            const float plain = (float) (10 * std::log10 (power)), high = juce::jlimit (0.0f, 1.0f, 1 + (plain - most + 12) / (0.8f * range)), loudness = plain + slope * (float) std::log2 (hz / 1000), v = juce::jlimit (0.0f, 1.0f, 1 + (loudness - open + 6) / range);
             bright = juce::jmax (bright, loudness);
+            loudest = juce::jmax (loudest, plain);
             if (v <= 0) return;
             const float x = (float) glow.w * (0.5f + 0.45f * (float) ((std::sqrt (r) - std::sqrt (l)) / std::sqrt (power))), a = amount * share * v * v * v * v;
-            float* to = mist.data() + y * glow.w;
+            float *to = mist.data() + y * glow.w, *hue = tint.data() + y * glow.w;
             for (int i = juce::jmax (0, (int) x - reach), end = juce::jmin (glow.w - 1, (int) x + reach); i <= end; ++i)
             {
                 const float d = ((float) i + 0.5f - x) / soft, q = juce::jmax (0.0f, 1 - d * d / (2.4f * 2.4f * 12.25f));
-                to[i] += a * (0.55f / (1 + d * d) * q + 0.16f * q * q);
+                const float more = a * (0.55f / (1 + d * d) * q + 0.16f * q * q);
+                to[i] += more;
+                if (tinted) hue[i] += more * high;
             }
         };
         const auto row = [&] (int y, const Shot& from, int points, float part)
@@ -483,16 +488,16 @@ private:
         thick += (1 - std::exp (-amount * 0.04f / (*at > thick ? 0.15f : 1.2f))) * (*at - thick);
     }
 
-    void spread (float stay, double passed, float f)
+    void spread (std::vector<float>& smoke, float stay, double passed, float f)
     {
         const int across = glow.w, tall = glow.h;
         const float part = juce::jlimit (0.0f, 0.24f, (float) (passed * 60 * 0.09) * f * f), own = (1 - 2 * part) * stay, side = part * stay;
-        if (mist.empty()) return;
+        if (smoke.empty()) return;
         above.assign ((size_t) across, 0);
         level.resize ((size_t) across);
         for (int y = 0; y < tall; ++y)
         {
-            float* v = mist.data() + y * across;
+            float* v = smoke.data() + y * across;
             const float* below = y + 1 < tall ? v + across : nullptr;
             std::copy (v, v + across, level.begin());
             for (int x = 0; x < across; ++x) v[x] = own * v[x] + side * (above[(size_t) x] + (below != nullptr ? below[x] : 0.0f));
@@ -501,7 +506,7 @@ private:
         const float middle = 1 - 2 * part;
         for (int y = 0; y < tall; ++y)
         {
-            float* v = mist.data() + y * across;
+            float* v = smoke.data() + y * across;
             std::copy (v, v + across, level.begin());
             for (int x = 1; x + 1 < across; ++x) v[x] = middle * level[(size_t) x] + part * (level[(size_t) x - 1] + level[(size_t) x + 1]);
         }
@@ -511,13 +516,23 @@ private:
     {
         if (mist.size() != glow.pixels.size()) return;
         const float open = 1.7f / juce::jmax (0.12f, thick);
+        const bool tinted = get (fieldColour) == 0;
         static const auto lit = [] { std::array<float, 4097> t; for (size_t i = 0; i < t.size(); ++i) { const float q = (float) i / 4096; t[i] = 1 - std::exp (-std::pow (8 * q * q, 0.72f)); } return t; }();
         for (int y = 0; y < glow.h; ++y)
             for (int x = 0; x < glow.w; ++x)
             {
                 const float d = mist[(size_t) (y * glow.w + x)] * open, v = d < 0.0005f ? 0 : lit[(size_t) (std::sqrt (juce::jmin (8.0f, d) / 8) * 4096)];
+                if (tinted && v >= 0.01f) { glow.row (y)[x] = vivid (tint[(size_t) (y * glow.w + x)] / mist[(size_t) (y * glow.w + x)]).towards ({ 1, 1, 1 }, 0.45f * juce::jmax (0.0f, v - 0.7f)) * juce::jmin (1.0f, 1.45f * v); continue; }
                 glow.row (y)[x] = v < 0.01f ? Ink {} : ink (v, ((float) x / (float) glow.w - 0.5f) / 0.45f) * juce::jmin (1.0f, v * 2.5f);
             }
+    }
+
+    static Ink vivid (float level)
+    {
+        static constexpr Ink scale[] { { 0.16f, 0.38f, 1 }, { 0.08f, 0.72f, 1 }, { 0.03f, 0.98f, 0.95f }, { 0, 0.98f, 0.6f }, { 0.1f, 0.98f, 0.1f }, { 0.7f, 0.92f, 0.05f }, { 1, 0.8f, 0.05f }, { 1, 0.52f, 0.05f }, { 1, 0.08f, 0.09f } };
+        const float at = juce::jlimit (0.0f, 7.999f, level * 8);
+        const auto i = (size_t) at;
+        return scale[i].towards (scale[i + 1], at - (float) i);
     }
 
     Ink ink (float v, float lean) const
@@ -530,14 +545,14 @@ private:
         return c.towards ({ 1, 1, 1 }, 0.5f * juce::jmax (0.0f, v - 0.7f)) * (0.25f + 0.75f * v);
     }
 
-    std::vector<float> mist, above, level, tops;
+    std::vector<float> mist, tint, above, level, tops;
     Shot deep;
     bool round;
     Shot shot;
     Canvas glow;
     std::vector<double> loud, side;
     double top = 0, since = 0;
-    float bright = -54, thick = 1;
+    float bright = -54, loudest = -54, thick = 1;
 };
 
 class ScopePane : public Pane
