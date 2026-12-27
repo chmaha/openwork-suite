@@ -71,6 +71,8 @@ public:
 
     void restart() { again.store (true, std::memory_order_relaxed); }
 
+    bool restarting() const { return again.load (std::memory_order_relaxed); }
+
     void process (const double* const* audio, int channels, int samples)
     {
         if (again.exchange (false, std::memory_order_relaxed)) reset();

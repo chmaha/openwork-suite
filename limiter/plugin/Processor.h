@@ -16,9 +16,12 @@ public:
     float loudnessTarget() const { return tree.state.getProperty ("view_target", -14.0f); }
     void aimFor (float lufs) { tree.state.setProperty ("view_target", lufs, nullptr); }
     float real (float heard) const { return heard <= -70 ? heard : heard + (on ("unity") && ! on ("bypass") ? value ("gain") : 0); }
-    float loudnessNow() const { return real (loudOut.whole); }
+    float loudnessNow() const { return loudOut.restarting() ? -100.0f : real (loudOut.whole); }
     bool canMatch() const override { return loudnessNow() > -70 && ! on ("bypass") && ! on ("removed") && heard() < 0; }
     void match() override;
+    static constexpr float mostGain = 30;
+    float neededGain() const { return value ("gain") + loudnessTarget() - loudnessNow(); }
+    float missed() const;
     juce::AudioProcessorEditor* createEditor() override;
     Catch caught;
     double rate() const { return speed; }
@@ -45,6 +48,7 @@ private:
     int steady() const override { return std::max (limiters[0].latency (pick ("over")), limiters[0].latency (openwork::limiter::Chain::most)); }
     int doublings() const { return finest() ? openwork::limiter::Chain::most : pick ("over"); }
     bool rendered = false;
+    std::atomic<float> edge { -100 };
     void work (const Block&) override;
     float finish (const Block&) override;
     bool audition (double* const* audio, int channels, int count) override;

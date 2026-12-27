@@ -138,8 +138,8 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - **Dither** is for exporting to a lower bit depth. Use it as the last step. **Shaping** moves its noise to where the ear hears it least.
 - The meters show peaks for left and right, then momentary (M), short-term (S) and integrated (I) loudness. Click the bars to change the scale, to read distances from the target, or to restart whenever playback starts.
 - **Loudness range** tells how far quiet and loud parts lie apart. **Measuring** means that the integrated value may still move. **Pause** holds the long readings.
-- Click a loudness number to make it your target. Play a recording you like, click, then match your own.
-- Pick a loudness target under the meters. **Match** sets Gain from what has been heard so far to reach it. When the limiter is working hard, play the part again and press it once more to get closer.
+- Click the integrated loudness to make it your target. Play a recording you like, click, then match your own.
+- Pick a loudness target under the meters. **Match** sets Gain from what has been heard so far to reach it. When the limiter is working hard, play the part again and press it once more to get closer. Gain only turns up: when the sound is louder than the target even at 0 dB, the button says by how much.
 - The pale line across the display is the short-term loudness. The dashed line is your target. The time button shows from 5 seconds to 5 minutes, or everything since the last restart.
 - The biggest reductions carry a label. Right-click the display to switch the labels off, to change its height, or to count from K-12, K-14 or K-20. **Cut** shows the reduction for left and right.
 - The output bars show the RMS level of the last 0.4 seconds in full colour and the peak behind it. Click them for a scale of 60, 48, 32 or 16 dB, or K-20, K-14 or K-12, and to choose between true peaks and sample peaks. They turn yellow while **Unity gain** is on. Click **True peak** or **Most reduction** to start only that number again.

@@ -182,10 +182,51 @@ int main (int argc, char** argv)
     }
     {
         p.aimFor (-20);
-        const auto at = editor.meters.row (1).getCentre().toFloat();
-        const auto time = juce::Time::getCurrentTime();
-        editor.meters.mouseDown ({ juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &editor.meters, &editor.meters, time, at, time, 1, false });
-        check ("clicking a reading makes it the target", std::abs (p.loudnessTarget() - p.loudOut.recent) < 0.06f && p.loudnessTarget() != -20);
+        const auto clickRow = [&] (int row)
+        {
+            const auto at = editor.meters.row (row).getCentre().toFloat();
+            const auto time = juce::Time::getCurrentTime();
+            editor.meters.mouseDown ({ juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &editor.meters, &editor.meters, time, at, time, 1, false });
+        };
+        clickRow (1);
+        clickRow (2);
+        check ("clicking short term or momentary leaves the target alone", p.loudnessTarget() == -20);
+        clickRow (0);
+        check ("clicking integrated makes it the target", std::abs (p.loudnessTarget() - p.loudOut.whole) < 0.06f && p.loudnessTarget() != -20);
+        {
+            const float gain = p.value ("gain");
+            set (p, "gain", 0);
+            p.aimFor (-20);
+            p.restartMeters();
+            listenTo (600, 0.05f);
+            const float plain = p.loudnessNow();
+            check ("a target within reach is not called missed", plain < -20 && p.missed() == 0);
+            p.aimFor (-35);
+            check ("a target below Gain 0 is called too loud", std::abs (p.missed() - (plain + 35)) < 0.06f);
+            set (p, "gain", 4);
+            p.restartMeters();
+            listenTo (600, 0.05f);
+            p.match();
+            check ("match stops at 0 dB and still says how much is left", p.value ("gain") == 0 && p.loudnessNow() <= -70 && std::abs (p.missed() - (plain + 35)) < 0.1f);
+            check ("match waits for new sound before it moves Gain again", ! p.canMatch());
+            editor.tick();
+            if (argc > 1)
+            {
+                juce::File shot (juce::File::getCurrentWorkingDirectory().getChildFile ("missed.png"));
+                shot.deleteFile();
+                juce::FileOutputStream out (shot);
+                juce::PNGImageFormat().writeImageToStream (editor.createComponentSnapshot (editor.getLocalBounds(), true, 1.5f), out);
+            }
+            p.aimFor (-20);
+            check ("another target clears it", p.missed() == 0);
+            p.restartMeters();
+            listenTo (600, 0.0004f);
+            p.aimFor (-5);
+            check ("a target above the highest Gain is called too quiet", p.missed() < -1);
+            set (p, "gain", gain);
+            p.restartMeters();
+            listenTo (300, 0.05f);
+        }
         struct Head : juce::AudioPlayHead { bool on = false; juce::Optional<PositionInfo> getPosition() const override { PositionInfo i; i.setIsPlaying (on); return i; } } head;
         p.setPlayHead (&head);
         listenTo (100, 0.05f);

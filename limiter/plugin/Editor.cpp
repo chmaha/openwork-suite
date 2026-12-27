@@ -357,12 +357,12 @@ void Meters::resized()
 
 void Meters::mouseMove (const juce::MouseEvent& e)
 {
-    const bool aims = rows[0].getUnion (rows[2]).contains (e.getPosition()), scales = bars.contains (e.getPosition());
+    const bool aims = rows[0].contains (e.getPosition()), scales = bars.contains (e.getPosition());
     setMouseCursor (aims || scales ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
     const int speaker = many > 2 && scales ? (int) ((float) (e.x - bars.getX()) * (float) many / 24) : -1;
     const bool own = speaker >= 0 && speaker < (int) many;
     const bool resets = rows[4].getUnion (rows[5]).contains (e.getPosition());
-    setTooltip (own ? processor.speakers().labels[speaker] + ": peak " + juce::String (hold[(size_t) speaker], 1) + ", RMS " + juce::String (firm[(size_t) speaker], 1) + " dB" : aims ? "Click to make this reading the target" : resets ? "Click to start this reading again" : scales ? "Click for the scales and more" : "");
+    setTooltip (own ? processor.speakers().labels[speaker] + ": peak " + juce::String (hold[(size_t) speaker], 1) + ", RMS " + juce::String (firm[(size_t) speaker], 1) + " dB" : aims ? "Click to make this loudness the target" : resets ? "Click to start this reading again" : scales ? "Click for the scales and more" : "");
     if (resets) setMouseCursor (juce::MouseCursor::PointingHandCursor);
 }
 
@@ -371,8 +371,7 @@ void Meters::mouseDown (const juce::MouseEvent& e)
     if (bars.contains (e.getPosition()) || e.mods.isPopupMenu()) return menu();
     if (rows[4].contains (e.getPosition())) processor.highest = 0;
     if (rows[5].contains (e.getPosition())) processor.deepest = 0;
-    for (int i = 0; i < 3; ++i)
-        if (const float v = reading (i); rows[(size_t) i].contains (e.getPosition()) && v > -40) processor.aimFor (juce::jlimit (-40.0f, -5.0f, (float) juce::roundToInt (v * 10) / 10));
+    if (const float v = reading (0); rows[0].contains (e.getPosition()) && v > -40) processor.aimFor (juce::jlimit (-40.0f, -5.0f, (float) juce::roundToInt (v * 10) / 10));
 }
 
 void Meters::menu()
@@ -546,8 +545,7 @@ Target::Target (LimiterProcessor& p) : processor (p)
 {
     addAndMakeVisible (choice);
     addAndMakeVisible (match);
-    choice.setTooltip ("The loudness you are aiming for. It is drawn as a dashed line");
-    match.setTooltip ("Sets Gain from what has been heard so far to reach the target. Play a loud part first, and press it again to get closer");
+    match.setTooltip ("Sets Gain from what has been heard so far to reach the target, measured as integrated loudness. Play the whole piece, or a loud part, first, and press it again to get closer");
     choice.onClick = [this] { menu(); };
     match.onClick = [this] { processor.match(); };
 }
@@ -582,13 +580,18 @@ void Target::ask()
 void Target::refresh()
 {
     const float t = processor.loudnessTarget(), now = processor.loudnessNow();
+    const float missed = processor.missed();
     juce::String text = "No target";
     if (t < 0)
     {
         text = juce::String (t, std::abs (t - std::round (t)) < 0.01f ? 0 : 1) + " LUFS";
-        if (now > -70) text << "  " << (now - t >= 0.05f ? "+" : "") << juce::String (std::abs (now - t) < 0.05f ? 0.0f : now - t, 1);
+        if (missed != 0) text << (missed > 0 ? ", too loud by " : ", too quiet by ") << juce::String (std::abs (missed), 1) + " dB";
+        else if (now > -70) text << "  " << (now - t >= 0.05f ? "+" : "") << juce::String (std::abs (now - t) < 0.05f ? 0.0f : now - t, 1);
     }
     if (choice.getButtonText() != text) choice.setButtonText (text);
+    choice.setTooltip (missed > 0 ? "Gain cannot go below 0 dB, and the sound is still louder than the target there. Turn it down before the limiter"
+                       : missed < 0 ? "Even the highest Gain does not reach the target. Turn the sound up before the limiter"
+                                    : "The integrated loudness you are aiming for. It is drawn as a dashed line");
     match.setEnabled (t < 0 && processor.canMatch());
 }
 

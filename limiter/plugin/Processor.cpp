@@ -16,7 +16,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     Controls c;
     juce::StringArray names;
     for (const auto& s : styles) names.add (s.name);
-    c.number ("gain", "Gain", { 0, 30 }, 0, 1, "dB");
+    c.number ("gain", "Gain", { 0, LimiterProcessor::mostGain }, 0, 1, "dB");
     c.choice ("style", "Style", names);
     c.number ("look", "Lookahead", Controls::curved (0, 5, 1), 0.25f, 2, "ms");
     c.number ("attack", "Attack", Controls::curved (0, 2000, 40), 36, 1, "ms");
@@ -164,10 +164,25 @@ void LimiterProcessor::match()
     tree.copyState();
     undo.beginNewTransaction();
     gain->beginChangeGesture();
-    gain->setValueNotifyingHost (gain->convertTo0to1 (juce::jlimit (0.0f, 30.0f, value ("gain") + loudnessTarget() - loudnessNow())));
+    const float needed = neededGain(), next = juce::jlimit (0.0f, mostGain, needed);
+    edge = std::abs (needed - next) > 0.05f ? loudnessTarget() + next - needed : -100.0f;
+    gain->setValueNotifyingHost (gain->convertTo0to1 (next));
     gain->endChangeGesture();
     tree.copyState();
     restartMeters();
+}
+
+float LimiterProcessor::missed() const
+{
+    if (loudnessTarget() >= 0) return 0;
+    const float now = loudnessNow(), gain = value ("gain");
+    if (now <= -70)
+    {
+        const float over = edge > -70 ? edge - loudnessTarget() : 0;
+        return (over > 0.05f && gain <= 0.01f) || (over < -0.05f && gain >= mostGain - 0.01f) ? over : 0;
+    }
+    const float needed = neededGain(), over = juce::jlimit (0.0f, mostGain, needed) - needed;
+    return std::abs (over) > 0.05f ? over : 0;
 }
 
 void LimiterProcessor::begin (double rate, int block)

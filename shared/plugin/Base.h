@@ -58,7 +58,7 @@ public:
     void show (const char* name, int v);
     static const juce::StringArray& carried();
     virtual bool soloed() const { return false; }
-    virtual bool canMatch() const { return loudIn.whole > -70 && loudOut.whole > -70 && ! on ("bypass") && ! soloed(); }
+    virtual bool canMatch() const { return ! loudOut.restarting() && loudIn.whole > -70 && loudOut.whole > -70 && ! on ("bypass") && ! soloed(); }
     float difference() const { return loudOut.whole - loudIn.whole; }
     virtual void match();
     void restartWithPlayback (bool on) { tree.state.setProperty ("view_fresh", on ? 1 : 0, nullptr); fresh = on; }
