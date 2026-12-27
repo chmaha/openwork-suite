@@ -5,6 +5,7 @@
 #include <iterator>
 #include <random>
 #include <string>
+#include <tuple>
 using namespace openwork::space;
 static int failures = 0;
 static void check (bool ok, const std::string& what, double got = 0) { std::printf ("%s %s (%.4g)\n", ok ? "ok  " : "FAIL", what.c_str(), got); failures += ! ok; }

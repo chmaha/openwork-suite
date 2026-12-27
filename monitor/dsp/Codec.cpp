@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <faac.h>
 #include <lame.h>
 #include <neaacdec.h>

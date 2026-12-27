@@ -1,5 +1,6 @@
 #include "Heads.h"
 #include "../../monitor/dsp/Rooms.h"
+#include <cstdint>
 #include <cstring>
 #include <map>
 #include <mutex>

@@ -8,6 +8,7 @@
 #include <complex>
 #include <cstdio>
 #include <functional>
+#include <memory>
 #include <random>
 
 using namespace openwork::limiter;
