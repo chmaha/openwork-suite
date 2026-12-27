@@ -276,6 +276,7 @@ void Base::prepareToPlay (double rate, int block)
     places = Speakers::of (getChannelLayoutOfBus (false, 0));
     arrivals = getChannelLayoutOfBus (true, 0).size();
     lanes = juce::jlimit (2, (int) most, juce::jmax (places.count, arrivals));
+    replay.prepare (rate, arrivals, places.count);
     const auto channels = (size_t) lanes;
     for (auto* all : { &main, &dry })
         for (size_t c = 0; c < most; ++c) (*all)[c].assign (c < channels ? room : 0, 0);
@@ -382,6 +383,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
             for (int i = 0; i < n; ++i) crest = juce::jmax (crest, std::abs (clean[c][i]));
         tallest = juce::jmax (crest, tallest * std::exp (-n / (10 * speed)));
         const double* k[] { key[0].data(), key[1].data() };
+        replay.hear (p, k, channels, n, { clock.running, clock.plays, clock.placed, clock.beat, clock.tempo, clock.place });
         std::fill_n (level.begin(), n, 0.0);
         std::fill_n (extra.begin(), n, 0.0);
         const Block block { p, k, clean, channels, n, level.data(), extra.data(), midi, at, clock };
@@ -435,6 +437,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 for (int i = 0; i < n; ++i) audio.getWritePointer (c)[at + i] = (Sample) p[c][i];
         now.store ((float) level[(size_t) (n - 1)], std::memory_order_relaxed);
     }
+    if (! isNonRealtime()) replay.speak (audio.getArrayOfWritePointers(), juce::jmin (places.count, audio.getNumChannels()), total);
     top[2] = loudest[0];
     top[3] = loudest[1];
     for (size_t c = 0; c < (size_t) channels; ++c)

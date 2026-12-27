@@ -20,6 +20,7 @@ int main (int argc, char** argv)
         return 0;
     }
     b.common (e);
+    b.blind (e, "around");
 
     juce::Random dice (7);
     const auto noise = [&] (int, int) { return dice.nextFloat() * 0.4f - 0.2f; };

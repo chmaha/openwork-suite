@@ -226,6 +226,7 @@ int main (int argc, char** argv)
         b.fresh();
         auto& panel = editor.picker;
         int at = 0;
+        b.clock = 0;
         const auto drums = [&] (int blocks)
         {
             juce::Random random (9);

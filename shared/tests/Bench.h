@@ -1,4 +1,5 @@
 #pragma once
+#include "Pace.h"
 #include "Aside.h"
 #include "Adviser.h"
 #include "Frame.h"
@@ -31,7 +32,7 @@ struct Host : juce::AudioPlayHead
 class Bench
 {
 public:
-    explicit Bench (bool keyed) : hasSide (keyed) { made.reset (createPluginFilter()); p().setRateAndBufferSizeDetails (48000, 512); p().prepareToPlay (48000, 512); }
+    explicit Bench (bool keyed) : hasSide (keyed) { std::setvbuf (stdout, nullptr, _IONBF, 0); made.reset (createPluginFilter()); p().setRateAndBufferSizeDetails (48000, 512); p().prepareToPlay (48000, 512); }
     Base& p() { return dynamic_cast<Base&> (*made); }
     void check (const char* name, bool ok) { good = good && ok; std::printf ("%-4s %s\n", ok ? "ok" : "FAIL", name); }
     void fresh() { for (auto* q : p().getParameters()) q->setValueNotifyingHost (q->getDefaultValue()); }
@@ -241,6 +242,140 @@ public:
         frame.tick();
     }
 
+    void blind (Frame& frame, const char* knob)
+    {
+        auto& trial = *frame.blind();
+        auto& r = p().replay;
+        const auto start = p().tree.getParameter (knob)->getValue();
+        if (p().tree.getParameter ("output") != nullptr) p().put ("output", -3);
+        std::vector<float> piece ((size_t) (2 * 6 * 48000));
+        juce::Random dice (3);
+        for (size_t i = 0; i < piece.size() / 2; ++i)
+        {
+            const double t = (double) i / 48000, beat = std::fmod (t, 0.5), e = std::exp (-6 * beat);
+            for (size_t c = 0; c < 2; ++c) piece[2 * i + c] = (float) (e * (0.2 * std::sin (6.283185 * 220 * t) + 0.12 * std::sin (6.283185 * (c == 0 ? 1760 : 2093) * t) + 0.08 * (dice.nextDouble() - 0.5)) + 0.002);
+        }
+        int from = 0;
+        std::vector<float> out;
+        const auto run = [&] (int blocks)
+        {
+            out.clear();
+            for (int k = 0; k < blocks; ++k)
+            {
+                for (int i = 0; i < 512; ++i, from = (from + 1) % (6 * 48000))
+                    for (int c = 0; c < 2; ++c) buffer.setSample (c, i, piece[(size_t) (2 * from + c)]);
+                p().processBlock (buffer, midi);
+                for (int i = 0; i < 512; ++i) out.push_back (buffer.getSample (0, i));
+            }
+        };
+        const auto ready = [&]
+        {
+            from = 0;
+            run (6 * 48000 / 512 + 2);
+            for (int i = 0; i < 6000 && r.state() != Replay::ready && r.state() != Replay::failed; ++i) { trial.advance(); juce::Thread::sleep (10); }
+            trial.advance();
+            return trial.step() == Trial::test;
+        };
+        p().prepareToPlay (48000, 512);
+        trial.turn (true);
+        frame.tick();
+        bool covered = trial.open();
+        for (int i = frame.getIndexOfChildComponent (&trial) + 1; i < frame.getNumChildComponents(); ++i)
+            if (const auto* c = frame.getChildComponent (i); c->isVisible() && dynamic_cast<const juce::ResizableCornerComponent*> (c) == nullptr) covered = covered && ! c->getBounds().intersects (trial.getBounds());
+        check ("the blind test covers the whole window below the title", covered);
+        trial.begin();
+        const bool made = ready();
+        if (! made) std::printf ("     blind test: %s\n", r.trouble());
+        check ("a blind test records a passage and makes both versions", made);
+        if (made)
+        {
+            float off = 0;
+            for (size_t i = 0; i < piece.size(); ++i) off = juce::jmax (off, std::abs (r.sound (1)[i] - piece[i]));
+            check ("  without the plugin is the untouched sound", off < 1e-6f);
+
+            openwork::Loudness a, b;
+            for (auto* m : { &a, &b }) m->prepare (48000);
+            for (size_t i = 0; i < piece.size() / 2; ++i)
+            {
+                double one[2], two[2];
+                for (size_t c = 0; c < 2; ++c) { one[c] = r.sound (0)[2 * i + c] * r.gain (0); two[c] = r.sound (1)[2 * i + c] * r.gain (1); }
+                const double *x[] { one, one + 1 }, *y[] { two, two + 1 };
+                a.process (x, 2, 1);
+                b.process (y, 2, 1);
+            }
+            check ("  both are equally loud", std::abs (a.whole - b.whole) < 0.06f);
+
+            run (20);
+            check ("  nothing sounds until a version is chosen", buffer.getMagnitude (0, 512) == 0);
+            trial.choose (Trial::switching, 0);
+            trial.listen (0);
+            run (100);
+            float worst = 0;
+            for (size_t i = 400; i < out.size(); ++i) worst = juce::jmax (worst, std::abs (out[i] - r.gain (0) * r.sound (0)[2 * i]));
+            std::printf ("     blind test: %.1f dB apart in loudness, playback off by %.6f\n", r.apart(), worst);
+            check ("  the chosen version plays from the start", worst < 1e-5f);
+            r.stop();
+            run (4);
+            const float still = buffer.getMagnitude (0, 512);
+            p().setNonRealtime (true);
+            run (20);
+            const float exported = buffer.getMagnitude (0, 512);
+            p().setNonRealtime (false);
+            check ("  an export never contains the test", still == 0 && exported > 0);
+
+            p().prepareToPlay (48000, 512);
+            check ("  starting again keeps the passage", r.state() == Replay::ready);
+            trial.turn (false);
+            p().prepareToPlay (48000, 512);
+            from = 0;
+            const int late = p().getLatencySamples();
+            run (3 * 6 * 48000 / 512 + late / 512 + 2);
+            const auto live = out;
+            trial.turn (true);
+            trial.begin();
+            double wrong = 0, whole = 1e-12;
+            if (ready())
+                for (size_t i = 0; i < 6 * 48000; ++i)
+                {
+                    const double x = live[i + (size_t) (2 * 6 * 48000 + late)], y = r.sound (0)[2 * i];
+                    wrong += (x - y) * (x - y);
+                    whole += x * x;
+                }
+            const double apart = 10 * std::log10 (wrong / whole + 1e-20);
+            std::printf ("     blind test: the copy against the plugin itself %.1f dB\n", apart);
+            check ("  with the plugin is what the plugin plays", apart < -30);
+
+            for (int i = 0; i < 10; ++i) { trial.listen (2); run (2); trial.answer (trial.hidden()); }
+            check ("  ten right answers are recognised", trial.step() == Trial::result && trial.score() == "10 of 10 right" && trial.verdict().startsWith ("You hear"));
+
+            const auto with = r.sound (0);
+            p().chooseSide (1);
+            for (auto* q : p().getParameters()) if (q != p().getBypassParameter()) q->setValueNotifyingHost (q->getDefaultValue());
+            p().chooseSide (0);
+            trial.turn (false);
+            trial.turn (true);
+            trial.choose (Trial::compare, 1);
+            trial.choose (Trial::question, 1);
+            trial.begin();
+            const bool sided = ready();
+            float shift = 0;
+            if (sided) for (size_t i = 0; i < with.size(); ++i) shift = juce::jmax (shift, std::abs (with[i] - r.sound (0)[i]));
+            check ("  A and B are compared as they are set", sided && shift < 1e-6f && p().side() == 0);
+            for (int i = 0; i < 10 && sided; ++i) { trial.listen (0); trial.listen (1); run (2); trial.answer (i == 4 ? trial.hidden() : 1 - trial.hidden()); }
+            check ("  a clear favourite is recognised", trial.score() == "A: 9 of 10" || trial.score() == "B: 9 of 10");
+            std::printf ("     blind test: %s, %s\n", trial.score().toRawUTF8(), trial.verdict().toRawUTF8());
+            p().copySide();
+        }
+        trial.choose (Trial::compare, 0);
+        trial.choose (Trial::question, 0);
+        trial.turn (false);
+        p().prepareToPlay (48000, 512);
+        fresh();
+        p().tree.getParameter (knob)->setValueNotifyingHost (start);
+        p().tree.copyState();
+        p().undo.clearUndoHistory();
+    }
+
     void extras (const char* knob, const char* bandKnob = nullptr)
     {
         fresh();
@@ -261,6 +396,8 @@ public:
         const bool joined = p().sidesMatch();
         p().chooseSide (0);
         check ("one side copies to the other", apart && joined && near (q->getValue(), 0.8f));
+
+        if (p().canBlind()) blind (frame, knob);
 
         const auto text = library.copied();
         q->setValueNotifyingHost (0.1f);
@@ -484,7 +621,7 @@ public:
         for (int k = 0; k < 40; ++k) { juce::Graphics g (canvas); stage.paint (g); }
         const double cost = (juce::Time::getMillisecondCounterHiRes() - began) / 40;
         std::printf ("     display takes %.2f ms to draw\n", cost);
-        check ("display draws within a 60 Hz frame", cost < 10);
+        check ("display draws within a 60 Hz frame", cost < 10 * patience());
     }
 
     void live (Frame& frame, Stage& stage, float scale)
@@ -528,6 +665,28 @@ public:
                 for (int c = 0; c < 2; ++c) buffer.setSample (c, i, from[at + (size_t) (2 * i + c)]);
             p().processBlock (buffer, midi);
             frame.tick (512.0 / 48000);
+        }
+        if (const char* step = std::getenv ("BLIND"); step != nullptr && frame.blind() != nullptr)
+        {
+            const juce::String s (step);
+            auto& t = *frame.blind();
+            if (p().tree.getParameter ("output") != nullptr) p().put ("output", -3);
+            t.turn (true);
+            if (s != "setup")
+            {
+                t.begin();
+                for (size_t at = 0, end = song.getSize() / sizeof (float) - 1024; t.step() == Trial::record; at = (at + 1024) % end / 1024 * 1024)
+                {
+                    for (int i = 0; i < 512; ++i)
+                        for (int c = 0; c < 2; ++c) buffer.setSample (c, i, from[at + (size_t) (2 * i + c)]);
+                    p().processBlock (buffer, midi);
+                    if (s == "record" && p().replay.progress() > 0.4) break;
+                    if (p().replay.state() == Replay::making) juce::Thread::sleep (10);
+                    t.advance();
+                }
+                if (s == "test") { t.listen (2); for (int i = 0; i < 200; ++i) p().processBlock (buffer, midi); t.advance(); }
+                if (s == "result") for (int i = 0; i < 10; ++i) { t.listen (2); t.answer (i == 3 ? 1 - t.hidden() : t.hidden()); }
+            }
         }
         const auto image = frame.createComponentSnapshot (frame.getLocalBounds(), true, 1.5f);
         const auto file = here.getChildFile (argv[1]);

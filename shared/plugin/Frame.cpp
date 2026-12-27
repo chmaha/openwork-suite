@@ -520,6 +520,12 @@ Frame::Frame (Base& b, juce::String purpose, juce::StringArray names, std::vecto
         addChildComponent (around->door);
         addChildComponent (*around);
     }
+    if (b.canBlind())
+    {
+        trial = std::make_unique<Trial> (b, skin);
+        addAndMakeVisible (trial->door);
+        addChildComponent (*trial);
+    }
     title.attach (*this);
     for (auto* c : std::initializer_list<juce::Component*> { &browser, &learner, &away }) addChildComponent (c);
 }
@@ -549,7 +555,10 @@ void Frame::begin (int width, int height, int leastWidth, int leastHeight)
     setSize (base.view ("wide", juce::roundToInt (library.settings.number ("wide", width))), base.view ("tall", juce::roundToInt (library.settings.number ("tall", height))));
     begun = true;
     if (bare)
+    {
         for (auto* t : { &undo, &redo, &bypass, &back, &next, &sideA, &sideB, &copy, &preset, &midi }) t->setVisible (false);
+        if (trial != nullptr) trial->door.setVisible (false);
+    }
     timerCallback();
     startTimerHz (20);
 }
@@ -602,6 +611,7 @@ bool Frame::keyPressed (const juce::KeyPress& k)
 {
     if (k.getTextCharacter() == '[') library.step (-1);
     else if (k.getTextCharacter() == ']') library.step (1);
+    else if (k == juce::KeyPress::escapeKey && trial != nullptr && trial->open()) trial->turn (false);
     else if (k == juce::KeyPress::escapeKey && around != nullptr && around->isVisible()) around->turn (false);
     else if (k == juce::KeyPress::escapeKey && owner != nullptr) juce::MessageManager::callAsync ([o = owner] { if (o != nullptr) o->shrink(); });
     else return false;
@@ -685,6 +695,7 @@ void Frame::enlarge()
     if (big != nullptr || owner != nullptr) return;
     browser.setVisible (false);
     learn (false);
+    if (trial != nullptr) trial->turn (false);
     const auto area = screenArea();
     if (area.isEmpty()) return;
     big.reset (dynamic_cast<Frame*> (base.createEditor()));
@@ -1081,7 +1092,7 @@ void Frame::timerCallback()
     }
     for (auto* s : stages)
     {
-        s->cover (title.about.isVisible() || browser.isVisible() || learning() || big != nullptr || (around != nullptr && around->isVisible()));
+        s->cover (title.about.isVisible() || browser.isVisible() || learning() || big != nullptr || (around != nullptr && around->isVisible()) || (trial != nullptr && trial->open()));
         s->dim (base.on ("bypass"));
     }
     if (const bool even = base.bypassesEvenly(), off = base.on ("bypass"); true)
@@ -1090,6 +1101,7 @@ void Frame::timerCallback()
         const auto text = ! even ? juce::String ("Bypass. Right-click to compare at equal loudness") : ! off ? juce::String ("Bypass at equal loudness") : "Bypassed at equal loudness, " + Controls::write (base.evened(), 1, "dB");
         if (bypass.getTooltip() != text) { bypass.setTooltip (text); bypass.repaint(); }
     }
+    if (trial != nullptr) trial->advance();
     if (around != nullptr && std::exchange (shownSpeakers, base.speakers().count) != base.speakers().count) resized();
     const int seconds = base.view ("seconds", 10);
     span.setButtonText (seconds == 0 ? juce::String ("All") : seconds < 60 ? juce::String (seconds) + " s" : juce::String (seconds / 60) + " min");
@@ -1137,6 +1149,13 @@ void Frame::resized()
     if (! bare)
     {
         right (midi, 48, 12);
+        if (trial != nullptr)
+        {
+            if (compact()) trial->turn (false);
+            trial->door.setVisible (! compact());
+            trial->setBounds (getLocalBounds().withTrimmedTop (54));
+            if (! compact()) right (trial->door, 52, 6);
+        }
         right (sideB, 30, 2);
         right (copy, 24, 2);
         right (sideA, 30, 12);

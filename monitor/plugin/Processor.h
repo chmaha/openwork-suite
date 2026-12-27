@@ -18,6 +18,7 @@ public:
     MonitorProcessor();
     ~MonitorProcessor() override;
     juce::AudioProcessorEditor* createEditor() override;
+    bool canBlind() const override { return false; }
     void setStateInformation (const void*, int) override;
 
     static const juce::StringArray& systems();

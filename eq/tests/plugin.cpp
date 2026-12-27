@@ -1231,6 +1231,13 @@ int main (int argc, char** argv)
             std::printf ("     linear phase with a spectral band, %d speakers use %.1f %% of one core\n", set.size(), std::chrono::duration<double> (std::chrono::steady_clock::now() - before).count() * 100 * 48000 / (200 * 512));
         }
     }
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> window (b.p().createEditor());
+        b.fresh();
+        for (const auto& [f, v] : std::initializer_list<std::pair<P::Field, float>> { { P::on, 1.0f }, { P::frequency, 1000.0f }, { P::range, -9.0f }, { P::threshold, -80.0f }, { P::q, 0.5f }, { P::spectral, 1.0f } }) b.p().put (P::id (0, f), v);
+        b.p().put ("mode", 2);
+        b.blind (dynamic_cast<Frame&> (*window), "scale");
+    }
     b.extras ("scale", "gain");
     evenly (check, {});
     return good ? b.result() : 1;

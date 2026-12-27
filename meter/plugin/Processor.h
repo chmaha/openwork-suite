@@ -20,6 +20,7 @@ public:
     static constexpr int own = (int) goals.size(), mine = own + 1, usual = mine + 1;
     MeterProcessor();
     juce::AudioProcessorEditor* createEditor() override;
+    bool canBlind() const override { return false; }
     void restartMeters() override;
     juce::String called() const override { return "Loudness and Balance Meter"; }
     void pause (bool);

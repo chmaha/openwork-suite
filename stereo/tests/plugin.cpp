@@ -20,6 +20,9 @@ int main (int argc, char** argv)
         return 0;
     }
     b.common (e);
+    p.put ("width", 160);
+    b.blind (e, "width");
+    b.fresh();
 
     juce::Random dice (7);
     float both = 0;

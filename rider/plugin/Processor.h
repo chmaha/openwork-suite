@@ -11,6 +11,7 @@ public:
     RiderProcessor();
     ~RiderProcessor() override;
     juce::AudioProcessorEditor* createEditor() override;
+    bool canBlind() const override { return false; }
     void restartMeters() override;
     bool canMatch() const override { return false; }
     static const char* targetId (int aim);

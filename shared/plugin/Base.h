@@ -3,6 +3,7 @@
 #include "Library.h"
 #include "Links.h"
 #include "Loudness.h"
+#include "Replay.h"
 #include "Speakers.h"
 #include "State.h"
 #include "Trace.h"
@@ -83,6 +84,9 @@ public:
     int side() const { return state::Sides::now (tree); }
     void chooseSide (int s) { sides.choose (tree, s); }
     void copySide() { sides.copy (tree); }
+    juce::ValueTree sideState (int s) { return sides.of (tree, s); }
+    virtual bool canBlind() const { return true; }
+    int lateness() const { return wanted; }
     bool sidesMatch() const { return sides.same (tree); }
     int code (const juce::String& id) const;
     void wait (const juce::String& id) { links.wait (id.isEmpty() ? Links::none : code (id)); }
@@ -194,4 +198,7 @@ private:
     int head = 0, extraDelay = 0;
     bool wasFinest = false;
     juce::SmoothedValue<double> wet, plain;
+
+public:
+    Replay replay { *this };
 };

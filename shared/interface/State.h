@@ -65,6 +65,8 @@ public:
 
     void copy (Tree& tree) { keep (tree, 1 - now (tree)); }
 
+    juce::ValueTree of (Tree& tree, int s) const { return s != now (tree) && kept[(size_t) s].isValid() ? kept[(size_t) s].createCopy() : tree.copyState(); }
+
     static void restore (Tree& tree, juce::ValueTree saved)
     {
         saved.setProperty ("view_side", now (tree), nullptr);

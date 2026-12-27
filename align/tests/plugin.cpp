@@ -74,7 +74,11 @@ int main (int argc, char** argv)
         return 0;
     }
     b.common (e);
+    p.put ("delay", 5);
+    b.blind (e, "delay");
     b.fresh();
+    p.tree.copyState();
+    p.undo.clearUndoHistory();
     b.check ("the default leaves the sound as it is, without delay", p.total() == 0 && b.tone (8, 1000, -20) > -20.1f && p.getLatencySamples() == 0);
 
     buses.inputBuses.getReference (1) = juce::AudioChannelSet::stereo();

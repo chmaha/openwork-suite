@@ -22,6 +22,7 @@ public:
     static constexpr int stored = 8192;
     AnalyserProcessor();
     juce::AudioProcessorEditor* createEditor() override;
+    bool canBlind() const override { return false; }
     void restartMeters() override;
     void onlyMeasure() override { keep ({}); }
     void beat() override;

@@ -5,6 +5,7 @@
 #include "Library.h"
 #include "Stage.h"
 #include "Title.h"
+#include "Trial.h"
 #include <complex>
 
 class Levels : public juce::Component, public juce::SettableTooltipClient
@@ -166,6 +167,7 @@ public:
     void bypassMenu();
     void sizeMenu();
     Around* speakers() const { return around.get(); }
+    Trial* blind() const { return trial.get(); }
     Base& base;
     Browser browser;
     Library& library;
@@ -229,6 +231,7 @@ private:
     void fill();
     juce::Rectangle<int> room() const;
     std::unique_ptr<Around> around;
+    std::unique_ptr<Trial> trial;
     void surround();
     Learner learner { *this };
     std::unique_ptr<Screen> screenWindow;
