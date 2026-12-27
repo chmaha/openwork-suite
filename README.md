@@ -18,12 +18,13 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Reverb | 0.7 | A reverb whose decay you draw for each frequency, in three styles, Clean, Vintage and Plate, a tone curve, notches, distance, build-up, predelay with tempo sync, brightness, body, movement, width, freeze, ducking, auto gate, bass kept in the middle, the fading tail on display, 300 presets, A / B |
 | Openwork Multiband | 0.7 | Up to six bands anywhere, with gaps where you want them, compress or expand, up or down, slopes from 6 to 48 dB/oct set apart for each edge, lookahead, stereo link, mid or side or both apart, a balance for each band and for the input and output, sidechain input, a listening range of its own, three phase modes, mix up to double, presets, A / B |
 | Openwork Analog Channel Strip | 0.5 | A console with five circuits, transformer, 24 slightly different channels, hum and hiss, seven output stages, a gate, a five-band equaliser with six desk styles and vintage filters, a compressor with three kinds of detection, all in any order you drag them into, needle meters, sidechain input, loudness match, presets, A / B. Mono, stereo and surround up to 9.1.6 |
-| Openwork Meter | 0.7 | Large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono, loudness as heard at your seat, in sone, and reports as PDF, web page or text, of what was played or of whole files |
+| Openwork Loudness and Balance Meter | 0.7 | Large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono, loudness as heard at your seat, in sone, and reports as PDF, web page or text, of what was played or of whole files |
 | Openwork Analyser | 0.6 | Seventeen modules you show, hide, resize and rearrange: loudness, true peak, K-meter, VU meter, five kinds of peak needle meter, bit meter, spectrum, spectrogram, tuner, stereo phase scope, correlation as one number and in up to 64 bands, phase and stereo position for each frequency, oscilloscope, and Sight for Sore Ears, a visualizer with 25 scenes. Reports as PDF, web page or text. Freeze, full screen, seven layouts and your own |
 | Openwork Monitor | 0.5 | Hear your mix on headphones as if in four recorded rooms, on seven everyday speakers from a phone to a club, or through MP3, AAC and Opus. Crossfeed, five checks such as mono and very quiet, a reference song, headphone profiles, everything equally loud, and exports that stay untouched. Stereo and mono |
 | Openwork Stereo | 0.6 | Draw how wide each frequency is, keep the bass in the middle, match the width of a recording, check what gets lost in mono, and correct a late or reversed side. Levels and panning for left, right, middle and sides, rotation, delay, M/S conversion, and separate levels for the centre and the surroundings. Stereo and mono |
 | Openwork Space | 0.4 | Turns mono, stereo or surround into any layout up to 9.1.6 and back down to 5.1, stereo or mono, or plays it on headphones as if you sat among loudspeakers in a studio. Drag each sound around you, near or far, high or low. A stereo recording keeps its front, and its own room sound is added around and above you |
 | Openwork Rider | 0.5 | Hears the whole piece, then brings it to the loudness you want: integrated, short-term, momentary or true peak. With one volume for everything, with slow fader moves planned ahead, or live. Mono, stereo and surround up to 9.1.6 |
+| Openwork Align | 0.1 | Lines a close microphone up with the main pair. It hears both, finds how much later the main pair is, in milliseconds and metres, and says when the answer is not clear or when it is a room microphone. One fixed delay, level and reverse, without latency. Mono and stereo |
 
 The version says how much is left to do, from 0.1 to 0.9. From 0.7 on, the main work is done and was compared with other plugins of its kind or checked against a standard. Below that it works and is measured, but still needs more listening or has features missing. [ROADMAP.md](docs/ROADMAP.md) names them. None becomes 1.0 before people have used it and told us what is wrong, and settings may change until then.
 
@@ -148,9 +149,9 @@ Turn up **Gain** until the sound is as loud as you want. The output never passes
 - The window size button has a **Compact** size without the graph.
 - Click a peak on the display to read how loud it was and how far it was turned down.
 
-## Using the meter
+## Using the loudness and balance meter
 
-![Openwork Meter](docs/img/openwork-meter.png)
+![Openwork Loudness and Balance Meter](docs/img/openwork-meter.png)
 
 Put it last on your main output and play the whole piece. It never changes the sound, apart from the test sound on the **As heard** page while you switch it on.
 
@@ -197,6 +198,22 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Live** has not heard the piece and only looks back, so it reacts late. In a pause it stands still. Put a limiter behind it.
 - **Ride** follows the song position of the host. If the piece from a file starts later in your song, put the cursor there and click **Starts here**. If the sound no longer fits what was heard, it tells you.
 - It adds no delay, and what it heard is saved in the project.
+
+## Using Openwork Align
+
+![Openwork Align](docs/img/openwork-align.png)
+
+A microphone close to an instrument hears it earlier than the main pair, by about 3 milliseconds for each metre. Align makes it wait.
+
+- Put it on the track of the close microphone and send the main pair to its sidechain. Press **Listen** and play. The first answer comes after 15 seconds of sound, and three passages are the least to trust. A whole piece is better. It stops listening after 15 minutes.
+- **The hills** show how much sound reaches the main pair a certain time after this microphone. One tall hill is a clear answer. Several players in front of one microphone make several hills.
+- **The dots** are the answers from separate passages of 15 seconds. When they stand in one column, the answer can be trusted. When they are scattered, the text says so.
+- **Use this delay** sets **Delay** to the white line. Drag the line to choose another place, or click one of the **Other hills**. A double-click brings it back.
+- **Later on purpose** is added to the delay, so the close microphone never arrives before the main pair. The blue line shows the sum. With 0 both arrive together.
+- **Distance** is for a distance you measured with a tape. The finder then looks no further.
+- **Room microphones** hear everything after the main pair. Align says so and advises leaving them alone. Lining them up can flatten the depth.
+- It cannot tell whether a microphone is reversed. Try **Reverse** and keep the fuller sound.
+- If no pair of microphones is clearly the main one, a delay may do more harm than good. Trust your ears.
 
 ## Using Openwork Space
 

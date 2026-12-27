@@ -227,7 +227,7 @@ Still to do:
 
 Balance of left against right and middle against sides, going in and coming out. The range line can be dragged on any band, and values show where you point.
 
-## Openwork Meter
+## Openwork Loudness and Balance Meter
 
 On six recordings, integrated loudness, loudness range and true peak agree with FFmpeg's meter to the 0.1 it shows. The usual balance is the same as in the EQ. Music sets the type of music for both pages, with its usual loudness and dynamics. A chosen goal overrides the usual loudness. For popular types these are estimates. Dynamics compares the highest peak with the loudness of the whole piece. The smart gain of the limiter uses another measure, peaks against the last three seconds, so the two numbers differ.
 
@@ -322,6 +322,20 @@ Left to do:
 - Listening tests with whole pieces, and starting values tuned by ear
 - Trying it in hosts, above all whether each tells the song position in an export, and on single items
 - Loudness that changes within less than about ten seconds is left to a compressor
+- Postponed: saving finished files as louder or quieter copies, leaving the originals alone
+
+## Openwork Align
+
+One fixed delay, rounded to a whole sample, so nothing else about the sound changes. The finder compares both microphones only at the moments and frequencies where the close one stands out, and adds up when the energy arrives instead of looking for one perfect match.
+
+Measured: it found the right delay to within 0.4 ms in a made-up group of five players, at 44.1 to 192 kHz. The method behind it, tried first in a simulated orchestra made with measured responses of a real room, was right for all 26 microphones. In a recorded Bach cantata, all three close microphones came out within the distances the engineer had measured. In a recorded piano concerto the first violins and the piano were clear. The second violins, violas, cellos, double bass and woodwinds were not, and it says so. The hall pair was recognised as a room microphone.
+
+Left to do:
+
+- Listen with music
+- Recordings with a tape measure for every microphone, to know how often a clear answer is right
+- A warning when two pairs are nearly equally loud, since they can colour each other
+- A place for the close microphone from left to right, found in the main pair
 
 ## Openwork Analog Channel Strip
 
