@@ -21,6 +21,8 @@ add_library(openwork_faad STATIC EXCLUDE_FROM_ALL ${faad_sources})
 target_include_directories(openwork_faad PUBLIC "${OPENWORK_LIBS_DIR}/faad2/include" PRIVATE "${OPENWORK_LIBS_DIR}/faad2/libfaad")
 target_compile_definitions(openwork_faad PRIVATE LC_ONLY_DECODER DISABLE_SBR HAVE_INTTYPES_H=1 HAVE_MEMCPY=1 HAVE_STRING_H=1 HAVE_LRINTF=1 PACKAGE_VERSION="2.11.4")
 
+set_target_properties(openwork_faac PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+
 foreach(target opus openwork_lame openwork_faac openwork_faad)
   set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
   target_compile_options(${target} PRIVATE $<IF:$<BOOL:${MSVC}>,/w,-w>)
