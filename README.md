@@ -26,7 +26,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Rider | 0.6 | Hears the whole piece, then brings it to the loudness you want: integrated, short-term, momentary or true peak. With one volume for everything, with slow fader moves planned ahead, or live. Mono, stereo and surround up to 9.1.6 |
 | Openwork Align | 0.4 | Lines a close microphone up with the main pair. It hears both, finds how much later the main pair is, in milliseconds and metres, and says when the answer is not clear or when it is a room microphone. One fixed delay, level and reverse, without latency. Mono and stereo |
 
-The version says how much is left to do, from 0.1 to 0.9. From 0.7 on, the main work is done and was compared with other plugins of its kind or checked against a standard. Below that it works and is measured, but still needs more listening or has features missing. [ROADMAP.md](docs/ROADMAP.md) names them. None becomes 1.0 before people have used it and told us what is wrong, and settings may change until then.
+The version says how much is left to add, from 0.1 to 0.9. At 0.9 nothing is: what remains is listening, presets tuned by ear and trying more hosts. Below that a plugin works and is measured, but has features missing or is still new. The first table in [ROADMAP.md](docs/ROADMAP.md) lists what each one still needs. None becomes 1.0 before people have used it and told us what is wrong, and settings may change until then.
 
 ## In every plugin
 
