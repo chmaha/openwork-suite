@@ -81,7 +81,7 @@ double range (const Record&);
 
 // One volume for the whole piece: the wish, or as close as the ceiling allows
 
-struct Peak { int slot = 0; double over = 0, done = 0; int from = 0, to = 0; double share = 1; bool lasting() const { return share <= 0; } };
+struct Peak { int slot = 0; double over = 0, done = 0; int from = 0, to = 0; double share = 1; bool lasting() const { return share < 0.01; } };
 struct Fit
 {
     double wish = 0, room = 0, gain = 0;
@@ -89,7 +89,7 @@ struct Fit
     Reading before {}, after {};
     double rangeBefore = 0, rangeAfter = 0;
     std::vector<Peak> above;
-    std::vector<float> curve;
+    std::vector<float> curve, quick;
     std::vector<bool> against;
     double building = 0;
     double missing() const { return wish - gain; }

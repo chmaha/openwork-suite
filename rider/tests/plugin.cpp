@@ -173,6 +173,9 @@ int main (int argc, char** argv)
         std::printf ("     %zu peaks. %s\n", plain.above.size(), e.board.verdict().toRawUTF8());
         b.check ("the hit is on the list", plain.above.size() == 1 && close (plain.above[0].slot / 100.0, begins + 62, 0.3));
         if (plain.above.empty()) return 1;
+        const auto played = measured (0, 80);
+        std::printf ("     quick dips at %d steps, came out %.2f LUFS, %.2f dBTP\n", (int) std::count_if (plain.quick.begin(), plain.quick.end(), [] (float q) { return q > 0.05f; }), played[integrated], played[truePeak]);
+        b.check ("a quick dip lands at its place while playing", ! plain.quick.empty() && close (played[integrated], -12, 0.03) && close (played[truePeak], -1, 0.03));
         const auto press = [&] (juce::Component& c, juce::Point<float> to, juce::Point<float> from, int clicks = 1) { const auto now = juce::Time::getCurrentTime(); return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), to, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &c, &c, now, from, now, clicks, to != from); };
         const auto middle = e.hits.chip (0).getCentre().toFloat();
         e.hits.mouseDown (press (e.hits, middle, middle));

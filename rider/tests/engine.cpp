@@ -189,7 +189,7 @@ int main()
         const auto f = ride (r, integrated, -11.5, -1, s);
         const bool single = f.above.size() == 1 && std::abs (f.above[0].slot - 1000 - 11000) < 60;
         std::printf ("     %zu peaks, the first %.2f dB, turned down by %.2f, true peak %.2f, loudness %.2f\n", f.above.size(), f.above.empty() ? 0 : f.above[0].over, f.above.empty() ? 0 : f.above[0].done, f.after[truePeak], f.after[integrated]);
-        check ("the hit is turned down to the ceiling", single && f.above[0].done > 0.5 && f.after[truePeak] < -0.98);
+        check ("the hit is turned down to the ceiling", single && f.above[0].done > 0.2 && f.after[truePeak] < -0.98);
         {
             const auto quiet = [&] (double t) { return at (f.curve, t * 10) - at (path (r, s), t * 10) - f.gain; };
             double rises = 0;
@@ -197,7 +197,7 @@ int main()
             check ("and stays down while its tail dies away", rises < 1e-3 && std::abs (quiet (139)) < 0.02);
         }
         auto sound = std::vector<std::vector<double>> (2);
-        for (long long i = 0; i < 160 * 48000; ++i) for (int c = 0; c < 2; ++c) sound[(size_t) c].push_back (wave (c, i) * std::pow (10, at (f.curve, (double) i / 4800) / 20));
+        for (long long i = 0; i < 160 * 48000; ++i) for (int c = 0; c < 2; ++c) sound[(size_t) c].push_back (wave (c, i) * std::pow (10, (at (f.curve, (double) i / 4800) - dip (f.quick, (double) i / 480)) / 20));
         const double* q[] { sound[0].data(), sound[1].data() };
         auto d = std::make_unique<Dynamics>();
         d->prepare (rate);
@@ -222,6 +222,41 @@ int main()
         const auto flat = ride (r, integrated, -30, 0, t);
         check ("without riding it is one volume", std::abs (*std::max_element (flat.curve.begin(), flat.curve.end()) - *std::min_element (flat.curve.begin(), flat.curve.end())) < 1e-4);
         check ("silence is not ridden", ! ride ({}, integrated, -20, -1, s).any && ! follow ({}, {}).any);
+    }
+    {
+        // Even music with a short stroke at 30 s, a chord of 0.6 s at 60 s, and 8 s of fortissimo at 90 s
+        const auto wave = [pi] (int c, long long i)
+        {
+            const double t = (double) i / 48000, stroke = t > 30 ? 0.62 * std::exp (-(t - 30) / 0.02) : 0, chord = t > 60 && t < 60.6 ? 0.7 : 0, full = t > 90 && t < 98 ? 0.6 : 0;
+            return 0.2 * std::sin (2 * pi * 440 * t + c) + (stroke + chord + full) * std::sin (2 * pi * 90 * t);
+        };
+        const auto r = hear (48000, 120, wave);
+        Ride s;
+        s.amount = 0;
+        s.peak = 6;
+        const double before = measure (r)[integrated];
+        const auto f = ride (r, integrated, before, -3, s);
+        const auto lowered = [&] (double from, double to) { double most = 0; for (double t = from; t < to; t += 0.01) most = std::max (most, f.gain - at (f.curve, t * 10)); return most; };
+        const auto quick = [&] (double from, double to) { int n = 0; for (int k = (int) (from * 100); k < (int) (to * 100) && k < (int) f.quick.size(); ++k) n += f.quick[(size_t) k] > 0.05; return n / 100.0; };
+        std::printf ("     stroke: quick %.2f s, slow %.2f dB. chord: slow %.2f dB. fortissimo: %.2f s, %.2f dB\n", quick (28, 33), lowered (28, 33), lowered (57, 62), quick (93, 95), lowered (93, 95));
+        check ("a stray stroke gets a dip shorter than a tenth of a second and nothing else", quick (28, 33) > 0.01 && quick (28, 33) < 0.1 && lowered (28, 33) < 0.01);
+        check ("a chord that lasts is turned down slowly", lowered (57, 62) > 1);
+        check ("a fortissimo is left alone", quick (93, 95) == 0 && lowered (93, 95) < 0.01 && std::any_of (f.above.begin(), f.above.end(), [] (const Peak& p) { return p.lasting(); }));
+        double steep = 0, top = 0;
+        auto meter = std::make_unique<std::array<Peaks, 2>>();
+        for (long long i = 29 * 48000; i < 62 * 48000; ++i)
+        {
+            const double g = at (f.curve, (double) i / 4800) - dip (f.quick, (double) i / 480);
+            steep = std::max (steep, std::abs (dip (f.quick, (double) (i + 48) / 480) - dip (f.quick, (double) i / 480)));
+            for (int c = 0; c < 2; ++c) top = std::max (top, (*meter)[(size_t) c].next (wave (c, i) * std::pow (10, g / 20)));
+        }
+        std::printf ("     true peak %.2f dBTP, steepest %.2f dB in a millisecond\n", 20 * std::log10 (top), steep);
+        check ("stroke and chord end at the ceiling, also as played", 20 * std::log10 (top) < -2.98 && 20 * std::log10 (top) > -3.3);
+        check ("a dip has round edges", steep < 1.2);
+        Ride t = s;
+        t.spared = { 3000 };
+        const auto g = ride (r, integrated, before, -3, t);
+        check ("a stroke can be left alone, the chord is still turned down", ! g.above.empty() && g.above[0].done == 0 && g.after[truePeak] > -2);
     }
     {
         // Quiet, a dip at 40 to 55 s, a crescendo to 75 s, loud, quiet again

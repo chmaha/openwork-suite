@@ -11,7 +11,7 @@ struct Edit { int slot = 0; double by = 0; };
 
 struct Ride
 {
-    double amount = 0.4, down = 8, up = 4, fall = 0.2, rise = 0.08, floor = -45, peak = 4;
+    double amount = 0.4, down = 8, up = 4, fall = 0.2, rise = 0.08, floor = -45, peak = 2;
     std::vector<Edit> edits;
     std::vector<int> spared;
 };
@@ -20,9 +20,13 @@ constexpr double whileBuilding = 0.1;
 constexpr double editReach = 15, spareReach = 1;
 std::vector<float> path (const Record&, const Ride&);
 Fit ride (const Record&, Aim, double target, double ceiling, const Ride&);
-Record ridden (const Record&, const std::vector<float>& curve);
-Reading measure (const Record&, const std::vector<float>& curve);
+Record ridden (const Record&, const std::vector<float>& curve, const std::vector<float>& quick = {});
+Reading measure (const Record&, const std::vector<float>& curve, const std::vector<float>& quick = {});
 double at (const std::vector<float>& curve, double step);
+
+// Quick dips for single peaks: one value for each hundredth of a second, rounded between their middles
+
+double dip (const std::vector<float>& quick, double slot);
 
 // Without hearing it first: looks back only
 

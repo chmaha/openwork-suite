@@ -37,7 +37,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.number ("fall", "Down Speed", { 0.05f, 0.4f }, 0.2f, 2, "dB/s");
     c.number ("rise", "Up Speed", { 0.02f, 0.4f }, 0.08f, 2, "dB/s");
     c.number ("floor", "No Lift Below", { -60, -25 }, -45, 0, "LUFS");
-    c.number ("hits", "Most for Single Peaks", { 0, 10 }, 4, 1, "dB");
+    c.number ("hits", "Most for Single Peaks", { 0, 10 }, 2, 1, "dB");
     c.number ("time", "Time", Controls::curved (10, 290, 60), 60, 0, "s");
     c.number ("livedown", "Most Down, Live", { 0, 20 }, 10, 1, "dB");
     c.number ("liveup", "Most Up, Live", { 0, 20 }, 6, 1, "dB");
@@ -54,7 +54,7 @@ static std::vector<Preset> factory()
              { "European broadcast", { { "wholegoal", -23 } }, "Integrated" },
              { "American broadcast", { { "wholegoal", -24 }, { "ceiling", -2 } }, "Integrated" },
              { "As loud as it goes", { { "aim", truePeak }, { "peakgoal", -1 } }, "True peak" },
-             { "Gentle ride", { { "mode", 1 }, { "ride", 25 }, { "down", 4 }, { "up", 3 }, { "fall", 0.15f }, { "rise", 0.06f }, { "hits", 3 } }, "Ride" },
+             { "Gentle ride", { { "mode", 1 }, { "ride", 25 }, { "down", 4 }, { "up", 3 }, { "fall", 0.15f }, { "rise", 0.06f } }, "Ride" },
              { "Ride for the car", { { "mode", 1 }, { "wholegoal", -18 }, { "ride", 60 }, { "down", 12 }, { "up", 8 }, { "fall", 0.4f }, { "rise", 0.25f } }, "Ride" },
              { "Only the peaks in the way", { { "mode", 1 }, { "ride", 0 } }, "Ride" },
              { "Live speech", { { "mode", 2 }, { "wholegoal", -16 }, { "time", 30 }, { "rise", 0.2f }, { "fall", 0.35f } }, "Live" },
@@ -170,18 +170,35 @@ void RiderProcessor::work (const Block& b)
     else ear.drop();
 
     constexpr int each = 32;
+    const double steepest = 3000 / speed;
+    const auto dips = [&] (int from, int n)
+    {
+        const auto& q = way->quick;
+        if (q.empty() || mode() != riding || ! placed || ! b.clock.plays) return false;
+        const auto slot = [&] (int i) { return (long long) std::floor (((double) (place + i) / speed - way->from) * Recorder::each); };
+        for (auto k = juce::jmax (0LL, slot (from) - 1); k <= juce::jmin ((long long) q.size() - 1, slot (from + n) + 1); ++k) if (q[(size_t) k] > 0) return true;
+        return false;
+    };
     for (int from = 0; from < b.count; from += each)
     {
         const int n = juce::jmin (each, b.count - from);
         const double next = goal (place + (b.clock.plays ? from + n : 0), placed);
         since += n;
+        const bool quick = dips (from, n);
         if (std::exchange (starts, false)) { last = current = next; spare = 0; }
         if (std::abs (next - last) > 0.002 * last) { spare += last - next; last = next; }
         for (int i = 0; i < n; ++i)
         {
             spare *= calm;
             current = last + (next - last) * (i + 1) / n + spare;
-            for (int c = 0; c < b.channels; ++c) b.audio[c][from + i] *= current;
+            double now = current;
+            if (quick || taken > 0)
+            {
+                const double wished = quick ? dip (way->quick, ((double) (place + from + i) / speed - way->from) * Recorder::each) : 0;
+                taken = juce::jlimit (taken - steepest, taken + steepest, wished);
+                now *= std::pow (10, -taken / 20);
+            }
+            for (int c = 0; c < b.channels; ++c) b.audio[c][from + i] *= now;
         }
         last = next;
     }
@@ -327,6 +344,7 @@ void RiderProcessor::plan()
     {
         auto route = std::make_shared<Route>();
         route->curve = next->fit.curve;
+        route->quick = next->fit.quick;
         route->from = next->from;
         route->flat = next->fit.gain;
         const juce::SpinLock::ScopedLockType hold (gate);

@@ -315,6 +315,8 @@ One gain for the whole sound, no delay and no limiter. With one volume the readi
 
 Measured: what comes out is what was promised, to within 0.03 dB for all four readings, with one volume and with a ride, also in an export. A file gives the same readings as listening. An hour of music is planned in less than 0.1 seconds. On two orchestral recordings the default ride makes at least 95 % of its way down outside the loud places, and 18 to 20 % while the music builds up. Before it chose its moments, that was 32 to 41 %. The loudness range went from 19.0 to 16.8 and from 22.2 to 19.9 LU. Listening to 9.1.6 takes about 9 % of one core.
 
+Dips for single peaks: on six recordings with peaks lowered by 2 and 3 dB, all ended at the ceiling. What the dip adds above 1.5 kHz stays at least 39 dB below the music there, and 33 dB on a synthetic piano tone. Dips of 3 ms added 10 to 20 dB more.
+
 Left to do:
 
 - Listening tests with whole pieces, and starting values tuned by ear

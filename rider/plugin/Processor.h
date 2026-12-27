@@ -97,11 +97,12 @@ private:
     std::atomic<bool> played { false };
     std::atomic<int> blocks { 0 };
 
-    struct Route { std::vector<float> curve; double from = 0, flat = 0; };
+    struct Route { std::vector<float> curve, quick; double from = 0, flat = 0; };
     using Way = std::shared_ptr<const Route>;
     juce::SpinLock gate;
     Way fresh = std::make_shared<Route>(), spent, way = fresh;
     double goal (long long place, bool placed) const;
+    double taken = 0;
     double current = 1, spare = 0, calm = 0.999, last = 1;
     bool starts = true;
     long long clocked = 0;

@@ -447,7 +447,7 @@ void Board::refresh()
         const bool there = std::abs (off) < 0.06;
         good = there && over < 0.06 && turned < 7;
         if (! there) words = "Ends at " + fixed (f.after[(size_t) aim], 1) + " " + RiderProcessor::unitOf (aim) + ", the closest it gets while single peaks are turned down.";
-        else if (over >= 0.06) words = "Reaches " + goal + ", but passes the ceiling by " + fixed (over, 1) + " dB. Lower the target, or allow more for single peaks.";
+        else if (over >= 0.06) words = "Reaches " + goal + ", but passes the ceiling by " + fixed (over, 1) + " dB. Lower the target by as much, or allow more for single peaks.";
         else if (turned == 0) words = "Reaches " + goal + " under the ceiling.";
         else words = "Reaches " + goal + " under the ceiling. " + (turned == 1 ? juce::String ("One peak is") : juce::String (turned) + " peaks are") + " turned down, by " + fixed (most, 1) + " dB at most." + (turned > 6 ? " A lower target would leave more of them alone." : "");
         if (processor.lost()) { good = false; words = "This host does not tell where the song is, so the ride cannot follow it. One volume is used."; }
