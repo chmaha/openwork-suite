@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 system=$1 build=$2 out=$3
-version=$(sed -n 's/^project(.*VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+version=$(sh packaging/version.sh)
 name="Openwork-Suite-$version-$system"
 work="$build/package/$name"
 rm -rf "$build/package"
@@ -13,12 +13,18 @@ for p in "$build"/Openwork*_artefacts/Release/VST3/*.vst3 "$build"/Openwork*_art
     if [ "$system" = macos ] && command -v codesign >/dev/null; then codesign --force --deep --sign - "$work/$kind/$(basename "$p")"; fi
     count=$((count + 1))
 done
-[ "$count" -eq 28 ] || { echo "expected 28 plugins, found $count" >&2; exit 1; }
+wanted=$(($(grep -c "^openwork_plugin(" CMakeLists.txt) * 2))
+[ "$count" -eq "$wanted" ] || { echo "expected $wanted plugins, found $count" >&2; exit 1; }
 cp LICENSE "$work/LICENSE.txt"
 cp shared/fonts/OFL.txt "$work/licences/Figtree-OFL.txt"
 cp libs/JUCE/LICENSE.md "$work/licences/JUCE.md"
 cp libs/clap-juce-extensions/LICENSE.md "$work/licences/clap-juce-extensions.md"
 cp libs/clap-juce-extensions/clap-libs/clap/LICENSE "$work/licences/clap.txt"
+cp libs/opus/COPYING "$work/licences/opus.txt"
+cp libs/lame/COPYING "$work/licences/lame.txt"
+cp libs/faac/COPYING "$work/licences/faac.txt"
+cp libs/faad2/COPYING "$work/licences/faad2.txt"
+cp docs/SOURCES.md "$work/licences/Sources and credits.md"
 sed "s/@VERSION@/$version/" "packaging/$system/READ-ME.txt" > "$work/READ-ME.txt"
 if [ "$system" = macos ]; then
     sed "s/@VERSION@/$version/" "packaging/macos/Install Openwork Suite.command" > "$work/Install Openwork Suite.command"
