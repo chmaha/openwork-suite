@@ -184,13 +184,14 @@ Put it last on your main output and play the whole piece. It never changes the s
 
 ![Openwork Rider](docs/img/openwork-rider.png)
 
-- **Listen**, then play the piece from start to end. It stops by itself when playback stops. Or open or drop the file. After a change, listen to that part again: only that part is measured anew.
+- **Listen**, then play the piece from start to end. It stops by itself when playback stops. Or open or drop the file, which is quicker.
+- **After a change**, start playback just before it and listen again: only what you play is measured anew. If everything after it moved, play to the end. If the piece became shorter, click **Remove the older end**.
 - **Click a row** to choose what to aim for: integrated, the loudest three seconds, the loudest 0.4 seconds, or true peak. The knob below takes that name. Click its number to type an exact value, such as `-23.45`.
 - **Ceiling** is the true peak that is never passed with one volume. There is no limiter inside. If peaks are in the way, it says how many and how much is missing, and marks them in the graph.
 - **Loudness range** shows how far quiet and loud passages lie apart, before and after. It is there to look at, not to aim for.
 - **One volume** turns the whole piece up or down. The difference between quiet and loud stays as it was recorded.
 - **An album** is simply what you play while it listens. Put it on the master, play everything from start to end, and use **One volume**: the pieces stay as far apart as you made them, with or without gaps. If your DAW allows effects on single items, one Rider on each item brings each piece to its own target instead. Do that first, then listen on the master.
-- **Ride** plans slow fader moves. It turns down in the quiet before a loud passage, so the loud entry keeps its force. It never rises while the sound dies away. **Ride** sets how far quiet and loud come together. More than about half only helps with faster speeds, because big slow moves have to begin so early that they take the quiet before them down too. **Most down**, **Most up** and the speeds set the limits, and **No lift below** leaves the noise of the room alone.
+- **Ride** plans slow fader moves. It turns down in the quiet before a loud passage, so the loud entry keeps its force. It makes that move mostly where the music is getting softer anyway, and hardly while it builds up. Where it still does, the curve is yellow: listen there. It never rises while the sound dies away. **Ride** sets how far quiet and loud come together. The starting values are meant to go unnoticed with any music. More than about 40 % only helps with faster speeds, because big slow moves have to begin so early that they take the quiet before them down too. **Most down**, **Most up** and the speeds set the limits, and **No lift below** leaves the noise of the room alone.
 - **Drag in the lower graph** to change the plan by hand, about 15 seconds to each side. A double-click removes the change.
 - **Single peaks** above the ceiling are turned down before they come and let go slowly, by no more than **Most**. Click one to leave it alone. If the verdict says the ceiling is still passed, lower the target or put a limiter behind it.
 - **Live** has not heard the piece and only looks back, so it reacts late. In a pause it stands still. Put a limiter behind it.

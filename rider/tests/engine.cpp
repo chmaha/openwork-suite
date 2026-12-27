@@ -144,6 +144,9 @@ int main()
         };
         const auto r = hear (rate, 160, wave, 480000);
         Ride s;
+        s.amount = 0.5;
+        s.fall = 0.25;
+        s.rise = 0.12;
         const auto p = path (r, s);
         double up = 0, down = 0, wrong = 0;
         const auto recent = [&] (int k) { double t = 0; for (int i = std::max (0, (k + 1) * 10 - 300); i < (k + 1) * 10; ++i) t += r.power[(size_t) i]; return t; };
@@ -158,7 +161,7 @@ int main()
         std::printf ("     %.1f to %.1f dB, up %.3f, down %.3f dB/s, 10 s before the loud part %.1f, at it %.1f\n", *least, *most, up, down, at (p, 500), at (p, 600));
         check ("the ride keeps its limits", *most <= s.up + 1e-4 && *least >= -s.down - 1e-4 && up <= s.rise + 1e-3 && down <= s.fall + 1e-3);
         check ("it never rises while the sound falls", wrong < 1e-4);
-        check ("it is down before the loud part begins", at (p, 600) < at (p, 400) - 3 && at (p, 600) < *std::min_element (p.begin() + 600, p.begin() + 800) + 0.3);
+        check ("it is down before the loud part begins", at (p, 600) < at (p, 300) - 3 && at (p, 600) < *std::min_element (p.begin() + 600, p.begin() + 800) + 0.3);
         bool reached = true;
         for (int a = 0; a < aims; ++a)
         {
@@ -208,7 +211,7 @@ int main()
             Ride t = s;
             t.spared = { f.above[0].slot };
             const auto g = ride (r, integrated, -11.5, -1, t);
-            check ("a peak can be left alone", g.above.size() == 1 && g.above[0].done == 0 && g.after[truePeak] > -0.5);
+            check ("a peak can be left alone", g.above.size() == 1 && g.above[0].done == 0 && std::abs (g.after[truePeak] - (g.above[0].over - 1)) < 0.01);
         }
         Ride t = s;
         t.edits = { { 1000 + 3000, -3 } };
@@ -219,6 +222,23 @@ int main()
         const auto flat = ride (r, integrated, -30, 0, t);
         check ("without riding it is one volume", std::abs (*std::max_element (flat.curve.begin(), flat.curve.end()) - *std::min_element (flat.curve.begin(), flat.curve.end())) < 1e-4);
         check ("silence is not ridden", ! ride ({}, integrated, -20, -1, s).any && ! follow ({}, {}).any);
+    }
+    {
+        // Quiet, a dip at 40 to 55 s, a crescendo to 75 s, loud, quiet again
+        Record r;
+        const auto level = [] (double t) { return t < 40 ? -30.0 : t < 55 ? -30 - (t - 40) * 0.4 : t < 75 ? -36 + (t - 55) : t < 100 ? -14.0 : -30.0; };
+        for (int i = 0; i < 16000; ++i) r.add ({ i, (float) std::pow (10, (level (i / 100.0) + 0.691) / 10), (float) std::pow (10, (level (i / 100.0) + 10) / 20) });
+        Ride s;
+        s.amount = 0.3;
+        s.down = 4;
+        const auto p = path (r, s);
+        const double all = at (p, 300) - at (p, 780), dip = at (p, 385) - at (p, 550), build = at (p, 565) - at (p, 750);
+        const auto f = ride (r, integrated, -23, 0, s);
+        std::printf ("     %.2f dB down: %.2f in the dip, %.2f in the crescendo, marked %.0f %%\n", all, dip, build, 100 * f.building);
+        check ("it goes down in the dip and leaves the crescendo alone", all > 1.5 && dip > 0.6 * all && build < 0.25 * all);
+        bool right = f.against.size() == f.curve.size();
+        for (size_t k = 0; k < f.against.size(); ++k) right = right && (! f.against[k] || (k > 520 && k < 790));
+        check ("what is left in the crescendo is marked, and nothing else", right && f.building < 0.3);
     }
     {
         Record steps;

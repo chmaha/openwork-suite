@@ -293,6 +293,75 @@ int main (int argc, char** argv)
         broken.deleteFile();
     }
 
+    // Listening again, and renders faster than real time
+
+    {
+        p.put ("mode", 0);
+        p.put ("aim", 0);
+        p.put ("wholegoal", -23);
+        p.forget();
+        const auto halt = [&]
+        {
+            song.running = false;
+            p.processBlock (b.buffer, b.midi);
+            song.running = true;
+            for (int i = 0; i < 300 && p.listening(); ++i) juce::Thread::sleep (10);
+            juce::Thread::sleep (150);
+            p.settle();
+            e.tick();
+        };
+        p.listen (true);
+        play (0, 80, 1, nothing);
+        halt();
+        const auto whole = p.view()->fit.before;
+        b.check ("a first listen leaves nothing older", p.older() < 0 && ! e.drop.isVisible());
+        p.listen (true);
+        play (60, 80, 0.5, nothing);
+        halt();
+        b.check ("listening again to the end replaces the end", p.older() < 0 && close (p.view()->seconds, 80, 0.05) && p.view()->fit.before[truePeak] < whole[truePeak] - 3);
+        p.listen (true);
+        play (55, 70, 1, nothing);
+        halt();
+        b.check ("when the end is older, it says from where", close (p.older(), begins + 70, 0.05) && e.drop.isVisible() && e.board.verdict().contains ("2:50") && close (p.view()->seconds, 80, 0.05));
+        if (const char* f = std::getenv ("OLDER")) shot (name (f));
+        e.drop.onClick();
+        e.tick();
+        b.check ("and removes it", p.older() < 0 && close (p.view()->seconds, 70, 0.05) && ! e.drop.isVisible());
+
+        const auto render = [&] (double seconds, bool offline)
+        {
+            p.forget();
+            p.listen (true);
+            p.setNonRealtime (offline);
+            p.prepareToPlay (rate, 512);
+            for (auto i = (juce::int64) 0; i < (juce::int64) (seconds * rate); i += 512)
+            {
+                song.at = i + (juce::int64) (begins * rate);
+                for (int k = 0; k < 512; ++k) for (int c = 0; c < 2; ++c) b.buffer.setSample (c, k, (float) music ((double) (i + k) / rate, c));
+                p.processBlock (b.buffer, b.midi);
+            }
+        };
+        const auto wait = [&] (int most) { const auto start = juce::Time::getMillisecondCounter(); while (p.listening() && (int) (juce::Time::getMillisecondCounter() - start) < most) juce::Thread::sleep (10); juce::Thread::sleep (150); p.settle(); return ! p.listening(); };
+        const auto same = [&] { double off = 0; for (size_t i = 0; i < aims; ++i) off = juce::jmax (off, std::abs (p.view()->fit.before[i] - whole[i])); return off < 0.02 && close (p.view()->seconds, 80, 0.05); };
+        render (80, true);
+        p.setNonRealtime (false);
+        b.check ("a fast render is heard whole, and its end is noticed", wait (1000) && same());
+        render (80, false);
+        b.check ("also from a host that does not say it renders and just stops", wait (8000) && same());
+        p.forget();
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        render (1200, true);
+        p.setNonRealtime (false);
+        const double took = (juce::Time::getMillisecondCounterHiRes() - start) / 1000;
+        const auto bare = juce::Time::getMillisecondCounterHiRes();
+        render (1200, true);
+        p.listen (false);
+        p.setNonRealtime (false);
+        std::printf ("     20 minutes render in %.1f and %.1f s\n", took, (juce::Time::getMillisecondCounterHiRes() - bare) / 1000);
+        b.check ("20 minutes are heard in seconds", took < 30);
+        p.forget();
+    }
+
     // Layouts and presets
 
     {

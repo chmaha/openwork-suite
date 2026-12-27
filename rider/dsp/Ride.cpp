@@ -99,7 +99,12 @@ std::vector<float> path (const Record& r, const Ride& s)
         g[(size_t) k] = v;
     }
     g = lowest (g, 60, 90);
-    for (size_t k = g.size() - 1; k-- > 0;) g[k] = std::min (g[k], g[k + 1] + s.fall * each);
+    for (size_t k = g.size() - 1; k-- > 0;)
+    {
+        const int i = (int) k;
+        const bool softer = e.mean (i, i + 30) < e.mean (i - 30, i);
+        g[k] = std::min (g[k], g[k + 1] + (softer ? 1 : whileBuilding) * s.fall * each);
+    }
     for (size_t k = 1; k < g.size(); ++k) g[k] = std::min (g[k], g[k - 1] + s.rise * each);
     g = evened (evened (g, 30), 30);
     for (size_t k = 1; k < g.size(); ++k) g[k] = std::min (g[k], g[k - 1] + (e.falls ((int) k - 1, 30) ? 0 : s.rise * each));
@@ -165,6 +170,24 @@ static Shape dipped (const Record& r, const Steps& e, const std::vector<float>& 
     return out;
 }
 
+// Where it still goes down while the music builds up. Only shown
+
+static void judge (Fit& f, const Steps& e, const std::vector<float>& c)
+{
+    f.against.assign (c.size(), false);
+    double all = 0, some = 0;
+    for (size_t k = 1; k < c.size(); ++k)
+    {
+        const double down = std::max (0.0f, c[k - 1] - c[k]);
+        all += down;
+        const int i = (int) k;
+        if (down < 0.001 || lufs (e.mean (i, i + 30)) < lufs (e.mean (i - 30, i)) + 1) continue;
+        some += down;
+        f.against[k] = true;
+    }
+    f.building = all > 0.05 ? some / all : 0;
+}
+
 Fit ride (const Record& r, Aim aim, double target, double ceiling, const Ride& s)
 {
     Fit f;
@@ -199,6 +222,7 @@ Fit ride (const Record& r, Aim aim, double target, double ceiling, const Ride& s
     f.rangeAfter = range (ridden (r, best.curve));
     f.curve = std::move (best.curve);
     f.above = std::move (best.peaks);
+    judge (f, e, plain);
     return f;
 }
 

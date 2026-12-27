@@ -313,12 +313,12 @@ Left to do:
 
 One gain for the whole sound, no delay and no limiter. With one volume the readings are exact. The ride is a curve with one point for each tenth of a second. Its limits hold everywhere: speed, most up and down, and no rise while the sound falls.
 
-Measured: what comes out is what was promised, to within 0.03 dB for all four readings, with one volume and with a ride, also in an export. A file gives the same readings as listening. An hour of music is planned in less than 0.1 seconds. On two orchestral recordings, 100 and 80 % of what the ride takes away is taken in quiet places, and the loudness range went from 19.0 to 16.1 and from 22.2 to 19.0 LU. Listening to 9.1.6 takes about 9 % of one core.
+Measured: what comes out is what was promised, to within 0.03 dB for all four readings, with one volume and with a ride, also in an export. A file gives the same readings as listening. An hour of music is planned in less than 0.1 seconds. On two orchestral recordings the default ride makes at least 95 % of its way down outside the loud places, and 18 to 20 % while the music builds up. Before it chose its moments, that was 32 to 41 %. The loudness range went from 19.0 to 16.8 and from 22.2 to 19.9 LU. Listening to 9.1.6 takes about 9 % of one core.
 
 Left to do:
 
 - Listening tests with whole pieces, and starting values tuned by ear
-- Trying it in hosts, above all whether each tells the song position in an export
+- Trying it in hosts, above all whether each tells the song position in an export, and on single items
 - Loudness that changes within less than about ten seconds is left to a compressor
 
 ## Openwork Analog Channel Strip

@@ -86,6 +86,20 @@ void Record::add (const Level& l)
     peak[i] = l.peak;
 }
 
+void Record::end (int slot)
+{
+    const auto keep = (size_t) std::clamp ((long long) slot - first, 0LL, (long long) size());
+    known -= (int) std::count_if (power.begin() + (std::ptrdiff_t) keep, power.end(), [] (float p) { return p >= 0; });
+    power.resize (keep);
+    peak.resize (keep);
+}
+
+double Record::soundFrom (int slot) const
+{
+    const auto from = (std::ptrdiff_t) std::clamp ((long long) slot - first, 0LL, (long long) size());
+    return (double) std::count_if (power.begin() + from, power.end(), [] (float p) { return lufs (p) > -70; }) / Recorder::each;
+}
+
 static constexpr std::int16_t nothing = -32768;
 
 std::vector<std::int16_t> Record::pack() const

@@ -34,6 +34,7 @@ void Map::advance (double)
     target = processor.target();
     ceiling = processor.value ("ceiling");
     at = processor.position();
+    older = processor.older();
     taking = processor.listening();
     reading = processor.reading();
     mode = processor.mode();
@@ -315,6 +316,21 @@ void Map::draw (juce::Graphics& g, Rectangle<float> all, float)
     g.setColour (Skin::glass (3));
     g.strokePath (fader, juce::PathStrokeType (2));
     if (mode == RiderProcessor::riding)
+    {
+        juce::Path some;
+        const auto& marked = v.fit.against;
+        const double last = juce::jmax (1.0, (double) marked.size() - 1);
+        for (size_t k = 1; k < marked.size(); ++k)
+        {
+            if (! marked[k]) continue;
+            const double a = (double) (k - 1) / last, b = (double) k / last;
+            some.startNewSubPath (lane.getX() + (float) a * lane.getWidth(), toZ (turned (a)));
+            some.lineTo (lane.getX() + (float) b * lane.getWidth(), toZ (turned (b)));
+        }
+        g.setColour (Skin::glass (0));
+        g.strokePath (some, juce::PathStrokeType (2.6f));
+    }
+    if (mode == RiderProcessor::riding)
         for (const auto& e : marks.edits)
         {
             const double seconds = (double) e.slot / slots, part = (seconds - v.from) / v.seconds;
@@ -326,6 +342,15 @@ void Map::draw (juce::Graphics& g, Rectangle<float> all, float)
             g.drawEllipse (dot, 2);
         }
 
+    if (older > v.from && older < v.from + v.seconds)
+    {
+        const float edge = toX (older);
+        g.setColour (Skin::panel.withAlpha (0.6f));
+        g.fillRect (Rectangle<float> (edge, area.getY(), area.getRight() - edge, lane.getBottom() - area.getY()));
+        g.setColour (Skin::glass (0));
+        g.fillRect (edge, area.getY(), 1.5f, lane.getBottom() - area.getY());
+    }
+
     // Words
 
     legend();
@@ -334,7 +359,7 @@ void Map::draw (juce::Graphics& g, Rectangle<float> all, float)
     g.setFont (Skin::font (12.5f));
     const auto above = lane.withY (lane.getY() - 20).withHeight (18).reduced (8, 0);
     g.drawText (mode == RiderProcessor::riding ? "Volume change, dB. Drag up or down to change it" : "Volume change, dB", above, juce::Justification::centredLeft);
-    if (mode == RiderProcessor::riding) g.drawText ("Whole piece " + change (v.fit.gain) + ", the ride moves around it", above, juce::Justification::centredRight);
+    if (mode == RiderProcessor::riding) g.drawText ("Whole piece " + change (v.fit.gain) + (v.fit.building > 0.005 ? ". Yellow: down in a build-up, " + juce::String (juce::roundToInt (100 * v.fit.building)) + " %" : juce::String (", the ride moves around it")), above, juce::Justification::centredRight);
     const auto stand = [&] (float where, juce::Colour c)
     {
         g.setColour (c);
@@ -430,6 +455,7 @@ void Board::refresh()
     else if (good) words = "Reaches " + goal + " with " + change (f.gain) + " for the whole piece.";
     else words = "The ceiling stops it " + fixed (f.missing(), 1) + " dB short of " + goal + ". " + (f.above.size() == 1 ? juce::String ("One peak is") : juce::String (f.above.size()) + " peaks are") + " in the way.";
     if (known && processor.strange() && ! processor.listening()) { good = false; words = "The sound no longer fits what was heard. Listen again."; }
+    else if (const double from = processor.older(); known && from >= 0 && ! processor.listening()) { good = false; words += " From " + clock (from) + " on it is still the older sound."; }
     repaint();
 }
 
@@ -581,9 +607,11 @@ RiderEditor::RiderEditor (RiderProcessor& p)
     }
     here.setTooltip ("The piece in the file starts at the song position of your host. Put the cursor there first");
     here.onClick = [&p] { p.startHere(); };
-    for (auto* t : { &here, &ear, &browse, &forget }) addAndMakeVisible (t);
+    drop.setTooltip ("You stopped before the end of what was heard earlier. If the piece is shorter now, remove the rest. If you only updated a part, leave it");
+    drop.onClick = [&p] { p.dropOlder(); };
+    for (auto* t : { &here, &ear, &browse, &forget, &drop }) addAndMakeVisible (t);
     ear.setColour (juce::TextButton::buttonOnColourId, Skin::glass (3));
-    ear.setTooltip ("Press this and play the piece. It stops by itself when playback stops. Listen again to a part you changed, and only that part is measured anew");
+    ear.setTooltip ("Press this and play the piece. It stops by itself when playback or a render stops. Listen again from just before a change, and only what you play is measured anew");
     ear.onClick = [&p] { p.listen (! p.listening()); };
     browse.setTooltip ("Measures a file instead of listening. You can also drop it on the window");
     browse.onClick = [this]
@@ -618,6 +646,7 @@ bool RiderEditor::arrange (Rectangle<int> area)
     auto top = area.removeFromTop (34);
     area.removeFromTop (gap - 2);
     for (auto& t : modes) t.setBounds (top.removeFromLeft (110));
+    drop.setBounds (top.withLeft (top.getRight() - 170));
     here.setBounds (top.removeFromRight (100));
     map.setBounds (area);
     auto r = side.reduced (12);
@@ -689,6 +718,7 @@ void RiderEditor::follow()
     hits.setVisible (mode == RiderProcessor::riding);
     tale.setVisible (mode != RiderProcessor::riding);
     hits.refresh();
+    drop.setVisible (mode != RiderProcessor::live && processor.older() >= 0 && ! processor.listening());
     here.setVisible (mode == RiderProcessor::riding && processor.source().isNotEmpty());
     for (auto* t : { &ear, &browse }) t->setVisible (mode != RiderProcessor::live);
     if (const juce::String words = mode == RiderProcessor::live ? "Restart" : "Forget"; forget.getButtonText() != words) forget.setButtonText (words);

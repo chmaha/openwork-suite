@@ -31,11 +31,11 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     const float starts[] { -23, -14, -11, -1 };
     for (int i = 0; i < aims; ++i) level (RiderProcessor::targetId (i), juce::String (RiderProcessor::aimName (i)) + " Target", i == truePeak ? -20.0f : -40.0f, 0, starts[i], RiderProcessor::unitOf (i));
     level ("ceiling", "Ceiling", -12, 0, -1, "dBTP");
-    c.number ("ride", "Ride", { 0, 100 }, 50, 0, "%");
+    c.number ("ride", "Ride", { 0, 100 }, 40, 0, "%");
     c.number ("down", "Most Down", { 0, 15 }, 8, 1, "dB");
     c.number ("up", "Most Up", { 0, 15 }, 4, 1, "dB");
-    c.number ("fall", "Down Speed", { 0.05f, 0.4f }, 0.25f, 2, "dB/s");
-    c.number ("rise", "Up Speed", { 0.02f, 0.4f }, 0.12f, 2, "dB/s");
+    c.number ("fall", "Down Speed", { 0.05f, 0.4f }, 0.2f, 2, "dB/s");
+    c.number ("rise", "Up Speed", { 0.02f, 0.4f }, 0.08f, 2, "dB/s");
     c.number ("floor", "No Lift Below", { -60, -25 }, -45, 0, "LUFS");
     c.number ("hits", "Most for Single Peaks", { 0, 10 }, 4, 1, "dB");
     c.number ("time", "Time", Controls::curved (10, 290, 60), 60, 0, "s");
@@ -54,7 +54,7 @@ static std::vector<Preset> factory()
              { "European broadcast", { { "wholegoal", -23 } }, "Integrated" },
              { "American broadcast", { { "wholegoal", -24 }, { "ceiling", -2 } }, "Integrated" },
              { "As loud as it goes", { { "aim", truePeak }, { "peakgoal", -1 } }, "True peak" },
-             { "Gentle ride for classical", { { "mode", 1 }, { "ride", 40 }, { "down", 5 }, { "up", 3 }, { "fall", 0.18f }, { "rise", 0.08f }, { "hits", 3 } }, "Ride" },
+             { "Gentle ride", { { "mode", 1 }, { "ride", 25 }, { "down", 4 }, { "up", 3 }, { "fall", 0.15f }, { "rise", 0.06f }, { "hits", 3 } }, "Ride" },
              { "Ride for the car", { { "mode", 1 }, { "wholegoal", -18 }, { "ride", 60 }, { "down", 12 }, { "up", 8 }, { "fall", 0.4f }, { "rise", 0.25f } }, "Ride" },
              { "Only the peaks in the way", { { "mode", 1 }, { "ride", 0 } }, "Ride" },
              { "Live speech", { { "mode", 2 }, { "wholegoal", -16 }, { "time", 30 }, { "rise", 0.2f }, { "fall", 0.35f } }, "Live" },
@@ -82,8 +82,8 @@ void RiderProcessor::begin (double rate, int)
     recorder.prepare (rate, speakers().weights);
     ear.prepare (rate, speakers().weights);
     for (auto& p : finals) p.reset();
+    ended();
     own = clocked = 0;
-    played = false;
     calm = std::exp (-1 / (0.02 * rate));
     leveller.reset();
     gathered = from = to = 0;
@@ -95,7 +95,7 @@ void RiderProcessor::begin (double rate, int)
 
 int RiderProcessor::update()
 {
-    if (isNonRealtime()) { gather(); plan(); }
+    if (isNonRealtime() && ! taking) { gather(); plan(); }
     const juce::SpinLock::ScopedTryLockType hold (gate);
     if (hold.isLocked() && way != fresh && spent == nullptr)
     {
@@ -117,6 +117,7 @@ Pace RiderProcessor::pace() const { return { value (targetId (integrated)), valu
 
 void RiderProcessor::work (const Block& b)
 {
+    ++blocks;
     const bool lives = mode() == live, placed = b.clock.placed;
     const long long place = placed ? b.clock.place : own;
     where = (double) place / speed;
@@ -134,7 +135,7 @@ void RiderProcessor::work (const Block& b)
     else
     {
         recorder.drop();
-        if (std::exchange (played, false) && taking.exchange (false)) moved = true;
+        ended();
     }
     if (isNonRealtime()) gather();
     if (again.exchange (false)) topIn = topOut = 0;
@@ -214,7 +215,15 @@ void RiderProcessor::gather()
 {
     const std::lock_guard lock (desk);
     const auto part = queue.read (queue.getNumReady());
-    const auto take = [this] (int from, int count) { for (int i = 0; i < count; ++i) record.add (levels[(size_t) (from + i)]); };
+    const auto take = [this] (int from, int count) 
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            const auto& l = levels[(size_t) (from + i)];
+            record.add (l);
+            newest = juce::jmax (newest, l.slot);
+        }
+    };
     take (part.startIndex1, part.blockSize1);
     take (part.startIndex2, part.blockSize2);
     if (part.blockSize1 + part.blockSize2 > 0) stale = unsaved = true;
@@ -262,6 +271,7 @@ void RiderProcessor::startHere()
         m = kept;
         for (auto& e : m.edits) e.slot += by;
         for (auto& s : m.spared) s += by;
+        left = never;
         stale = unsaved = true;
     }
     mark (m);
@@ -336,7 +346,38 @@ void RiderProcessor::conclude()
     gather();
     {
         const std::lock_guard lock (desk);
+        if (std::exchange (repeats, false) && newest != never && record.soundFrom (newest + 1) > 0.5) left = newest + 1;
         stale = true;
+    }
+    plan();
+}
+
+// The end of playback, or of a render that sends nothing afterwards
+
+void RiderProcessor::ended() { if (played.exchange (false) && taking.exchange (false)) moved = true; }
+
+void RiderProcessor::setNonRealtime (bool offline) noexcept
+{
+    if (isNonRealtime() && ! offline) ended();
+    juce::AudioProcessor::setNonRealtime (offline);
+}
+
+// Sound from before that lies after the newly heard part
+
+double RiderProcessor::older() const
+{
+    const std::lock_guard lock (desk);
+    return left == never ? -1 : (double) left / Recorder::each;
+}
+
+void RiderProcessor::dropOlder()
+{
+    {
+        const std::lock_guard lock (desk);
+        if (left == never) return;
+        record.end (left);
+        left = never;
+        stale = unsaved = true;
     }
     plan();
 }
@@ -345,8 +386,12 @@ void RiderProcessor::settle() { gather(); plan(); }
 
 void RiderProcessor::run()
 {
-    while (! threadShouldExit())
+    for (int last = 0, idle = 0; ! threadShouldExit();)
     {
+        const int now = blocks;
+        idle = now == last ? idle + 1 : 0;
+        last = now;
+        if (idle > (isNonRealtime() ? 750 : 120)) ended();
         juce::File next;
         {
             const std::lock_guard lock (desk);
@@ -369,7 +414,10 @@ void RiderProcessor::listen (bool on)
         problem = {};
         if (name.isNotEmpty()) { record.clear(); name = {}; stale = unsaved = true; }
         if (record.empty()) own = 0;
+        repeats = ! record.empty();
+        newest = left = never;
     }
+    played = false;
     taking = true;
 }
 
@@ -380,6 +428,7 @@ void RiderProcessor::forget()
     {
         const std::lock_guard lock (desk);
         record.clear();
+        left = never;
         name = problem = {};
         stale = unsaved = true;
         own = 0;
@@ -438,6 +487,7 @@ void RiderProcessor::read (const juce::File& f)
         if (wrong.isEmpty())
         {
             record = std::move (heard);
+            left = never;
             name = f.getFileName();
             stale = unsaved = true;
         }
@@ -499,6 +549,7 @@ void RiderProcessor::setStateInformation (const void* data, int size)
         record = Record::unpack (tree.state.getProperty ("view_heardfrom", 0), packed);
         name = tree.state.getProperty ("view_heardname").toString();
         problem = {};
+        left = never;
         stale = true;
         unsaved = false;
     }

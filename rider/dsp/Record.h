@@ -60,6 +60,8 @@ public:
     static constexpr float unknown = -1;
     void clear() { first = 0; power.clear(); peak.clear(); known = 0; }
     void add (const Level&);
+    void end (int slot);
+    double soundFrom (int slot) const;
     bool empty() const { return known == 0; }
     double seconds() const { return (double) known / Recorder::each; }
     int size() const { return (int) power.size(); }
@@ -88,6 +90,8 @@ struct Fit
     double rangeBefore = 0, rangeAfter = 0;
     std::vector<Peak> above;
     std::vector<float> curve;
+    std::vector<bool> against;
+    double building = 0;
     double missing() const { return wish - gain; }
 };
 Fit fit (const Record&, Aim, double target, double ceiling);

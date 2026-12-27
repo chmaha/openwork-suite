@@ -35,7 +35,7 @@ private:
     float start = 0;
     std::shared_ptr<const RiderProcessor::View> view;
     int aim = 0;
-    double target = 0, ceiling = 0, at = 0;
+    double target = 0, ceiling = 0, at = 0, older = -1;
     bool taking = false, reading = false;
     std::atomic<float> hover { -1 };
 };
@@ -94,7 +94,7 @@ public:
     Board board;
     Hits hits;
     std::array<Tool, 3> modes { Tool { "One volume" }, Tool { "Ride" }, Tool { "Live" } };
-    Tool here { "Starts here" }, ear { "Listen" }, browse { "Open the file" }, forget { "Forget" };
+    Tool here { "Starts here" }, ear { "Listen" }, browse { "Open the file" }, forget { "Forget" }, drop { "Remove the older end" };
     juce::String story() const { return tale.getText(); }
     juce::Component& dial (const juce::String& id) { return control (id); }
     bool isInterestedInFileDrag (const juce::StringArray&) override;

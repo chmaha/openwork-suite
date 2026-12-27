@@ -96,7 +96,7 @@ target_sources(OpenworkStereo PRIVATE stereo/plugin/Graph.cpp stereo/plugin/Help
 target_link_libraries(OpenworkStereo PRIVATE juce::juce_audio_formats)
 target_compile_definitions(OpenworkStereo PUBLIC JUCE_USE_MP3AUDIOFORMAT=1)
 target_link_libraries(stereo_plugin PRIVATE juce::juce_audio_formats)
-openwork_plugin(rider OpenworkRider "Openwork Rider" OwRd "utility;mastering" VERSION 0.5.1 VST3 Dynamics Mastering SURROUND surround DSP rider/dsp/Record.cpp rider/dsp/Ride.cpp)
+openwork_plugin(rider OpenworkRider "Openwork Rider" OwRd "utility;mastering" VERSION 0.5.2 VST3 Dynamics Mastering SURROUND surround DSP rider/dsp/Record.cpp rider/dsp/Ride.cpp)
 target_link_libraries(OpenworkRider PRIVATE juce::juce_audio_formats)
 target_compile_definitions(OpenworkRider PUBLIC JUCE_USE_MP3AUDIOFORMAT=1)
 target_link_libraries(rider_plugin PRIVATE juce::juce_audio_formats)

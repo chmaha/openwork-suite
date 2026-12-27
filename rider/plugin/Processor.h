@@ -23,6 +23,9 @@ public:
     void listen (bool);
     bool listening() const { return taking; }
     void forget();
+    double older() const;
+    void dropOlder();
+    void setNonRealtime (bool) noexcept override;
     void open (const juce::File&);
     bool reading() const { return opening; }
     juce::String trouble() const { const std::lock_guard lock (desk); return problem; }
@@ -62,6 +65,7 @@ private:
     void plan();
     void read (const juce::File&);
     void conclude();
+    void ended();
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
     void valueTreeRedirected (juce::ValueTree&) override { pull(); }
     void pull();
@@ -87,7 +91,11 @@ private:
     std::atomic<int> turn { 0 };
     std::atomic<double> wanted { 0 }, where { 0 };
     long long own = 0;
-    bool played = false;
+    static constexpr int never = -2147483647;
+    int newest = never, left = never;
+    bool repeats = false;
+    std::atomic<bool> played { false };
+    std::atomic<int> blocks { 0 };
 
     struct Route { std::vector<float> curve; double from = 0, flat = 0; };
     using Way = std::shared_ptr<const Route>;
