@@ -404,12 +404,12 @@ void RiderProcessor::settle() { gather(); plan(); }
 
 void RiderProcessor::run()
 {
-    for (int last = 0, idle = 0; ! threadShouldExit();)
+    int last = 0;
+    for (auto heard = juce::Time::getMillisecondCounter(); ! threadShouldExit();)
     {
-        const int now = blocks;
-        idle = now == last ? idle + 1 : 0;
-        last = now;
-        if (idle > (isNonRealtime() ? 750 : 120)) ended();
+        const auto time = juce::Time::getMillisecondCounter();
+        if (const int now = blocks; std::exchange (last, now) != now) heard = time;
+        if (time - heard > (isNonRealtime() ? 30000u : 4800u)) ended();
         juce::File next;
         {
             const std::lock_guard lock (desk);

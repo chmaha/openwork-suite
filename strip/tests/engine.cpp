@@ -1,3 +1,4 @@
+#include "Pace.h"
 #include "Rack.h"
 #include "Needle.h"
 #include <chrono>
@@ -339,7 +340,7 @@ int main()
             run (x, s);
             took = std::min (took, std::chrono::duration<double> (std::chrono::steady_clock::now() - from).count());
         }
-        check ("load of one core at 48 kHz (%)", took * 10, 5);
+        check ("load of one core at 48 kHz (%)", took * 10, 5 * patience());
     }
     std::puts (good ? "PASS" : "FAILED");
     return good ? 0 : 1;

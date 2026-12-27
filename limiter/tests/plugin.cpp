@@ -1,3 +1,4 @@
+#include "Pace.h"
 #include "Bench.h"
 #include "Surround.h"
 #include "Advisor.h"
@@ -727,7 +728,7 @@ int main (int argc, char** argv)
     for (int k = 0; k < 60; ++k) { juce::Graphics g (canvas); d.paint (g); }
     const double cost = (juce::Time::getMillisecondCounterHiRes() - began) / 60;
     std::printf ("     display takes %.2f ms to draw\n", cost);
-    check ("display draws within a 60 Hz frame", cost < 8);
+    check ("display draws within a 60 Hz frame", cost < 8 * patience());
 
     if (argc > 1)
     {

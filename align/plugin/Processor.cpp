@@ -176,8 +176,10 @@ void AlignProcessor::place (double ms) { chosenPlace = juce::jlimit (earliest, l
 void AlignProcessor::use()
 {
     if (mark() < 0) return;
+    tree.copyState();
     undo.beginNewTransaction();
     put ("delay", (float) juce::jmin (mostDelay, mark()));
+    tree.copyState();
 }
 
 // What was heard is kept with the project

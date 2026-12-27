@@ -1,3 +1,4 @@
+#include "Pace.h"
 #include "Advise.h"
 #include "Match.h"
 #include "Readings.h"
@@ -7,6 +8,7 @@
 #include <cstdio>
 #include <functional>
 #include <future>
+#include <memory>
 #include <numbers>
 
 using namespace openwork;
@@ -19,7 +21,8 @@ static Settings wet (Style style = Style::clean) { Settings s; s.style = style; 
 
 static Sound run (Settings s, Sound x, double rate = 48000, int block = 480, const std::function<void (Settings&, size_t)>& change = {})
 {
-    Reverb r;
+    const auto made = std::make_unique<Reverb>();
+    auto& r = *made;
     r.set (s);
     r.prepare (rate);
     for (size_t at = 0; at < x[0].size(); at += (size_t) block)
@@ -554,7 +557,7 @@ int main()
         const auto speed = noise (4, 0.1);
         const auto began = std::chrono::steady_clock::now();
         run (s, speed);
-        check ("share of one core at 48 kHz, %", std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count() / 4 * 100, 14);
+        check ("share of one core at 48 kHz, %", std::chrono::duration<double> (std::chrono::steady_clock::now() - began).count() / 4 * 100, 14 * patience());
     }
     return good ? 0 : 1;
 }

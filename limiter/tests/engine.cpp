@@ -205,7 +205,8 @@ int main()
 
     // EBU Tech 3342, the first four test signals, and Tech 3341
 
-    const auto measure = [] (std::initializer_list<std::pair<double, double>> parts2, openwork::Loudness& to)
+    using Steps = std::vector<std::pair<double, double>>;
+    const auto measure = [] (const Steps& parts2, openwork::Loudness& to)
     {
         to.prepare (48000);
         long long at = 0;
@@ -218,7 +219,7 @@ int main()
         }
     };
     double wide = 0;
-    for (const auto& [list, lu] : std::initializer_list<std::pair<std::initializer_list<std::pair<double, double>>, double>> {
+    for (const auto& [list, lu] : std::vector<std::pair<Steps, double>> {
              { { { -20, 20 }, { -30, 20 } }, 10 }, { { { -20, 20 }, { -15, 20 } }, 5 }, { { { -40, 20 }, { -20, 20 } }, 20 }, { { { -50, 20 }, { -35, 20 }, { -20, 20 }, { -35, 20 }, { -50, 20 } }, 15 } })
     {
         openwork::Loudness meter;
@@ -227,7 +228,7 @@ int main()
     }
     check ("loudness range on the EBU test signals, error in LU", wide, 1);
     double off3 = 0;
-    for (const auto& list : { std::initializer_list<std::pair<double, double>> { { -36, 10 }, { -23, 60 }, { -36, 10 } }, { { -72, 10 }, { -36, 10 }, { -23, 60 }, { -36, 10 }, { -72, 10 } }, { { -26, 20 }, { -20, 20.1 }, { -26, 20 } } })
+    for (const auto& list : std::vector<Steps> { { { -36, 10 }, { -23, 60 }, { -36, 10 } }, { { -72, 10 }, { -36, 10 }, { -23, 60 }, { -36, 10 }, { -72, 10 } }, { { -26, 20 }, { -20, 20.1 }, { -26, 20 } } })
     {
         openwork::Loudness meter;
         measure (list, meter);

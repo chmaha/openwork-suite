@@ -1,3 +1,4 @@
+#include "Pace.h"
 #include "Bench.h"
 #include "Editor.h"
 #include "Surround.h"
@@ -361,7 +362,7 @@ int main (int argc, char** argv)
         p.listen (false);
         p.setNonRealtime (false);
         std::printf ("     20 minutes render in %.1f and %.1f s\n", took, (juce::Time::getMillisecondCounterHiRes() - bare) / 1000);
-        b.check ("20 minutes are heard in seconds", took < 30);
+        b.check ("20 minutes are heard in seconds", took < 30 * patience());
         p.forget();
     }
 

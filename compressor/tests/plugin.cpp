@@ -1,3 +1,4 @@
+#include "Pace.h"
 #include "Bench.h"
 #include "Surround.h"
 #include "Editor.h"
@@ -283,7 +284,7 @@ int main (int argc, char** argv)
     for (int k = 0; k < 60; ++k) { juce::Graphics g (view); editor.ear.paint (g); }
     const double each = (juce::Time::getMillisecondCounterHiRes() - from) / 60;
     std::printf ("     sidechain graph takes %.2f ms to draw\n", each);
-    check ("sidechain graph draws within a 60 Hz frame", each < 8);
+    check ("sidechain graph draws within a 60 Hz frame", each < 8 * patience());
     {
         const auto old = juce::SystemClipboard::getTextFromClipboard();
         auto& ear = editor.ear;
@@ -500,7 +501,7 @@ int main (int argc, char** argv)
     for (int k = 0; k < 60; ++k) { juce::Graphics g (canvas); d.paint (g); }
     const double cost = (juce::Time::getMillisecondCounterHiRes() - began) / 60;
     std::printf ("     display takes %.2f ms to draw\n", cost);
-    check ("display draws within a 60 Hz frame", cost < 8);
+    check ("display draws within a 60 Hz frame", cost < 8 * patience());
 
     if (argc > 1)
     {

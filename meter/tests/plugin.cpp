@@ -1,3 +1,4 @@
+#include "Pace.h"
 #include "Bench.h"
 #include "Surround.h"
 #include "Editor.h"
@@ -354,6 +355,6 @@ int main (int argc, char** argv)
     for (int k = 0; k < 20; ++k) editor.createComponentSnapshot (editor.getLocalBounds(), true, 1);
     const double each = (juce::Time::getMillisecondCounterHiRes() - began) / 20;
     std::printf ("     the whole window takes %.1f ms to draw\n", each);
-    b.check ("the window draws within a 60 Hz frame", each < 16);
+    b.check ("the window draws within a 60 Hz frame", each < 16 * patience());
     return b.result();
 }

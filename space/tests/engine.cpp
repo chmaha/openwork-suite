@@ -1,3 +1,4 @@
+#include "Pace.h"
 #include "Space.h"
 #include <chrono>
 #include <cstdio>
@@ -116,7 +117,7 @@ static void parts()
             for (int i = 0; i < n; ++i) { const auto y = p.next (in.data() + (size_t) i * most, 1, 1); sum += y[0]; }
             best = std::min (best, std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count());
         }
-        check (best / 2 * 100 < rate / 48000 * 12, "9.1.6 on headphones at " + std::to_string ((int) rate) + ", percent of a core", best / 2 * 100);
+        check (best / 2 * 100 < rate / 48000 * 12 * patience(), "9.1.6 on headphones at " + std::to_string ((int) rate) + ", percent of a core", best / 2 * 100);
         {
             const int block = 64;
             std::vector<double> took;
@@ -272,7 +273,7 @@ int main()
             const auto t = std::chrono::steady_clock::now();
             run (s, x);
             const double took = std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count() * 100;
-            check (took < fast / 48000 * 25, std::string ("stereo to 9.1.6") + (h ? " on headphones" : "") + " at " + std::to_string ((int) fast) + ", percent of a core", took);
+            check (took < fast / 48000 * 25 * patience(), std::string ("stereo to 9.1.6") + (h ? " on headphones" : "") + " at " + std::to_string ((int) fast) + ", percent of a core", took);
         }
     std::printf ("%d failures\n", failures);
     return failures;

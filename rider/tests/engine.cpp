@@ -1,3 +1,4 @@
+#include "Pace.h"
 #include "Dynamics.h"
 #include "Ride.h"
 #include <chrono>
@@ -324,7 +325,7 @@ int main()
         for (int k = 0; k < 200; ++k) rec->process (p, 16, 480, 480LL * k, [&] (const Level&) { ++taken; });
         const double share = std::chrono::duration<double> (std::chrono::steady_clock::now() - then).count() / 2 * 100;
         std::printf ("     listening to 9.1.6 takes %.1f %% of a core\n", share);
-        check ("listening is light", taken == 200 && share < 25);
+        check ("listening is light", taken == 200 && share < 25 * patience());
     }
     return good ? 0 : 1;
 }

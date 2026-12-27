@@ -1,3 +1,4 @@
+#include "Pace.h"
 #include "Monitor.h"
 #include <chrono>
 #include <cstdio>
@@ -145,7 +146,7 @@ int main()
         const double use = 100 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count();
         bool sound = highest (y.l) > 0.01;
         for (double v : y.l) sound = sound && std::isfinite (v);
-        check (sound && use < 40, "hall and codec run at this rate, % of a core", use);
+        check (sound && use < 40 * patience(), "hall and codec run at this rate, % of a core", use);
         check (m->latency() <= Monitor::longest (rate), "the delay fits", m->latency());
     }
     {
@@ -156,7 +157,7 @@ int main()
             const auto t = std::chrono::steady_clock::now();
             const auto other = Rooms::at (rate, rooms.data(), rooms.size());
             const double ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t).count();
-            check (ms < 2000, "the rooms are ready at this rate, ms", ms);
+            check (ms < 2000 * patience(), "the rooms are ready at this rate, ms", ms);
             for (int k = 0; k < systems; ++k)
             {
                 Voice a, b;

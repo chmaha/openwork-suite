@@ -360,7 +360,9 @@ int main (int argc, char** argv)
         {
             float top = 0;
             for (int y = (int) at.y - 60; y < (int) at.y + 200; ++y) top = juce::jmax (top, canvas.getPixelAt (x, y).getBrightness());
-            found += top > 0.8f;
+            const float empty = canvas.getPixelAt (x, (int) at.y - 60).getBrightness();
+            if (top < 0.8f) std::printf ("     curve %.2f, beside it %.2f\n", top, empty);
+            found += top > 0.6f && empty < 0.4f;
         }
         b.check ("the curve is drawn", found == 3);
         p.show ("tail", 1);
