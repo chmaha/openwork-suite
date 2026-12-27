@@ -152,6 +152,7 @@ protected:
     virtual bool audition (double* const*, int, int) { return false; }
     virtual int longest() const { return 0; }
     virtual bool surrounds() const { return false; }
+    virtual bool converts() const { return false; }
     virtual int steady() const { return 0; }
     bool finest() const { return finely && isNonRealtime(); }
     void bandsAre (const juce::String& first, const juce::String& second);
@@ -173,6 +174,7 @@ private:
     std::array<std::atomic<float>, most> tops {}, ins {}, outs {};
     std::array<std::vector<Speakers::Share>, Speakers::groups> mixes;
     Speakers places;
+    int lanes = 2, arrivals = 2;
     std::atomic<int> watched { 0 };
     std::vector<double> level, extra;
     std::array<std::atomic<float>, 4> peaks {};

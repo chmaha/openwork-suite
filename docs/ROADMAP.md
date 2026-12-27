@@ -286,6 +286,25 @@ Left to do:
 - Try Line up with real pairs of microphones
 - A choice of linear phase for the curve
 
+## Openwork Space
+
+First version. Any layout up to 9.1.6 can go in and come out, and what comes out can be heard on headphones or folded down to 5.1, stereo or mono. A track that already has the wanted layout passes unchanged, sample for sample.
+
+Without the added room sound, the centre folded back gives exactly the stereo that went in. A sound that both sides share, or that sits on one side, stays in front. Room sound that has nothing in common left and right comes back about 5 dB below the whole from the sides of 5.1. No two added loudspeakers are alike (0.11 at most, 1 would be the same).
+
+The headphone loudspeakers are recordings in a small studio, each within 1 degree of its place. The sides of 7.1 and the middle tops are the exception: they are 7 to 9 degrees off. Each loudspeaker is as loud as the others within 0.3 dB, weighted for hearing.
+
+From stereo to 9.1.6 on headphones takes about 11 % of one core at 48 kHz and half of one at 192 kHz.
+
+Left to do:
+
+- Listening tests, above all with recordings from a hall, and presets tuned by ear
+- A choice of heads, or a file of your own
+- A hall of its own for dry recordings
+- Less work for the processor at 192 kHz
+- A dry instrument on one side with unrelated sound on the other partly counts as room sound
+- Trying it in more hosts
+
 ## Openwork Analog Channel Strip
 
 Early version. The harmonics of Op-amp, Discrete and FET are within 0.2 dB of the console plugin they were fitted to, for a 1 kHz tone at -18 dBFS with 20 and 30 dB of drive. Other levels and drives were not compared.

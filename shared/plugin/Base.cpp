@@ -256,8 +256,9 @@ float Base::finish (const Block& b)
 bool Base::isBusesLayoutSupported (const BusesLayout& l) const
 {
     const auto fits = [] (const juce::AudioChannelSet& s) { return s == juce::AudioChannelSet::stereo() || s == juce::AudioChannelSet::mono(); };
-    const auto set = l.getMainOutputChannelSet();
-    if (set != l.getMainInputChannelSet() || ! (fits (set) || (surrounds() && Speakers::supported (set)))) return false;
+    const auto good = [&] (const juce::AudioChannelSet& s) { return fits (s) || (surrounds() && Speakers::supported (s)); };
+    const auto out = l.getMainOutputChannelSet(), in = l.getMainInputChannelSet();
+    if (! good (out) || ! (converts() ? good (in) : in == out)) return false;
     return l.inputBuses.size() < 2 || l.inputBuses[1].isDisabled() || fits (l.inputBuses[1]);
 }
 
@@ -273,7 +274,9 @@ void Base::prepareToPlay (double rate, int block)
     speed = rate;
     const auto room = (size_t) juce::jmax (1, block);
     places = Speakers::of (getChannelLayoutOfBus (false, 0));
-    const auto channels = (size_t) juce::jlimit (2, (int) most, places.count);
+    arrivals = getChannelLayoutOfBus (true, 0).size();
+    lanes = juce::jlimit (2, (int) most, juce::jmax (places.count, arrivals));
+    const auto channels = (size_t) lanes;
     for (auto* all : { &main, &dry })
         for (size_t c = 0; c < most; ++c) (*all)[c].assign (c < channels ? room : 0, 0);
     for (auto& v : key) v.assign (room, 0);
@@ -284,7 +287,10 @@ void Base::prepareToPlay (double rate, int block)
     wasFinest = finest();
     for (auto* all : { &line, &held })
         for (size_t c = 0; c < most; ++c) (*all)[c].assign (c < channels ? (size_t) juce::nextPowerOfTwo (juce::jmax (late, longest(), (int) (0.1 * rate)) + 16) : 0, 0);
-    for (auto* l : { &loudIn, &loudOut }) l->weigh (places.weights);
+    auto weights = places.weights, coming = arrivals == places.count ? weights : Speakers::of (getChannelLayoutOfBus (true, 0)).weights;
+    if (converts()) for (auto* w : { &weights, &coming }) w->resize (channels, 0);
+    loudIn.weigh (coming);
+    loudOut.weigh (weights);
     for (size_t g = 0; g < mixes.size(); ++g) mixes[g] = places.mix ((int) g);
     loudIn.prepare (rate);
     loudOut.prepare (rate);
@@ -306,8 +312,13 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
 {
     const juce::ScopedNoDenormals quiet;
     auto audio = getBusBuffer (all, true, 0);
+    if (converts())
+    {
+        audio = juce::AudioBuffer<Sample> (all.getArrayOfWritePointers(), all.getNumChannels(), all.getNumSamples());
+        for (int c = arrivals; c < audio.getNumChannels(); ++c) audio.clear (c, 0, audio.getNumSamples());
+    }
     const auto beside = getBusCount (true) > 1 ? getBusBuffer (all, true, 1) : juce::AudioBuffer<Sample>();
-    const int channels = juce::jmin (juce::jmax (2, places.count), audio.getNumChannels()), total = audio.getNumSamples(), room = (int) main[0].size(), mask = (int) line[0].size() - 1;
+    const int channels = juce::jmin (converts() ? lanes : juce::jmax (2, places.count), audio.getNumChannels()), total = audio.getNumSamples(), room = (int) main[0].size(), mask = (int) line[0].size() - 1;
     if (channels == 0 || mask < 1) return;
     listen (midi);
     const int late = juce::jmin (delay(), mask), behind = juce::jmin (extraDelay, mask);

@@ -22,6 +22,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Analyser | First version: seventeen modules you show, hide, resize and rearrange: loudness, true peak, K-meter, VU meter, five kinds of peak needle meter, bit meter, spectrum, spectrogram, tuner, stereo phase scope, correlation as one number and in up to 64 bands, phase and stereo position for each frequency, oscilloscope, and Sight for Sore Ears, a visualizer with 25 scenes. Reports as PDF, web page or text. Freeze, full screen, seven layouts and your own |
 | Openwork Monitor | First version: hear your mix on headphones as if in four recorded rooms, on seven everyday speakers from a phone to a club, or through MP3, AAC and Opus. Crossfeed, five checks such as mono and very quiet, a reference song, headphone profiles, everything equally loud, and exports that stay untouched. Stereo and mono |
 | Openwork Stereo | First version: draw how wide each frequency is, keep the bass in the middle, match the width of a recording, check what gets lost in mono, and correct a late or reversed side. Levels and panning for left, right, middle and sides, rotation, delay, M/S conversion, and separate levels for the centre and the surroundings. Stereo and mono |
+| Openwork Space | First version: turns mono, stereo or surround into any layout up to 9.1.6 and back down to 5.1, stereo or mono, or plays it on headphones as if you sat among loudspeakers in a studio. Drag each sound around you, near or far, high or low. A stereo recording keeps its front, and its own room sound is added around and above you |
 
 Plugin settings may change before version 1.0.
 
@@ -177,6 +178,22 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Convert** turns left and right into middle and sides or back, for example for a pair of middle and side microphones.
 - **Centre and surroundings** turns what both sides share, and the rest, up or down. It adds 85 ms of delay at 48 kHz while it is on. Everything else works without delay.
 - **Hear mono** and **Hear sides** change what you export as well, so switch them off first.
+
+## Using Openwork Space
+
+![Openwork Space](docs/img/openwork-space.png)
+
+- **Virtual 5.1 on headphones:** put it on a stereo track. That is all: it makes 5.1 and plays it on headphones. Choose another layout under **Loudspeakers**, up to 9.1.6. What you hear is also what you export, as an ordinary stereo file for headphones.
+- **A real surround file from stereo:** give the track as many channels as the layout needs (6 for 5.1, 16 for 9.1.6), set **In** to Stereo and choose the layout. **Hear** then switches to the loudspeakers by itself.
+- **Down to fewer loudspeakers:** set **Loudspeakers** to the smaller layout, or choose Stereo, Mono or 5.1 under **Hear**. **Folding down** sets how loud the centre, surrounds and tops arrive. It starts at 3 dB lower for each, without the LFE.
+- **Hear** decides what leaves the plugin. **Equally loud** makes the versions comparable. Switch it off before you export.
+- **From above** shows the loudspeakers and the sounds. Drag a dot: around the circle it opens or closes the pair, outwards it moves away. Drag the ring between two dots, or hold Ctrl, to turn the pair. The wheel changes the size, a double-click puts it back. Everything can be automated.
+- **From the side** raises a sound. That needs loudspeakers above, such as 5.1.4.
+- **Added from the recording** works when there are more loudspeakers than channels. **Around** adds the room sound of the recording around you and leaves the front as it is. **Above** and **Wides** set how much of it goes there, **Softness** takes off highs, **Lateness** holds it back. **Centre** moves what is in the middle to the centre loudspeaker. A dry recording has little room sound to add: put a surround reverb such as Openwork Reverb behind it.
+- **Back in stereo** compares the result, folded down to stereo, with what came in. The flatter the line, the safer it is for people who listen in stereo.
+- Heads differ. If the front seems to come from inside your head or from above, try more or less **Room**.
+- It delays the sound by 85 ms at 48 kHz while it makes more loudspeakers out of stereo or surround. Moving sounds, folding down and headphones alone add no delay.
+- It is not Dolby Atmos. It makes ordinary channels, which you can take into tools for it.
 
 ## Using the monitor
 
