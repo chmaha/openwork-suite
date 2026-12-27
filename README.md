@@ -21,6 +21,7 @@ Openwork is an original design built on published research. It is not affiliated
 | Openwork Meter | First version: large loudness numbers, a map of loudness against dynamics with goals or your own recordings, history, average spectrum against 19 kinds of music and speech, width, correlation and what is lost in mono, loudness as heard at your seat, in sone, and reports as PDF, web page or text, of what was played or of whole files |
 | Openwork Analyser | First version: seventeen modules you show, hide, resize and rearrange: loudness, true peak, K-meter, VU meter, five kinds of peak needle meter, bit meter, spectrum, spectrogram, tuner, stereo phase scope, correlation as one number and in up to 64 bands, phase and stereo position for each frequency, oscilloscope, and Sight for Sore Ears, a visualizer with 25 scenes. Reports as PDF, web page or text. Freeze, full screen, seven layouts and your own |
 | Openwork Monitor | First version: hear your mix on headphones as if in four recorded rooms, on seven everyday speakers from a phone to a club, or through MP3, AAC and Opus. Crossfeed, five checks such as mono and very quiet, a reference song, headphone profiles, everything equally loud, and exports that stay untouched. Stereo and mono |
+| Openwork Stereo | First version: draw how wide each frequency is, keep the bass in the middle, match the width of a recording, check what gets lost in mono, and correct a late or reversed side. Levels and panning for left, right, middle and sides, rotation, delay, M/S conversion, and separate levels for the centre and the surroundings. Stereo and mono |
 
 Plugin settings may change before version 1.0.
 
@@ -161,6 +162,21 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Report** makes a report of what was played, or of files you choose. PDF and plain text are saved where you like. The web page opens in your browser: click its title to change it, and press **Save this page** to keep it as one file that works offline. The opened page is temporary, so save it if you need it later.
 - **As heard** estimates how loud the music sounds in your room. It has to know your volume first: turn your speakers down, press **Test sound**, turn them up to where you usually listen, hold a sound level meter where you sit, then press **Level** and type what it shows. A phone app is good enough for a rough reading. Set the level again when you change the volume. In **sone**, twice the number sounds twice as loud. **Now** shows which frequencies make up the loudness, **Over time** the last minute.
 - The window size button has a **Compact** size with the numbers alone.
+
+## Using the stereo tool
+
+![Openwork Stereo](docs/img/openwork-stereo.png)
+
+- **The curve** sets how wide each frequency is. Double-click to add a point or to remove one, and drag to move it. There are up to eight. Hold Shift to change only the frequency, Ctrl to change only the width. The middle of the sound is never touched, so the mono version stays the same.
+- **The blue area** shows how wide the sound is now. At 100 % the sides are as loud as the middle.
+- **Mono below** is the yellow handle. Everything under it goes to the middle.
+- **Match** draws a curve that makes your track as wide as a recording. Open or drop a file, or play the recording through the track. It never moves more than 6 dB from where the curve is.
+- **Mono check** listens to the loudest part and tells you which range would lose the most in mono. If something stands out, it offers a gentler curve.
+- **Line up** finds out whether one side is late or reversed and corrects it once. If both sides have too little in common, it says so.
+- **Width** moves the whole curve. **Rotate** turns the picture without changing the level. **Delay** holds one side back.
+- **Convert** turns left and right into middle and sides or back, for example for a pair of middle and side microphones.
+- **Centre and surroundings** turns what both sides share, and the rest, up or down. It adds 85 ms of delay at 48 kHz while it is on. Everything else works without delay.
+- **Hear mono** and **Hear sides** change what you export as well, so switch them off first.
 
 ## Using the monitor
 

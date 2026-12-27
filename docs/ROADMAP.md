@@ -273,6 +273,19 @@ Left to do:
 - Try it in hosts, above all whether each tells it about exports
 - Codecs in the browser and on phones differ a little from the ones used here. HE-AAC is left out
 
+## Openwork Stereo
+
+First version. The width curve is a minimum-phase filter on the sides, so it adds no delay and leaves the middle alone.
+
+Measured: at the default setting the output equals the input. The sides follow the curve to within 0.001 dB at 44.1, 48, 96 and 192 kHz. The delay keeps the treble and is right to within 0.03 of a sample up to 8 kHz. Line up found delays of up to 300 samples in test noise to within an eighth of a sample. Centre at -12 dB lowers shared sound by 12 dB and unrelated sound by 0.5 dB. With everything on it uses about 3 % of one core at 48 kHz and 11 % at 192 kHz.
+
+Left to do:
+
+- Listen with music, above all to Centre and surroundings at strong settings
+- Try Line up with real pairs of microphones
+- A control that makes a mono sound wide
+- A choice of linear phase for the curve
+
 ## Openwork Analog Channel Strip
 
 Early version. The harmonics of Op-amp, Discrete and FET are within 0.2 dB of the console plugin they were fitted to, for a 1 kHz tone at -18 dBFS with 20 and 30 dB of drive. Other levels and drives were not compared.
