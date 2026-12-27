@@ -113,7 +113,8 @@ public:
     bool supportsDoublePrecisionProcessing() const override { return true; }
     juce::AudioProcessorEditor* createEditor() override = 0;
     bool hasEditor() const override { return true; }
-    const juce::String getName() const override { return "Openwork " + product; }
+    const juce::String getName() const override { return "Openwork " + called(); }
+    virtual juce::String called() const { return product; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0; }

@@ -457,7 +457,7 @@ void Slim::paint (juce::Graphics& g)
 // Editor
 
 Frame::Frame (Base& b, juce::String purpose, juce::StringArray names, std::vector<Item> items, bool showsChange, bool time)
-    : AudioProcessorEditor (b), library (b.library), title ({ b.product, JucePlugin_VersionString, purpose }), base (b), browser (b.library), levels (b, showsChange), showsTime (time)
+    : AudioProcessorEditor (b), library (b.library), title ({ b.called(), JucePlugin_VersionString, purpose }), base (b), browser (b.library), levels (b, showsChange), showsTime (time)
 {
     setLookAndFeel (&skin);
     for (const auto& i : items)
@@ -1133,6 +1133,7 @@ void Frame::resized()
     }
     header (bar);
     right (size, 34, 4);
+    title.setBounds (title.getBounds().withRight (juce::jmin (title.getRight(), bar.getRight())));
     if (! bare)
     {
         right (midi, 48, 12);

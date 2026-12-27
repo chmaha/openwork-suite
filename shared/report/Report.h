@@ -21,7 +21,7 @@ public:
     std::vector<Piece> pieces;
     Zone zone;
     openwork::eq::Target target;
-    juce::String music, tone, maker = "Openwork Meter";
+    juce::String music, tone, maker = "Openwork Loudness and Balance Meter";
     bool compares = true;
     bool letter = juce::SystemStats::getUserRegion() == "US" || juce::SystemStats::getUserRegion() == "CA";
 

@@ -336,7 +336,7 @@ int main (int argc, char** argv)
         b.check ("report: what was played, loudness, length and peak", std::abs (live.whole + 20) < 0.1 && std::abs (live.peak + 20) < 0.7 && std::abs (live.seconds - 16) < 0.2 && live.picture.ready);
         bool views = false;
         for (const char* w : { "usual", "Usual", "denser", "livelier", "the goal", "Goal:", "id=\"views\"" }) views = views || text.contains (w) || page.contains (w);
-        b.check ("report: only measurements, and it names this plugin", ! views && text.contains ("Openwork Analyser") && ! text.contains ("Openwork Meter") && r.asPdf().getSize() > 40000);
+        b.check ("report: only measurements, and it names this plugin", ! views && text.contains ("Openwork Analyser") && ! text.contains ("Loudness and Balance Meter") && r.asPdf().getSize() > 40000);
         juce::File opened;
         editor.press.browse = [&] (const juce::File& f) { opened = f; return true; };
         editor.press.save (Paperwork::page, false);

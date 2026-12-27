@@ -39,6 +39,7 @@ int main (int argc, char** argv)
     };
     p.setNonRealtime (true);
     b.check ("the sound passes unchanged, without delay", play (2400) && p.getLatencySamples() == 0);
+    b.check ("the new name keeps old projects, presets and settings", p.tree.state.getType().toString() == "OpenworkMeter" && p.product == "Meter" && p.getName() == "Openwork Loudness and Balance Meter");
     p.digest();
     const auto heard = p.picture();
     b.check ("it measures with the window closed and faster than real time", heard.ready && std::abs (heard.seconds - 25.6) < 1.5 && p.dynamics.overall() > 3);

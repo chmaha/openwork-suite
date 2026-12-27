@@ -50,7 +50,9 @@ void Title::paintButton (juce::Graphics& g, bool over, bool)
 {
     const auto row = getLocalBounds();
     drawMark (g, { 14, (float) row.getCentreY() }, over ? 6.0f : 5.6f);
-    const float end = drawName (g, product.name, 20, 33, row);
+    const auto name = (float) getWidth() < 33 + nameWidth (product.name, 20) ? product.name.fromLastOccurrenceOf (" ", false, false) : product.name;
+    const float end = drawName (g, name, 20, 33, row);
+    if (getWidth() < idealWidth()) return;
     g.setColour (over ? Skin::ivory : Skin::muted);
     g.setFont (Skin::font (12.5f));
     g.drawText (product.version, row.withX ((int) end + 8).withWidth (80).translated (0, 2), juce::Justification::centredLeft, false);

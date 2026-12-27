@@ -21,6 +21,7 @@ public:
     MeterProcessor();
     juce::AudioProcessorEditor* createEditor() override;
     void restartMeters() override;
+    juce::String called() const override { return "Loudness and Balance Meter"; }
     void pause (bool);
     bool paused() const { return dynamics.loud.paused; }
     openwork::meter::Heard heard;
