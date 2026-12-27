@@ -64,7 +64,7 @@ jobs:
           export OPENWORK_PATIENCE=5
           run="ctest --test-dir build -C Release --output-on-failure"
           [ "${{ matrix.os }}" = linux ] && run="xvfb-run -a $run"
-          $run || echo "::warning title=Tests failed on ${{ matrix.os }}::Read the log before publishing the release"
+          $run
 
       - name: Package
         run: sh packaging/package.sh ${{ matrix.os }} build dist
