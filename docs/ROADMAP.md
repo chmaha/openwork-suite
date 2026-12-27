@@ -11,6 +11,29 @@ We aim to match how the controls behave and how good the result sounds. Names, a
 
 **The bar:** a part is finished when it measures at least as well as the reference in the same test, and holds up in listening. Extra features are welcome on top, never instead. Where we fall short, the gap is listed here.
 
+## Still to add
+
+The version of a plugin says how much is left to add. 0.9 means that nothing is, and that only listening, presets tuned by ear and checks in more hosts remain. 1.0 waits until people have used it and said what they think. A line leaves this list when it is built, and a new idea goes on it.
+
+| Plugin | Version | Still to add |
+|---|---|---|
+| EQ | 0.8 | Another track's spectrum behind your own, with clashes lit up, and one window for every EQ in the session. Spectral mode without delay. Smart panel learning on several tracks at once |
+| Limiter | 0.9 | Nothing |
+| Compressor | 0.9 | Nothing |
+| De-Esser | 0.9 | Nothing |
+| Gate | 0.9 | Nothing. Opens for still has to be tried on real drum recordings |
+| Multiband | 0.8 | One detector for several bands |
+| Reverb | 0.8 | More than three narrow points at once. Less processor use for Clean |
+| Loudness and Balance Meter | 0.8 | Opus files in reports. A scrolling spectrum and more displays |
+| Analyser | 0.8 | Nothing listed. Still new, and not tried on slow graphics cards |
+| Stereo | 0.7 | Linear phase for the curve |
+| Analog Channel Strip | 0.6 | Nothing listed. Still new |
+| Monitor | 0.6 | A small, dry control room |
+| Rider | 0.6 | Saving finished files as louder or quieter copies |
+| Space | 0.4 | A choice of heads, or a file of your own. A hall for dry recordings. Less processor use at 192 kHz |
+| Align | 0.4 | A warning when two pairs are nearly equally loud. A place for the close microphone from left to right |
+| The whole suite | | Installers. A manual and a web page |
+
 ## Openwork EQ
 
 ### Behaviour still to measure and compare
