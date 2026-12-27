@@ -25,7 +25,7 @@ The version of a plugin says how much is left to add. 0.9 means that nothing is,
 | Multiband | 0.8 | One detector for several bands |
 | Reverb | 0.8 | More than three narrow points at once. Less processor use for Clean |
 | Loudness and Balance Meter | 0.8 | Opus files in reports. A scrolling spectrum and more displays |
-| Analyser | 0.8 | Nothing listed. Still new, and not tried on slow graphics cards |
+| Analyser | 0.8 | A light theme for bright rooms. Colour by frequency in the Stereo/Frequency Scope. Still new, and not tried on slow graphics cards |
 | Stereo | 0.7 | Linear phase for the curve |
 | Analog Channel Strip | 0.6 | Nothing listed. Still new |
 | Monitor | 0.6 | A small, dry control room |

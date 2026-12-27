@@ -96,6 +96,7 @@ juce::String note (double hz, double a4 = 440);
 float across (double hz, float w, double low = 20, double high = 22000);
 double hertzAt (float x, float w, double low = 20, double high = 22000);
 juce::PixelARGB heat (int palette, float v);
+juce::PixelARGB rainbow (double hz, float v);
 void grid (juce::Graphics&, float w, float h, double low = 20, double high = 22000);
 }
 }

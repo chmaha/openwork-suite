@@ -188,6 +188,16 @@ juce::PixelARGB heat (int palette, float v)
     return juce::PixelARGB (255, mixed (0), mixed (1), mixed (2));
 }
 
+juce::PixelARGB rainbow (double hz, float v)
+{
+    static constexpr float stops[][4] { { 20, 225, 25, 45 }, { 60, 245, 50, 45 }, { 110, 255, 125, 30 }, { 220, 250, 200, 35 }, { 480, 185, 215, 35 }, { 1000, 45, 215, 60 }, { 2200, 25, 220, 150 }, { 4500, 35, 200, 245 }, { 10000, 65, 125, 255 }, { 22000, 130, 95, 255 } };
+    size_t i = 0;
+    while (i + 2 < std::size (stops) && hz > stops[i + 1][0]) ++i;
+    const float t = juce::jlimit (0.0f, 1.0f, (float) (std::log (hz / stops[i][0]) / std::log (stops[i + 1][0] / stops[i][0]))), q = juce::jlimit (0.0f, 1.0f, v), lit = std::pow (q, 1.4f), white = 0.45f * juce::jmax (0.0f, q - 0.8f) / 0.2f;
+    const auto mixed = [&] (size_t k, float dark) { const float c = stops[i][k] + (stops[i + 1][k] - stops[i][k]) * t; return (juce::uint8) juce::roundToInt (dark + ((c + (255 - c) * white) - dark) * lit); };
+    return juce::PixelARGB (255, mixed (1, 6), mixed (2, 7), mixed (3, 13));
+}
+
 void grid (juce::Graphics& g, float w, float h, double low, double high)
 {
     float last = -100;

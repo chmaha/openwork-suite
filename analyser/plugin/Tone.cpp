@@ -377,6 +377,7 @@ public:
         const float tall = H, cut = W * (float) (columns - head) / columns;
         g.setOpacity (1);
         g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
+        if (get (gramWay) != 0) return upright (g, W, H, low, high);
         const auto piece = [&] (int from, int many, float x, float wide) { if (many > 0) g.drawImageTransformed (image.getClippedImage ({ from, 0, many, shown }), juce::AffineTransform::scale (wide / (float) many, tall / shown).translated (x, 0)); };
         piece (head, columns - head, 0, cut);
         piece (0, head, cut, W - cut);
@@ -401,8 +402,11 @@ public:
     {
         if (over.x < 0 || get (gramLook) == 1) return {};
         const auto [low, high] = zoom();
-        const double hz = pen::hertzAt (h - over.y, h, low, high);
-        return pen::hertz (hz) + "   " + pen::note (hz) + "   " + pen::number (get (gramTime) * (1 - over.x / w)) + " s ago";
+        const int way = get (gramWay);
+        const float tall = h - 16;
+        if (way != 0 && over.y > tall) return {};
+        const double hz = way == 0 ? pen::hertzAt (h - over.y, h, low, high) : pen::hertzAt (over.x, w, low, high);
+        return pen::hertz (hz) + "   " + pen::note (hz) + "   " + pen::number (get (gramTime) * (way == 0 ? 1 - over.x / w : way == 1 ? over.y / tall : 1 - over.y / tall)) + " s ago";
     }
 
 private:
@@ -410,6 +414,44 @@ private:
     {
         static constexpr std::pair<double, double> all[] { { lowest, topmost }, { 20, 300 }, { 200, 4000 }, { 2000, topmost } };
         return all[get (gramZoom)];
+    }
+
+    static constexpr int byFrequency = 5;
+    static juce::PixelARGB shade (int palette, double hz, float v) { return palette == byFrequency ? pen::rainbow (hz, v) : pen::heat (palette, v); }
+
+    // Lows on the left, time going up or down
+
+    void upright (juce::Graphics& g, float W, float H, double low, double high)
+    {
+        const float tall = H - 16, step = tall / columns;
+        const bool up = get (gramWay) == 1;
+        const auto piece = [&] (int from, int many, int before)
+        {
+            if (many < 1) return;
+            const float start = (float) before * step;
+            g.drawImageTransformed (image.getClippedImage ({ from, 0, many, shown }), juce::AffineTransform (0, -W / shown, W, up ? -step : step, 0, up ? tall - start : start));
+        };
+        {
+            const juce::Graphics::ScopedSaveState keep (g);
+            g.reduceClipRegion (juce::Rectangle<float> (W, tall).toNearestInt());
+            piece (head, columns - head, 0);
+            piece (0, head, columns - head);
+        }
+        float before = -100;
+        for (double base : { 10.0, 100.0, 1000.0, 10000.0 })
+            for (int m : { 1, 2, 5 })
+            {
+                const double hz = base * m;
+                if (hz < low * 1.05 || hz > high * 0.95) continue;
+                const float x = pen::across (hz, W, low, high);
+                if (x - before < 30) continue;
+                before = x;
+                g.setColour (Skin::ivory.withAlpha (0.14f));
+                g.fillRect (x, 0.0f, 1.0f, tall);
+                pen::text (g, hz < 1000 ? juce::String (juce::roundToInt (hz)) : juce::String (juce::roundToInt (hz / 1000)) + "k", x, H - 8, 10, pen::soft, Just::horizontallyCentred);
+            }
+        pen::text (g, "now", W - 5, up ? 9 : tall - 9, 10, Skin::ivory.withAlpha (0.7f), Just::right);
+        pen::text (g, juce::String (get (gramTime)) + " s", W - 5, up ? tall - 9 : 9, 10, Skin::ivory.withAlpha (0.7f), Just::right);
     }
 
     float strength (int column, float part) const
@@ -434,7 +476,7 @@ private:
             const double at = from + step * (shown - 1 - y);
             const int i = juce::jlimit (0, rows - 2, (int) at);
             const float t = (float) at - (float) i;
-            const auto c = pen::heat (palette, 1 + (v[i] + t * (v[i + 1] - v[i]) + 6) / range);
+            const auto c = shade (palette, lowest * std::pow (topmost / lowest, at / (rows - 1)), 1 + (v[i] + t * (v[i + 1] - v[i]) + 6) / range);
             auto* q = to.getPixelPointer (0, y);
             reinterpret_cast<juce::PixelRGB*> (q)->setARGB (255, c.getRed(), c.getGreen(), c.getBlue());
         }
@@ -460,7 +502,7 @@ private:
                     const float v = juce::jlimit (0.0f, 1.0f, strength (column, (float) (x - x0) / (float) (x1 - x0)));
                     const int top = juce::jmax (0, (int) (base - v * rise)), floor = filled[(size_t) x];
                     if (top >= floor) continue;
-                    const auto c = pen::heat (palette, 0.12f + 0.88f * v);
+                    const auto c = shade (palette, low * std::pow (high / low, (double) (x - x0) / (x1 - x0)), 0.12f + 0.88f * v);
                     for (int y = top; y < floor; ++y)
                     {
                         const float lit = dark * (y < top + 2 ? 1.0f : 0.32f * juce::jmax (0.0f, 1 - (float) (y - top) / rise));

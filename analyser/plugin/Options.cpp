@@ -80,9 +80,10 @@ static std::array<Option, settings> build()
     t[specDiffer] = { spectrum, "spec_differ", "Difference from the kept one", {}, 1 };
     t[specMatch] = { spectrum, "spec_match", "Kept one at the same level", {}, 1 };
     t[gramLook] = { spectrogram, "gram_look", "Show", list ({ "Scroll", "Waterfall" }), 0 };
+    t[gramWay] = { spectrogram, "gram_way", "Direction", list ({ "Left to right", "Bottom to top", "Top to bottom" }), 0 };
     t[gramZoom] = { spectrogram, "gram_zoom", "Frequencies", list ({ "All", "Bass, 20 to 300 Hz", "Middle, 200 Hz to 4 kHz", "Highs, 2 to 22 kHz" }), 0 };
     t[gramTime] = { spectrogram, "gram_time", "Time shown", numbers ({ 3, 6, 12, 24, 60 }, " s"), 12 };
-    t[gramColour] = { spectrogram, "gram_colour", "Colours", list ({ "Openwork", "Fire", "Ice", "Green", "Grey" }), 0 };
+    t[gramColour] = { spectrogram, "gram_colour", "Colours", list ({ "Openwork", "Fire", "Ice", "Green", "Grey", "By frequency, red lows to blue highs" }), 0 };
     t[gramRange] = { spectrogram, "gram_range", "Range", numbers ({ 48, 72, 96, 120 }, " dB"), 72 };
     t[gramSize] = { spectrogram, "gram_size", "Size", { { "1024, exact in time", 1024 }, { "2048", 2048 }, { "4096", 4096 }, { "8192, exact in pitch", 8192 } }, 4096 };
     t[gramSide] = { spectrogram, "gram_side", "Listen to", sides, 0 };
@@ -93,6 +94,7 @@ static std::array<Option, settings> build()
     t[tuneSide] = { tuner, "tune_side", "Listen to", sides, 0 };
     t[gonioZoom] = { gonio, "gonio_zoom", "Zoom", { { "Automatic", 0 }, { "1", 1 }, { "2", 2 }, { "4", 4 }, { "8", 8 } }, 0 };
     t[gonioDots] = { gonio, "gonio_dots", "Draw", list ({ "Lines", "Dots" }), 0 };
+    t[gonioColour] = { gonio, "gonio_colour", "Colour", list ({ "Violet", "Blue", "Cyan", "Green", "Amber", "Orange", "Red", "White" }), 0 };
     t[gonioGlow] = { gonio, "gonio_glow", "Afterglow", glows, 1 };
     t[phaseTime] = { phase, "phase_time", "Average over", numbers ({ 50, 100, 300, 500, 1000, 2000, 3000 }, " ms"), 300 };
     t[phaseLow] = { phase, "phase_low", "Listen to", list ({ "All frequencies", "Below 2 kHz, steadier" }), 0 };
@@ -108,6 +110,8 @@ static std::array<Option, settings> build()
     t[wheelEven] = { wheel, "wheel_even", "Louder highs, like the spectrum", {}, 0 };
     t[wheelSize] = { wheel, "wheel_size", "Size", sizes, 1024 };
     t[wheelGain] = { wheel, "wheel_gain", "Gain", gains, 20 };
+    t[fieldLook] = { field, "field_look", "Draw", list ({ "Bars", "Cloud" }), 1 };
+    t[fieldColour] = { field, "field_colour", "Colours", list ({ "Blue for quiet, red for loud", "By side", "Openwork", "Fire", "Ice", "Green", "Grey" }), 1 };
     t[fieldBands] = { field, "field_bands", "Bands", bands, 0 };
     t[fieldGlow] = { field, "field_glow", "Afterglow", glows, 1 };
     t[fieldRange] = { field, "field_range", "Range", numbers ({ 40, 60, 80, 100 }, " dB"), 80 };

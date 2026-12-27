@@ -96,6 +96,21 @@ int main (int argc, char** argv)
             if (c.module == module) return i.getPixelAt ((int) (1.5 * (board.getX() + c.box.x + 1 + x * (c.box.w - 2))), (int) (1.5 * (board.getY() + c.box.y + Board::title + y * (c.box.h - Board::title - 2))));
         return juce::Colour();
     };
+    if (argc > 2)
+    {
+        juce::MemoryBlock song;
+        juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]).loadFileAsData (song);
+        const auto* from = static_cast<const float*> (song.getData());
+        const auto frames = song.getSize() / sizeof (float) / 2;
+        size_t at = 0;
+        const auto play = [&] (double time) { double worst = 0; for (int k = 0; k < (int) (time * 48000 / 1024); ++k, at += 1024) { b.play (2, [&] (int i, int c) { return (double) from[2 * ((at + (size_t) (i % 1024)) % frames) + (size_t) c]; }); worst = juce::jmax (worst, seconds ([&] { editor.tick (1024 / 48000.0); })); } return worst; };
+        show (argc > 3 ? argv[3] : "h(field:400,v(gram,spec):700)");
+        for (int i = 4; i + 1 < argc; i += 2) p.tree.state.setProperty (argv[i], juce::String (argv[i + 1]).getIntValue(), nullptr), p.show (argv[i], juce::String (argv[i + 1]).getFloatValue());
+        p.refer();
+        play (12);
+        for (int i = 0; i < 3; ++i) { std::printf ("     slowest step %.1f ms\n", 1000 * play (0.4)); picture (juce::String (argv[1]) + juce::String (i)); }
+        return 0;
+    }
     show ("h(tune,vu,needle)");
     run (4.5, tone (441, -18, -24));
     b.check ("tuner says A4 and 3.9 cents sharp", juce::String (board.pane (tuner).reads(), 2) == "441.00");
@@ -157,6 +172,8 @@ int main (int argc, char** argv)
     const float far = (juce::jmin (w.w, w.h) / 2 - 18) * pen::across (1000, 1);
     b.check ("wheel: right ahead by 90 degrees points right", rgb (image, wheel, 0.5f + far / w.w, 0.5f).getBrightness() > 0.6f && rgb (image, wheel, 0.5f - far / w.w, 0.5f).getBrightness() < 0.4f);
     p.choose (fieldBands, 0);
+    p.choose (fieldLook, 0);
+    p.choose (fieldColour, 0);
     run (2, tone (1000, -12, -90));
     image = picture ("left");
     const auto& f = board.pane (field);
@@ -184,6 +201,55 @@ int main (int argc, char** argv)
     p.choose (wheelBands, 24);
     run (3, spread);
     picture ("spread-bands");
+    p.choose (fieldBands, 0);
+    p.choose (fieldLook, 1);
+    const float middle = 1 - (20 + pen::across (1000, f.h - 28)) / f.h;
+    p.restartMeters();
+    run (2, tone (1000, -12, -90));
+    image = picture ("cloud-left");
+    const auto seen = [&] (float x) { return rgb (image, field, x, middle).getBrightness(); };
+    b.check ("cloud: left only gathers on the left", seen (0.05f) > 0.5f && seen (0.5f) < 0.4f && seen (0.95f) < 0.4f);
+    p.restartMeters();
+    run (2, tone (1000, -12, -12));
+    image = picture ("cloud-middle");
+    b.check ("cloud: the same on both sides gathers in the middle", seen (0.49f) > 0.5f && seen (0.05f) < 0.4f && seen (0.95f) < 0.4f);
+    p.choose (fieldColour, 1);
+    p.restartMeters();
+    run (2, tone (1000, -90, -12));
+    image = picture ("cloud-side");
+    b.check ("cloud by side: right is red", seen (0.95f) > 0.5f && rgb (image, field, 0.95f, middle).getRed() > 1.5 * rgb (image, field, 0.95f, middle).getBlue());
+    for (int k : { 0, 1, 2, 3 })
+    {
+        p.choose (fieldColour, k);
+        p.choose (gonioColour, 5);
+        run (3, spread);
+        picture ("cloud" + juce::String (k));
+    }
+    show ("gram");
+    p.choose (gramColour, 5);
+    const auto two = [&] (int i, int side) { return tone (60, -12, -12) (i, side) + tone (8000, -12, -12) (i, side); };
+    const auto& s = board.pane (spectrogram);
+    for (int way : { 0, 1, 2 })
+    {
+        p.choose (gramWay, way);
+        p.restartMeters();
+        run (5, two);
+        image = picture ("gram-way" + juce::String (way));
+        const auto place = [&] (float q, float ago) { const float tall = (s.h - 16) / s.h; return way == 0 ? rgb (image, spectrogram, 1 - ago, 1 - q) : rgb (image, spectrogram, q, (way == 1 ? ago : 1 - ago) * tall); };
+        const auto spot = [&] (double hz, float ago)
+        {
+            juce::Colour best;
+            for (int k = -8; k <= 8; ++k) if (const auto c = place (pen::across (hz, 1) + (float) k * 0.0008f, ago); c.getBrightness() > best.getBrightness()) best = c;
+            return best;
+        };
+        for (const auto c : { spot (60, 0.1f), spot (8000, 0.1f), spot (60, 0.8f), spot (700, 0.1f) }) std::printf ("     direction %d: %d %d %d\n", way, c.getRed(), c.getGreen(), c.getBlue());
+        b.check ("spectrogram: lows are red, highs blue, the newest where it says now", spot (60, 0.1f).getRed() > 150 && spot (60, 0.1f).getRed() > 2 * spot (60, 0.1f).getBlue() && spot (8000, 0.1f).getBlue() > 120 && spot (8000, 0.1f).getBlue() > 1.5 * spot (8000, 0.1f).getRed() && spot (60, 0.8f).getBrightness() < 0.2f && spot (700, 0.1f).getBrightness() < 0.3f);
+    }
+    p.choose (gramWay, 1);
+    run (12, spread);
+    picture ("gram-up");
+    for (Set o : { gramWay, gramColour, gonioColour }) p.choose (o, 0);
+    show ("h(gonio,wheel,field,corr)");
 
     // Every module in every way
 
