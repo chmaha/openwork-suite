@@ -171,20 +171,30 @@ int main (int argc, char** argv)
     const auto& w = board.pane (wheel);
     const float far = (juce::jmin (w.w, w.h) / 2 - 18) * pen::across (1000, 1);
     b.check ("wheel: right ahead by 90 degrees points right", rgb (image, wheel, 0.5f + far / w.w, 0.5f).getBrightness() > 0.6f && rgb (image, wheel, 0.5f - far / w.w, 0.5f).getBrightness() < 0.4f);
-    p.choose (fieldBands, 0);
-    p.choose (fieldLook, 0);
-    p.choose (fieldColour, 0);
-    run (2, tone (1000, -12, -90));
-    image = picture ("left");
     const auto& f = board.pane (field);
-    const float up = 1 - (20 + pen::across (1000, f.h - 28)) / f.h;
-    const auto lit = [&] (float x) { return rgb (image, field, x, up).getBrightness() > 0.6f; };
-    b.check ("field: left is a bar from the centre to the left", lit (0.07f) && lit (0.27f) && lit (0.47f) && ! lit (0.54f) && ! lit (0.93f));
-    b.check ("field: loud is red", rgb (image, field, 0.27f, up).getRed() > 1.5 * rgb (image, field, 0.27f, up).getBlue() && rgb (image, field, 0.27f, up).getRed() > 1.5 * rgb (image, field, 0.27f, up).getGreen());
+    juce::Image cloudy;
+    const auto dye = [&] (float x, double hz) { return rgb (cloudy, field, x, 1 - (20 + pen::across (hz, f.h - 28)) / f.h); };
+    const auto seen = [&] (float x) { return dye (x, 1000).getBrightness(); };
+    run (2, tone (1000, -12, -90));
+    cloudy = picture ("cloud-left");
+    b.check ("cloud: left only reaches from the centre to the left", seen (0.1f) > 0.35f && seen (0.27f) > 0.35f && seen (0.49f) > 0.35f && seen (0.6f) < 0.3f && seen (0.93f) < 0.3f);
     p.restartMeters();
-    run (2, tone (1000, -82, -120));
-    image = picture ("quiet");
-    b.check ("field: quiet is blue", rgb (image, field, 0.27f, up).getBlue() > 2 * rgb (image, field, 0.27f, up).getRed());
+    run (2, tone (1000, -12, -18));
+    cloudy = picture ("cloud-six");
+    b.check ("cloud: 6 dB more on the left reaches to 6 dB and not much further", seen (0.32f) > 0.3f && seen (0.12f) < 0.3f && seen (0.65f) < 0.3f);
+    p.restartMeters();
+    run (2, tone (1000, -12, -12));
+    cloudy = picture ("cloud-middle");
+    b.check ("cloud: the same on both sides stays in the middle", seen (0.49f) > 0.5f && seen (0.4f) < 0.3f && seen (0.6f) < 0.3f);
+    p.restartMeters();
+    run (3, [&] (int i, int side) { return tone (200, -70, -70) (i, side) + tone (9000, -12, -12) (i, side); });
+    cloudy = picture ("cloud-level");
+    b.check ("cloud by level: a loud high is red, a quiet low is blue", dye (0.49f, 9000).getRed() > 2 * dye (0.49f, 9000).getBlue() && dye (0.49f, 200).getBlue() > 1.5 * dye (0.49f, 200).getRed());
+    p.choose (fieldColour, 1);
+    p.restartMeters();
+    run (2, tone (1000, -90, -12));
+    cloudy = picture ("cloud-side");
+    b.check ("cloud by side: right is red", dye (0.75f, 1000).getRed() > 1.5 * dye (0.75f, 1000).getBlue());
     const auto spread = [&] (int i, int side)
     {
         double v = 0;
@@ -195,41 +205,11 @@ int main (int argc, char** argv)
         }
         return v + 0.004 * (random.nextDouble() * 2 - 1);
     };
+    p.choose (fieldColour, 0);
+    p.choose (gonioColour, 5);
+    p.choose (wheelBands, 24);
     run (4, spread);
     picture ("spread");
-    p.choose (fieldBands, 24);
-    p.choose (wheelBands, 24);
-    run (3, spread);
-    picture ("spread-bands");
-    p.choose (fieldBands, 0);
-    p.choose (fieldLook, 1);
-    const float middle = 1 - (20 + pen::across (1000, f.h - 28)) / f.h;
-    p.restartMeters();
-    run (2, tone (1000, -12, -90));
-    image = picture ("cloud-left");
-    const auto seen = [&] (float x) { return rgb (image, field, x, middle).getBrightness(); };
-    b.check ("cloud: left only gathers on the left", seen (0.05f) > 0.5f && seen (0.5f) < 0.4f && seen (0.95f) < 0.4f);
-    p.restartMeters();
-    run (2, tone (1000, -12, -12));
-    image = picture ("cloud-middle");
-    b.check ("cloud: the loudest is red", rgb (image, field, 0.49f, middle).getRed() > 2 * rgb (image, field, 0.49f, middle).getBlue());
-    b.check ("cloud: the same on both sides gathers in the middle", seen (0.49f) > 0.5f && seen (0.05f) < 0.4f && seen (0.95f) < 0.4f);
-    p.restartMeters();
-    run (3, [&] (int i, int side) { return tone (200, -12, -12) (i, side) + tone (1000, -70, -70) (i, side); });
-    image = picture ("cloud-quiet");
-    b.check ("cloud: far quieter than the loudest is blue, whatever its frequency", rgb (image, field, 0.49f, middle).getBlue() > 1.5 * rgb (image, field, 0.49f, middle).getRed());
-    p.choose (fieldColour, 1);
-    p.restartMeters();
-    run (2, tone (1000, -90, -12));
-    image = picture ("cloud-side");
-    b.check ("cloud by side: right is red", seen (0.95f) > 0.5f && rgb (image, field, 0.95f, middle).getRed() > 1.5 * rgb (image, field, 0.95f, middle).getBlue());
-    for (int k : { 0, 1, 2, 3 })
-    {
-        p.choose (fieldColour, k);
-        p.choose (gonioColour, 5);
-        run (3, spread);
-        picture ("cloud" + juce::String (k));
-    }
     show ("gram");
     p.choose (gramColour, 5);
     const auto two = [&] (int i, int side) { return tone (60, -12, -12) (i, side) + tone (8000, -12, -12) (i, side); };

@@ -110,9 +110,7 @@ static std::array<Option, settings> build()
     t[wheelEven] = { wheel, "wheel_even", "Louder highs, like the spectrum", {}, 0 };
     t[wheelSize] = { wheel, "wheel_size", "Size", sizes, 1024 };
     t[wheelGain] = { wheel, "wheel_gain", "Gain", gains, 20 };
-    t[fieldLook] = { field, "field_look", "Draw", list ({ "Bars", "Cloud" }), 1 };
-    t[fieldColour] = { field, "field_colour", "Colours", list ({ "Blue for quiet, red for loud", "By side", "Openwork", "Fire", "Ice", "Green", "Grey" }), 0 };
-    t[fieldBands] = { field, "field_bands", "Bands", bands, 0 };
+    t[fieldColour] = { field, "field_colour", "Colours", list ({ "By level, red for loud to blue for quiet", "By side, blue left to red right", "Openwork", "Fire", "Ice", "Green", "Grey" }), 0 };
     t[fieldGlow] = { field, "field_glow", "Afterglow", glows, 1 };
     t[fieldRange] = { field, "field_range", "Range", numbers ({ 40, 60, 80, 100 }, " dB"), 80 };
     t[fieldEven] = { field, "field_even", "Louder highs, like the spectrum", {}, 0 };

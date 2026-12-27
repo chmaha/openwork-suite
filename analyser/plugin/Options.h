@@ -19,7 +19,7 @@ enum Set
     checkTime, checkLimit,
     corrBands, corrTime, corrNarrow,
     wheelBands, wheelGlow, wheelRange, wheelEven, wheelSize, wheelGain,
-    fieldLook, fieldColour, fieldBands, fieldGlow, fieldRange, fieldEven, fieldSize,
+    fieldColour, fieldGlow, fieldRange, fieldEven, fieldSize,
     oscView, oscTime, oscScale, oscSync, oscHold,
     sightScene, sightPalette, sightGain, sightSpeed, sightFine, sightLook, sightNames, sightChange,
     settings
