@@ -24,7 +24,11 @@ int main (int argc, char** argv)
     juce::Random dice (7);
     float both = 0;
     const auto wide = [&] (int, int c) { if (c == 0) both = dice.nextFloat() * 0.4f - 0.2f; return both + (dice.nextFloat() * 0.2f - 0.1f); };
-    const auto rest = [] { juce::Thread::sleep (120); };
+    const auto rest = [&]
+    {
+        for (int i = 0; i < 1000 && ! p.settled(); ++i) { juce::Thread::sleep (5); b.play (1, [] (int, int) { return 0.0f; }); }
+        b.play (8, [] (int, int) { return 0.0f; });
+    };
     {
         b.play (8, wide);
         rest();
@@ -61,6 +65,14 @@ int main (int argc, char** argv)
         const float exported = left (5000);
         p.setNonRealtime (false);
         b.check ("an export follows the curve at once", std::abs (before - exported - 6.02f) < 0.2f);
+        b.fresh();
+    }
+    {
+        p.put ("spread", 100);
+        b.play (20, [&] (int, int c) { if (c == 0) both = dice.nextFloat() * 0.4f - 0.2f; return both; });
+        float gap = 0;
+        for (int i = 0; i < 512; ++i) gap = juce::jmax (gap, std::abs (b.buffer.getSample (0, i) - b.buffer.getSample (1, i)));
+        b.check ("Spread makes a mono sound wide", gap > 0.1f);
         b.fresh();
     }
     {

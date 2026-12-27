@@ -14,6 +14,7 @@ public:
     openwork::stereo::Curve curve() const;
     void draw (const openwork::stereo::Curve&);
     double rate() const { return speed; }
+    bool settled() { const juce::SpinLock::ScopedLockType hold (desk); return ! waiting && ! ready && plain() == current; }
     Tap middles, sideways;
 
 private:

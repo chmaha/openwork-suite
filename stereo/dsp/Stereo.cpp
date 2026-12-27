@@ -87,6 +87,7 @@ void Stereo::prepare (double r)
     blendStep = 1 / (0.03 * rate);
     for (auto& l : late) l.prepare (rate);
     shares.prepare (rate);
+    velvet.prepare (rate);
     monitor::Paths longest;
     int length = 8192;
     while (length < rate * 0.17) length *= 2;
@@ -105,6 +106,7 @@ void Stereo::clear()
     convolver.clear();
     second.clear();
     shares.clear();
+    velvet.clear();
 }
 
 std::shared_ptr<const Kernel> Stereo::take (std::shared_ptr<const Kernel> k, bool instant)
@@ -149,6 +151,7 @@ void Stereo::want (const Settings& w, bool instant)
     to[sidesOut] = s.hear == Hear::sides;
     to[centre] = gain (s.centre);
     to[around] = gain (s.around);
+    to[spread] = s.spread;
     const double samples = std::min (std::abs (s.delay), 20.0) * 0.001 * rate;
     late[0].want (s.delay < 0 ? samples : 0, instant);
     late[1].want (s.delay > 0 ? samples : 0, instant);
@@ -185,7 +188,9 @@ void Stereo::process (double* left, double* right, int count, float* middle, flo
             l = v.real();
             r = v.imag();
         }
-        const double m = 0.5 * (l + r), side = shape (0.5 * (l - r));
+        const double m = 0.5 * (l + r);
+        velvet.push (m);
+        const double side = shape (0.5 * (l - r) + (now[spread] > 0 ? now[spread] * velvet.read() : 0));
         l = m * now[middleLeft] + side * now[sideLeft];
         r = m * now[middleRight] - side * now[sideRight];
         const double tl = l * now[cosine] - r * now[sine], tr = l * now[sine] + r * now[cosine];

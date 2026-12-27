@@ -86,6 +86,23 @@ int main()
     y = run (song, s);
     check (apart (y.l, song.r) < 1e-12, "swap", apart (y.l, song.r));
 
+    for (double rate : { 48000.0, 96000.0 })
+    {
+        const auto in = noise ((int) rate * 3, 1, 0);
+        Settings q;
+        q.spread = 1;
+        const auto o = run (in, q, {}, rate);
+        double cross = 0;
+        for (size_t i = 0; i < o.l.size(); ++i) cross += o.l[i] * o.r[i];
+        const double together = cross / (double) o.l.size() / std::sqrt (power (o.l, 0) * power (o.r, 0));
+        check (apart (mix (o, 1), in.l) < 1e-12, "spread keeps the mono version", apart (mix (o, 1), in.l));
+        check (std::abs (together) < 0.15, "spread at 100 % takes left and right apart, correlation", together);
+        check (std::abs (db (power (o.l, 0), power (o.r, 0))) < 0.7, "spread keeps the balance, dB", db (power (o.l, 0), power (o.r, 0)));
+        const auto bass = tone ((int) rate, 40, rate, 0.5, 0.5);
+        const auto low = run (bass, q, { {}, 120 }, rate);
+        check (db (power (mix (low, -1), (size_t) rate / 2), power (bass.l, 0)) < -30, "spread leaves the bass alone with Mono below, dB", db (power (mix (low, -1), (size_t) rate / 2), power (bass.l, 0)));
+    }
+
     double level = 0, phase = 0, tiny = 0;
     for (double late : { 0.3, 1.5, 3.7, 14.88, 480.25 })
         for (double hz : { 100.0, 1000.0, 8000.0 })
@@ -129,7 +146,7 @@ int main()
 
     for (double rate : { 48000.0, 192000.0 })
     {
-        s = {}; s.shares = true; s.centre = 3; s.delay = 0.31;
+        s = {}; s.shares = true; s.centre = 3; s.delay = 0.31; s.spread = 0.5;
         const auto in = noise ((int) rate * 4, 1, 0.5);
         double best = 1e9;
         for (int k = 0; k < 3; ++k)

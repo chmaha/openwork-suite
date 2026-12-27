@@ -23,6 +23,7 @@ StereoEditor::StereoEditor (StereoProcessor& p)
                { "mutesides", "Mute sides", "Leaves only the middle", 6, 0 },
                { "convert", "Convert", "To M/S: the left output is the middle and the right output the sides. From M/S: the other way round, for a pair of middle and side microphones", 4, 0 },
                { "width", "Width", "Moves the whole curve. 0 % is mono, 100 % leaves the sound as it is", 4, 0 },
+               { "spread", "Spread", "Makes a mono sound wide. Its mono version stays exactly the same. The curve and Mono below shape it too", 4, 0 },
                { "rotate", "Rotate", "Turns the whole picture to the left or right without changing the level", 4, 0 },
                { "delay", "Delay", "Holds one side back. Below zero it is the left side", 4, 0 },
                { "output", "Output", "Level at the end", 3, 0 },
@@ -109,7 +110,7 @@ bool StereoEditor::arrange (Rectangle<int> area)
     c.removeFromBottom (6);
     buttons (c.removeFromBottom (28), { "mutemiddle", "mutesides" });
     dials (c.withTrimmedBottom (4), { "middle", "middlepan", "sidesbalance", "sides" }, 84);
-    dials (inside (2).withTrimmedTop (8).withTrimmedBottom (14), { "width", "rotate", "delay", "output" }, 108);
+    dials (inside (2).withTrimmedTop (8).withTrimmedBottom (14), { "width", "spread", "rotate", "delay", "output" }, 108);
     dials (inside (3).withTrimmedTop (8).withTrimmedBottom (14), { "centre", "around" }, 108);
     control ("shares").setBounds (cards[3].reduced (10, 7).withHeight (24).removeFromRight (46));
     return true;
@@ -136,7 +137,7 @@ void StereoEditor::paint (juce::Graphics& g)
 
 void StereoEditor::follow()
 {
-    for (auto* id : { "gainl", "panl", "panr", "gainr", "flipl", "flipr", "mutel", "muter", "swap", "middle", "middlepan", "sidesbalance", "sides", "mutemiddle", "mutesides", "convert", "width", "rotate", "delay", "output", "shares", "centre", "around" }) show (id, true);
+    for (auto* id : { "gainl", "panl", "panr", "gainr", "flipl", "flipr", "mutel", "muter", "swap", "middle", "middlepan", "sidesbalance", "sides", "mutemiddle", "mutesides", "convert", "width", "spread", "rotate", "delay", "output", "shares", "centre", "around" }) show (id, true);
     for (auto* id : { "centre", "around" }) enable (id, processor.on ("shares"));
     mono.setToggleState (processor.pick ("hear") == 1, juce::dontSendNotification);
     apart.setToggleState (processor.pick ("hear") == 2, juce::dontSendNotification);

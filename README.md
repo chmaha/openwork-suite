@@ -173,7 +173,7 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Match** draws a curve that makes your track as wide as a recording. Open or drop a file, or play the recording through the track. It never moves more than 6 dB from where the curve is.
 - **Mono check** listens to the loudest part and tells you which range would lose the most in mono. If something stands out, it offers a gentler curve.
 - **Line up** finds out whether one side is late or reversed and corrects it once. If both sides have too little in common, it says so.
-- **Width** moves the whole curve. **Rotate** turns the picture without changing the level. **Delay** holds one side back.
+- **Width** moves the whole curve. **Spread** makes a mono sound wide while its mono version stays exactly the same. **Rotate** turns the picture without changing the level. **Delay** holds one side back.
 - **Convert** turns left and right into middle and sides or back, for example for a pair of middle and side microphones.
 - **Centre and surroundings** turns what both sides share, and the rest, up or down. It adds 85 ms of delay at 48 kHz while it is on. Everything else works without delay.
 - **Hear mono** and **Hear sides** change what you export as well, so switch them off first.

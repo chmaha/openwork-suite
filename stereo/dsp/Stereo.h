@@ -1,6 +1,7 @@
 #pragma once
 #include "Curve.h"
 #include "Shares.h"
+#include "Velvet.h"
 
 namespace openwork::stereo
 {
@@ -14,7 +15,7 @@ struct Settings
     double middle = 0, sides = 0, middlePan = 0, sidesBalance = 0;
     bool muteMiddle = false, muteSides = false;
     Convert convert = Convert::none;
-    double width = 1, turn = 0, delay = 0, output = 0;
+    double width = 1, spread = 0, turn = 0, delay = 0, output = 0;
     bool shares = false;
     double centre = 0, around = 0;
     Hear hear = Hear::all;
@@ -57,7 +58,7 @@ public:
     void process (double* left, double* right, int count, float* middle = nullptr, float* sides = nullptr);
 
 private:
-    enum { ll, lr, rl, rr, middleLeft, middleRight, sideLeft, sideRight, cosine, sine, out, monoOut, sidesOut, centre, around, gains };
+    enum { ll, lr, rl, rr, middleLeft, middleRight, sideLeft, sideRight, cosine, sine, out, monoOut, sidesOut, centre, around, spread, gains };
     double shape (double side);
     Settings s;
     double rate = 48000, smooth = 0, blend = 1, blendStep = 0;
@@ -67,6 +68,7 @@ private:
     Convolver convolver;
     Convolver second;
     Shares shares;
+    Velvet velvet;
     int active = 0;
 };
 }

@@ -33,6 +33,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     c.flag ("mutesides", "Mute Sides");
     c.choice ("convert", "Convert", { "Stereo", "To M/S", "From M/S" });
     c.number ("width", "Width", { 0, 200 }, 100, 0, "%");
+    c.number ("spread", "Spread", { 0, 100 }, 0, 0, "%");
     c.number ("rotate", "Rotate", { -45, 45 }, 0, 1, juce::String::charToString (0xb0));
     c.number ("delay", "Delay", { -20, 20 }, 0, 2, "ms");
     c.flag ("shares", "Centre and Surroundings");
@@ -70,6 +71,7 @@ static std::vector<Preset> factory()
              { "Wide but safe in mono", points ({ { "low", 120 } }, { { 300, 100 }, { 1200, 120 }, { 9000, 130 } }), "Mix" },
              { "Room for the voice", points ({}, { { 500, 100 }, { 2000, 70 }, { 6000, 105 } }), "Mix" },
              { "Narrow", { { "width", 60 } }, "Mix" },
+             { "Mono sound made wide", { { "spread", 50 }, { "low", 150 } }, "Mix" },
              { "Mono", { { "width", 0 } }, "Repair" },
              { "Swap left and right", { { "swap", 1 } }, "Repair" },
              { "Right side reversed", { { "flipr", 1 } }, "Repair" },
@@ -213,6 +215,7 @@ int StereoProcessor::update()
     s.muteSides = on ("mutesides");
     s.convert = (Convert) pick ("convert");
     s.width = value ("width") / 100;
+    s.spread = value ("spread") / 100;
     s.turn = value ("rotate") * std::numbers::pi / 180;
     s.delay = std::abs (value ("delay")) < 0.005f ? 0 : value ("delay");
     s.shares = on ("shares");
