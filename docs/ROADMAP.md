@@ -268,7 +268,7 @@ The six seats come from published recordings of real rooms, with left and right 
 
 Measured: a room uses about 2 to 4 % of one core at 48 kHz, a codec about 1 %. The rooms add no delay. Same loudness is within 0.1 dB after eight seconds of steady sound, and within 0.5 dB in the first second. An export with it switched on is the same as the input, sample for sample. The very quiet check follows the equal-loudness curves between 80 and 50 phon to within 0.3 dB from 50 Hz to 8 kHz.
 
-Peaks after the codec: on six recordings, a master lowered as advised had at most 0.17 dB left over before the margin of 0.2 dB, in 24 cases with MP3, AAC and Opus.
+Peaks after the codec: of six recordings, five passed 0 dBTP after at least one codec, in 24 cases with MP3, AAC and Opus. Lowered as advised, they had at most 0.17 dB left over before the margin of 0.2 dB. Filtered noise turned up into clipping is harder: with AAC it still passed by 0.6 dB and needed a second step.
 
 Left to do:
 
