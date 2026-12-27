@@ -4,6 +4,7 @@
 #include "Keys.h"
 #include "Match.h"
 #include "Processor.h"
+#include "Acoustics.h"
 #include "Suggest.h"
 #include <mutex>
 
@@ -51,7 +52,7 @@ public:
 private:
     using Set = std::array<bool, P::bands>;
     struct Scene { openwork::reverb::Shape decay; std::array<openwork::eq::Design, 2 * P::bands> one; std::array<bool, 2 * P::bands> on, there; };
-    struct Look { int mode = 0, selected = -1, dragged = -1, hovered = -1; float ghost = -1; Set group {}; juce::Rectangle<float> lasso; int tail = 1; bool keys = false; int tuning = 440, far = -1; float farGhost = -1; };
+    struct Look { int mode = 0, selected = -1, dragged = -1, hovered = -1; float ghost = -1; Set group {}; juce::Rectangle<float> lasso; int tail = 1; bool keys = false; int tuning = 440, far = -1; float farGhost = -1; int music = 0; };
     struct Layer { juce::Path line; double age = 0; };
     Scene scene (const openwork::reverb::Settings&) const;
     static double level (const openwork::eq::Design&, double hz, double rate);
@@ -129,13 +130,15 @@ public:
     Curves curves;
     Slim slim;
     Suggest suggest;
+    Acoustics acoustics;
+    Tool room { "Room" };
     Hall hall;
 
 private:
     void place (juce::Rectangle<int>) override {}
     bool arrange (juce::Rectangle<int>) override;
     void follow() override;
-    void moved (double passed) override { slim.feed (base, passed); suggest.advance(); }
+    void moved (double passed) override { slim.feed (base, passed); suggest.advance(); acoustics.advance(); }
     juce::String note() override { if (working) return "Listening to " + matched + "   " + juce::String (juce::jlimit (0, 100, percent.load())) + " %"; if (message.isNotEmpty()) return message; if (const double r = base.value ("rate"); std::abs (r - 100) > 0.5) return "Lasts " + base.tree.getParameter ("rate")->getCurrentValueAsText() + " of Decay: " + juce::String (base.value ("decay") * r / 100, 2) + " s"; const int s = base.pick ("style"); return s == 0 ? "Dense and smooth. A good place to start." : s == 1 ? "Grainy, warm and drifting. Movement sets how much." : "Bright and dense at once. Good on voices and drums."; }
     void paint (juce::Graphics&) override;
     ReverbProcessor& processor;

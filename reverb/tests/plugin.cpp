@@ -414,11 +414,54 @@ int main (int argc, char** argv)
         editor.suggest.aim (1);
         const auto far = editor.suggest.settings();
         b.check ("  far away is longer, sooner and has more reverb", far.decay > close.decay && far.predelay < close.predelay && far.mix > close.mix);
+        p.show ("music", 5);
+        const auto organ = editor.suggest.settings();
+        p.show ("music", 7);
+        const auto speech = editor.suggest.settings();
+        b.check ("  the kind of music keeps the decay in its range", organ.decay > 2.7 && organ.decay < 5.1 && speech.decay > 0.35 && speech.decay < 1.25);
+        p.show ("music", 0);
+        b.check ("  any music works as before", editor.suggest.settings() == far);
         p.put ("mix", 100);
         editor.suggest.turn (true);
         editor.suggest.use();
         b.check ("  a reverb on its own track keeps its mix", p.value ("mix") > 99.9f && std::abs (p.value ("decay") - far.decay) < 0.02);
         p.put ("mix", 25);
+    }
+    {
+        auto& room = editor.acoustics;
+        const auto wait = [&] { for (int i = 0; i < 500; ++i) { room.advance(); if (i > 2 && ! room.working()) break; juce::Thread::sleep (10); } room.advance(); room.advance(); };
+        const int full = editor.curves.getWidth();
+        b.check ("room readings are closed at first", ! room.isVisible() && ! room.result().ready);
+        editor.room.onClick();
+        b.check ("  they open beside the graph", room.isVisible() && editor.curves.getWidth() == full - Acoustics::wide && room.getX() == editor.curves.getRight());
+        p.put ("style", 0);
+        p.put ("decay", 2);
+        p.put ("predelay", 10);
+        p.put ("mix", 25);
+        wait();
+        const double first = room.result().decay;
+        b.check ("  the reverb is measured", room.result().ready && first > 1 && first < 4);
+        b.check ("  without a kind of music nothing is judged", room.verdict().startsWith ("Choose") && [&] { for (const auto& r : room.rows()) if (r.verdict() != 0) return false; return true; }());
+        p.put ("decay", 4);
+        wait();
+        b.check ("  they follow the knobs", std::abs (room.result().decay / first - 2) < 0.1);
+        const auto echo = [&] { return room.rows()[3].at; };
+        const double near = echo();
+        p.put ("predelay", 50);
+        b.check ("  predelay is read at once", std::abs (echo() - near - 40) < 0.1);
+        p.show ("music", 7);
+        b.check ("  a long reverb is too long for speech", room.rows()[0].verdict() == 1 && room.verdict().contains ("decay is longer"));
+        p.show ("music", 5);
+        b.check ("  and right for an organ or longer", room.rows()[0].verdict() > 0 && room.rows()[3].verdict() == 0);
+        editor.suggest.turn (true);
+        b.check ("  they make way for Suggest", ! room.isVisible());
+        editor.suggest.turn (false);
+        b.check ("  and come back", room.isVisible());
+        editor.room.onClick();
+        b.check ("  the graph gets its room back", ! room.isVisible() && editor.curves.getWidth() == full);
+        p.show ("music", 0);
+        p.put ("predelay", 10);
+        p.put ("decay", 2);
     }
     {
         using Set = juce::AudioChannelSet;
@@ -628,7 +671,7 @@ int main (int argc, char** argv)
     {
         const int look = juce::String (argv[4]).getIntValue();
         const auto point = [&] (int g, int i, float shape, float hz, float amount, float q) { p.put (g, i, P::shape, shape); p.put (g, i, P::frequency, hz); p.put (g, i, P::amount, amount); p.put (g, i, P::q, q); p.put (g, i, P::on, 1); };
-        if (look > 0)
+        if (look > 0 && look != 8)
         {
             point (0, 0, 1, 110, 145, 0.7f);
             point (0, 1, 0, 480, 68, 0.55f);
@@ -639,6 +682,24 @@ int main (int argc, char** argv)
             c.choose (1);
         }
         if (look == 5) p.put ("style", 2);
+        if (look >= 7)
+        {
+            const int kind = look == 7 ? 1 : look == 8 ? 3 : 0;
+            p.show ("music", kind);
+            editor.room.onClick();
+            for (int i = 0; i < 300 && (i < 3 || editor.acoustics.working()); ++i) { editor.acoustics.advance(); juce::Thread::sleep (10); }
+            editor.acoustics.advance();
+            if (look == 9)
+            {
+                juce::MemoryBlock song;
+                juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]).loadFileAsData (song);
+                const auto* from = static_cast<const float*> (song.getData());
+                p.show ("music", 5);
+                editor.suggest.turn (true);
+                editor.suggest.hear (std::vector<float> (from, from + song.getSize() / sizeof (float)), {}, 48000);
+                for (int i = 0; i < 500 && (i < 3 || editor.suggest.working()); ++i) { juce::Thread::sleep (10); editor.suggest.advance(); }
+            }
+        }
         if (look == 6)
         {
             p.show ("page", 1);

@@ -2,12 +2,12 @@
 
 namespace openwork::reverb
 {
-Settings Advice::settings (Settings s, double way, bool keepMix) const
+Settings Advice::settings (Settings s, double way, bool keepMix, const Music& m) const
 {
-    s.decay = std::round (decay (way) * 100) / 100;
+    s.decay = std::round (decay (way, m) * 100) / 100;
     s.pace = 1;
-    s.predelay = std::round (predelay (way));
-    if (! keepMix) s.mix = std::round (mix (way)) / 100;
+    s.predelay = std::round (predelay (way, m));
+    if (! keepMix) s.mix = std::round (mix (way, m)) / 100;
     for (auto& b : s.times) b.on = false;
     const auto lay = [&s] (size_t i, eq::Shape shape, double hz, double percent)
     {
@@ -18,8 +18,15 @@ Settings Advice::settings (Settings s, double way, bool keepMix) const
         b.q = 0.7;
         b.gain = 20 * std::log10 (percent / 100);
     };
-    lay (0, eq::Shape::lowShelf, 150, low());
-    lay (1, eq::Shape::highShelf, 4500, std::round (high()));
+    lay (0, eq::Shape::lowShelf, 150, low (m));
+    lay (1, eq::Shape::highShelf, 4500, std::round (high (m)));
+    if (m.decay.known())
+    {
+        Shape shape;
+        shape.set (s, 48000);
+        const double middle = (shape.seconds (500) + shape.seconds (1000)) / 2;
+        s.decay = std::round (100 * s.decay * decay (way, m) / middle) / 100;
+    }
     return s;
 }
 

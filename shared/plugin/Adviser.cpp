@@ -200,7 +200,7 @@ void Adviser::paint (juce::Graphics& g)
     auto ends = r.removeFromTop (18);
     text (g, words.less, ends, left, Skin::muted, 12);
     text (g, words.more, ends, right, Skin::muted, 12);
-    r.removeFromTop (6);
+    r.removeFromTop (6 + (float) extra());
     auto foot = r.removeFromBottom (74).withTrimmedTop (36);
     g.setColour (Skin::muted);
     g.setFont (Skin::font (12));

@@ -1,4 +1,5 @@
 #include "Editor.h"
+#include "Music.h"
 #include "Numbers.h"
 
 using namespace openwork;
@@ -40,7 +41,7 @@ void Curves::share()
 {
     {
         const std::lock_guard lock (guard);
-        shared = { mode, selected, dragged, hovered, ghost, group, lasso, tail, snaps(), (int) tuning(), far, farGhost };
+        shared = { mode, selected, dragged, hovered, ghost, group, lasso, tail, snaps(), (int) tuning(), far, farGhost, processor.view ("room", 0) != 0 ? processor.view ("music", 0) : 0 };
     }
     if (! ownThread()) repaint();
 }
@@ -753,6 +754,20 @@ void Curves::draw (juce::Graphics& g, juce::Rectangle<float> a, float scale)
         }
         return p;
     };
+    if (const auto& usual = reverb::musics[(size_t) juce::jlimit (0, (int) reverb::musics.size() - 1, now.music)].decay; now.mode == 0 && usual.known())
+    {
+        const float from = toX (354), to = toX (1414), high = y (0, 20 * std::log10 (usual.high)), low = y (0, 20 * std::log10 (usual.low));
+        g.setColour (Skin::glass (3).withAlpha (0.14f));
+        g.fillRect (from, high, to - from, low - high);
+        g.setColour (Skin::glass (3).withAlpha (0.6f));
+        for (float at : { high, low }) g.fillRect (from, at - 0.5f, to - from, 1.0f);
+        const auto label = juce::Rectangle<float> (132, 18).withCentre ({ (from + to) / 2, low + 14 });
+        g.setColour (Skin::night.withAlpha (0.75f));
+        g.fillRoundedRectangle (label, 5);
+        g.setFont (Skin::font (12));
+        g.setColour (Skin::glass (3));
+        g.drawText ("usual for this music", label, juce::Justification::centred);
+    }
     const int other = 1 - now.mode;
     {
         juce::Path dashes;

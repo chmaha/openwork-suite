@@ -1,4 +1,5 @@
 #pragma once
+#include "Acoustics.h"
 #include "Advise.h"
 #include "Adviser.h"
 #include "Processor.h"
@@ -6,11 +7,18 @@
 class Suggest : public Adviser
 {
 public:
-    Suggest (ReverbProcessor& p, Skin& skin) : Adviser (p, skin, p.caught, nullptr, { "Listens to your sound and proposes a decay, a predelay and a mix that suit it", "Close", "Far away", "Set the reverb", "The curve stays yours: every point can be moved afterwards. One undo takes it back." }), processor (p) {}
+    Suggest (ReverbProcessor& p, Skin& skin) : Adviser (p, skin, p.caught, nullptr, { "Listens to your sound and proposes a decay, a predelay and a mix that suit it", "Close", "Far away", "Set the reverb", "The curve stays yours: every point can be moved afterwards. One undo takes it back." }), music (p, skin), processor (p) { addAndMakeVisible (music); music.follow(); }
     ~Suggest() override { stop(); }
     bool ready() const override { return advice.ready; }
     const openwork::reverb::Advice& result() const { return advice; }
-    openwork::reverb::Settings settings() const { return advice.settings (processor.settings(), way(), processor.keepsMix()); }
+    openwork::reverb::Settings settings() const { return advice.settings (processor.settings(), way(), processor.keepsMix(), MusicChoice::chosen (processor)); }
+    void resized() override { Adviser::resized(); music.setBounds (more().withTrimmedLeft (52).withTrimmedTop (4).withHeight (30)); }
+    void paint (juce::Graphics& g) override
+    {
+        Adviser::paint (g);
+        text (g, "Music", more().withTrimmedTop (4).withHeight (30).toFloat(), juce::Justification::centredLeft, Skin::muted);
+    }
+    MusicChoice music;
 
 private:
     Work work() override
@@ -24,6 +32,7 @@ private:
     void forget() override { advice = {}; }
     void write() override { processor.suggest (settings(), processor.keepsMix()); }
     juce::String depends() const override { return {}; }
+    int extra() const override { return 42; }
     std::vector<Row> rows() const override
     {
         const auto s = settings();

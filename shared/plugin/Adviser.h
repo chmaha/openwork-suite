@@ -35,6 +35,8 @@ protected:
     virtual void forget() = 0;
     virtual juce::String depends() const = 0;
     virtual juce::String trouble() const { return {}; }
+    virtual int extra() const { return 0; }
+    juce::Rectangle<int> more() const { return getLocalBounds().removeFromRight (side).reduced (16, 14).withTrimmedTop (112).withHeight (extra()); }
     void stop();
     double way() const { return slider.getValue() / 100; }
     juce::Rectangle<float> canvas() const { return getLocalBounds().toFloat().withTrimmedRight ((float) side); }

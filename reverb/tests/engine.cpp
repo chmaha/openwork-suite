@@ -1,5 +1,6 @@
 #include "Advise.h"
 #include "Match.h"
+#include "Readings.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -37,6 +38,14 @@ static Sound noise (double seconds, double level, double rate = 48000)
     Sound s;
     for (auto& c : s) for (int i = 0; i < (int) (seconds * rate); ++i) c.push_back (level * (2 * g.uniform() - 1));
     return s;
+}
+
+static std::vector<double> octave (std::vector<double> x, double hz)
+{
+    const double g = std::tan (std::numbers::pi * hz / 48000);
+    std::array<SvfState, 3> s;
+    for (auto& v : x) for (auto& q : s) v = q.tick (v, { g, 1, 0, 1, 0 });
+    return x;
 }
 
 static double decayAt (const Sound& x, double hz, double rate)
@@ -468,6 +477,74 @@ int main()
         wetter.rings = 1;
         check ("  dense music gets a shorter reverb, share of slow", busy.decay (0.5) / slow.decay (0.5), 0.6);
         check ("  a recording with reverb gets less, share of dry", wetter.mix (0.5) / busy.mix (0.5), 0.7);
+
+        struct Case { const Music* music; double way, pace; };
+        std::vector<Case> all;
+        for (const auto& m : musics) if (m.decay.known()) for (double way : { 0.0, 1.0 }) all.push_back ({ &m, way, way > 0.5 ? 1.0 : 8.0 });
+        const auto outside = [] (double v, Span span) { return ! span.known() ? 0 : std::max ({ 0.0, span.low - v, v - span.high }); };
+        std::vector<std::future<std::array<double, 4>>> off;
+        for (const auto& c : all) off.push_back (std::async (std::launch::async, [&, c]
+        {
+            Advice a;
+            a.pace = c.pace;
+            a.bright = c.way > 0.5 ? -30 : 0;
+            a.crest = 16;
+            const auto made = a.settings (wet(), c.way, true, *c.music);
+            const auto r = read (made, turn, 0);
+            return std::array { outside (r.decay, c.music->decay) / r.decay, outside (r.echo (made), c.music->first), outside (r.bass, c.music->bass), outside (r.treble, c.music->treble) };
+        }));
+        std::array<double, 4> worst {};
+        for (auto& f : off) { const auto v = f.get(); for (size_t i = 0; i < 4; ++i) worst[i] = std::max (worst[i], v[i]); }
+        check ("suggestion for a kind of music: decay outside the usual, share", worst[0], 0.01);
+        check ("  first echo outside, ms", worst[1], 0.5);
+        check ("  bass outside", worst[2], 0.02);
+        check ("  treble outside", worst[3], 0.02);
+    }
+
+    {
+        const std::atomic<int> turn { 0 };
+        double far = 0, late = 0, blend = 0;
+        for (double decay : { 0.6, 2.0, 6.0, 30.0 })
+        {
+            auto w = wet();
+            w.decay = decay;
+            w.movement = 0;
+            const auto r = read (w, turn, 0);
+            Shape shape;
+            shape.set (w, 48000);
+            far = std::max (far, std::abs (r.decay / ((shape.seconds (500) + shape.seconds (1000)) / 2) - 1));
+            auto later = w;
+            later.predelay = 30;
+            late = std::max (late, std::abs (read (later, turn, 0).echo (later) - r.echo (w) - 30));
+        }
+        auto w = wet();
+        w.decay = 1.5;
+        w.movement = 0;
+        w.predelay = 25;
+        w.mix = 0.4;
+        w.wet = 3;
+        const auto y = run (w, click (2)), alone = click (2);
+        const auto r = read (w, turn, 0);
+        double before = 0, after = 0;
+        for (double hz : { 500.0, 1000.0 })
+        {
+            double early = 0, rest = 0, whole = 0;
+            for (size_t c = 0; c < 2; ++c)
+            {
+                const auto got = octave (y[c], hz), one = octave (alone[c], hz);
+                for (size_t i = 0; i < got.size(); ++i) (i < 3840 ? early : rest) += got[i] * got[i];
+                for (double v : one) whole += v * v;
+            }
+            before += early / whole;
+            after += rest / whole;
+        }
+        blend = std::abs (r.mixed (w) - 10 * std::log10 (before / after));
+        std::printf ("     clarity %.1f dB alone, %.1f dB mixed, %.1f dB in a real run\n", r.clarity(), r.mixed (w), 10 * std::log10 (before / after));
+        check ("room readings: decay against the curve, share off", far, 0.05);
+        check ("  predelay moves the first echo, ms off", late, 0.1);
+        check ("  clarity with the mix against a real run, dB", blend, 1);
+        const std::atomic<int> gone { 1 };
+        check ("  stops when asked", read (w, gone, 0).ready ? 1 : 0, 0.5);
     }
 
     for (auto style : { Style::clean, Style::vintage, Style::plate })
