@@ -42,6 +42,9 @@ public:
     bool failed() const { return broken; }
     float progress() const { return place.load(); }
     float guarded() const { return guard.load(); }
+    void restartMeters() override { Base::restartMeters(); engine.forgetPeaks(); }
+    float peakBefore() const { return juce::Decibels::gainToDecibels (engine.topBefore(), -100.0f); }
+    float peakAfter() const { return juce::Decibels::gainToDecibels (engine.topAfter(), -100.0f); }
     float evenness() const { return even.load(); }
     bool exports() const { return exporting.load(); }
 

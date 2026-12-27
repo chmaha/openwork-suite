@@ -31,7 +31,7 @@ static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     const float starts[] { -23, -14, -11, -1 };
     for (int i = 0; i < aims; ++i) level (RiderProcessor::targetId (i), juce::String (RiderProcessor::aimName (i)) + " Target", i == truePeak ? -20.0f : -40.0f, 0, starts[i], RiderProcessor::unitOf (i));
     level ("ceiling", "Ceiling", -12, 0, -1, "dBTP");
-    c.number ("ride", "Ride", { 0, 100 }, 60, 0, "%");
+    c.number ("ride", "Ride", { 0, 100 }, 50, 0, "%");
     c.number ("down", "Most Down", { 0, 15 }, 8, 1, "dB");
     c.number ("up", "Most Up", { 0, 15 }, 4, 1, "dB");
     c.number ("fall", "Down Speed", { 0.05f, 0.4f }, 0.25f, 2, "dB/s");
@@ -55,7 +55,7 @@ static std::vector<Preset> factory()
              { "American broadcast", { { "wholegoal", -24 }, { "ceiling", -2 } }, "Integrated" },
              { "As loud as it goes", { { "aim", truePeak }, { "peakgoal", -1 } }, "True peak" },
              { "Gentle ride for classical", { { "mode", 1 }, { "ride", 40 }, { "down", 5 }, { "up", 3 }, { "fall", 0.18f }, { "rise", 0.08f }, { "hits", 3 } }, "Ride" },
-             { "Ride for the car", { { "mode", 1 }, { "wholegoal", -18 }, { "ride", 80 }, { "down", 12 }, { "up", 8 } }, "Ride" },
+             { "Ride for the car", { { "mode", 1 }, { "wholegoal", -18 }, { "ride", 60 }, { "down", 12 }, { "up", 8 }, { "fall", 0.4f }, { "rise", 0.25f } }, "Ride" },
              { "Only the peaks in the way", { { "mode", 1 }, { "ride", 0 } }, "Ride" },
              { "Live speech", { { "mode", 2 }, { "wholegoal", -16 }, { "time", 30 }, { "rise", 0.2f }, { "fall", 0.35f } }, "Live" },
              { "Live music", { { "mode", 2 }, { "time", 120 }, { "liveup", 3 }, { "livedown", 6 } }, "Live" } };

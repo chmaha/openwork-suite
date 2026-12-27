@@ -48,6 +48,48 @@ int main (int argc, char** argv)
         b.fresh();
     }
     {
+        const auto loud = [&] (float turn)
+        {
+            juce::Random same (21);
+            float slow = 0;
+            return [=] (int, int) mutable { slow += 0.35f * (same.nextFloat() * 2 - 1 - slow); return turn * juce::jlimit (-0.98f, 0.98f, 4 * slow); };
+        };
+        const float full = 0.47f;
+        bool rises = true, advice = true;
+        for (int kind = 1; kind < 4; ++kind)
+        {
+            p.put ("codec", (float) kind);
+            p.put (kind == 1 ? "mp3" : kind == 2 ? "aac" : "opus", 0);
+            b.play (60, loud (full));
+            p.restartMeters();
+            b.play (400, loud (full));
+            const float before = p.peakBefore(), after = p.peakAfter();
+            e.tick();
+            const auto advised = [&] { return e.crest.words().fromFirstOccurrenceOf ("about ", false, false).getFloatValue(); };
+            const float down = advised();
+            float sum = down, left = after;
+            int tries = 0;
+            for (; tries < 3 && left > 0; ++tries)
+            {
+                b.play (60, loud (full * juce::Decibels::decibelsToGain (-sum)));
+                p.restartMeters();
+                b.play (400, loud (full * juce::Decibels::decibelsToGain (-sum)));
+                left = p.peakAfter();
+                e.tick();
+                sum += advised();
+            }
+            std::printf ("     %.2f to %.2f dBTP, lowered by %.1f: %.2f after %d tries\n", before, after, sum, left, tries);
+            rises = rises && after > before && after > 0 && down > 0;
+            advice = advice && left <= 0;
+        }
+        b.check ("codecs raise the peaks, and the reading shows it", rises);
+        b.check ("a master lowered as advised no longer clips", advice);
+        p.put ("codec", 0);
+        e.tick();
+        b.check ("without a codec there is nothing to read", e.crest.words().startsWith ("Choose"));
+        b.fresh();
+    }
+    {
         p.put ("codec", 3);
         p.put ("system", car);
         b.play (40, noise);
@@ -164,7 +206,7 @@ int main (int argc, char** argv)
         e.shelf.step (1);
         b.check ("the bracket keys skip what does not fit", p.pick ("system") == cube);
         bool inside = true;
-        for (const auto& [w, h] : { std::pair { 1060, 700 }, std::pair { 1240, 780 }, std::pair { 1900, 1000 } })
+        for (const auto& [w, h] : { std::pair { 1060, 740 }, std::pair { 1240, 780 }, std::pair { 1900, 1000 } })
             for (int i = 0; i < systems; ++i)
             {
                 b.fresh();

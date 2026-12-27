@@ -9,6 +9,8 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 option(OPENWORK_COPY_AFTER_BUILD "Copy each plugin into the user plugin folders after building" OFF)
 
 # Libraries
@@ -75,12 +77,12 @@ openwork_plugin(compressor OpenworkCompressor "Openwork Compressor" OwCm "compre
 openwork_plugin(deesser OpenworkDeEsser "Openwork De-Esser" OwDs "de-esser" VERSION 0.7.0 VST3 Dynamics SURROUND surround DSP deesser/dsp/DeEsser.cpp)
 openwork_plugin(gate OpenworkGate "Openwork Gate" OwGt "gate" VERSION 0.7.0 VST3 Dynamics SURROUND surround DSP gate/dsp/Gate.cpp)
 openwork_plugin(multiband OpenworkMultiband "Openwork Multiband" OwMb "compressor" VERSION 0.7.0 VST3 Dynamics SURROUND surround DSP multiband/dsp/Shape.cpp multiband/dsp/Blend.cpp multiband/dsp/Slices.cpp multiband/dsp/Multiband.cpp)
-openwork_plugin(reverb OpenworkReverb "Openwork Reverb" OwRv "reverb" VERSION 0.7.0 VST3 Reverb SURROUND surround DSP reverb/dsp/Absorb.cpp reverb/dsp/Decay.cpp reverb/dsp/Tank.cpp reverb/dsp/Drift.cpp reverb/dsp/Sheet.cpp reverb/dsp/Early.cpp reverb/dsp/Reverb.cpp reverb/dsp/Match.cpp reverb/dsp/Advise.cpp)
+openwork_plugin(reverb OpenworkReverb "Openwork Reverb" OwRv "reverb" VERSION 0.7.1 VST3 Reverb SURROUND surround DSP reverb/dsp/Absorb.cpp reverb/dsp/Decay.cpp reverb/dsp/Tank.cpp reverb/dsp/Drift.cpp reverb/dsp/Sheet.cpp reverb/dsp/Early.cpp reverb/dsp/Reverb.cpp reverb/dsp/Match.cpp reverb/dsp/Advise.cpp)
 openwork_plugin(meter OpenworkMeter "Openwork Meter" OwMt "analyzer;mastering" VERSION 0.7.0 VST3 Analyzer Mastering SURROUND surround DSP meter/dsp/Balance.cpp)
 openwork_plugin(strip OpenworkAnalogChannelStrip "Openwork Analog Channel Strip" OwSt "equalizer;compressor;distortion" VERSION 0.5.0 VST3 EQ Dynamics Distortion SURROUND surround DSP strip/dsp/Strip.cpp strip/dsp/Rack.cpp strip/dsp/Console.cpp)
 openwork_plugin(analyser OpenworkAnalyser "Openwork Analyser" OwAn "analyzer" VERSION 0.6.0 VST3 Analyzer SURROUND surround DSP analyser/dsp/Measure.cpp)
 include(monitor/codecs.cmake)
-openwork_plugin(monitor OpenworkMonitor "Openwork Monitor" OwMo "utility;mastering" VERSION 0.5.0 VST3 Tools Mastering DSP monitor/dsp/Monitor.cpp monitor/dsp/Systems.cpp monitor/dsp/Rooms.cpp monitor/dsp/Codec.cpp monitor/dsp/Phones.cpp)
+openwork_plugin(monitor OpenworkMonitor "Openwork Monitor" OwMo "utility;mastering" VERSION 0.5.1 VST3 Tools Mastering DSP monitor/dsp/Monitor.cpp monitor/dsp/Systems.cpp monitor/dsp/Rooms.cpp monitor/dsp/Codec.cpp monitor/dsp/Phones.cpp)
 target_link_libraries(openwork_monitor_dsp PRIVATE opus openwork_lame openwork_faac openwork_faad)
 juce_add_binary_data(OpenworkRooms HEADER_NAME RoomData.h NAMESPACE RoomData SOURCES monitor/data/rooms.bin)
 set_target_properties(OpenworkRooms PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -94,7 +96,7 @@ target_sources(OpenworkStereo PRIVATE stereo/plugin/Graph.cpp stereo/plugin/Help
 target_link_libraries(OpenworkStereo PRIVATE juce::juce_audio_formats)
 target_compile_definitions(OpenworkStereo PUBLIC JUCE_USE_MP3AUDIOFORMAT=1)
 target_link_libraries(stereo_plugin PRIVATE juce::juce_audio_formats)
-openwork_plugin(rider OpenworkRider "Openwork Rider" OwRd "utility;mastering" VERSION 0.5.0 VST3 Dynamics Mastering SURROUND surround DSP rider/dsp/Record.cpp rider/dsp/Ride.cpp)
+openwork_plugin(rider OpenworkRider "Openwork Rider" OwRd "utility;mastering" VERSION 0.5.1 VST3 Dynamics Mastering SURROUND surround DSP rider/dsp/Record.cpp rider/dsp/Ride.cpp)
 target_link_libraries(OpenworkRider PRIVATE juce::juce_audio_formats)
 target_compile_definitions(OpenworkRider PUBLIC JUCE_USE_MP3AUDIOFORMAT=1)
 target_link_libraries(rider_plugin PRIVATE juce::juce_audio_formats)

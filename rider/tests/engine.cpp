@@ -167,6 +167,22 @@ int main()
             reached = reached && f.any && std::abs (f.after[(size_t) a] - goal[a]) < 0.05;
         }
         check ("each of the four can be reached by riding", reached);
+        {
+            Dynamics d;
+            d.prepare (rate);
+            std::vector<double> x[2];
+            for (long long i = 0; i < 160 * 48000; ++i) for (int c = 0; c < 2; ++c) x[c].push_back (wave (c, i));
+            const double* q[] { x[0].data(), x[1].data() };
+            for (size_t i = 0; i < x[0].size(); i += 480) { const double* w[] { q[0] + i, q[1] + i }; d.process (w, 2, 480); }
+            const auto f = ride (r, integrated, -20, -1, s);
+            std::printf ("     loudness range %.2f, the meter says %.2f, after the ride %.2f\n", f.rangeBefore, (double) d.loud.range, f.rangeAfter);
+            check ("the loudness range agrees with the meter, and the ride makes it smaller", std::abs (f.rangeBefore - d.loud.range) < 0.15 && f.rangeAfter < f.rangeBefore - 0.5);
+            check ("one volume leaves it as it is", std::abs (fit (r, integrated, -20, -1).rangeAfter - f.rangeBefore) < 1e-6);
+        }
+        double off = 0;
+        for (double goal = -24; goal < -9; goal += 0.5) off = std::max (off, std::abs (ride (r, integrated, goal, -1, s).after[integrated] - goal));
+        std::printf ("     31 targets, off by %.3f at most\n", off);
+        check ("it settles on every target", off < 0.03);
         const auto f = ride (r, integrated, -11.5, -1, s);
         const bool single = f.above.size() == 1 && std::abs (f.above[0].slot - 1000 - 11000) < 60;
         std::printf ("     %zu peaks, the first %.2f dB, turned down by %.2f, true peak %.2f, loudness %.2f\n", f.above.size(), f.above.empty() ? 0 : f.above[0].over, f.above.empty() ? 0 : f.above[0].done, f.after[truePeak], f.after[integrated]);

@@ -147,6 +147,24 @@ Reading measure (const Record& r, double gain)
     return out;
 }
 
+// Loudness range after EBU Tech 3342. Only shown, never aimed for
+
+double range (const Record& r)
+{
+    const auto s = sums (r);
+    std::vector<double> all;
+    double total = 0;
+    for (size_t i = 300; i <= (size_t) r.size(); i += 10)
+        if (const double p = (s[i] - s[i - 300]) / 300, l = lufs (p); l >= -70) { all.push_back (l); total += p; }
+    if (all.empty()) return 0;
+    const double gate = lufs (total / (double) all.size()) - 20;
+    std::erase_if (all, [gate] (double l) { return l < gate; });
+    if (all.size() < 2) return 0;
+    std::sort (all.begin(), all.end());
+    const auto part = [&] (double p) { return all[(size_t) std::lround (p * (double) (all.size() - 1))]; };
+    return part (0.95) - part (0.1);
+}
+
 std::vector<Peak> above (const Record& r, double gain, double ceiling)
 {
     std::vector<Peak> all;
@@ -171,6 +189,7 @@ Fit fit (const Record& r, Aim aim, double target, double ceiling)
 {
     Fit f;
     f.before = f.after = measure (r);
+    f.rangeBefore = f.rangeAfter = range (r);
     if (f.before[(size_t) aim] <= -70 || f.before[truePeak] <= -99) return f;
     f.any = true;
     f.wish = target - f.before[(size_t) aim];

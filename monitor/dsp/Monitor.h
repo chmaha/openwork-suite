@@ -1,5 +1,7 @@
 #pragma once
 #include "Codec.h"
+#include "Peaks.h"
+#include <atomic>
 #include "Phones.h"
 #include "Systems.h"
 
@@ -24,6 +26,9 @@ public:
     static int longest (double rate);
     void process (double* left, double* right, const double* dryLeft, const double* dryRight, int count);
     double held() const { return lowest; }
+    void forgetPeaks() { again = true; }
+    float topBefore() const { return tops[0]; }
+    float topAfter() const { return tops[1]; }
     double evened() const { return slots[(size_t) active].gain; }
     double decibels (double hz) const;
     const Rooms& measured() const { return *rooms; }
@@ -44,6 +49,9 @@ private:
     double rate = 48000;
     std::shared_ptr<const Rooms> rooms;
     std::vector<Round> rounds;
+    std::array<Peaks, 4> peaks;
+    std::array<std::atomic<float>, 2> tops {};
+    std::atomic<bool> again { false };
     std::array<Slot, 2> slots;
     std::array<std::array<double, 4>, systems> learned {};
     Settings s;

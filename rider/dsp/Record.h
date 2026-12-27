@@ -75,15 +75,17 @@ private:
 enum Aim { integrated, shortTerm, momentary, truePeak, aims };
 using Reading = std::array<double, aims>;
 Reading measure (const Record&, double gain = 0);
+double range (const Record&);
 
 // One volume for the whole piece: the wish, or as close as the ceiling allows
 
-struct Peak { int slot = 0; double over = 0, done = 0; int from = 0, to = 0; bool lasting() const { return to - from > 400; } };
+struct Peak { int slot = 0; double over = 0, done = 0; int from = 0, to = 0; double share = 1; bool lasting() const { return share <= 0; } };
 struct Fit
 {
     double wish = 0, room = 0, gain = 0;
     bool any = false;
     Reading before {}, after {};
+    double rangeBefore = 0, rangeAfter = 0;
     std::vector<Peak> above;
     std::vector<float> curve;
     double missing() const { return wish - gain; }

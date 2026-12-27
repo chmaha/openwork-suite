@@ -187,6 +187,7 @@ Surround from LCR to 9.1.6: every pair of speakers has a reverb with delays and 
 Still to do:
 
 - Go through the 300 presets by ear. They were designed and matched in loudness by measurement
+- The presets named after halls and churches now decay as measured ones do, in the bass and the highs. Listen to the eleven that changed: Warm Wooden, Bright Modern, Town, Recital, Grand Concert and Museum Hall, Opera House, Balcony Seat, Chapel, Basilica and Grand Piano Hall
 - More than three narrow points at once: the others are drawn deeper than they sound
 - Less processor use for Clean: about 5.5 % of one core in stereo at 48 kHz now, against 1.3 % for Vintage and Plate
 - Matching impulse responses by ear: so far only measured
@@ -267,6 +268,8 @@ The six seats come from published recordings of real rooms, with left and right 
 
 Measured: a room uses about 2 to 4 % of one core at 48 kHz, a codec about 1 %. The rooms add no delay. Same loudness is within 0.1 dB after eight seconds of steady sound, and within 0.5 dB in the first second. An export with it switched on is the same as the input, sample for sample. The very quiet check follows the equal-loudness curves between 80 and 50 phon to within 0.3 dB from 50 Hz to 8 kHz.
 
+Peaks after the codec: on six recordings, a master lowered as advised had at most 0.17 dB left over before the margin of 0.2 dB, in 24 cases with MP3, AAC and Opus.
+
 Left to do:
 
 - Listen to every room and speaker with music. The everyday speakers are set by hand and were not compared with real ones
@@ -310,7 +313,7 @@ Left to do:
 
 One gain for the whole sound, no delay and no limiter. With one volume the readings are exact. The ride is a curve with one point for each tenth of a second. Its limits hold everywhere: speed, most up and down, and no rise while the sound falls.
 
-Measured: what comes out is what was promised, to within 0.03 dB for all four readings, with one volume and with a ride, also in an export. A file gives the same readings as listening. An hour of music is planned in less than 0.1 seconds. On two orchestral recordings, 100 and 80 % of what the ride takes away is taken in quiet places. Listening to 9.1.6 takes about 9 % of one core.
+Measured: what comes out is what was promised, to within 0.03 dB for all four readings, with one volume and with a ride, also in an export. A file gives the same readings as listening. An hour of music is planned in less than 0.1 seconds. On two orchestral recordings, 100 and 80 % of what the ride takes away is taken in quiet places, and the loudness range went from 19.0 to 16.1 and from 22.2 to 19.0 LU. Listening to 9.1.6 takes about 9 % of one core.
 
 Left to do:
 

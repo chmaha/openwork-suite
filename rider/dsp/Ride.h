@@ -11,7 +11,7 @@ struct Edit { int slot = 0; double by = 0; };
 
 struct Ride
 {
-    double amount = 0.6, down = 8, up = 4, fall = 0.25, rise = 0.12, floor = -45, peak = 4;
+    double amount = 0.5, down = 8, up = 4, fall = 0.25, rise = 0.12, floor = -45, peak = 4;
     std::vector<Edit> edits;
     std::vector<int> spared;
 };
@@ -19,6 +19,7 @@ struct Ride
 constexpr double editReach = 15, spareReach = 1;
 std::vector<float> path (const Record&, const Ride&);
 Fit ride (const Record&, Aim, double target, double ceiling, const Ride&);
+Record ridden (const Record&, const std::vector<float>& curve);
 Reading measure (const Record&, const std::vector<float>& curve);
 double at (const std::vector<float>& curve, double step);
 

@@ -62,7 +62,7 @@ private:
     int at (juce::Point<int>) const;
     RiderProcessor& processor;
     std::array<juce::Rectangle<int>, openwork::rider::aims> rows;
-    juce::Rectangle<int> box;
+    juce::Rectangle<int> box, spread;
     std::shared_ptr<const RiderProcessor::View> view;
     juce::String words;
     bool good = false, known = false;

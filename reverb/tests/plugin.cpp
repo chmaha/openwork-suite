@@ -73,6 +73,22 @@ int main (int argc, char** argv)
     unique.removeDuplicates (true);
     b.check ("every preset has its own name", unique.size() == presets.size());
     {
+        bool real = true;
+        for (const char* name : { "Large Hall", "Concert Hall", "Warm Wooden Hall", "Bright Modern Hall", "Town Hall", "Opera House", "Recital Hall", "Grand Concert Hall", "Balcony Seat", "Festival Hall", "Wide Open Hall", "Grand Piano Hall", "Museum Hall", "Chapel", "Cathedral", "Basilica", "Church Organ" })
+        {
+            const int at = presets.indexOf (name);
+            if (at < 0) { std::printf ("     no preset %s\n", name); real = false; continue; }
+            editor.library.load (at);
+            openwork::reverb::Shape curve;
+            curve.set (p.settings(), 48000);
+            const double middle = (curve.seconds (500) + curve.seconds (1000)) / 2, bass = (curve.seconds (125) + curve.seconds (250)) / 2 / middle, high = curve.seconds (4000) / middle;
+            const bool church = juce::StringArray { "Museum Hall", "Chapel", "Cathedral", "Basilica", "Church Organ" }.contains (name), fits = bass > 0.92 && bass < 1.3 && high > (church ? 0.45 : 0.68) && high < 0.95 && curve.seconds (4000) < 6.6 && (church || p.settings().predelay < 31);
+            if (! fits) std::printf ("     %s: bass %.2f, highs %.2f, %.1f s at 4 kHz\n", name, bass, high, curve.seconds (4000));
+            real = real && fits;
+        }
+        b.check ("halls and churches decay as real ones do", real);
+    }
+    {
         std::vector<float> loudness;
         for (int i = 0; i < presets.size(); ++i)
         {

@@ -6,6 +6,8 @@ namespace
 {
 double lufs (double power) { return power > 1e-10 ? -0.691 + 10 * std::log10 (power) : Loudness::silent; }
 
+double decibels (double x) { return x > 1e-5 ? 20 * std::log10 (x) : Loudness::silent; }
+
 struct Steps
 {
     explicit Steps (const Record& r) : n ((r.size() + stride - 1) / stride), sums ((size_t) n + 1, 0.0)
@@ -68,7 +70,7 @@ double at (const std::vector<float>& c, double step)
     return c[i] + (step - (double) i) * (c[i + 1] - c[i]);
 }
 
-Reading measure (const Record& r, const std::vector<float>& curve)
+Record ridden (const Record& r, const std::vector<float>& curve)
 {
     Record turned = r;
     for (int i = 0; i < r.size(); ++i)
@@ -78,8 +80,10 @@ Reading measure (const Record& r, const std::vector<float>& curve)
         if (r.power[k] > 0) turned.power[k] = (float) (r.power[k] * middle * middle);
         turned.peak[k] = (float) (r.peak[k] * std::pow (10, std::max (a, b) / 20));
     }
-    return measure (turned);
+    return turned;
 }
+
+Reading measure (const Record& r, const std::vector<float>& curve) { return measure (ridden (r, curve)); }
 
 std::vector<float> path (const Record& r, const Ride& s)
 {
@@ -115,26 +119,47 @@ static std::vector<Peak> over (const Record& r, const std::vector<float>& curve,
     return above (turned, 0, ceiling);
 }
 
-// Down before the hit, back slowly and never while it dies away
+// Down before the hit, back slowly and never while it dies away. What stays loud for seconds is no single peak and is left to the ride
+
+static std::vector<double> single (const std::vector<double>& over)
+{
+    std::vector<double> dense (over.size());
+    for (size_t i = 0; i < over.size(); ++i) dense[i] = -std::clamp (over[i] / 0.5, 0.0, 1.0);
+    dense = lowest (dense, 50, 50);
+    std::vector<double> sum (dense.size() + 1, 0.0);
+    for (size_t i = 0; i < dense.size(); ++i) sum[i + 1] = sum[i] - dense[i];
+    const int n = (int) dense.size();
+    for (int i = 0; i < n; ++i) dense[(size_t) i] = std::clamp (5 - (sum[(size_t) std::min (n, i + 250)] - sum[(size_t) std::max (0, i - 250)]) / Recorder::each, 0.0, 1.0);
+    return lowest (dense, 250, 250);
+}
 
 static Shape dipped (const Record& r, const Steps& e, const std::vector<float>& curve, double ceiling, const Ride& s)
 {
     Shape out { curve, over (r, curve, ceiling) };
-    std::vector<double> d (curve.size(), 0.0);
-    const int last = (int) d.size() - 1;
+    if (out.peaks.empty()) return out;
+    std::vector<double> above ((size_t) r.size(), 0.0), need (curve.size(), 0.0), d (curve.size(), 0.0);
+    for (const auto& p : out.peaks)
+        for (int i = p.from - r.first; i <= p.to - r.first; ++i) above[(size_t) i] = std::max (0.0, decibels (r.peak[(size_t) i]) + std::max (at (curve, (double) i / stride), at (curve, (double) (i + 1) / stride)) - ceiling);
+    const auto share = single (above);
     for (auto& p : out.peaks)
     {
-        const bool spare = std::any_of (s.spared.begin(), s.spared.end(), [&] (int slot) { return std::abs (slot - p.slot) <= spareReach * Recorder::each; });
-        if (spare || p.lasting() || s.peak <= 0) continue;
-        p.done = std::min (p.over, s.peak);
-        const int from = std::clamp ((p.from - r.first) / stride, 0, last), to = std::clamp ((p.to - r.first) / stride + 1, 0, last);
-        for (int k = std::max (0, from - 10); k <= to; ++k) d[(size_t) k] = std::max (d[(size_t) k], p.done * (k < from ? 0.5 + 0.5 * std::cos (std::numbers::pi * (from - k) / 10) : 1));
-        double left = p.done;
-        for (int k = to + 1; k <= last && left > 0; ++k)
+        p.share = share[(size_t) (p.slot - r.first)];
+        if (s.peak <= 0 || std::any_of (s.spared.begin(), s.spared.end(), [&] (int slot) { return std::abs (slot - p.slot) <= spareReach * Recorder::each; })) continue;
+        for (int i = p.from - r.first; i <= p.to - r.first; ++i)
         {
-            if (! e.falls (k - 1, 4) && ! e.falls (k - 1, 30)) left -= 0.05;
-            d[(size_t) k] = std::max (d[(size_t) k], left);
+            const double most = share[(size_t) i] * std::min (above[(size_t) i], s.peak);
+            p.done = std::max (p.done, most);
+            for (const int k : { i / stride, i / stride + 1 }) if (k < (int) need.size()) need[(size_t) k] = std::max (need[(size_t) k], most);
         }
+    }
+    const int n = (int) d.size();
+    double left = 0;
+    for (int k = 0; k < n; ++k)
+    {
+        if (k > 0 && ! e.falls (k - 1, 4) && ! e.falls (k - 1, 30)) left = std::max (0.0, left - 0.05);
+        for (int j = 0; j <= 10 && k + j < n; ++j) d[(size_t) k] = std::max (d[(size_t) k], need[(size_t) (k + j)] * (0.5 + 0.5 * std::cos (std::numbers::pi * j / 10)));
+        left = std::max (left, need[(size_t) k]);
+        d[(size_t) k] = std::max (d[(size_t) k], left);
     }
     for (size_t k = 0; k < d.size(); ++k) out.curve[k] -= (float) d[k];
     return out;
@@ -144,23 +169,34 @@ Fit ride (const Record& r, Aim aim, double target, double ceiling, const Ride& s
 {
     Fit f;
     f.before = f.after = measure (r);
+    f.rangeBefore = f.rangeAfter = range (r);
     if (f.before[(size_t) aim] <= -70 || f.before[truePeak] <= -99) return f;
     f.any = true;
     const Steps e (r);
     const auto plain = path (r, s);
     const auto moved = [&] (double by) { auto c = plain; for (auto& v : c) v += (float) by; return c; };
-    double shift = 0;
+    double shift = 0, low = -120, high = 120, next = 0, nearest = 1e9;
     Shape best;
-    for (int k = 0; k < 10; ++k)
+    for (int k = 0; k < 24 && nearest > 0.005 && std::abs (next) <= 60; ++k)
     {
-        best = dipped (r, e, moved (shift), ceiling, s);
-        f.after = measure (r, best.curve);
-        const double off = target - f.after[(size_t) aim];
-        if (std::abs (off) < 0.005 || std::abs (shift + off) > 60) break;
-        shift += off;
+        auto made = dipped (r, e, moved (next), ceiling, s);
+        const auto now = measure (r, made.curve);
+        const double off = target - now[(size_t) aim];
+        (off > 0 ? low : high) = next;
+        if (std::abs (off) < nearest)
+        {
+            nearest = std::abs (off);
+            shift = next;
+            f.after = now;
+            best = std::move (made);
+        }
+        next += off;
+        if (k > 5 || next <= low || next >= high) next = low > -120 && high < 120 ? (low + high) / 2 : next;
+        if (high - low < 1e-4) break;
     }
     f.wish = f.gain = shift;
     f.room = ceiling - f.before[truePeak];
+    f.rangeAfter = range (ridden (r, best.curve));
     f.curve = std::move (best.curve);
     f.above = std::move (best.peaks);
     return f;
@@ -208,6 +244,7 @@ Fit follow (const Record& r, const Pace& p)
 {
     Fit f;
     f.before = f.after = measure (r);
+    f.rangeBefore = f.rangeAfter = range (r);
     if (f.before[integrated] <= -70) return f;
     f.any = true;
     const Steps e (r);
@@ -216,6 +253,7 @@ Fit follow (const Record& r, const Pace& p)
     f.curve.push_back (0);
     for (int k = 0; k < e.n; ++k) f.curve.push_back ((float) level.step (e.mean (k, k + 1), p));
     f.after = measure (r, f.curve);
+    f.rangeAfter = range (ridden (r, f.curve));
     f.wish = f.gain = p.target - f.before[integrated];
     return f;
 }

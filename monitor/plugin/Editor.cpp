@@ -248,13 +248,13 @@ MonitorEditor::MonitorEditor (MonitorProcessor& p)
                { "even", "Same loudness", "Keeps every choice equally loud, so louder never wins", 3, 0 },
                { "clean", "Off while exporting", "While the host exports, the sound passes through untouched. If your host does not tell plug-ins that it exports, switch monitoring off before you export", 3, 0 } },
              false, false),
-      chain (p), shelf (p), scene (p), processor (p),
+      chain (p), shelf (p), crest (p), scene (p), processor (p),
       source (p, "reference", { "Your mix", "Reference" }, 4), listen (p, "listen", { "Headphones", "Speakers" }, 4), mp3 (p, "mp3", MonitorProcessor::rates (1), 0), aac (p, "aac", MonitorProcessor::rates (2), 0), opus (p, "opus", MonitorProcessor::rates (3), 0), seat (p, "seat", { "Front", "Back" }, 1)
 {
     levels.setVisible (false);
     notes.setVisible (false);
     add (scene);
-    for (juce::Component* c : std::initializer_list<juce::Component*> { &chain, &shelf, &source, &listen, &mp3, &aac, &opus, &seat, &song, &all, &open, &hint }) addAndMakeVisible (c);
+    for (juce::Component* c : std::initializer_list<juce::Component*> { &chain, &shelf, &source, &listen, &mp3, &aac, &opus, &seat, &song, &all, &open, &hint, &crest }) addAndMakeVisible (c);
     source.setTooltip ("Compare with a finished song. It is played as loud as your mix");
     listen.setTooltip ("Rooms and headphone correction only make sense on headphones");
     seat.setTooltip ("The places where the recording was made");
@@ -271,7 +271,7 @@ MonitorEditor::MonitorEditor (MonitorProcessor& p)
     hint.setJustificationType (juce::Justification::centredLeft);
     hint.setMinimumHorizontalScale (1);
     bare = true;
-    begin (1240, 780, 1060, 700);
+    begin (1240, 780, 1060, 740);
 }
 
 void MonitorEditor::header (Rectangle<int>& bar)
@@ -286,6 +286,36 @@ void MonitorEditor::header (Rectangle<int>& bar)
     song.setBounds (row.removeFromLeft (116));
     row.removeFromLeft (6);
     control ("even").setBounds (row);
+}
+
+void Crest::follow()
+{
+    const float before = processor.peakBefore(), after = processor.peakAfter();
+    juce::String one, two;
+    bool over = false;
+    if (processor.codec().kind == openwork::monitor::Kind::none) one = "Choose a codec to see its peaks";
+    else if (after <= -99) one = "Play the loudest part";
+    else
+    {
+        one = "Peak " + fixed (before, 1) + ", after the codec " + fixed (after, 1) + " dBTP";
+        over = after > 0;
+        two = over ? "Lower the master by about " + fixed (std::ceil (10 * (after + 0.2)) / 10, 1) + " dB" : juce::String ("It does not clip");
+    }
+    if (one == first && two == second && over == clips) return;
+    first = one;
+    second = two;
+    clips = over;
+    repaint();
+}
+
+void Crest::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds();
+    g.setFont (Skin::font (13));
+    g.setColour (Skin::muted);
+    g.drawText (first, r.removeFromTop (17), juce::Justification::centredLeft);
+    g.setColour (clips ? Skin::glass (0) : Skin::glass (3));
+    g.drawText (second, r.removeFromTop (17), juce::Justification::centredLeft);
 }
 
 bool MonitorEditor::arrange (Rectangle<int> area)
@@ -307,7 +337,7 @@ bool MonitorEditor::arrange (Rectangle<int> area)
     const auto inside = [] (Rectangle<int> r) { return r.reduced (12, 0).withTrimmedTop (30).withTrimmedBottom (10); };
     cards[0] = take (76);
     listen.setBounds (inside (cards[0]).withHeight (34));
-    const int dial = juce::jlimit (80, 118, (side.getHeight() - 3 * space - 40 - 148 - 76 - 24) / 2);
+    const int dial = juce::jlimit (80, 118, (side.getHeight() - 3 * space - 40 - 188 - 76 - 24) / 2);
     cards[1] = take (dial + 40);
     auto r = inside (cards[1]);
     const auto lay = [&] (Rectangle<int> row, std::initializer_list<const char*> ids)
@@ -324,13 +354,15 @@ bool MonitorEditor::arrange (Rectangle<int> area)
     else if (room) lay (r, { "room" });
     else if (cross) lay (r, { "cutoff", "feed", "delay" });
     else if (speaker) lay (r, { "loudness", "faults" });
-    cards[2] = take (148);
+    cards[2] = take (188);
     r = inside (cards[2]);
     control ("codec").setBounds (r.removeFromTop (30));
     r.removeFromTop (6);
     for (auto* s : { &mp3, &aac, &opus }) s->setBounds (r.withHeight (32));
     r.removeFromTop (38);
-    control ("lost").setBounds (r.withHeight (30));
+    control ("lost").setBounds (r.removeFromTop (30));
+    r.removeFromTop (5);
+    crest.setBounds (r);
     cards[3] = take (dial + 40 + 36);
     r = inside (cards[3]);
     open.setBounds (r.removeFromTop (30));
@@ -400,6 +432,7 @@ void MonitorEditor::follow()
     if (const juce::String text (off ? "Monitoring off" : "Monitoring on"); all.getButtonText() != text) all.setButtonText (text);
     for (auto* s : { &source, &listen, &mp3, &aac, &opus, &seat }) s->follow();
     chain.follow();
+    crest.follow();
     hint.setText (remark(), juce::dontSendNotification);
     if (std::exchange (state, look) != look && ! getBounds().isEmpty())
     {

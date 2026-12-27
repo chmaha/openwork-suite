@@ -187,8 +187,9 @@ Put it last on your main output and play the whole piece. It never changes the s
 - **Listen**, then play the piece from start to end. It stops by itself when playback stops. Or open or drop the file. After a change, listen to that part again: only that part is measured anew.
 - **Click a row** to choose what to aim for: integrated, the loudest three seconds, the loudest 0.4 seconds, or true peak. The knob below takes that name. Click its number to type an exact value, such as `-23.45`.
 - **Ceiling** is the true peak that is never passed with one volume. There is no limiter inside. If peaks are in the way, it says how many and how much is missing, and marks them in the graph.
+- **Loudness range** shows how far quiet and loud passages lie apart, before and after. It is there to look at, not to aim for.
 - **One volume** turns the whole piece up or down. The difference between quiet and loud stays as it was recorded.
-- **Ride** plans slow fader moves. It turns down in the quiet before a loud passage, so the loud entry keeps its force. It never rises while the sound dies away. **Ride** sets how far quiet and loud come together, **Most down**, **Most up** and the speeds set its limits, and **No lift below** leaves the noise of the room alone.
+- **Ride** plans slow fader moves. It turns down in the quiet before a loud passage, so the loud entry keeps its force. It never rises while the sound dies away. **Ride** sets how far quiet and loud come together. More than about half only helps with faster speeds, because big slow moves have to begin so early that they take the quiet before them down too. **Most down**, **Most up** and the speeds set the limits, and **No lift below** leaves the noise of the room alone.
 - **Drag in the lower graph** to change the plan by hand, about 15 seconds to each side. A double-click removes the change.
 - **Single peaks** above the ceiling are turned down before they come and let go slowly, by no more than **Most**. Click one to leave it alone. If the verdict says the ceiling is still passed, lower the target or put a limiter behind it.
 - **Live** has not heard the piece and only looks back, so it reacts late. In a pause it stands still. Put a limiter behind it.
@@ -224,6 +225,7 @@ Put it last on the master track. It changes only what you hear.
 - **Everyday speakers** are typical examples of their kind, set by hand, not copies of a product. **Loudness** is how far the speaker is turned up: small ones give up when they are loud. **Faults** adds its distortion and uneven tone. On headphones they also get some crossfeed.
 - **Checks**: mono, only the sides, only the bass, only the highs, and how it sounds when played very quietly.
 - **Codec** really encodes and decodes while you listen. That delays the sound by about 26 ms (Opus), 85 ms (AAC) or 119 ms (MP3) at 48 kHz, which the host makes up for. YouTube mostly uses Opus at up to 160 kbit/s. **Hear only what gets lost** plays the difference.
+- **Peaks after the codec:** encoding can raise the highest peak. The codec card shows the true peak before and after, and how far to lower the master so that it does not clip there. Play the loudest part, or all of it. Click the numbers to start again.
 - **Reference** plays a song you choose, as loud as your mix. You can drop the file on the window.
 - **Headphone correction** reads a text file with one filter in each line, as [AutoEq](https://autoeq.app) offers for thousands of headphones (choose the parametric equaliser). Drop it on the window.
 - **Same loudness** keeps every room, speaker and codec equally loud, so louder never wins. Sides, bass and highs alone are left as they are. If something would clip, it is turned down and a line at the bottom right says so.
@@ -397,7 +399,7 @@ It adds 8 samples of delay at 44.1 and 48 kHz, 6 at 88.2 and 96 kHz, and none ab
 
 ## Build
 
-There are no installers yet, so you build it yourself. JUCE and CMake support Linux, Windows and macOS. So far we have only built and tested it on Linux, so please report anything that needs fixing elsewhere.
+Releases, named by year and month, will hold one download each for Linux, Windows and macOS. Until the first one is out, you build it yourself. It is developed and listened to on Linux, so please report anything that needs fixing elsewhere.
 
 You need Git, CMake 3.22 or later, Ninja and a C++20 compiler. On Debian or Ubuntu:
 

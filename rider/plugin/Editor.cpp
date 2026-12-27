@@ -361,7 +361,8 @@ void Board::resized()
 {
     auto r = getLocalBounds();
     r.removeFromTop (22);
-    for (auto& one : rows) one = r.removeFromTop (juce::jlimit (32, 42, getHeight() / 9));
+    for (auto& one : rows) one = r.removeFromTop (juce::jlimit (30, 42, getHeight() / 9));
+    spread = r.removeFromTop (juce::jlimit (28, 38, getHeight() / 10));
     r.removeFromTop (12);
     box = r.removeFromTop (juce::jmin (r.getHeight(), 98));
 }
@@ -377,7 +378,7 @@ void Board::mouseMove (const juce::MouseEvent& e)
     if (std::exchange (hover, at (e.getPosition())) != at (e.getPosition())) repaint();
     if (processor.mode() == RiderProcessor::live) hover = -1;
     setMouseCursor (hover >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
-    setTooltip (hover >= 0 ? juce::String ("Click to aim for the ") + juce::String (RiderProcessor::aimName (hover)).toLowerCase() : juce::String());
+    setTooltip (hover >= 0 ? juce::String ("Click to aim for the ") + juce::String (RiderProcessor::aimName (hover)).toLowerCase() : spread.contains (e.getPosition()) ? "How far quiet and loud passages lie apart. A symphony often has 10 to 20 LU, pop about 6. It is shown so you can see what the ride takes away" : juce::String());
 }
 
 void Board::mouseDown (const juce::MouseEvent& e)
@@ -420,7 +421,7 @@ void Board::refresh()
         for (const auto& p : f.above) most = juce::jmax (most, p.done);
         const bool there = std::abs (off) < 0.06;
         good = there && over < 0.06 && turned < 7;
-        if (! there) words = "Ends at " + fixed (f.after[(size_t) aim], 1) + " " + RiderProcessor::unitOf (aim) + ": the ceiling is in the way.";
+        if (! there) words = "Ends at " + fixed (f.after[(size_t) aim], 1) + " " + RiderProcessor::unitOf (aim) + ", the closest it gets while single peaks are turned down.";
         else if (over >= 0.06) words = "Reaches " + goal + ", but passes the ceiling by " + fixed (over, 1) + " dB. Lower the target, or allow more for single peaks.";
         else if (turned == 0) words = "Reaches " + goal + " under the ceiling.";
         else words = "Reaches " + goal + " under the ceiling. " + (turned == 1 ? juce::String ("One peak is") : juce::String (turned) + " peaks are") + " turned down, by " + fixed (most, 1) + " dB at most." + (turned > 6 ? " A lower target would leave more of them alone." : "");
@@ -463,6 +464,16 @@ void Board::paint (juce::Graphics& g)
         g.setFont (Skin::font (18, Skin::bold));
         g.drawText (figure (second[(size_t) i]), cell (r, last), juce::Justification::centredRight);
     }
+    g.setColour (Skin::rim.withAlpha (0.6f));
+    g.fillRect (spread.withHeight (1));
+    g.setColour (Skin::muted);
+    g.setFont (Skin::font (13.5f));
+    g.drawText ("Loudness range", spread.withTrimmedLeft (11), juce::Justification::centredLeft);
+    const auto reach = [] (double v) { return v > 0.05 ? fixed (v, 1) + " LU" : juce::String ("--"); };
+    const double wide = lives ? processor.loudIn.range.load() : view->fit.rangeBefore, now = lives ? processor.loudOut.range.load() : view->fit.rangeAfter;
+    g.drawText (reach (wide), cell (spread, before), juce::Justification::centredRight);
+    g.setColour (Skin::ivory);
+    g.drawText (reach (now), cell (spread, last), juce::Justification::centredRight);
     if (words.isEmpty() || box.getHeight() < 30) return;
     const auto b = box.toFloat();
     g.setColour (Skin::raised.withAlpha (0.7f));

@@ -83,6 +83,23 @@ private:
     std::vector<float> line;
 };
 
+// True peak going into the codec and coming out of it
+
+class Crest : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit Crest (MonitorProcessor& p) : processor (p) { setTooltip ("The highest true peak before and after the codec. Encoding can raise it. Play the loudest part, or all of it. After you lowered the master, click here and play it again"); }
+    void follow();
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override { processor.restartMeters(); }
+    juce::String words() const { return first + ". " + second; }
+
+private:
+    MonitorProcessor& processor;
+    juce::String first, second;
+    bool clips = false;
+};
+
 class MonitorEditor : public Frame, public juce::FileDragAndDropTarget
 {
 public:
@@ -90,6 +107,7 @@ public:
     ~MonitorEditor() override { end(); }
     Chain chain;
     Shelf shelf;
+    Crest crest;
     Scene scene;
     bool keyPressed (const juce::KeyPress&) override;
     bool isInterestedInFileDrag (const juce::StringArray&) override { return true; }
