@@ -29,13 +29,15 @@ static bool take (const juce::var& v, Listen::Curve& c)
 Helper::Helper (EqProcessor& p, Graph& g, Skin& skin) : processor (p), graph (g)
 {
     for (auto* b : { &listen, &menu, &tabs[0], &tabs[1], &tabs[2], &tabs[3], &change, &done, &stop }) addAndMakeVisible (*b);
-    for (auto* b : { &gentle, &moving, &hear, &cut, &skip, &ringing, &low, &high, &earlier, &later }) addChildComponent (*b);
-    for (auto* b : { &gentle, &moving, &hear, &cut, &skip, &ringing, &low, &high, &change, &tabs[0], &tabs[1], &tabs[2], &tabs[3] }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (6));
+    for (auto* b : { &gentle, &moving, &hear, &cut, &skip, &cutAll, &skipAll, &ringing, &low, &high, &earlier, &later }) addChildComponent (*b);
+    for (auto* b : { &gentle, &moving, &hear, &cut, &skip, &cutAll, &skipAll, &ringing, &low, &high, &change, &tabs[0], &tabs[1], &tabs[2], &tabs[3] }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (6));
     for (auto* b : { &listen, &done }) b->setColour (juce::TextButton::buttonOnColourId, Skin::glass (6));
     for (auto* b : { &gentle, &ringing }) b->setToggleState (true, juce::dontSendNotification);
     for (auto* b : { &gentle, &moving, &ringing, &low, &high, &change, &hear }) b->setClickingTogglesState (true);
     gentle.setTooltip ("Corrects only what lies outside the shaded range, and leaves the rest of the character alone");
     moving.setTooltip ("Cuts act only when that part gets loud, and boosts step back when it does");
+    cutAll.setTooltip ("Cuts every peak in the list, also those that look like held notes. Click again to take it back");
+    skipAll.setTooltip ("Leaves every peak as it is. Click again to take it back");
     ringing.setTooltip ("Cuts only while the resonance sounds");
     change.setTooltip ("Plays what the EQ adds or takes away, your own bands included");
     listen.setTooltip ("Play a typical part, and stop when you like");
@@ -72,6 +74,8 @@ Helper::Helper (EqProcessor& p, Graph& g, Skin& skin) : processor (p), graph (g)
     hear.onClick = [this] { refresh(); };
     cut.onClick = [this] { judge (pick, found[(size_t) pick].state == 1 ? 0 : 1); };
     skip.onClick = [this] { judge (pick, found[(size_t) pick].state == 2 ? 0 : 2); };
+    cutAll.onClick = [this] { judgeAll (every (1) ? 0 : 1); };
+    skipAll.onClick = [this] { judgeAll (every (2) ? 0 : 2); };
     earlier.onClick = [this] { pick = juce::jmax (0, pick - 1); refresh(); };
     later.onClick = [this] { pick = juce::jmin ((int) found.size() - 1, pick + 1); refresh(); };
     change.onClick = [this] { processor.onlyChange = change.getToggleState(); };
@@ -382,6 +386,13 @@ void Helper::judge (int i, int verdict)
     refresh();
 }
 
+void Helper::judgeAll (int verdict)
+{
+    for (auto& f : found) f.state = verdict;
+    store();
+    refresh();
+}
+
 void Helper::withdraw()
 {
     for (int i = 0; i < maxBands; ++i)
@@ -513,6 +524,7 @@ void Helper::refresh()
     for (auto* c : std::initializer_list<juce::Component*> { &strength, &strengthName }) c->setVisible (task == match || task == width);
     for (auto* c : std::initializer_list<juce::Component*> { &tilt, &tiltName }) c->setVisible (task == match && aim == "Straight tilt");
     for (auto* c : std::initializer_list<juce::Component*> { &hear, &cut, &skip, &ringing, &earlier, &later }) c->setVisible (ringTab);
+    for (auto* c : { &cutAll, &skipAll }) c->setVisible (ringTab && found.size() > 1);
     low.setVisible (task == cuts && any && ! busy && limits.low > 0);
     high.setVisible (task == cuts && any && ! busy && limits.high > 0);
     low.setButtonText ("Low cut at " + juce::String (juce::roundToInt (limits.low)) + " Hz");
@@ -523,6 +535,8 @@ void Helper::refresh()
     {
         cut.setToggleState (found[(size_t) pick].state == 1, juce::dontSendNotification);
         skip.setToggleState (found[(size_t) pick].state == 2, juce::dontSendNotification);
+        cutAll.setToggleState (every (1), juce::dontSendNotification);
+        skipAll.setToggleState (every (2), juce::dontSendNotification);
         earlier.setEnabled (pick > 0);
         later.setEnabled (pick < (int) found.size() - 1);
     }
@@ -611,6 +625,9 @@ void Helper::resized()
     d.removeFromRight (24);
     auto top = d.removeFromTop (30);
     for (auto [t, wide] : { std::pair { &tabs[0], 78 }, std::pair { &tabs[1], 104 }, std::pair { &tabs[2], 68 }, std::pair { &tabs[3], 68 } }) { t->setBounds (top.removeFromLeft (wide)); top.removeFromLeft (6); }
+    skipAll.setBounds (top.removeFromRight (84));
+    top.removeFromRight (6);
+    cutAll.setBounds (top.removeFromRight (74));
     d.removeFromTop (8);
     auto knobs = d;
     for (auto [k, name] : { std::pair { &strength, &strengthName }, std::pair { &most, &mostName }, std::pair { &tilt, &tiltName } })

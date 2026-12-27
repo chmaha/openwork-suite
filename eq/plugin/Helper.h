@@ -29,6 +29,9 @@ public:
     int ringCount() const { return (int) found.size(); }
     double ringAt (int i) const { return found[(size_t) i].ring.hz; }
     void judge (int i, int verdict);
+    void judgeAll (int verdict);
+    bool every (int verdict) const { return std::all_of (found.begin(), found.end(), [verdict] (const Found& f) { return f.state == verdict; }); }
+    bool offersAll() const { return cutAll.isVisible() && skipAll.isVisible(); }
     juce::String target() const { return aim; }
 
 private:
@@ -73,7 +76,7 @@ private:
     int pick = 0, at = 0, pending = 0;
     double lowest = 40, highest = 16000, slope = -1.5;
     std::vector<float> mids, sides;
-    Tool listen { "Listen" }, menu { "Any music" }, tabs[4] { { "Match" }, { "Resonances" }, { "Cuts" }, { "Width" } }, gentle { "Only what stands out" }, moving { "Moving bands" }, hear { "Hear it" }, cut { "Cut it" }, skip { "Leave it" }, ringing { "Only while it rings" }, low { "Low cut" }, high { "High cut" }, change { "Hear only the change" }, done { "Keep" }, stop { "Cancel" }, earlier { "Previous", Skin::Icon::back }, later { "Next", Skin::Icon::next };
+    Tool listen { "Listen" }, menu { "Any music" }, tabs[4] { { "Match" }, { "Resonances" }, { "Cuts" }, { "Width" } }, gentle { "Only what stands out" }, moving { "Moving bands" }, hear { "Hear it" }, cut { "Cut it" }, skip { "Leave it" }, cutAll { "Cut all" }, skipAll { "Leave all" }, ringing { "Only while it rings" }, low { "Low cut" }, high { "High cut" }, change { "Hear only the change" }, done { "Keep" }, stop { "Cancel" }, earlier { "Previous", Skin::Icon::back }, later { "Next", Skin::Icon::next };
     Dial strength, most, tilt;
     juce::Label strengthName, mostName, tiltName;
     std::unique_ptr<juce::FileChooser> chooser;

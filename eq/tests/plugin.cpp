@@ -914,6 +914,46 @@ int main (int argc, char** argv)
         second.help (true);
         check ("what it heard is kept with the session", second.helper.heard() && second.helper.ringCount() == h.ringCount() && second.helper.trial().size() > 0 && second.helper.target() == "Pink noise");
 
+        {
+            EqProcessor many;
+            many.setStateInformation (session.getData(), (int) session.getSize());
+            many.prepareToPlay (48000, 512);
+            auto notes = juce::JSON::parse (many.tree.state.getProperty ("view_smart").toString());
+            juce::Array<juce::var> rings;
+            for (double hz : { 310.0, 900.0, 1800.0, 5200.0 })
+            {
+                auto* r = new juce::DynamicObject();
+                for (const auto& [name, v] : { std::pair { "hz", hz }, { "q", 14.0 }, { "over", 8.0 }, { "state", 0.0 } }) r->setProperty (name, v);
+                r->setProperty ("note", hz < 400);
+                rings.add (juce::var (r));
+            }
+            notes.getDynamicObject()->setProperty ("rings", rings);
+            many.tree.state.setProperty ("view_smart", juce::JSON::toString (notes, true), nullptr);
+            const std::unique_ptr<juce::AudioProcessorEditor> window (many.createEditor());
+            auto& e = dynamic_cast<EqEditor&> (*window);
+            e.help (true);
+            auto& all = e.helper;
+            all.turnTo (Helper::resonances);
+            check ("four peaks offer cut all and leave all", all.ringCount() == 4 && all.offersAll() && all.trial().empty());
+            all.judgeAll (1);
+            check ("cut all cuts every one", all.every (1) && all.trial().size() == 4);
+            all.judge (1, 2);
+            check ("one of them can still be left", ! all.every (1) && all.trial().size() == 3);
+            if (argc > 2) { const auto f = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[1])).getSiblingFile ("smart-all.png"); f.deleteFile(); juce::FileOutputStream out (f); juce::PNGImageFormat().writeImageToStream (window->createComponentSnapshot (window->getLocalBounds()), out); }
+            all.judgeAll (2);
+            check ("leave all takes every cut away", all.every (2) && all.trial().empty());
+            all.judgeAll (1);
+            all.keep();
+            int bands = 0;
+            for (int i = 0; i < openwork::eq::maxBands; ++i) bands += many.band (i).on && ! many.attempting (i);
+            many.tree.copyState();
+            many.undo.undo();
+            e.tick();
+            int left = 0;
+            for (int i = 0; i < openwork::eq::maxBands; ++i) left += many.band (i).on && ! many.attempting (i);
+            check ("keep makes four bands, and one undo removes them", bands == 4 && left == 0);
+        }
+
         const auto wav = juce::File::createTempFile (".wav");
         {
             juce::WavAudioFormat format;
