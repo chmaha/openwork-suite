@@ -346,6 +346,9 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
             clock.tempo = at->getBpm().orFallback (120);
             clock.running = at->getIsPlaying() && at->getPpqPosition().hasValue();
             clock.beat = at->getPpqPosition().orFallback (0);
+            clock.plays = plays;
+            clock.placed = at->getTimeInSamples().hasValue();
+            clock.place = at->getTimeInSamples().orFallback (0);
         }
     if (! (clock.tempo > 1)) clock.tempo = 120;
     clock.step = clock.tempo / 60 / speed;
@@ -392,6 +395,7 @@ void Base::render (juce::AudioBuffer<Sample>& all, juce::MidiBuffer& midi)
                 main[(size_t) c][(size_t) i] = v[(size_t) ((spot - behind) & mask)];
             }
         clock.beat += clock.step * n;
+        clock.place += n;
         for (int i = 0; i < n; ++i)
         {
             const auto q = (size_t) i;

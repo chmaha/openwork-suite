@@ -53,7 +53,7 @@ Surround from LCR to 9.1.6: each band works on all speakers, all but the LFE, or
 
 ## Openwork Limiter
 
-Early version. Clear, Punch, Lively and Even add 6 ms of delay at 48 kHz, 8 with True peak. Bold, Full, Glue and Gentle look 50 ms ahead and add 56 to 58 ms. The clipper adds 2 ms more, or 10 ms when it treats the bass apart. The high limiter adds 1 ms, and 2 ms more when it comes after the limiter.
+Clear, Punch, Lively and Even add 6 ms of delay at 48 kHz, 8 with True peak. Bold, Full, Glue and Gentle look 50 ms ahead and add 56 to 58 ms. The clipper adds 2 ms more, or 10 ms when it treats the bass apart. The high limiter adds 1 ms, and 2 ms more when it comes after the limiter.
 
 No sample passed the ceiling in any test, with or without Oversampling. With True peak on, the true peak on a standard loudness meter also stayed within 0.001 dB of the ceiling on four recordings at a lookahead of 0.2 ms, driven up to 9 dB over, and within 0.05 dB on white noise. There is no safety margin: a second look at the peaks between samples corrects the few that are left. Driven 18 dB over, it stayed within 0.05 dB in all styles. A finer filter than the standard one reads up to 0.6 dB over on harsh test signals. Oversampling lowers distortion and peaks between samples when True peak is off. With True peak on it changes little.
 
@@ -86,7 +86,7 @@ Postponed:
 
 ## Openwork Compressor
 
-Early version. No delay until lookahead or oversampling is used.
+No delay until lookahead or oversampling is used.
 
 Threshold, ratio, range and auto gain match the leading compressor we compared. The knee follows the published formula, and the reference differs from it slightly. How the styles compare is under "Third pass, styles" below.
 
@@ -115,7 +115,7 @@ Postponed:
 
 ## Openwork De-Esser
 
-Early version. The delay is 15 ms, or none with lookahead off. Turning down only the highs in linear phase adds 4 ms.
+The delay is 15 ms, or none with lookahead off. Turning down only the highs in linear phase adds 4 ms.
 
 Compared with a leading de-esser on test signals at the same settings, with one band except where noted:
 
@@ -140,7 +140,7 @@ Postponed:
 
 ## Openwork Gate
 
-Early version. No delay until lookahead is used.
+No delay until lookahead is used.
 
 Compared with a leading gate at the same settings, on three recorded voices, made-up drums and plucked notes, with a range of 16 dB. The numbers are the typical (rms) difference in gain:
 
@@ -170,7 +170,7 @@ Postponed:
 
 ## Openwork Reverb
 
-First version, with the Clean, Vintage and Plate styles.
+Three styles: Clean, Vintage and Plate.
 
 Second pass: tone points for left, right, mid or side only, points that can be switched off, tone slopes up to 96 dB/oct, dotted and triplet notes, an input level and balance that leave the original sound alone, bass of the reverb kept in the middle below a chosen frequency, scales for the tone, and edits that apply to every selected point.
 
@@ -195,7 +195,7 @@ Output balance, a synced predelay stretched from 50 to 200 %, Movement that lean
 
 ## Openwork Multiband
 
-First version. No delay until lookahead or linear phase is used. Compared with a leading multiband at the same settings:
+No delay until lookahead or linear phase is used. Compared with a leading multiband at the same settings:
 
 - Band shapes agree to within 0.12 dB from 30 Hz to 18 kHz, with every slope and in all three phase modes
 - On steady tones the amount of compression agrees to within 0.1 dB when the range is wide. A wide knee also softens the way to the range, in both. With a range smaller than the knee the reference starts later: up to 2 dB apart with a range of 4 dB and a knee of 24
@@ -228,7 +228,7 @@ Balance of left against right and middle against sides, going in and coming out.
 
 ## Openwork Meter
 
-First version. On six recordings, integrated loudness, loudness range and true peak agree with FFmpeg's meter to the 0.1 it shows. The usual balance is the same as in the EQ. Music sets the type of music for both pages, with its usual loudness and dynamics. A chosen goal overrides the usual loudness. For popular types these are estimates. Dynamics compares the highest peak with the loudness of the whole piece. The smart gain of the limiter uses another measure, peaks against the last three seconds, so the two numbers differ.
+On six recordings, integrated loudness, loudness range and true peak agree with FFmpeg's meter to the 0.1 it shows. The usual balance is the same as in the EQ. Music sets the type of music for both pages, with its usual loudness and dynamics. A chosen goal overrides the usual loudness. For popular types these are estimates. Dynamics compares the highest peak with the loudness of the whole piece. The smart gain of the limiter uses another measure, peaks against the last three seconds, so the two numbers differ.
 
 Bars at the left and the bottom of the map show how often each loudness and each dynamics occurred. Each dot is a moment of three seconds. Dynamics is peak minus loudness, so with steady peaks the dots fall on a slanted line. The live line of the balance page follows a new tone to within 6 dB after about 40 ms, and "Last 10 s" lets the average follow recent changes.
 
@@ -238,16 +238,17 @@ Reports: what was played, or files you choose, as a PDF, a web page or plain tex
 
 Surround from LCR to 9.1.6: one bar for each speaker, loudness of the whole layout with the weights of ITU-R BS.1770, and the name of the speaker with the highest true peak. The Speakers panel shows the level of each speaker. Balance, width and mono show the mix to stereo of ITU-R BS.775, or one group of speakers. One tone in one speaker at a time reads 1.5 dB more at the sides than in front, and nothing in the LFE. The level bars of the other plugins also show each speaker now. Not tried in a host yet.
 
+All 70 files of the EBU loudness test set, version 5, pass, with those of real programmes and the shortest peaks.
+
 Postponed:
 
-- The two EBU test files with real programme material, and the shortest true peak ones. The other signals of EBU Tech 3341 and 3342, made from their descriptions, all pass
 - Opus files in reports
 - A scrolling spectrum and more displays
 - Listening alongside it on whole pieces
 
 ## Openwork Analyser
 
-First version, with seventeen modules in one window. None of them changes the sound. A hidden module uses no processor time. With all of them on show the audio side takes about 3 % of one core.
+Seventeen modules in one window. None of them changes the sound. A hidden module uses no processor time. With all of them on show the audio side takes about 3 % of one core.
 
 Needles: a tone reaches 99 % on the VU after 0.3 s and goes 1.2 % too far, within the 1 to 1.5 % the standard asks. Bursts of 10, 5, 3 and 0.4 ms read 0.8, 2.1, 3.6 and 14.5 dB low on the DIN and Nordic scales, and bursts of 10, 5, 1.5 and 0.5 ms read 2.0, 3.9, 9.4 and 16.6 dB low on the BBC and EBU ones. The tables these were compared with are second-hand: the standards themselves were not at hand.
 
@@ -262,7 +263,7 @@ Left to do:
 
 ## Openwork Monitor
 
-First version. The six seats come from published recordings of real rooms, with left and right chosen so that both speakers stand at the same angle, about 30 degrees, and matched in tone and level. Some single positions in the recordings were faulty and are left out. The small studio is also corrected for the tone of its dummy head. The way to the ears stays as recorded.
+The six seats come from published recordings of real rooms, with left and right chosen so that both speakers stand at the same angle, about 30 degrees, and matched in tone and level. Some single positions in the recordings were faulty and are left out. The small studio is also corrected for the tone of its dummy head. The way to the ears stays as recorded.
 
 Measured: a room uses about 2 to 4 % of one core at 48 kHz, a codec about 1 %. The rooms add no delay. Same loudness is within 0.1 dB after eight seconds of steady sound, and within 0.5 dB in the first second. An export with it switched on is the same as the input, sample for sample. The very quiet check follows the equal-loudness curves between 80 and 50 phon to within 0.3 dB from 50 Hz to 8 kHz.
 
@@ -275,7 +276,7 @@ Left to do:
 
 ## Openwork Stereo
 
-First version. The width curve is a minimum-phase filter on the sides, so it adds no delay and leaves the middle alone.
+The width curve is a minimum-phase filter on the sides, so it adds no delay and leaves the middle alone.
 
 Measured: at the default setting the output equals the input. The sides follow the curve to within 0.001 dB at 44.1, 48, 96 and 192 kHz. The delay keeps the treble and is right to within 0.03 of a sample up to 8 kHz. Line up found delays of up to 300 samples in test noise to within an eighth of a sample. Centre at -12 dB lowers shared sound by 12 dB and unrelated sound by 0.5 dB. Spread at 100 % makes noise in mono fully wide, with a correlation near 0, and its mono version stays the same. With everything on it uses about 4 % of one core at 48 kHz and 15 % at 192 kHz.
 
@@ -288,7 +289,7 @@ Left to do:
 
 ## Openwork Space
 
-First version. Any layout up to 9.1.6 can go in and come out, and what comes out can be heard on headphones or folded down to 5.1, stereo or mono. A track that already has the wanted layout passes unchanged, sample for sample.
+Any layout up to 9.1.6 can go in and come out, and what comes out can be heard on headphones or folded down to 5.1, stereo or mono. A track that already has the wanted layout passes unchanged, sample for sample.
 
 Without the added room sound, the centre folded back gives exactly the stereo that went in. A sound that both sides share, or that sits on one side, stays in front. Room sound that has nothing in common left and right comes back about 5 dB below the whole from the sides of 5.1. No two added loudspeakers are alike (0.11 at most, 1 would be the same).
 
@@ -305,9 +306,21 @@ Left to do:
 - A dry instrument on one side with unrelated sound on the other partly counts as room sound
 - Trying it in more hosts
 
+## Openwork Rider
+
+One gain for the whole sound, no delay and no limiter. With one volume the readings are exact. The ride is a curve with one point for each tenth of a second. Its limits hold everywhere: speed, most up and down, and no rise while the sound falls.
+
+Measured: what comes out is what was promised, to within 0.03 dB for all four readings, with one volume and with a ride, also in an export. A file gives the same readings as listening. An hour of music is planned in less than 0.1 seconds. On two orchestral recordings, 100 and 80 % of what the ride takes away is taken in quiet places. Listening to 9.1.6 takes about 9 % of one core.
+
+Left to do:
+
+- Listening tests with whole pieces, and starting values tuned by ear
+- Trying it in hosts, above all whether each tells the song position in an export
+- Loudness that changes within less than about ten seconds is left to a compressor
+
 ## Openwork Analog Channel Strip
 
-Early version. The harmonics of Op-amp, Discrete and FET are within 0.2 dB of the console plugin they were fitted to, for a 1 kHz tone at -18 dBFS with 20 and 30 dB of drive. Other levels and drives were not compared.
+The harmonics of Op-amp, Discrete and FET are within 0.2 dB of the console plugin they were fitted to, for a 1 kHz tone at -18 dBFS with 20 and 30 dB of drive. Other levels and drives were not compared.
 
 The desk styles, Valve, Tape, Iron, the output stages and the vintage filters are our own settings, not matched to any hardware. The gate and compressor were not compared with a reference.
 

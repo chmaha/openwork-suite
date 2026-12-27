@@ -53,7 +53,7 @@ public:
     juce::MidiBuffer midi;
     float level (int channel) const { return juce::Decibels::gainToDecibels (buffer.getMagnitude (channel, 0, 512)); }
 
-    void common (Frame& frame)
+    void common (Frame& frame, const char* knob = "output")
     {
         check ("numbers are short", tidy (p()));
         fresh();
@@ -128,7 +128,7 @@ public:
         }
         check ("presets load and play", loaded);
         frame.library.load (0);
-        auto* output = p().tree.getParameter ("output");
+        auto* output = p().tree.getParameter (knob);
         output->setValueNotifyingHost (0.3f);
         check ("a changed preset is marked as edited", frame.library.edited());
 

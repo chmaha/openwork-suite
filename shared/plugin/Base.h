@@ -46,7 +46,7 @@ class Field;
 class Base : public juce::AudioProcessor, private juce::AsyncUpdater, private juce::AudioProcessorParameter::Listener
 {
 public:
-    struct Clock { bool running = false; double beat = 0, step = 0, tempo = 120; };
+    struct Clock { bool running = false; double beat = 0, step = 0, tempo = 120; bool plays = true, placed = false; long long place = 0; };
     Base (juce::String product, juce::AudioProcessorValueTreeState::ParameterLayout, std::vector<Preset>, bool side, Renewal renew = {});
     ~Base() override;
 

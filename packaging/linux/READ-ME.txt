@@ -1,6 +1,6 @@
 Openwork Suite @VERSION@ for Linux
 
-Thirteen plugins: EQ, Limiter, Compressor, De-Esser, Gate, Reverb, Multiband, Meter, Analyser, Monitor, Stereo, Space and Analog Channel Strip, as VST3 and CLAP.
+Fourteen plugins: EQ, Limiter, Compressor, De-Esser, Gate, Reverb, Multiband, Meter, Analyser, Monitor, Stereo, Space, Rider and Analog Channel Strip, as VST3 and CLAP.
 
 To install
 Copy the contents of VST3 to ~/.vst3 and of CLAP to ~/.clap, then rescan plugins in your DAW.
