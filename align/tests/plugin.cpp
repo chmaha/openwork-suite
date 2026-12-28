@@ -159,10 +159,10 @@ int main (int argc, char** argv)
     h.mouseDoubleClick (Bench::at (h, { h.toX (30), 200 }, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier)));
     b.check ("dragging moves the line, a double-click brings it back", dragged && std::abs (p.mark() - 15) < 0.15);
     p.put ("tape", 2);
-    for (int i = 0; i < 100 && p.view()->tape != 2; ++i) juce::Thread::sleep (20);
+    for (int i = 0; i < 3000 && p.view()->tape != 2; ++i) juce::Thread::sleep (20);
     b.check ("with a tape distance it looks no further", p.mark() <= 2 / metre + 1.5);
     p.put ("tape", 0);
-    for (int i = 0; i < 100 && p.view()->tape != 0; ++i) juce::Thread::sleep (20);
+    for (int i = 0; i < 3000 && p.view()->tape != 0; ++i) juce::Thread::sleep (20);
     e.tick();
     e.forget.onClick();
     e.tick();

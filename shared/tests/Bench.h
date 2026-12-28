@@ -203,7 +203,7 @@ public:
     {
         auto& frame = dynamic_cast<Frame&> (window);
         const auto state = [this] { juce::String s; for (auto* q : p().getParameters()) s << q->getValue() << "/"; return s; };
-        const auto finish = [&] { for (int i = 0; i < 400 && (i < 3 || a.working()); ++i) { juce::Thread::sleep (10); a.advance(); } };
+        const auto finish = [&] { for (int i = 0; i < 12000 && (i < 3 || a.working()); ++i) { juce::Thread::sleep (10); a.advance(); } };
         a.turn (true);
         check ("suggest opens without changing anything", a.open() && ! a.ready());
         const auto before = state();

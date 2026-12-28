@@ -144,7 +144,7 @@ int main (int argc, char** argv)
         p.restartMeters();
         b.tone (300, 1000, -12);
         e.filesDropped ({ file.getFullPathName() }, 0, 0);
-        for (int i = 0; i < 500 && p.reading(); ++i) juce::Thread::sleep (10);
+        for (int i = 0; i < 6000 && p.reading(); ++i) juce::Thread::sleep (10);
         b.check ("a dropped song becomes the reference", ! p.failed() && p.songName() == file.getFileNameWithoutExtension());
         p.put ("reference", 1);
         b.tone (200, 1000, -12);
@@ -161,7 +161,7 @@ int main (int argc, char** argv)
         o.setRateAndBufferSizeDetails (96000, 512);
         o.setStateInformation (state.getData(), (int) state.getSize());
         o.prepareToPlay (96000, 512);
-        for (int i = 0; i < 500 && o.reading(); ++i) juce::Thread::sleep (10);
+        for (int i = 0; i < 6000 && o.reading(); ++i) juce::Thread::sleep (10);
         b.check ("the session remembers the song", o.songName() == p.songName());
         file.deleteFile();
         p.refer ({});

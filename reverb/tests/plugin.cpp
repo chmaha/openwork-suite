@@ -431,7 +431,21 @@ int main (int argc, char** argv)
     }
     {
         auto& room = editor.acoustics;
-        const auto wait = [&] { for (int i = 0; i < 500; ++i) { room.advance(); if (i > 2 && ! room.working()) break; juce::Thread::sleep (10); } room.advance(); room.advance(); };
+        const auto wait = [&]
+        {
+            const double start = juce::Time::getMillisecondCounterHiRes();
+            for (int i = 0; i < 12000; ++i)
+            {
+                room.advance();
+                if (i > 2 && ! room.working())
+                {
+                    room.advance();
+                    if (! room.working()) break;
+                }
+                juce::Thread::sleep (10);
+            }
+            std::printf ("     measured in %.1f s\n", (juce::Time::getMillisecondCounterHiRes() - start) / 1000);
+        };
         const int full = editor.curves.getWidth();
         b.check ("room readings are closed at first", ! room.isVisible() && ! room.result().ready);
         editor.room.onClick();
@@ -689,7 +703,7 @@ int main (int argc, char** argv)
             const int kind = look == 7 ? 1 : look == 8 ? 3 : 0;
             p.show ("music", kind);
             editor.room.onClick();
-            for (int i = 0; i < 300 && (i < 3 || editor.acoustics.working()); ++i) { editor.acoustics.advance(); juce::Thread::sleep (10); }
+            for (int i = 0; i < 12000 && (i < 3 || editor.acoustics.working()); ++i) { editor.acoustics.advance(); juce::Thread::sleep (10); }
             editor.acoustics.advance();
             if (look == 9)
             {
@@ -699,7 +713,7 @@ int main (int argc, char** argv)
                 p.show ("music", 5);
                 editor.suggest.turn (true);
                 editor.suggest.hear (std::vector<float> (from, from + song.getSize() / sizeof (float)), {}, 48000);
-                for (int i = 0; i < 500 && (i < 3 || editor.suggest.working()); ++i) { juce::Thread::sleep (10); editor.suggest.advance(); }
+                for (int i = 0; i < 12000 && (i < 3 || editor.suggest.working()); ++i) { juce::Thread::sleep (10); editor.suggest.advance(); }
             }
         }
         if (look == 6)

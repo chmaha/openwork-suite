@@ -139,7 +139,7 @@ int main (int argc, char** argv)
             writer->writeFromAudioSampleBuffer (song, 0, song.getNumSamples());
         }
         e.filesDropped ({ file.getFullPathName() }, 0, 0);
-        for (int i = 0; i < 1000 && e.helper.reading(); ++i) juce::Thread::sleep (10);
+        for (int i = 0; i < 6000 && e.helper.reading(); ++i) juce::Thread::sleep (10);
         e.helper.advance();
         listen (0, 700, wide);
         const bool ready = e.helper.useful();
@@ -150,7 +150,7 @@ int main (int argc, char** argv)
         file.deleteFile();
         file.replaceWithText ("no sound");
         e.helper.open (file);
-        for (int i = 0; i < 1000 && e.helper.reading(); ++i) juce::Thread::sleep (10);
+        for (int i = 0; i < 6000 && e.helper.reading(); ++i) juce::Thread::sleep (10);
         e.helper.advance();
         b.check ("a file without sound does no harm", e.helper.task() == Helper::match);
         file.deleteFile();

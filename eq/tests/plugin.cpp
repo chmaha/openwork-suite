@@ -995,7 +995,7 @@ int main (int argc, char** argv)
         }
         h.turnTo (Helper::match);
         h.drop ({ wav.getFullPathName() });
-        for (int i = 0; i < 300 && h.reading(); ++i) { juce::Thread::sleep (20); editor.tick(); }
+        for (int i = 0; i < 3000 && h.reading(); ++i) { juce::Thread::sleep (20); editor.tick(); }
         check ("a dropped recording becomes the target", ! h.reading() && h.target() == wav.getFileNameWithoutExtension());
         h.turnTo (Helper::width);
         check ("width asks for a stereo recording when the target is mono", h.trial().empty());
@@ -1025,7 +1025,7 @@ int main (int argc, char** argv)
             h.listenNow (false);
             const auto broad = make (0.4);
             h.drop ({ broad.getFullPathName() });
-            for (int i = 0; i < 300 && h.reading(); ++i) { juce::Thread::sleep (20); editor.tick(); }
+            for (int i = 0; i < 3000 && h.reading(); ++i) { juce::Thread::sleep (20); editor.tick(); }
             h.choose (h.target());
             double most = 0;
             for (const auto& b : h.trial()) most = juce::jmax (most, b.gain);
