@@ -161,6 +161,7 @@ public:
     void rescale (double);
     double scaling() const { return own; }
     void setScaleFactor (float) override;
+    static double startScale (juce::Rectangle<int> area, int width, int height);
     bool keyPressed (const juce::KeyPress&) override;
     void midiMenu();
     void presetMenu();

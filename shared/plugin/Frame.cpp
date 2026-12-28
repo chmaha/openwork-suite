@@ -550,9 +550,10 @@ void Frame::begin (int width, int height, int leastWidth, int leastHeight)
     setResizable (true, true);
     if (compact()) setResizeLimits (slim.x, slim.y, 3840, 2160);
     else setResizeLimits (leastWidth, leastHeight, 3840, 2160);
-    own = juce::jlimit (0.5, 3.0, everywhere.number (scaleKey(), 1));
+    const int wide = base.view ("wide", juce::roundToInt (library.settings.number ("wide", width))), tall = base.view ("tall", juce::roundToInt (library.settings.number ("tall", height)));
+    own = juce::jlimit (0.5, 3.0, everywhere.number (scaleKey(), startScale (screenArea(), wide, tall)));
     juce::AudioProcessorEditor::setScaleFactor ((float) own);
-    setSize (base.view ("wide", juce::roundToInt (library.settings.number ("wide", width))), base.view ("tall", juce::roundToInt (library.settings.number ("tall", height))));
+    setSize (wide, tall);
     begun = true;
     if (bare)
     {
@@ -619,6 +620,11 @@ bool Frame::keyPressed (const juce::KeyPress& k)
 }
 
 // Size
+
+double Frame::startScale (juce::Rectangle<int> area, int width, int height)
+{
+    return area.isEmpty() || (width <= 0.85 * area.getWidth() && height <= 0.85 * area.getHeight()) ? 1 : 0.75;
+}
 
 juce::String Frame::scaleKey() const
 {

@@ -594,6 +594,8 @@ public:
             f.setScaleFactor (1);
             f.rescale (1);
             check ("scaling adds to the scale of the host", grew && both);
+            const auto first = [] (int across, int down, int w, int h) { return Frame::startScale ({ 0, 0, across, down }, w, h); };
+            check ("a window that would fill a laptop screen opens smaller", first (1280, 752, 1240, 700) < 1 && first (1280, 752, 1360, 820) < 1 && first (1920, 1040, 1360, 820) == 1 && first (0, 0, 1240, 700) == 1);
             f.setSize (wide, tall);
         }
 
