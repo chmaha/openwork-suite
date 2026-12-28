@@ -1,4 +1,5 @@
 #pragma once
+#include "Four.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -26,6 +27,13 @@ inline constexpr std::array<std::array<float, 12>, 2> standardPeaks {{
     { 0.001708984375f, 0.010986328125f, -0.0196533203125f, 0.033203125f, -0.0594482421875f, 0.1373291015625f, 0.97216796875f, -0.102294921875f, 0.047607421875f, -0.026611328125f, 0.014892578125f, -0.00830078125f },
     { -0.0291748046875f, 0.029296875f, -0.0517578125f, 0.089111328125f, -0.16650390625f, 0.465087890625f, 0.77978515625f, -0.2003173828125f, 0.1015625f, -0.0582275390625f, 0.0330810546875f, -0.0189208984375f } }};
 
+inline constexpr auto standardRows = []
+{
+    std::array<std::array<float, 4>, 12> rows {};
+    for (size_t i = 0; i < 12; ++i) rows[i] = { standardPeaks[0][i], standardPeaks[0][11 - i], standardPeaks[1][i], standardPeaks[1][11 - i] };
+    return rows;
+}();
+
 inline Peaks::Peaks()
 {
     const double pi = std::numbers::pi;
@@ -52,26 +60,31 @@ inline double Peaks::next (double x)
     std::array<double, phases + 2> y;
     y[0] = last[0];
     y[1] = last[1];
-    std::array<float, phases> sum {};
-    for (int i = 0; i < taps; ++i)
+    std::array<float, phases> sum;
+    Four a0, a1, b0, b1, c0, c1, d0, d1;
+    const float* f = filter[0].data();
+    for (const float* v = from + taps - 1; v > from; v -= 4, f += 4 * phases)
     {
-        const float v = from[taps - 1 - i];
-        const float* f = filter[(size_t) i].data();
-        for (size_t p = 0; p < phases; ++p) sum[p] += f[p] * v;
+        const Four a = Four::all (v[0]), b = Four::all (v[-1]), c = Four::all (v[-2]), d = Four::all (v[-3]);
+        a0 = a0 + Four::load (f) * a;
+        a1 = a1 + Four::load (f + 4) * a;
+        b0 = b0 + Four::load (f + 8) * b;
+        b1 = b1 + Four::load (f + 12) * b;
+        c0 = c0 + Four::load (f + 16) * c;
+        c1 = c1 + Four::load (f + 20) * c;
+        d0 = d0 + Four::load (f + 24) * d;
+        d1 = d1 + Four::load (f + 28) * d;
     }
+    ((a0 + b0) + (c0 + d0)).store (sum.data());
+    ((a1 + b1) + (c1 + d1)).store (sum.data() + 4);
     for (size_t p = 0; p < phases; ++p) y[p + 2] = sum[p];
     last = { y[phases], y[phases + 1] };
     double most = 0;
-    for (const auto& f : standardPeaks)
-    {
-        float ahead = 0, behind = 0;
-        for (int i = 0; i < 12; ++i)
-        {
-            ahead += f[(size_t) i] * from[delay + 5 - i];
-            behind += f[(size_t) (11 - i)] * from[delay + 5 - i];
-        }
-        most = std::max ({ most, (double) std::abs (ahead), (double) std::abs (behind) });
-    }
+    Four standard;
+    for (int i = 0; i < 12; ++i) standard = standard + Four::load (standardRows[(size_t) i].data()) * Four::all (from[delay + 5 - i]);
+    std::array<float, 4> found;
+    standard.store (found.data());
+    for (float v : found) most = std::max (most, (double) std::abs (v));
     for (size_t i = 1; i <= phases; ++i)
     {
         const double a = std::abs (y[i - 1]), b = std::abs (y[i]), c = std::abs (y[i + 1]);
