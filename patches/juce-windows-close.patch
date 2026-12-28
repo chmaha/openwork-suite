@@ -1,0 +1,28 @@
+diff --git a/modules/juce_gui_basics/native/juce_VBlank_windows.cpp b/modules/juce_gui_basics/native/juce_VBlank_windows.cpp
+index 93e2bde964..ac870abc4a 100644
+--- a/modules/juce_gui_basics/native/juce_VBlank_windows.cpp
++++ b/modules/juce_gui_basics/native/juce_VBlank_windows.cpp
+@@ -117,7 +117,12 @@ private:
+     {
+         for (;;)
+         {
+-            if (output->WaitForVBlank() == S_OK)
++            const auto waited = output->WaitForVBlank();
++
++            if (waited == E_NOTIMPL)
++                sleep (16);
++
++            if (waited == S_OK || waited == E_NOTIMPL)
+             {
+                 const auto now = Time::getMillisecondCounterHiRes();
+ 
+@@ -136,6 +141,9 @@ private:
+             }
+             else
+             {
++                if ((state.load() & flagExit) != 0)
++                    return;
++
+                 sleep (1);
+             }
+         }

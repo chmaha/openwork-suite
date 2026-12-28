@@ -153,6 +153,6 @@ What each part of our code rests on. A part is added here in the same change tha
 | Reverb presets, halls and churches | `reverb/plugin/Presets.h`, `reverb/tests/plugin.cpp` | Decay of bass and highs in measured rooms: Leo Beranek, Concert Halls and Opera Houses, 2nd edition, 2004. Ettore Cirillo and Francesco Martellotta, Worship, Acoustics, and Architecture | Published measurements | Our own presets, kept within those ranges by a test. None copies a real hall |
 | Knobs | `shared/interface/Skin.cpp` | Adapted from Septima by chmaha, `src/gui/Knob.cpp` | GPL 3 | Restyled, with a glow and a colour for each band |
 | Visual direction | `eq/plugin` | Inspired by [ReEQ2](https://github.com/Justin-Johnson/ReJJ) by Justin Johnson | MIT | Dark ground with one colour per band. No code, colours or artwork copied |
-| Plugin framework | `CMakeLists.txt` | [JUCE 8](https://github.com/juce-framework/JUCE) | AGPL 3 or commercial | Git submodule in `libs`, unmodified |
-| CLAP support | `CMakeLists.txt` | [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions) | MIT | Git submodule in `libs`, unmodified |
+| Plugin framework | `CMakeLists.txt` | [JUCE 8](https://github.com/juce-framework/JUCE) | AGPL 3 or commercial | Git submodule in `libs`. The build applies `patches/juce-windows-close.patch`, so that closing a window on Windows never waits for a screen that gives no signal |
+| CLAP support | `CMakeLists.txt` | [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions) | MIT | Git submodule in `libs`. The build applies `patches/clap-juce-extensions-surround.patch` |
 | Typeface | `shared/fonts` | Figtree, Erik Kennedy | SIL Open Font License 1.1 | See `OFL.txt` |
