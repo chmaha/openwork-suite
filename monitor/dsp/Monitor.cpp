@@ -180,10 +180,11 @@ void Monitor::process (double* left, double* right, const double* dryLeft, const
             const auto& past = line[(spot + line.size() - late) % line.size()];
             spot = spot + 1 == line.size() ? 0 : spot + 1;
             rounds[(size_t) codec].next (l, r);
+            const double before = std::max (peaks[0].next (inLeft), peaks[1].next (inRight)), after = std::max (peaks[2].next (l), peaks[3].next (r));
             if (quiet <= 0 && asked == codec)
             {
-                high[0] = std::max ({ high[0], peaks[0].next (inLeft), peaks[1].next (inRight) });
-                high[1] = std::max ({ high[1], peaks[2].next (l), peaks[3].next (r) });
+                high[0] = std::max (high[0], before);
+                high[1] = std::max (high[1], after);
             }
             lostShare += slow * ((s.lost ? 1 : 0) - lostShare);
             l -= lostShare * past[0];

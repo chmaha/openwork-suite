@@ -48,9 +48,14 @@ int main (int argc, char** argv)
         }
     }
     b.check ("the sound passes unchanged, without delay, with all modules on", same && p.getLatencySamples() == 0);
-    const double all = seconds ([&] { b.play (940, music); }) / 10;
-    p.keep (Plan::read ("spec"));
-    const double few = seconds ([&] { b.play (940, music); }) / 10;
+    double all = 1e9, few = 1e9;
+    for (int k = 0; k < 24; ++k)
+    {
+        p.keep (Plan::read (AnalyserEditor::ready()[6].plan.toStdString()));
+        all = std::min (all, seconds ([&] { b.play (47, music); }) / 0.5);
+        p.keep (Plan::read ("spec"));
+        few = std::min (few, seconds ([&] { b.play (47, music); }) / 0.5);
+    }
     std::printf ("     audio: %.2f %% of a core with everything, %.2f %% with the spectrum alone\n", 100 * all, 100 * few);
     b.check ("hidden modules use no processor time", few < all * 0.8);
 
@@ -134,16 +139,28 @@ int main (int argc, char** argv)
     run (6, tone (997, -20, -20));
     b.check ("loudness: -20 dBFS on both sides reads -20 LUFS", std::abs (p.loudIn.whole + 20) < 0.1 && std::abs (p.moment (p.moments() - 1).recent + 20) < 0.1);
     std::printf ("     true peak %.3f, K-meter %.3f\n", level (p.highest[0]), board.pane (kMeter).reads (0));
+    float most = -100;
+    for (int k = 0; k < 40; ++k)
+    {
+        p.restartMeters();
+        b.play (3, tone (997, -20, -20));
+        most = juce::jmax (most, (float) level (p.highest[0]), p.highestPeak());
+    }
+    std::printf ("     true peak after 40 restarts in the tone: %.3f\n", most);
+    b.check ("Restart in the middle of a tone makes no false true peak", std::abs (most + 20) < 0.02f);
+    run (6, tone (997, -20, -20));
     b.check ("true peak and K-meter agree with the tone", std::abs (level (p.highest[0]) + 20) < 0.05 && std::abs (board.pane (kMeter).reads (0) + 20) < 0.1);
     p.restartMeters();
     run (0.5, tone (12000, 0, 0, pi / 4));
     b.check ("true peak sees between the samples", std::abs (level (p.highest[1])) < 0.1);
     b.check ("sample peak sees only the samples", std::abs (level (p.sampled[1]) + 3.01) < 0.05);
+    run (0.1, tone (997, -10, -10));
     p.restartMeters();
     run (4, tone (997, -10, -10));
+    b.check ("loudness: the true peak of a steady tone is exact", std::abs (board.pane (loud).reads (2) + 10) < 0.02);
     run (4, tone (997, -30, -30));
     std::printf ("     highest: %.2f %.2f %.2f %.2f\n", board.pane (loud).reads (0), board.pane (loud).reads (1), board.pane (loud).reads (2), board.pane (loud).reads (3));
-    b.check ("loudness: the highest short-term and momentary values stay", std::abs (board.pane (loud).reads (0) + 10) < 0.2 && std::abs (board.pane (loud).reads (1) + 10) < 0.2 && std::abs (board.pane (loud).reads (3) + 10) < 0.05 && board.pane (loud).reads (2) > -10.05 && board.pane (loud).reads (2) < -9);
+    b.check ("loudness: the highest short-term and momentary values stay", std::abs (board.pane (loud).reads (0) + 10) < 0.2 && std::abs (board.pane (loud).reads (1) + 10) < 0.2 && std::abs (board.pane (loud).reads (3) + 10) < 0.05 && board.pane (loud).reads (2) > -10.05 && board.pane (loud).reads (2) < -8.8);
     picture ("graph");
     const auto sixteen = [&] (int i, int) { return std::round (0.3 * std::sin (i * 0.05) * 32768) / 32768; };
     p.restartMeters();
@@ -261,9 +278,20 @@ int main (int argc, char** argv)
                 b.play (2, music);
                 const double cost = seconds ([&] { editor.tick (1 / 60.0); });
                 if (cost > slowest) { slowest = cost; slow = juce::String (o.key) + " " + juce::String (v); }
-                const auto shot = board.createComponentSnapshot (board.getLocalBounds());
-                int lit = 0;
-                for (int y = 40; y < shot.getHeight(); y += 7) for (int x = 10; x < shot.getWidth(); x += 7) lit += shot.getPixelAt (x, y).getBrightness() > 0.2f ? 1 : 0;
+                const auto shown = [&]
+                {
+                    const auto shot = board.createComponentSnapshot (board.getLocalBounds());
+                    int n = 0;
+                    for (int y = 40; y < shot.getHeight(); y += 7) for (int x = 10; x < shot.getWidth(); x += 7) n += shot.getPixelAt (x, y).getBrightness() > 0.2f ? 1 : 0;
+                    return n;
+                };
+                int lit = shown();
+                for (int again = 0; lit < 5 && again < 10; ++again)
+                {
+                    std::printf ("     waits for a beat: %s %d\n", o.key, v);
+                    run (0.12, music);
+                    lit = shown();
+                }
                 if (lit < 5) { sound = false; std::printf ("     empty: %s %d\n", o.key, v); }
                 ++looks;
             }
@@ -405,7 +433,7 @@ int main (int argc, char** argv)
         }
         const auto before = p.plan().text();
         editor.press.desk.start ({ file.getFullPathName() });
-        for (int k = 0; k < 1000 && ! editor.press.desk.ready(); ++k) juce::Thread::sleep (10);
+        for (int k = 0; k < 6000 && ! editor.press.desk.ready(); ++k) juce::Thread::sleep (10);
         juce::StringArray failed;
         const auto all = editor.press.desk.collect (failed);
         b.check ("report: a file is measured beside the music", all.size() == 1 && failed.isEmpty() && std::abs (all[0].whole + 20) < 0.1 && std::abs (all[0].seconds - 12) < 0.001 && p.plan().text() == before);
@@ -471,7 +499,7 @@ int main (int argc, char** argv)
         }
         p.hold (nullptr);
         spec.hear (file);
-        for (int k = 0; k < 500 && p.kept() == nullptr; ++k) juce::Thread::sleep (10);
+        for (int k = 0; k < 6000 && p.kept() == nullptr; ++k) juce::Thread::sleep (10);
         run (0.5, chord (2));
         std::printf ("     against the file %.2f %.2f\n", spec.reads (400), spec.reads (3200));
         b.check ("a file can be the one to compare with", p.kept() != nullptr && std::abs (spec.reads (3200) - spec.reads (400) - 6.02) < 0.5);

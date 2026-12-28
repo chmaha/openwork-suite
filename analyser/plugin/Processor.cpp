@@ -128,7 +128,6 @@ void AnalyserProcessor::restartMeters()
 void AnalyserProcessor::clear()
 {
     for (auto* all : { &highest, &sampled }) for (auto& h : *all) h = 0;
-    for (auto& p : fine) p.reset();
     now = all = {};
     counted = tenth = beats = 0;
     overCount = 0;
@@ -149,6 +148,7 @@ void AnalyserProcessor::begin (double rate, int)
     for (int g = 0; g < Speakers::groups; ++g) shares[(size_t) g] = speakers().mix (speakers().reaches (g) ? g : 0);
     count = juce::jlimit (1, (int) Speakers::most, getMainBusNumOutputChannels());
     refer();
+    for (auto& p : fine) p.reset();
     clear();
     ready (rate);
     ++serial;

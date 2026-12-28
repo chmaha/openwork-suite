@@ -156,6 +156,25 @@ int main (int argc, char** argv)
     p.digest();
     b.check ("Restart empties every reading", p.dynamics.loud.whole < -70 && p.dynamics.written() == 0 && ! p.picture().ready);
 
+    {
+        const auto steady = [] (int i, int) { return 0.1 * std::sin (2 * juce::MathConstants<double>::pi * 997 * (i % 48000) / 48000); };
+        b.play (100, steady);
+        float top = -100;
+        for (int k = 0; k < 40; ++k)
+        {
+            p.restartMeters();
+            b.play (21, steady);
+            top = juce::jmax (top, p.highestPeak());
+        }
+        std::printf ("     true peak of a -20 dBFS tone after 40 restarts: %.3f\n", top);
+        b.check ("Restart in the middle of a tone makes no false true peak", std::abs (top + 20) < 0.02f);
+        p.restartMeters();
+        b.play (200, [] (int, int) { return 0; });
+        p.restartMeters();
+        b.play (1, [] (int, int) { return 0; });
+        p.digest();
+    }
+
     const auto file = juce::File::createTempFile (".wav"), broken = juce::File::createTempFile (".wav");
     {
         juce::AudioBuffer<float> part (2, 48000 * 20);

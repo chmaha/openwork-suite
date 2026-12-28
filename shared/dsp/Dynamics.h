@@ -24,9 +24,14 @@ public:
 
     void reset()
     {
+        for (auto& p : peaks) p.reset();
+        empty();
+    }
+
+    void empty()
+    {
         ++starts;
         loud.reset();
-        for (auto& p : peaks) p.reset();
         for (auto& c : counts) c.store (0, std::memory_order_relaxed);
         for (auto& c : heard) c.store (0, std::memory_order_relaxed);
         trailed = 0;
@@ -40,7 +45,7 @@ public:
 
     void process (const double* const* audio, int channels, int samples)
     {
-        if (again.exchange (false, std::memory_order_relaxed)) reset();
+        if (again.exchange (false, std::memory_order_relaxed)) empty();
         for (int at = 0; at < samples;)
         {
             const int n = std::min (samples - at, length - filled);

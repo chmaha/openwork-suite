@@ -220,6 +220,32 @@ int main()
         std::printf ("\n");
         check (worst < 1.5, "the quiet check follows the published hearing curves, dB", worst);
     }
+    {
+        auto m = std::make_unique<Monitor>();
+        m->prepare (48000, rooms.data(), rooms.size());
+        Settings w;
+        std::array<double, 256> l, r, dl, dr;
+        long long clock = 0;
+        const auto feed = [&] (int blocks)
+        {
+            for (int k = 0; k < blocks; ++k)
+            {
+                m->want (w);
+                for (size_t i = 0; i < l.size(); ++i) l[i] = r[i] = dl[i] = dr[i] = 0.1 * std::sin (2 * 3.14159265358979 * 997 * (double) (clock++ % 48000) / 48000);
+                m->process (l.data(), r.data(), dl.data(), dr.data(), (int) l.size());
+            }
+        };
+        feed (100);
+        float top = -200;
+        for (int k = 0; k < 24; ++k)
+        {
+            w.codec = k % 2 ? Choice { Kind::opus, 160 } : Choice { Kind::mp3, 320 };
+            feed (97);
+            top = std::max (top, m->topBefore());
+        }
+        const double level = 20 * std::log10 (std::max (1e-9f, top));
+        check (std::abs (level + 20) < 0.02, "a new codec in the middle of a tone makes no false true peak, dB", level);
+    }
     std::printf (failures == 0 ? "all fine\n" : "%d failed\n", failures);
     return failures != 0;
 }
