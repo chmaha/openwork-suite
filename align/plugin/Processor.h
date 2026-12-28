@@ -10,7 +10,7 @@ public:
     AlignProcessor();
     ~AlignProcessor() override;
     juce::AudioProcessorEditor* createEditor() override;
-    Lock lock() const override { return { "delay", { "delay", "tape" } }; }
+    Lock lock() const override { return { "Keep the delay", { "delay", "tape" } }; }
 
     struct View { openwork::align::Answer answer; double level = 0, tape = 0, part = 0; };
     std::shared_ptr<const View> view() const { const std::lock_guard hold (desk); return seen; }
