@@ -48,7 +48,7 @@ void Reader::set (int points, double low, double high, double rate, int size, do
         auto& q = all[(size_t) i];
         q.lift = (float) (slope * std::log2 (hz / 1000));
         if (hz > 0.5 * rate) q.lift = -1000;
-        if (b - a > 1.5) q = { (int) std::ceil (a), juce::jmax ((int) std::ceil (a), (int) std::floor (b)), -1, q.lift };
+        if (b - a > 1.5) q = { (int) std::ceil (a), juce::jlimit ((int) std::ceil (a), size / 2 - 1, (int) std::floor (b)), -1, q.lift };
         else q = { (int) at, (int) at, (float) (at - std::floor (at)), q.lift };
     }
 }

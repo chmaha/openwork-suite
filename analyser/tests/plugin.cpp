@@ -76,6 +76,23 @@ int main (int argc, char** argv)
     b.check ("a broken setting falls back to the usual one", p.get (specSize) == 8192);
     p.keep (Plan::read (AnalyserProcessor::start));
 
+    bool inside = true;
+    for (double rate : { 44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0 })
+        for (int size : { 2048, 4096, 8192, 16384, 32768 })
+        {
+            std::vector<double> power ((size_t) size, 1e15);
+            std::fill (power.begin(), power.begin() + size / 2 + 1, 1.0);
+            power.resize ((size_t) size / 2 + 1);
+            Reader reader;
+            reader.set (480, 20, 22000, rate, size, 0);
+            std::vector<float> read;
+            reader.read (power, read);
+            const float top = *std::max_element (read.begin(), read.end());
+            if (top > 7) std::printf ("     %.0f Hz, %d samples: top %.1f dB\n", rate, size, top);
+            inside = inside && top < 7;
+        }
+    b.check ("a spectrum is never read past its end", inside);
+
     std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
     auto& editor = dynamic_cast<AnalyserEditor&> (*window);
     auto& board = editor.board;
