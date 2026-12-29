@@ -298,7 +298,7 @@ int main (int argc, char** argv)
             const auto writer = juce::WavAudioFormat().createWriterFor (to, juce::AudioFormatWriterOptions().withSampleRate (48000).withNumChannels (2).withBitsPerSample (24));
             writer->writeFromAudioSampleBuffer (x, 0, 96000);
         };
-        const auto wait = [&] { for (int i = 0; i < 600 && editor.matching(); ++i) { juce::Thread::sleep (50); editor.tick(); } };
+        const auto wait = [&] { for (int i = 0; i < 600 * patience() && editor.matching(); ++i) { juce::Thread::sleep (50); editor.tick(); } };
         juce::Random r (4);
         write ([&] (int i, int) { return (r.nextFloat() - 0.5f) * std::exp (-6.9f * (float) i / 48000 / 0.9f); });
         p.put ("mix", 41);

@@ -502,7 +502,26 @@ int main (int argc, char** argv)
         for (int k = 0; k < 6000 && p.kept() == nullptr; ++k) juce::Thread::sleep (10);
         run (0.5, chord (2));
         std::printf ("     against the file %.2f %.2f\n", spec.reads (400), spec.reads (3200));
-        b.check ("a file can be the one to compare with", p.kept() != nullptr && std::abs (spec.reads (3200) - spec.reads (400) - 6.02) < 0.5);
+        const bool compared = p.kept() != nullptr && std::abs (spec.reads (3200) - spec.reads (400) - 6.02) < 0.5;
+        b.check ("a file can be the one to compare with", compared);
+        const auto tell = [&] (const char* what)
+        {
+            const auto k = p.kept();
+            if (k == nullptr) { std::printf ("     %s: nothing kept\n", what); return; }
+            const auto& v = k->levels[0];
+            int odd = 0;
+            float top = -1000;
+            for (float x : v) { odd += ! std::isfinite (x); if (x > top) top = x; }
+            const auto at = [&] (double hz) { return v[(size_t) juce::roundToInt (pen::across (hz, (float) v.size() - 1))]; };
+            std::printf ("     %s: %d points, %d not finite, first %.1f, top %.1f, 400 Hz %.1f, 3200 Hz %.1f\n", what, (int) v.size(), odd, v[0], top, at (400), at (3200));
+        };
+        if (! compared)
+        {
+            tell ("the file");
+            spec.press (0);
+            picture ("failed");
+            tell ("the sound");
+        }
         file.deleteFile();
         p.restartMeters();
         run (6, music);

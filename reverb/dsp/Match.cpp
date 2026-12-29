@@ -1,4 +1,5 @@
 #include "Match.h"
+#include "Calm.h"
 #include "Fit.h"
 #include <algorithm>
 #include <cmath>
@@ -168,6 +169,7 @@ double apart (const Heard& wanted, const Heard& found)
 
 Matched match (const std::vector<double>& left, const std::vector<double>& right, double rate, const Settings& keep, const std::atomic<bool>* stop, std::atomic<int>* percent)
 {
+    const Calm calm;
     Matched result;
     result.settings = keep;
     const auto wanted = hear (left, right, rate);
@@ -177,6 +179,7 @@ Matched match (const std::vector<double>& left, const std::vector<double>& right
 
     const auto attempt = [&] (Style style)
     {
+        const Calm still;
         Matched m;
         auto& s = m.settings;
         s = Settings();

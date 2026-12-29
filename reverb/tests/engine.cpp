@@ -1,5 +1,6 @@
 #include "Pace.h"
 #include "Advise.h"
+#include "Calm.h"
 #include "Match.h"
 #include "Readings.h"
 #include <algorithm>
@@ -21,6 +22,7 @@ static Settings wet (Style style = Style::clean) { Settings s; s.style = style; 
 
 static Sound run (Settings s, Sound x, double rate = 48000, int block = 480, const std::function<void (Settings&, size_t)>& change = {})
 {
+    const Calm calm;
     const auto made = std::make_unique<Reverb>();
     auto& r = *made;
     r.set (s);
