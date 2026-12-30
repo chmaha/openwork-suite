@@ -88,7 +88,7 @@ inline double Peaks::next (double x)
     for (size_t i = 1; i <= phases; ++i)
     {
         const double a = std::abs (y[i - 1]), b = std::abs (y[i]), c = std::abs (y[i + 1]);
-        most = std::max ({ most, b, c });
+        most = std::max (std::max (most, b), c);
         if (b >= a && b >= c && a + c < 2 * b) most = std::max (most, b + (a - c) * (a - c) / (8 * (2 * b - a - c)));
     }
     return most;

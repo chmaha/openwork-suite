@@ -226,7 +226,7 @@ void Rest::sense (const double* left, const double* right, int count)
             through (c, heardLeft.data() + at, heardRight.data() + at, n, c.ear, c.earState, [&c] (size_t k) { return c.earGoal[k]; }, 0.1);
         }
         double peak = 0;
-        for (int i = at; i < at + n; ++i) peak = std::max ({ peak, std::abs (heardLeft[(size_t) i]), std::abs (heardRight[(size_t) i]) });
+        for (int i = at; i < at + n; ++i) peak = std::max (std::max (peak, std::abs (heardLeft[(size_t) i])), std::abs (heardRight[(size_t) i]));
         hear (peak, passed);
         gains[(size_t) slot] = held;
     }

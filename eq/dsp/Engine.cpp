@@ -129,7 +129,7 @@ void Engine::follow (Slot& s, const double* a, const double* b, int n, bool enco
     peak *= std::pow (10, s.lift / 20);
     const double top = std::pow (10, s.level / 20);
     s.kept = peak >= top ? 0.7 + 117 / band.frequency : s.kept - passed;
-    s.level = 20 * std::log10 (std::max ({ peak, top * std::exp (-std::clamp (-s.kept, 0.0, passed) / fall), 1e-6 }));
+    s.level = 20 * std::log10 (std::max (std::max (peak, top * std::exp (-std::clamp (-s.kept, 0.0, passed) / fall)), 1e-6));
     constexpr double root = 6.3 / 20;
     const double now = std::pow (10, root * s.level), old = std::pow (10, root * s.usual), slower = 1 + 432 / band.frequency;
     s.usual = std::max (-120.0, std::log10 (old + (now - old) * glide ((now > old ? 17.9 : 2334) * slower)) / root);
