@@ -60,5 +60,5 @@ void MeterProcessor::sitAt (float decibels)
     heard.restart();
 }
 
-juce::AudioProcessorEditor* MeterProcessor::createEditor() { return new MeterEditor (*this); }
+juce::AudioProcessorEditor* MeterProcessor::createFrame() { return new MeterEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new MeterProcessor(); }

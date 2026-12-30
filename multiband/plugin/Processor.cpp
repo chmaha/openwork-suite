@@ -231,5 +231,5 @@ void P::work (const Block& b)
     }
 }
 
-juce::AudioProcessorEditor* P::createEditor() { return new MultibandEditor (*this); }
+juce::AudioProcessorEditor* P::createFrame() { return new MultibandEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new P(); }

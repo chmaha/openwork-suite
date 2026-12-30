@@ -234,5 +234,5 @@ void MonitorProcessor::setStateInformation (const void* data, int size)
     if (! same) refer (path.isEmpty() ? juce::File() : juce::File (path));
 }
 
-juce::AudioProcessorEditor* MonitorProcessor::createEditor() { return new MonitorEditor (*this); }
+juce::AudioProcessorEditor* MonitorProcessor::createFrame() { return new MonitorEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new MonitorProcessor(); }

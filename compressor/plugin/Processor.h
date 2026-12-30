@@ -26,7 +26,7 @@ public:
     bool overlaid() const { return curve() == over; }
     bool watches() const { return ! hears() || on ("listen") || pick ("source") == input; }
     bool soloed() const override { return on ("removed") || on ("listen"); }
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     openwork::Bond::Part part (const Speakers::Pair&) const override;
     std::atomic<float> heard { -100 }, threshold { -18 }, width { -100 }, sideDown { 0 }, recovery { 0 };
     static constexpr size_t points = 128;

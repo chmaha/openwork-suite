@@ -10,7 +10,7 @@ int main (int argc, char** argv)
     if (argc > 2)
         for (int i = 3; i < argc; ++i)
             if (const auto pair = juce::String (argv[i]); pair.contains ("=")) p.put (pair.upToFirstOccurrenceOf ("=", false, false), pair.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& e = dynamic_cast<StereoEditor&> (*window);
     if (argc > 2)
     {
@@ -204,5 +204,6 @@ int main (int argc, char** argv)
     e.tick();
     b.drawing (e.graph);
     b.drawing (e.scope);
+    b.shapes();
     return b.result();
 }

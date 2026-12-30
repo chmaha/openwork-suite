@@ -275,5 +275,5 @@ void AnalyserProcessor::work (const Block& b)
     }
 }
 
-juce::AudioProcessorEditor* AnalyserProcessor::createEditor() { return new AnalyserEditor (*this); }
+juce::AudioProcessorEditor* AnalyserProcessor::createFrame() { return new AnalyserEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new AnalyserProcessor(); }

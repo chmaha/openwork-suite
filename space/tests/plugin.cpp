@@ -11,7 +11,7 @@ int main (int argc, char** argv)
     if (argc > 2)
         for (int i = 3; i < argc; ++i)
             if (const auto pair = juce::String (argv[i]); pair.contains ("=")) p.put (pair.upToFirstOccurrenceOf ("=", false, false), pair.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& e = dynamic_cast<SpaceEditor&> (*window);
     if (argc > 2)
     {
@@ -122,5 +122,6 @@ int main (int argc, char** argv)
     b.drawing (e.room);
     b.drawing (e.height);
     b.drawing (e.check);
+    b.shapes();
     return b.result();
 }

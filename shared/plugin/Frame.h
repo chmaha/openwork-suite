@@ -118,6 +118,8 @@ private:
 
 class Frame;
 
+class Shell;
+
 class Learner : public juce::Component
 {
 public:
@@ -160,7 +162,8 @@ public:
     Frame* large() const { return big.get(); }
     void rescale (double);
     double scaling() const { return own; }
-    void setScaleFactor (float) override;
+    juce::Point<int> shape() const { return compact() ? slim : usual; }
+    bool isLoose() const { return loose; }
     static double startScale (juce::Rectangle<int> area, int width, int height);
     bool keyPressed (const juce::KeyPress&) override;
     void midiMenu();
@@ -201,7 +204,7 @@ protected:
     juce::Label notes;
     juce::OwnedArray<Tool> pages;
     Tool span { "10 s" };
-    bool showsAll = false, bare = false;
+    bool showsAll = false, bare = false, loose = false;
     juce::Point<int> slim;
 
 
@@ -238,9 +241,12 @@ private:
     std::unique_ptr<Screen> screenWindow;
     std::unique_ptr<Frame> big;
     juce::Component::SafePointer<Frame> owner;
+    Shell* shell = nullptr;
+    friend class Shell;
+    juce::String zoomKey() const;
+    void remember();
     store::Settings everywhere { "Suite" };
     juce::Point<int> usual, least;
-    float host = 1;
     double own = 1;
     bool begun = false;
     std::unique_ptr<Tree::ButtonAttachment> bypassLink;
@@ -249,4 +255,29 @@ private:
     bool showsTime;
     double seen = 0;
     juce::VBlankAttachment screen { this, [this] (double now) { frame (seen > 0 ? juce::jlimit (0.0, 0.25, now - seen) : 0); seen = now; } };
+};
+
+class Shell : public juce::AudioProcessorEditor, private juce::Timer
+{
+public:
+    explicit Shell (Base&);
+    ~Shell() override;
+    void resized() override;
+    void paint (juce::Graphics& g) override { g.fillAll (Skin::night); }
+    void refit();
+    void settle();
+    Frame& inside() const { return *frame; }
+
+private:
+    struct Limits : juce::ComponentBoundsConstrainer
+    {
+        void resizeStart() override { setFixedAspectRatio (ratio); }
+        void resizeEnd() override { setFixedAspectRatio (0); }
+        double ratio = 0;
+    } limits;
+    void timerCallback() override { settle(); }
+    void lay();
+    std::unique_ptr<Frame> frame;
+    juce::Point<int> rested, refused;
+    bool busy = false;
 };

@@ -17,7 +17,7 @@ class MonitorProcessor : public Base
 public:
     MonitorProcessor();
     ~MonitorProcessor() override;
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     bool canBlind() const override { return false; }
     void setStateInformation (const void*, int) override;
 

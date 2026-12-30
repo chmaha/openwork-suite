@@ -11,7 +11,7 @@ public:
     openwork::strip::Order order() const;
     void arrange (const openwork::strip::Order&);
     void press (const juce::String& id, float v);
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     double rate() const { return speed; }
     static constexpr double zero = -18;
     std::array<std::atomic<float>, 2> needle { -100.0f, -100.0f };

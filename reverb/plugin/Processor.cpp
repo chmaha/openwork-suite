@@ -335,5 +335,5 @@ void ReverbProcessor::work (const Block& b)
     }
 }
 
-juce::AudioProcessorEditor* ReverbProcessor::createEditor() { return new ReverbEditor (*this); }
+juce::AudioProcessorEditor* ReverbProcessor::createFrame() { return new ReverbEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new ReverbProcessor(); }

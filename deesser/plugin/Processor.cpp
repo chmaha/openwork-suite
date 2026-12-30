@@ -164,5 +164,5 @@ void DeEsserProcessor::work (const Block& b)
     loud.store (juce::jmax ((float) most, loud.load (std::memory_order_relaxed) - (float) (60.0 * b.count / speed)), std::memory_order_relaxed);
 }
 
-juce::AudioProcessorEditor* DeEsserProcessor::createEditor() { return new DeEsserEditor (*this); }
+juce::AudioProcessorEditor* DeEsserProcessor::createFrame() { return new DeEsserEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new DeEsserProcessor(); }

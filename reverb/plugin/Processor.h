@@ -35,7 +35,7 @@ public:
     void suggest (const openwork::reverb::Settings&, bool keepMix);
     bool keepsMix() const { return value ("mix") > 99.5f || view ("lockmix", 0) != 0; }
     double getTailLengthSeconds() const override;
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     Tap tail;
     Catch caught;
 

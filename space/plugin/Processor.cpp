@@ -197,5 +197,5 @@ void SpaceProcessor::work (const Block& b)
         if (const float v = engine.levels()[i]; v > lights[i].load (std::memory_order_relaxed)) lights[i].store (v, std::memory_order_relaxed);
 }
 
-juce::AudioProcessorEditor* SpaceProcessor::createEditor() { return new SpaceEditor (*this); }
+juce::AudioProcessorEditor* SpaceProcessor::createFrame() { return new SpaceEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new SpaceProcessor(); }

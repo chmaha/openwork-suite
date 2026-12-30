@@ -393,5 +393,5 @@ void CompressorProcessor::tell()
     }
 }
 
-juce::AudioProcessorEditor* CompressorProcessor::createEditor() { return new CompressorEditor (*this); }
+juce::AudioProcessorEditor* CompressorProcessor::createFrame() { return new CompressorEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new CompressorProcessor(); }

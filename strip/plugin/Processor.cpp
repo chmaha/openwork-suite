@@ -252,5 +252,5 @@ void StripProcessor::work (const Block& b)
     heat.store ((float) rack.heat(), std::memory_order_relaxed);
 }
 
-juce::AudioProcessorEditor* StripProcessor::createEditor() { return new StripEditor (*this); }
+juce::AudioProcessorEditor* StripProcessor::createFrame() { return new StripEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new StripProcessor(); }

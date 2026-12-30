@@ -115,7 +115,8 @@ public:
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { render (b, m); }
     void processBlock (juce::AudioBuffer<double>& b, juce::MidiBuffer& m) override { render (b, m); }
     bool supportsDoublePrecisionProcessing() const override { return true; }
-    juce::AudioProcessorEditor* createEditor() override = 0;
+    juce::AudioProcessorEditor* createEditor() override;
+    virtual juce::AudioProcessorEditor* createFrame() = 0;
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return "Openwork " + called(); }
     virtual juce::String called() const { return product; }

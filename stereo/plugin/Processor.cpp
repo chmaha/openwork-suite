@@ -237,5 +237,5 @@ void StereoProcessor::work (const Block& b)
     for (int i = 0; i < b.count; ++i) { middles.add (m[(size_t) i]); sideways.add (d[(size_t) i]); }
 }
 
-juce::AudioProcessorEditor* StereoProcessor::createEditor() { return new StereoEditor (*this); }
+juce::AudioProcessorEditor* StereoProcessor::createFrame() { return new StereoEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new StereoProcessor(); }

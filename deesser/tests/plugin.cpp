@@ -24,7 +24,7 @@ int main (int argc, char** argv)
     b.tone (60, 200, 0);
     b.check ("balances turn one side down", b.level (0) < -90 && std::abs (b.level (1) + 6.02f) < 0.05f);
     for (const char* id : { "range", "inputbalance", "outputbalance" }) p.tree.getParameter (id)->setValueNotifyingHost (p.tree.getParameter (id)->getDefaultValue());
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& editor = dynamic_cast<DeEsserEditor&> (*window);
     auto& d = editor.display;
     const float y = d.lower().getCentreY(), low = d.edge (0), high = d.edge (1);

@@ -31,7 +31,7 @@ int main (int argc, char** argv)
     const juce::ScopedJuceInitialiser_GUI gui;
     Bench b (false);
     auto& p = dynamic_cast<RiderProcessor&> (b.p());
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& e = dynamic_cast<RiderEditor&> (*window);
     const auto rest = [&] { for (int i = 0; i < 2000 && p.reading(); ++i) juce::Thread::sleep (5); p.settle(); e.tick(); };
     const auto name = [] (const juce::String& n) { return juce::File::getCurrentWorkingDirectory().getChildFile (n); };
@@ -392,5 +392,6 @@ int main (int argc, char** argv)
         b.check ("numbers are short", tidy (p));
     }
     if (argc > 1) shot (name (argv[1]));
+    b.shapes();
     return b.result();
 }

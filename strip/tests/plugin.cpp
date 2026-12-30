@@ -58,7 +58,7 @@ int main (int argc, char** argv)
         b.check ("  but follows a real change", changes ([] (double t) { return t < 6 ? -25.0f : 0.0f; }, 8).second == "Hot" && changes ([] (double t) { return t < 6 ? 0.0f : -25.0f; }, 14).second == "Clean" && changes ([] (double t) { return t < 6 ? 0.0f : -100.0f; }, 14).second.isEmpty());
     }
 
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& editor = dynamic_cast<StripEditor&> (*window);
     editor.tick();
     {

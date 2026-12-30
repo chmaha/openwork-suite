@@ -134,7 +134,7 @@ int main (int argc, char** argv)
     midi.clear();
     fresh();
 
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& editor = dynamic_cast<CompressorEditor&> (*window);
     auto& d = editor.display;
     const auto event = [&] (juce::Point<float> at) { const auto now = juce::Time::getCurrentTime(); return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &d, &d, now, at, now, 1, true); };

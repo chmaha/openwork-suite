@@ -10,7 +10,7 @@ public:
     DeEsserProcessor();
     openwork::deesser::Settings settings() const;
     bool soloed() const override { return on ("removed") || on ("listen") || on ("caught"); }
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     openwork::Bond::Part part (const Speakers::Pair&) const override;
     std::atomic<float> loud { -100 };
     Tap ear;

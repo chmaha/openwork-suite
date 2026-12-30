@@ -21,7 +21,7 @@ public:
     using Set = openwork::analyser::Set;
     static constexpr int stored = 8192;
     AnalyserProcessor();
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     bool canBlind() const override { return false; }
     void restartMeters() override;
     void onlyMeasure() override { keep ({}); }

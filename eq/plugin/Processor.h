@@ -37,7 +37,7 @@ public:
     bool soloed() const override { return listen >= 0 || hear >= 0 || probe > 0 || onlyChange; }
     void attempt (int band, const openwork::eq::Band*);
     bool attempting (int band) const { return trials[(size_t) band].on.load (std::memory_order_relaxed) && value (band, on) < 0.5f; }
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     std::atomic<int> listen { -1 }, hear { -1 };
     std::atomic<float> probe { 0 }, loudness { 1 };
     double ear = 1;

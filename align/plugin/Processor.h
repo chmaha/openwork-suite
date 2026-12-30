@@ -9,7 +9,7 @@ class AlignProcessor : public Base, private juce::Thread
 public:
     AlignProcessor();
     ~AlignProcessor() override;
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     Lock lock() const override { return { "Keep the delay", { "delay", "tape" } }; }
 
     struct View { openwork::align::Answer answer; double level = 0, tape = 0, part = 0; };

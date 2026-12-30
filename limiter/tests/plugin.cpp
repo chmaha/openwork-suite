@@ -137,7 +137,7 @@ int main (int argc, char** argv)
         check ("bypass at equal loudness matches the limiter", std::abs (on + 11) < 0.1f && std::abs (on - even) < 0.1f);
     }
 
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& editor = dynamic_cast<LimiterEditor&> (*window);
     auto& d = editor.display;
     const auto event = [&] (float y) { const auto now = juce::Time::getCurrentTime(); return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { 200, y }, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &d, &d, now, { 200, y }, now, 1, true); };

@@ -547,13 +547,18 @@ void Frame::begin (int width, int height, int leastWidth, int leastHeight)
 {
     usual = { width, height };
     least = { leastWidth, leastHeight };
-    setResizable (true, true);
-    if (compact()) setResizeLimits (slim.x, slim.y, 3840, 2160);
-    else setResizeLimits (leastWidth, leastHeight, 3840, 2160);
-    const int wide = base.view ("wide", juce::roundToInt (library.settings.number ("wide", width))), tall = base.view ("tall", juce::roundToInt (library.settings.number ("tall", height)));
-    own = juce::jlimit (0.5, 3.0, everywhere.number (scaleKey(), startScale (screenArea(), wide, tall)));
+    auto want = shape();
+    if (loose) want = { base.view ("wide", juce::roundToInt (library.settings.number ("wide", width))), base.view ("tall", juce::roundToInt (library.settings.number ("tall", height))) };
+    const auto area = screenArea();
+    own = everywhere.number (scaleKey(), startScale (area, want.x, want.y));
+    if (! loose)
+    {
+        own = base.view (zoomKey().toRawUTF8(), juce::roundToInt (1000 * library.settings.number (zoomKey(), own))) / 1000.0;
+        if (! area.isEmpty()) own = juce::jmin (own, 0.95 * area.getWidth() / want.x, 0.95 * area.getHeight() / want.y);
+    }
+    own = juce::jlimit (0.5, 3.0, own);
     juce::AudioProcessorEditor::setScaleFactor ((float) own);
-    setSize (wide, tall);
+    setSize (want.x, want.y);
     begun = true;
     if (bare)
     {
@@ -569,6 +574,11 @@ void Frame::end()
     stopTimer();
     shrink();
     if (owner != nullptr) return;
+    if (! loose)
+    {
+        if (const int zoom = base.view (zoomKey().toRawUTF8(), 0); zoom > 0) library.settings.set (zoomKey(), juce::String (zoom / 1000.0));
+        return;
+    }
     library.settings.set ("wide", juce::String (getWidth()));
     library.settings.set ("tall", juce::String (getHeight()));
 }
@@ -577,9 +587,8 @@ void Frame::setCompact (bool on)
 {
     if (on == compact()) return;
     base.show ("compact", on ? 1 : 0);
-    const auto low = on ? slim : least, want = on ? slim : usual;
-    setResizeLimits (low.x, low.y, 3840, 2160);
-    setSize (want.x, want.y);
+    setSize (shape().x, shape().y);
+    if (shell != nullptr) shell->refit();
     resized();
     repaint();
 }
@@ -642,10 +651,15 @@ juce::Rectangle<int> Frame::screenArea() const
 
 double Frame::screenScale() const { return isShowing() ? juce::Component::getApproximateScaleFactorForComponent (this) / juce::jmax (0.1, own) : 1.0; }
 
-void Frame::setScaleFactor (float s)
+juce::String Frame::zoomKey() const
 {
-    host = s;
-    juce::AudioProcessorEditor::setScaleFactor ((float) (host * own));
+    const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+    return d != nullptr && d->scale > 1.4 ? "zoom_dense" : "zoom";
+}
+
+void Frame::remember()
+{
+    if (! loose && owner == nullptr) base.show (zoomKey().toRawUTF8(), juce::roundToInt (own * 1000));
 }
 
 void Frame::rescale (double s)
@@ -653,7 +667,9 @@ void Frame::rescale (double s)
     own = s;
     everywhere.set (scaleKey(), juce::String (s));
     if (owner != nullptr) return fill();
-    setScaleFactor (host);
+    remember();
+    if (shell != nullptr) shell->refit();
+    else juce::AudioProcessorEditor::setScaleFactor ((float) own);
 }
 
 void Frame::sizeMenu()
@@ -669,19 +685,20 @@ void Frame::sizeMenu()
     {
         m.addSeparator();
         if (slim.x > 0) m.addItem ("Compact, without the graph", true, compact(), [this] { setCompact (! compact()); });
-        for (const auto& [name, k] : { std::pair { "Small", 0.0 }, std::pair { "Medium", 1.0 }, std::pair { "Large", 1.25 }, std::pair { "Extra large", 1.6 } })
+        if (loose) for (const auto& [name, k] : { std::pair { "Small", 0.0 }, std::pair { "Medium", 1.0 }, std::pair { "Large", 1.25 }, std::pair { "Extra large", 1.6 } })
         {
             const auto want = k > 0 ? juce::Point<int> (juce::roundToInt (usual.x * k), juce::roundToInt (usual.y * k)) : least;
-            m.addItem (name, fits (want.x, want.y, own), want == juce::Point<int> (getWidth(), getHeight()), [this, want] { setCompact (false); setSize (want.x, want.y); });
+            m.addItem (name, fits (want.x, want.y, own), want == juce::Point<int> (getWidth(), getHeight()), [this, want] { setSize (want.x, want.y); if (shell != nullptr) shell->refit(); });
         }
     }
     m.addSeparator();
+    const bool plain = owner == nullptr && ! loose;
     for (int s : { 75, 100, 125, 150, 175, 200 })
     {
         const bool big = owner != nullptr;
-        scales.addItem (juce::String (s) + " %", fits (big ? least.x : getWidth(), big ? least.y : getHeight(), s / 100.0), std::abs (own - s / 100.0) < 0.01, [this, s] { rescale (s / 100.0); });
+        (plain ? m : scales).addItem (juce::String (s) + " %", fits (big ? least.x : getWidth(), big ? least.y : getHeight(), s / 100.0), std::abs (own - s / 100.0) < 0.01, [this, s] { rescale (s / 100.0); });
     }
-    m.addSubMenu ("Scaling", scales);
+    if (! plain) m.addSubMenu ("Scaling", scales);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (size));
 }
 
@@ -704,7 +721,7 @@ void Frame::enlarge()
     if (trial != nullptr) trial->turn (false);
     const auto area = screenArea();
     if (area.isEmpty()) return;
-    big.reset (dynamic_cast<Frame*> (base.createEditor()));
+    big.reset (dynamic_cast<Frame*> (base.createFrame()));
     if (big == nullptr) return;
     timerCallback();
     screenWindow = std::make_unique<Screen>();
@@ -713,7 +730,6 @@ void Frame::enlarge()
     screenWindow->addAndMakeVisible (*big);
     big->owner = this;
     big->own = juce::jlimit (0.5, 3.0, everywhere.number (big->scaleKey(), 1));
-    big->setResizable (false, false);
     big->take (*this);
     big->fill();
     big->setWantsKeyboardFocus (true);
@@ -1177,7 +1193,7 @@ void Frame::resized()
     away.setBounds (getLocalBounds());
     if (browser.isVisible()) browser.setBounds (room());
     const juce::ScopeGuard later { [this] { surround(); } };
-    if (begun && owner == nullptr)
+    if (begun && loose && owner == nullptr)
     {
         base.show ("wide", getWidth());
         base.show ("tall", getHeight());
@@ -1225,4 +1241,86 @@ void Frame::resized()
         }
         if (page == 0) notes.setBounds (left.expanded (4, 0));
     }
+}
+
+// The window around it: everything scales together, unless the layout is loose
+
+juce::AudioProcessorEditor* Base::createEditor() { return new Shell (*this); }
+
+static constexpr double smallest = 0.3, largest = 3;
+
+Shell::Shell (Base& b) : AudioProcessorEditor (b), frame (dynamic_cast<Frame*> (b.createFrame()))
+{
+    jassert (frame != nullptr);
+    frame->shell = this;
+    addAndMakeVisible (*frame);
+    refit();
+    setConstrainer (&limits);
+    setResizable (true, true);
+}
+
+Shell::~Shell()
+{
+    frame->shell = nullptr;
+    setConstrainer (nullptr);
+}
+
+void Shell::refit()
+{
+    stopTimer();
+    const auto by = [] (int v, double k) { return juce::roundToInt (v * k); };
+    const double own = frame->own;
+    const auto size = frame->loose ? juce::Point<int> (frame->getWidth(), frame->getHeight()) : frame->shape();
+    if (frame->loose) limits.setSizeLimits (by (frame->least.x, own), by (frame->least.y, own), by (3840, own), by (2160, own));
+    else limits.setSizeLimits (by (size.x, smallest), by (size.y, smallest), by (size.x, largest), by (size.y, largest));
+    limits.ratio = frame->loose ? 0 : size.x / (double) size.y;
+    {
+        const juce::ScopedValueSetter<bool> quiet (busy, true);
+        setSize (by (size.x, own), by (size.y, own));
+    }
+    rested = { getWidth(), getHeight() };
+    lay();
+}
+
+void Shell::resized()
+{
+    if (busy || frame == nullptr) return;
+    if (! frame->loose)
+    {
+        const auto size = frame->shape();
+        if (std::abs (getWidth() - size.x * frame->own) > 1 || std::abs (getHeight() - size.y * frame->own) > 1)
+        {
+            frame->own = juce::jlimit (smallest, largest, juce::jmin (getWidth() / (double) size.x, getHeight() / (double) size.y));
+            frame->remember();
+            startTimer (350);
+        }
+    }
+    lay();
+}
+
+void Shell::settle()
+{
+    stopTimer();
+    const juce::Point<int> now (getWidth(), getHeight());
+    if (frame->loose || now == refused) return;
+    const auto size = frame->shape();
+    const double across = now.x / (double) size.x, down = now.y / (double) size.y;
+    if (std::abs (now.x - size.x * frame->own) <= 1 && std::abs (now.y - size.y * frame->own) <= 1) { rested = now; return; }
+    const bool wide = std::abs (now.x - rested.x) > 1, tall = std::abs (now.y - rested.y) > 1;
+    double want = wide && ! tall ? across : tall && ! wide ? down : juce::jmin (across, down);
+    if (const auto area = frame->screenArea(); ! area.isEmpty()) want = juce::jmin (want, juce::jmax (juce::jmin (across, down), juce::jmin (0.9 * area.getWidth() / size.x, 0.9 * area.getHeight() / size.y)));
+    frame->own = juce::jlimit (smallest, largest, want);
+    frame->remember();
+    refused = now;
+    refit();
+    if (const auto* parent = getParentComponent(); parent != nullptr && (parent->getWidth() < getWidth() - 2 || parent->getHeight() < getHeight() - 2)) setSize (now.x, now.y);
+}
+
+void Shell::lay()
+{
+    const double own = frame->own;
+    frame->juce::AudioProcessorEditor::setScaleFactor ((float) own);
+    if (frame->loose) return frame->setBounds (0, 0, juce::roundToInt (getWidth() / own), juce::roundToInt (getHeight() / own));
+    const auto size = frame->shape();
+    frame->setBounds (juce::roundToInt ((getWidth() / own - size.x) / 2), juce::roundToInt ((getHeight() / own - size.y) / 2), size.x, size.y);
 }

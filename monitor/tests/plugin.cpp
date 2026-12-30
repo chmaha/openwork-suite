@@ -12,7 +12,7 @@ int main (int argc, char** argv)
     if (argc > 2)
         for (int i = 3; i < argc; ++i)
             if (const auto pair = juce::String (argv[i]); pair.contains ("=")) p.put (pair.upToFirstOccurrenceOf ("=", false, false), pair.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& e = dynamic_cast<MonitorEditor&> (*window);
     if (argc > 2) { if (const char* s = std::getenv ("SIZE")) e.setSize (juce::String (s).getIntValue(), juce::String (s).fromFirstOccurrenceOf ("x", false, false).getIntValue()); b.picture (e, juce::jmin (argc, 3), argv); return 0; }
 
@@ -255,5 +255,6 @@ int main (int argc, char** argv)
     e.setSize (1240, 780);
     e.tick();
     b.drawing (e.scene);
+    b.shapes();
     return b.result();
 }

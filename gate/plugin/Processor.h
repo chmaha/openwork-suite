@@ -14,7 +14,7 @@ public:
     openwork::gate::Settings settings() const;
     openwork::gate::Kind kind() const { return openwork::gate::styles[(size_t) pick ("style")].style.kind; }
     bool soloed() const override { return on ("removed") || on ("listen"); }
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     openwork::Bond::Part part (const Speakers::Pair&) const override;
     std::atomic<float> heard { -100 };
     std::atomic<bool> open { false };

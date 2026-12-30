@@ -54,7 +54,7 @@ int main (int argc, char** argv)
     b.check ("no loudness match while a band is alone", p.soloed());
     b.fresh();
 
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& editor = dynamic_cast<MultibandEditor&> (*window);
     auto& g = editor.graph;
     if (argc > 1 && juce::String (argv[1]) == "live") { editor.library.load (1); b.live (editor, g, juce::String (argv[2]).getFloatValue()); return 0; }

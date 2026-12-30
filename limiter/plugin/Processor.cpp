@@ -330,5 +330,5 @@ bool LimiterProcessor::audition (double* const* audio, int channels, int count)
     return solo.process (audio, channels, count, wanted, { value ("limitedge1"), value ("limitedge2"), value ("limitedge3"), value ("limitedge4") });
 }
 
-juce::AudioProcessorEditor* LimiterProcessor::createEditor() { return new LimiterEditor (*this); }
+juce::AudioProcessorEditor* LimiterProcessor::createFrame() { return new LimiterEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new LimiterProcessor(); }

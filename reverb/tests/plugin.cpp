@@ -38,7 +38,7 @@ int main (int argc, char** argv)
     b.check ("and rings on", ring > -60);
     b.fresh();
 
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& editor = dynamic_cast<ReverbEditor&> (*window);
     auto& c = editor.curves;
     if (argc > 1 && juce::String (argv[1]) == "live") { b.live (editor, c, juce::String (argv[2]).getFloatValue()); return 0; }
@@ -648,7 +648,7 @@ int main (int argc, char** argv)
         shown.p().put ("tilt_decay", 40);
         shown.window (b, std::vector<double> (12, -12));
         {
-            const std::unique_ptr<juce::AudioProcessorEditor> made (shown.p().createEditor());
+            const std::unique_ptr<juce::AudioProcessorEditor> made (shown.p().createFrame());
             auto& w = dynamic_cast<ReverbEditor&> (*made);
             auto& around = *w.speakers();
             w.tick();

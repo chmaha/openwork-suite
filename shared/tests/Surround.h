@@ -40,7 +40,7 @@ struct Surround
 
     void window (Bench& bench, const std::vector<double>& levels)
     {
-        const std::unique_ptr<juce::AudioProcessorEditor> shown (p().createEditor());
+        const std::unique_ptr<juce::AudioProcessorEditor> shown (p().createFrame());
         auto& frame = dynamic_cast<Frame&> (*shown);
         frame.tick();
         auto* a = frame.speakers();

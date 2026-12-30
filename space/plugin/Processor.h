@@ -6,7 +6,7 @@ class SpaceProcessor : public Base
 {
 public:
     SpaceProcessor();
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     static constexpr int movable = openwork::space::kinds - 1;
     static juce::String id (int kind, const char* what) { return "s" + juce::String (kind + 1) + what; }
     static juce::StringArray formatNames();

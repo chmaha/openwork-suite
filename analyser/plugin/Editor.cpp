@@ -39,7 +39,7 @@ AnalyserEditor::AnalyserEditor (AnalyserProcessor& p)
     speakers()->offer ({ [] { return juce::String ("Stereo modules show"); }, [] { return true; }, [&p] { return p.view ("focus", 0); }, [] { return 0; }, nullptr, [&p] (int g) { p.show ("focus", g); }, [] (int) {}, [] (int) {},
                          "Loudness, True Peak and K-Meter show every speaker. The needles, spectra, scopes and the picture show all speakers mixed to stereo, without the LFE, or only the group chosen here. The Bit Meter reads the first two channels.",
                          false, true, true });
-    bare = true;
+    bare = loose = true;
     begin (1360, 820, 760, 460);
     startTimerHz (30);
 }

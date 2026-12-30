@@ -44,7 +44,7 @@ int main (int argc, char** argv)
     Bench b (true);
     auto& p = dynamic_cast<AlignProcessor&> (b.p());
     auto buses = p.getBusesLayout();
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& e = dynamic_cast<AlignEditor&> (*window);
     if (argc > 1)
     {
@@ -192,5 +192,6 @@ int main (int argc, char** argv)
     e.setSize (1240, 760);
     e.tick();
     b.drawing (e.hills);
+    b.shapes();
     return b.result();
 }

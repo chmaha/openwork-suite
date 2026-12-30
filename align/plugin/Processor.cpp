@@ -228,5 +228,5 @@ void AlignProcessor::setStateInformation (const void* data, int size)
     settle();
 }
 
-juce::AudioProcessorEditor* AlignProcessor::createEditor() { return new AlignEditor (*this); }
+juce::AudioProcessorEditor* AlignProcessor::createFrame() { return new AlignEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new AlignProcessor(); }

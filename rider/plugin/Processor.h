@@ -10,7 +10,7 @@ public:
     enum Mode { oneVolume, riding, live };
     RiderProcessor();
     ~RiderProcessor() override;
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     bool canBlind() const override { return false; }
     void restartMeters() override;
     bool canMatch() const override { return false; }

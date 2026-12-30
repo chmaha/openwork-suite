@@ -537,5 +537,5 @@ float EqProcessor::finish (const Block& b)
     return Base::finish (b);
 }
 
-juce::AudioProcessorEditor* EqProcessor::createEditor() { return new EqEditor (*this); }
+juce::AudioProcessorEditor* EqProcessor::createFrame() { return new EqEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new EqProcessor(); }

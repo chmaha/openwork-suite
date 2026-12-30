@@ -8,7 +8,7 @@ class StereoProcessor : public Base, private juce::Thread
 public:
     StereoProcessor();
     ~StereoProcessor() override;
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     bool soloed() const override { return pick ("hear") != 0; }
     static juce::String id (int point, const char* what) { return "p" + juce::String (point + 1) + what; }
     openwork::stereo::Curve curve() const;

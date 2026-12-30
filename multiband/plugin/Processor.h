@@ -23,7 +23,7 @@ public:
     openwork::multiband::Band band (int) const;
     openwork::multiband::Settings settings() const;
     bool soloed() const override;
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     std::array<std::atomic<float>, bands> loud, moved;
     Catch caught, aside;
 

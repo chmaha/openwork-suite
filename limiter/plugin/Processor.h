@@ -22,7 +22,7 @@ public:
     static constexpr float mostGain = 30;
     float neededGain() const { return value ("gain") + loudnessTarget() - loudnessNow(); }
     float missed() const;
-    juce::AudioProcessorEditor* createEditor() override;
+    juce::AudioProcessorEditor* createFrame() override;
     Catch caught;
     double rate() const { return speed; }
     float taken (int block) { return stripped[(size_t) block].exchange (0, std::memory_order_relaxed); }

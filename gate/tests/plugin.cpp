@@ -35,7 +35,7 @@ int main (int argc, char** argv)
     b.midi.addEvent (juce::MidiMessage::noteOff (1, 60), 0);
     b.check ("and lets it close", b.tone (200, 1000, -50) < -95);
     b.fresh();
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& editor = dynamic_cast<GateEditor&> (*window);
     auto& d = editor.display;
     for (int laid = 0; laid < 2; ++laid)

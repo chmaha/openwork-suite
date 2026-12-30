@@ -228,5 +228,5 @@ openwork::Bond::Part GateProcessor::part (const Speakers::Pair& p) const
     return p.single() && settings().target == Target::side ? openwork::Bond::Part::idle : Base::part (p);
 }
 
-juce::AudioProcessorEditor* GateProcessor::createEditor() { return new GateEditor (*this); }
+juce::AudioProcessorEditor* GateProcessor::createFrame() { return new GateEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new GateProcessor(); }

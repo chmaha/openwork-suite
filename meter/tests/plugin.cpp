@@ -45,7 +45,7 @@ int main (int argc, char** argv)
     const auto heard = p.picture();
     b.check ("it measures with the window closed and faster than real time", heard.ready && std::abs (heard.seconds - 25.6) < 1.5 && p.dynamics.overall() > 3);
 
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& editor = dynamic_cast<MeterEditor&> (*window);
     const auto picture = [&] (const char* name)
     {
@@ -375,5 +375,6 @@ int main (int argc, char** argv)
     const double each = (juce::Time::getMillisecondCounterHiRes() - began) / 20;
     std::printf ("     the whole window takes %.1f ms to draw\n", each);
     b.check ("the window draws within a 60 Hz frame", each < 16 * patience());
+    b.shapes();
     return b.result();
 }

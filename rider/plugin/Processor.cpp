@@ -574,5 +574,5 @@ void RiderProcessor::setStateInformation (const void* data, int size)
     plan();
 }
 
-juce::AudioProcessorEditor* RiderProcessor::createEditor() { return new RiderEditor (*this); }
+juce::AudioProcessorEditor* RiderProcessor::createFrame() { return new RiderEditor (*this); }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new RiderProcessor(); }

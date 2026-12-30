@@ -376,11 +376,68 @@ public:
         p().undo.clearUndoHistory();
     }
 
+    void shapes()
+    {
+        const auto shell = [] (juce::AudioProcessor& q) { return std::unique_ptr<Shell> (dynamic_cast<Shell*> (dynamic_cast<Base&> (q).createEditor())); };
+        const std::unique_ptr<juce::AudioProcessorEditor> plain (p().createFrame());
+        const auto& usual = dynamic_cast<Frame&> (*plain);
+        auto one = shell (p());
+        check ("the window opens at its usual size", std::abs (one->getWidth() - usual.getWidth() * usual.scaling()) <= 1 && std::abs (one->getHeight() - usual.getHeight() * usual.scaling()) <= 1 && usual.scaling() >= 0.7);
+        const auto ratio = [] (const Shell& s) { return s.getWidth() / (double) s.getHeight(); };
+        const auto covers = [] (const Shell& s) { const auto b = s.getLocalArea (&s.inside(), s.inside().getLocalBounds().toFloat()); return std::abs (b.getX()) < 2 && std::abs (b.getY()) < 2 && std::abs (b.getRight() - (float) s.getWidth()) < 3 && std::abs (b.getBottom() - (float) s.getHeight()) < 3; };
+        const int wide = one->getWidth(), tall = one->getHeight();
+        const auto inner = one->inside().getLocalBounds();
+        const double before = one->inside().scaling();
+        const bool free = one->inside().isLoose();
+        if (free)
+        {
+            one->setSize (wide + 100, tall + 40);
+            check ("a layout of your own takes any shape", covers (*one) && one->inside().getWidth() > inner.getWidth() && std::abs (one->inside().scaling() - before) < 1e-6);
+        }
+        else
+        {
+            const auto shaped = [&] { return std::abs (ratio (*one) - wide / (double) tall) < 0.005 && covers (*one) && one->inside().getLocalBounds() == inner; };
+            one->setSize (wide * 4 / 5, tall * 4 / 5);
+            check ("a smaller window shows everything smaller", shaped() && std::abs (one->inside().scaling() / before - 0.8) < 0.005);
+            one->setSize (wide, tall * 4 / 5);
+            const auto held = one->getLocalArea (&one->inside(), one->inside().getLocalBounds().toFloat());
+            check ("while its shape is wrong everything stays in view, centred", one->inside().getLocalBounds() == inner && std::abs (held.getHeight() - (float) (tall * 4 / 5)) < 3 && std::abs (held.getCentreX() - (float) wide / 2) < 3);
+            one->settle();
+            check ("then the window takes its shape again", shaped());
+            one->inside().rescale (before);
+            one->setSize (wide * 4 / 5, tall);
+            one->settle();
+            check ("pulling one edge moves the other", shaped() && std::abs (one->getWidth() - wide * 4 / 5) <= 1);
+            one->setSize (wide * 4 / 5, tall);
+            one->settle();
+            check ("a host that insists on its size keeps it", one->getHeight() == tall && one->inside().getLocalBounds() == inner);
+            one->setSize (wide * 4 / 5, tall * 4 / 5);
+        }
+        const auto kept = one->getBounds();
+        one.reset();
+        const std::unique_ptr<juce::AudioProcessor> other (createPluginFilter());
+        auto again = shell (p()), fresher = shell (*other);
+        const auto near = [&] (const Shell& s) { return std::abs (s.getWidth() - kept.getWidth()) <= 2 && std::abs (s.getHeight() - kept.getHeight()) <= 2; };
+        check ("the window size is remembered, also for new instances", near (*again) && near (*fresher));
+        for (int k = 0; k < 5; ++k) { again->setSize (again->getWidth(), again->getHeight() + 1); again->setSize (again->getWidth(), again->getHeight() - 1); again.reset(); again = shell (p()); }
+        check ("opening again and again changes nothing", near (*again));
+        const int logical = again->inside().getWidth();
+        again->inside().rescale (1.5);
+        check ("the size menu scales the window", std::abs (again->getWidth() - logical * 1.5) <= 1 && again->inside().getWidth() == logical && covers (*again));
+        again->setScaleFactor (2);
+        check ("scaling adds to the scale of the host", std::abs (juce::Component::getApproximateScaleFactorForComponent (&again->inside()) - 3) < 0.01);
+        again->setScaleFactor (1);
+        again->inside().rescale (1);
+        if (! free) { again->inside().setCompact (true); const bool small = again->inside().compact(), fits = covers (*again); again->inside().setCompact (false); if (small) check ("the compact window keeps a shape of its own", fits && covers (*again)); }
+        const auto first = [] (int across, int down, int w, int h) { return Frame::startScale ({ 0, 0, across, down }, w, h); };
+        check ("a window that would fill a laptop screen opens smaller", first (1280, 752, 1240, 700) < 1 && first (1280, 752, 1360, 820) < 1 && first (1920, 1040, 1360, 820) == 1 && first (0, 0, 1240, 700) == 1);
+    }
+
     void extras (const char* knob, const char* bandKnob = nullptr)
     {
         fresh();
         p().undo.clearUndoHistory();
-        std::unique_ptr<juce::AudioProcessorEditor> window (p().createEditor());
+        std::unique_ptr<juce::AudioProcessorEditor> window (p().createFrame());
         auto& frame = dynamic_cast<Frame&> (*window);
         auto& library = p().library;
         auto* q = p().tree.getParameter (knob);
@@ -577,27 +634,8 @@ public:
         p().restartMeters();
         check ("and then starts again", p().highest < 0.0001f);
 
-        const int wide = frame.getWidth(), tall = frame.getHeight();
-        frame.setSize (wide + 100, tall + 40);
         window.reset();
-        {
-            std::unique_ptr<juce::AudioProcessorEditor> again (p().createEditor());
-            std::unique_ptr<juce::AudioProcessor> other (createPluginFilter());
-            std::unique_ptr<juce::AudioProcessorEditor> fresher (other->createEditorIfNeeded());
-            check ("the window size is remembered, also for new instances", again->getWidth() == wide + 100 && fresher->getHeight() == tall + 40);
-            fresher->setSize (wide, tall);
-            auto& f = dynamic_cast<Frame&> (*again);
-            f.rescale (1.5);
-            const bool grew = std::abs (f.getTransform().mat00 - 1.5f) < 0.001f;
-            f.setScaleFactor (2);
-            const bool both = std::abs (f.getTransform().mat00 - 3.0f) < 0.001f;
-            f.setScaleFactor (1);
-            f.rescale (1);
-            check ("scaling adds to the scale of the host", grew && both);
-            const auto first = [] (int across, int down, int w, int h) { return Frame::startScale ({ 0, 0, across, down }, w, h); };
-            check ("a window that would fill a laptop screen opens smaller", first (1280, 752, 1240, 700) < 1 && first (1280, 752, 1360, 820) < 1 && first (1920, 1040, 1360, 820) == 1 && first (0, 0, 1240, 700) == 1);
-            f.setSize (wide, tall);
-        }
+        shapes();
 
         juce::ModifierKeys plain (juce::ModifierKeys::leftButtonModifier), shift (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier), command (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::commandModifier);
         Dial dial;
@@ -800,7 +838,7 @@ inline void exporting (const Report& check, const std::vector<Setup>& setups)
     other.p().setStateInformation (state.getData(), (int) state.getSize());
     check ("  the session remembers it", other.p().exportsFinely());
     Take shown ({});
-    std::unique_ptr<juce::AudioProcessorEditor> window (shown.p().createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> window (shown.p().createFrame());
     bool offered = false;
     for (auto* c : window->getChildren())
         if (auto* box = dynamic_cast<Choice*> (c); box != nullptr && box->more != nullptr)

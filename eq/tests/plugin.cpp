@@ -10,7 +10,7 @@ struct Window : juce::Timer
 {
     Window (bool inside, juce::File f) : file (std::move (f))
     {
-        editor.reset (processor.createEditor());
+        editor.reset (processor.createFrame());
         if (inside)
         {
             host.setBounds (150, 60, 1200, 800);
@@ -76,7 +76,7 @@ int main (int argc, char** argv)
         }
     };
 
-    std::unique_ptr<juce::AudioProcessorEditor> made2 (p.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> made2 (p.createFrame());
     auto& editor = dynamic_cast<EqEditor&> (*made2);
     auto& graph = editor.graph;
     const auto event = [&] (juce::Point<float> at, juce::Point<float> from, int clicks)
@@ -359,7 +359,7 @@ int main (int argc, char** argv)
         set (q, 0, P::gain, 12);
         std::array<bool, 5> on {};
         for (int i = 0; i < 5; ++i) { set (q, 0, P::place, (float) i); on[(size_t) i] = q.band (0).on; }
-        std::unique_ptr<juce::AudioProcessorEditor> made3 (q.createEditor());
+        std::unique_ptr<juce::AudioProcessorEditor> made3 (q.createFrame());
         auto& e = dynamic_cast<EqEditor&> (*made3);
         e.graph.choose (0);
         e.tick();
@@ -909,7 +909,7 @@ int main (int argc, char** argv)
         EqProcessor again;
         again.setStateInformation (session.getData(), (int) session.getSize());
         again.prepareToPlay (48000, 512);
-        const std::unique_ptr<juce::AudioProcessorEditor> other (again.createEditor());
+        const std::unique_ptr<juce::AudioProcessorEditor> other (again.createFrame());
         auto& second = dynamic_cast<EqEditor&> (*other);
         second.help (true);
         check ("what it heard is kept with the session", second.helper.heard() && second.helper.ringCount() == h.ringCount() && second.helper.trial().size() > 0 && second.helper.target() == "Pink noise");
@@ -929,7 +929,7 @@ int main (int argc, char** argv)
             }
             notes.getDynamicObject()->setProperty ("rings", rings);
             many.tree.state.setProperty ("view_smart", juce::JSON::toString (notes, true), nullptr);
-            const std::unique_ptr<juce::AudioProcessorEditor> window (many.createEditor());
+            const std::unique_ptr<juce::AudioProcessorEditor> window (many.createFrame());
             auto& e = dynamic_cast<EqEditor&> (*window);
             e.help (true);
             auto& all = e.helper;
@@ -965,7 +965,7 @@ int main (int argc, char** argv)
             EqProcessor both;
             both.enableAllBuses();
             both.prepareToPlay (48000, 512);
-            const std::unique_ptr<juce::AudioProcessorEditor> window (both.createEditor());
+            const std::unique_ptr<juce::AudioProcessorEditor> window (both.createFrame());
             auto& e = dynamic_cast<EqEditor&> (*window);
             e.help (true);
             e.helper.choose ("Pink noise");
@@ -1240,7 +1240,7 @@ int main (int argc, char** argv)
         for (const auto& [set, group] : { std::pair { Set::create5point1(), (int) Speakers::notLfe }, std::pair { Set::stereo(), 0 } })
         {
             Surround fresh (set);
-            std::unique_ptr<juce::AudioProcessorEditor> window (fresh.p().createEditor());
+            std::unique_ptr<juce::AudioProcessorEditor> window (fresh.p().createFrame());
             auto& own = dynamic_cast<EqEditor&> (*window);
             own.graph.mouseDoubleClick (press (own.graph, own.graph.getLocalBounds().toFloat().getCentre()));
             b.check ("a new band leaves the LFE out", dynamic_cast<P&> (fresh.p()).value (0, P::on) > 0.5f && dynamic_cast<P&> (fresh.p()).group (0) == group);
@@ -1272,7 +1272,7 @@ int main (int argc, char** argv)
         }
     }
     {
-        std::unique_ptr<juce::AudioProcessorEditor> window (b.p().createEditor());
+        std::unique_ptr<juce::AudioProcessorEditor> window (b.p().createFrame());
         b.fresh();
         for (const auto& [f, v] : std::initializer_list<std::pair<P::Field, float>> { { P::on, 1.0f }, { P::frequency, 1000.0f }, { P::range, -9.0f }, { P::threshold, -80.0f }, { P::q, 0.5f }, { P::spectral, 1.0f } }) b.p().put (P::id (0, f), v);
         b.p().put ("mode", 2);

@@ -93,7 +93,7 @@ int main (int argc, char** argv)
         }
     b.check ("a spectrum is never read past its end", inside);
 
-    std::unique_ptr<juce::AudioProcessorEditor> window (p.createEditorIfNeeded());
+    std::unique_ptr<juce::AudioProcessorEditor> window (p.createFrame());
     auto& editor = dynamic_cast<AnalyserEditor&> (*window);
     auto& board = editor.board;
     const auto run = [&] (double time, auto&& wave) { for (int k = 0; k < (int) (time * 48000 / 1024); ++k) { b.play (2, wave); editor.tick (1024 / 48000.0); } };
@@ -623,7 +623,7 @@ int main (int argc, char** argv)
         bool right = s.fits;
         for (int i = 0; i < set.size(); ++i) right = right && std::abs (out[(size_t) i] - levels[(size_t) i]) < 0.01 && std::abs (level (q.highest[(size_t) i]) - levels[(size_t) i]) < 0.05;
         b.check ("each speaker passes unchanged and has its own true peak", right);
-        const std::unique_ptr<juce::AudioProcessorEditor> shown (q.createEditor());
+        const std::unique_ptr<juce::AudioProcessorEditor> shown (q.createFrame());
         auto& frame = dynamic_cast<AnalyserEditor&> (*shown);
         frame.tick();
         frame.board.createComponentSnapshot (frame.board.getLocalBounds());
@@ -639,5 +639,6 @@ int main (int argc, char** argv)
         if (set.size() > 2) s.window (b, levels);
     }
     window.reset();
+    b.shapes();
     return b.result();
 }
