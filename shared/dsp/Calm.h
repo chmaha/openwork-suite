@@ -1,8 +1,8 @@
 #pragma once
 #include <cstdint>
-#if (defined(__SSE2__) || defined(_M_X64)) && ! defined(_M_ARM64EC)
+#if defined(__SSE2__) || defined(_M_X64)
 #include <xmmintrin.h>
-#elif defined(_M_ARM64) || defined(_M_ARM64EC)
+#elif defined(_M_ARM64)
 #include <intrin.h>
 #endif
 
@@ -17,7 +17,7 @@ public:
     Calm& operator= (const Calm&) = delete;
 
 private:
-#if (defined(__SSE2__) || defined(_M_X64)) && ! defined(_M_ARM64EC)
+#if defined(__SSE2__) || defined(_M_X64)
     static constexpr std::uint64_t flush = 0x8040;
     static std::uint64_t read() { return _mm_getcsr(); }
     static void write (std::uint64_t v) { _mm_setcsr ((unsigned) v); }
@@ -25,7 +25,7 @@ private:
     static constexpr std::uint64_t flush = 1 << 24;
     static std::uint64_t read() { std::uint64_t v; asm volatile ("mrs %0, fpcr" : "=r" (v)); return v; }
     static void write (std::uint64_t v) { asm volatile ("msr fpcr, %0" : : "r" (v)); }
-#elif defined(_M_ARM64) || defined(_M_ARM64EC)
+#elif defined(_M_ARM64)
     static constexpr std::uint64_t flush = 1 << 24;
     static std::uint64_t read() { return (std::uint64_t) _ReadStatusReg (ARM64_FPCR); }
     static void write (std::uint64_t v) { _WriteStatusReg (ARM64_FPCR, (__int64) v); }

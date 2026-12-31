@@ -32,8 +32,6 @@ jobs:
             runner: ubuntu-22.04-arm
           - os: windows
             runner: windows-2022
-          - os: windows-arm64
-            runner: windows-11-arm
           - os: macos
             runner: macos-15
     runs-on: ${{ matrix.runner }}
@@ -57,7 +55,6 @@ jobs:
           case "${{ matrix.os }}" in
             linux*)  CC=gcc-12 CXX=g++-12 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ;;
             windows) cmake -S . -B build -G "Visual Studio 17 2022" -A x64 ;;
-            windows-arm64) cmake -S . -B build -A ARM64EC ;;
             macos)   cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 ;;
           esac
 

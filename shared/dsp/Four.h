@@ -1,13 +1,13 @@
 #pragma once
-#if (defined(__SSE2__) || defined(_M_X64)) && ! defined(_M_ARM64EC)
+#if defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
-#elif defined(__aarch64__) || defined(_M_ARM64) || defined(_M_ARM64EC)
+#elif defined(__aarch64__) || defined(_M_ARM64)
 #include <arm_neon.h>
 #endif
 
 namespace openwork
 {
-#if (defined(__SSE2__) || defined(_M_X64)) && ! defined(_M_ARM64EC)
+#if defined(__SSE2__) || defined(_M_X64)
 struct Four
 {
     __m128 v = _mm_setzero_ps();
@@ -17,7 +17,7 @@ struct Four
     Four operator+ (Four o) const { return { _mm_add_ps (v, o.v) }; }
     Four operator* (Four o) const { return { _mm_mul_ps (v, o.v) }; }
 };
-#elif defined(__aarch64__) || defined(_M_ARM64) || defined(_M_ARM64EC)
+#elif defined(__aarch64__) || defined(_M_ARM64)
 struct Four
 {
     float32x4_t v = vdupq_n_f32 (0);

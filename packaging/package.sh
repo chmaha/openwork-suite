@@ -27,10 +27,9 @@ cp libs/faac/COPYING "$work/licences/faac.txt"
 cp libs/faad2/COPYING "$work/licences/faad2.txt"
 cp docs/SOURCES.md "$work/licences/Sources and credits.md"
 sed "s/@VERSION@/$version/" "packaging/$family/READ-ME.txt" > "$work/READ-ME.txt"
-case "$system" in
-    linux-arm64)   sed -i -e "1s/Linux/Linux on ARM/" -e "s/^Needs a 64-bit PC with/Needs a 64-bit ARM computer (aarch64) with/" "$work/READ-ME.txt" ;;
-    windows-arm64) sed -i -e "1s/Windows/Windows on ARM/" -e "s/^To install/Needs Windows 11 on an ARM computer. For Intel and AMD, use the other Windows download.\n\nTo install/" "$work/READ-ME.txt" ;;
-esac
+if [ "$system" = linux-arm64 ]; then
+    sed -i -e "1s/Linux/Linux on ARM/" -e "s/^Needs a 64-bit PC with/Needs a 64-bit ARM computer (aarch64) with/" "$work/READ-ME.txt"
+fi
 if [ "$system" = macos ]; then
     sed "s/@VERSION@/$version/" "packaging/macos/Install Openwork Suite.command" > "$work/Install Openwork Suite.command"
     chmod +x "$work/Install Openwork Suite.command"
