@@ -21,7 +21,7 @@ for vst in "$bundle"/VST3/*.vst3; do
         chmod +x "$work/$name/Install $plugin.command"
     fi
     case "$system" in
-        linux) tar -C "$work" -czf "$out/$name.tar.gz" "$name" ;;
+        linux*) tar -C "$work" -czf "$out/$name.tar.gz" "$name" ;;
         *)     rm -f "$out/$name.zip"; (cd "$work" && zip -q -r -y "$out/$name.zip" "$name") ;;
     esac
     rm -rf "${work:?}/$name"

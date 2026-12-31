@@ -28,8 +28,12 @@ jobs:
         include:
           - os: linux
             runner: ubuntu-22.04
+          - os: linux-arm64
+            runner: ubuntu-22.04-arm
           - os: windows
             runner: windows-2022
+          - os: windows-arm64
+            runner: windows-11-arm
           - os: macos
             runner: macos-15
     runs-on: ${{ matrix.runner }}
@@ -42,7 +46,7 @@ jobs:
           submodules: recursive
 
       - name: Linux packages
-        if: matrix.os == 'linux'
+        if: startsWith(matrix.os, 'linux')
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build g++-12 libasound2-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev \
@@ -51,8 +55,9 @@ jobs:
       - name: Configure
         run: |
           case "${{ matrix.os }}" in
-            linux)   CC=gcc-12 CXX=g++-12 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ;;
+            linux*)  CC=gcc-12 CXX=g++-12 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ;;
             windows) cmake -S . -B build -G "Visual Studio 17 2022" -A x64 ;;
+            windows-arm64) cmake -S . -B build -A ARM64EC ;;
             macos)   cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15 ;;
           esac
 
@@ -63,7 +68,7 @@ jobs:
         run: |
           export OPENWORK_PATIENCE=5
           run="ctest --test-dir build -C Release --output-on-failure"
-          [ "${{ matrix.os }}" = linux ] && run="xvfb-run -a $run"
+          case "${{ matrix.os }}" in linux*) run="xvfb-run -a $run" ;; esac
           $run
 
       - name: Package

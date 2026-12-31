@@ -6,8 +6,10 @@ One download for each system. Each holds every plugin as VST3 and CLAP. READ-ME.
 
 | System | Download |
 |---|---|
-| Linux, 64-bit | Openwork-Suite-$version-linux.tar.gz |
-| Windows, 64-bit | Openwork-Suite-$version-windows.zip |
+| Linux, Intel and AMD | Openwork-Suite-$version-linux.tar.gz |
+| Linux, ARM | Openwork-Suite-$version-linux-arm64.tar.gz |
+| Windows, Intel and AMD | Openwork-Suite-$version-windows.zip |
+| Windows, ARM | Openwork-Suite-$version-windows-arm64.zip |
 | macOS, Apple and Intel | Openwork-Suite-$version-macos.zip |
 
 | Plugin | Version |
