@@ -1,0 +1,1019 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork Limiter manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork Limiter manual</h1><p>For version 0.9.2</p><div class="go"><a href="limiter-manual.pdf">Download as PDF</a><a href="limiter.html">About Openwork Limiter</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#main-controls" id="toc-main-controls">Main controls</a>
+<ul>
+<li><a href="#styles" id="toc-styles">Styles</a></li>
+</ul></li>
+<li><a href="#the-chain" id="toc-the-chain">The chain</a>
+<ul>
+<li><a href="#the-settings-of-each-stage"
+id="toc-the-settings-of-each-stage">The settings of each stage</a></li>
+</ul></li>
+<li><a href="#loudness" id="toc-loudness">Loudness</a></li>
+<li><a href="#smart" id="toc-smart">Smart</a></li>
+<li><a href="#the-display" id="toc-the-display">The display</a></li>
+<li><a href="#exporting" id="toc-exporting">Exporting</a></li>
+<li><a href="#surround" id="toc-surround">Surround</a></li>
+<li><a href="#every-control" id="toc-every-control">Every
+control</a></li>
+<li><a href="#factory-presets" id="toc-factory-presets">Factory
+presets</a></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#presets" id="toc-presets">Presets</a>
+<ul>
+<li><a href="#in-the-browser" id="toc-in-the-browser">In the
+browser</a></li>
+<li><a href="#where-they-are-kept" id="toc-where-they-are-kept">Where
+they are kept</a></li>
+</ul></li>
+<li><a href="#comparing" id="toc-comparing">Comparing</a>
+<ul>
+<li><a href="#blind-test" id="toc-blind-test">Blind test</a></li>
+</ul></li>
+<li><a href="#midi" id="toc-midi">MIDI</a></li>
+<li><a href="#window" id="toc-window">Window</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork Limiter last on your main output and play the loudest
+part.</li>
+<li>Turn up <strong>Gain</strong> until the music is as loud as you
+want.</li>
+<li>Set <strong>Ceiling</strong>, the highest level the output may
+reach. -1 dB with <strong>True peak</strong> on is a good start for
+streaming.</li>
+<li>Switch on <strong>Unity gain</strong> to compare without the extra
+loudness. If you hear harm, use less Gain or try another
+<strong>Style</strong>.</li>
+<li>Switch Unity gain off again before you export.</li>
+</ol>
+<figure>
+<img src="img/openwork-limiter.png"
+alt="Gain at the bottom left, the chain of stages above it, loudness at the right" />
+<figcaption aria-hidden="true">Gain at the bottom left, the chain of
+stages above it, loudness at the right</figcaption>
+</figure>
+<h1 id="main-controls">Main controls</h1>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Style</td>
+<td>How the volume recovers after a peak, from Clear to Gentle</td>
+</tr>
+<tr>
+<td>Gain</td>
+<td>Turns the sound up into the limiter</td>
+</tr>
+<tr>
+<td>Lookahead</td>
+<td>0 to 5 ms. Starts each dip a little before the peak. Longer is
+cleaner, shorter is louder. It never changes the delay</td>
+</tr>
+<tr>
+<td>Attack, Release</td>
+<td>Up to 2000 and 5000 ms. The slow recovery that takes over when the
+sound stays loud</td>
+</tr>
+<tr>
+<td>Auto release</td>
+<td>Adapts the release to the sound</td>
+</tr>
+<tr>
+<td>Link peaks, Link recovery</td>
+<td>How closely left and right move together</td>
+</tr>
+<tr>
+<td>Ceiling</td>
+<td>-30 to 0 dB. The output never passes it. You can also drag it on the
+display</td>
+</tr>
+<tr>
+<td>True peak</td>
+<td>Also keeps the peaks between the samples under the ceiling</td>
+</tr>
+<tr>
+<td>Steady bass</td>
+<td>Holds the volume still on deep notes, so they stay clean. Without
+it, the sound gets a little louder and rougher</td>
+</tr>
+<tr>
+<td>Unity gain</td>
+<td>Takes the added gain back off, so you can judge the sound</td>
+</tr>
+<tr>
+<td>Sidechain</td>
+<td>Also turns the sound down when the sidechain input passes the
+ceiling</td>
+</tr>
+<tr>
+<td>DC filter</td>
+<td>Removes a constant offset, below 4 Hz</td>
+</tr>
+<tr>
+<td>Removed</td>
+<td>Plays only what the limiter takes away</td>
+</tr>
+</tbody>
+</table>
+<h2 id="styles">Styles</h2>
+<table class="">
+<thead>
+<tr>
+<th>Style</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clear</td>
+<td>Lets go at once after each peak. Good on most music</td>
+</tr>
+<tr>
+<td>Punch</td>
+<td>Keeps drums forward, with a quick and a slow recovery</td>
+</tr>
+<tr>
+<td>Lively</td>
+<td>Reacts and recovers fast, for loud and rhythmic music</td>
+</tr>
+<tr>
+<td>Even</td>
+<td>Takes over a little later and recovers steadily</td>
+</tr>
+<tr>
+<td>Bold</td>
+<td>Loud and forward, for rock and electronic music</td>
+</tr>
+<tr>
+<td>Full</td>
+<td>Loud with little change of tone. Good on most music</td>
+</tr>
+<tr>
+<td>Glue</td>
+<td>Ties a drum group or a mix together</td>
+</tr>
+<tr>
+<td>Gentle</td>
+<td>The cleanest, for sound that must not seem limited</td>
+</tr>
+</tbody>
+</table>
+<p>Bold, Full, Glue and Gentle look further ahead: they delay the sound
+by 56 to 58 ms at 48 kHz, the other four by 6 to 8 ms. Gentle keeps its
+own attack and lookahead.</p>
+<h1 id="the-chain">The chain</h1>
+<p>Compressor, limiter, high limiter and clipper stand in a row under
+the graph. Switch each on or off, or drag it to another place. The
+<strong>Ceiling</strong> always comes last. Click a block for its
+settings.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Stage</th>
+<th>What it is for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compressor</td>
+<td>Evens out the sound before it is made loud</td>
+</tr>
+<tr>
+<td>Limiter</td>
+<td>The main stage. Click it to see how much each of five frequency
+ranges is turned down</td>
+</tr>
+<tr>
+<td>High limiter</td>
+<td>Holds back highs that get too strong</td>
+</tr>
+<tr>
+<td>Clipper</td>
+<td>Flattens the tops of the highest peaks, so the limiter has less to
+do. It works best in front of the limiter, and always adds some
+distortion</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Bands</strong>, in the limiter's settings, lets the ranges
+that make a peak take most of the reduction, so a bass drum leaves the
+highs alone. <strong>Focus</strong> chooses which ranges give way first.
+<strong>Middle and sides</strong> treats those two apart.</p>
+<p>Click a range to hear only that one, and again to stop. The meters
+keep showing the whole sound, and exports always contain all of it.</p>
+<p><strong>Default order</strong>, above the row, puts the stages back
+as compressor, limiter, high limiter, clipper.</p>
+<p>In the settings of each stage, choose <strong>Left and right</strong>
+or <strong>Middle and sides</strong>. <strong>Hear what it
+removes</strong> plays only what that stage takes away. It works for the
+compressor, the high limiter and the clipper.</p>
+<p>If the clipper stands behind the limiter, there may be nothing left
+for it. The settings tell you so: move it in front, or set <strong>Clip
+at</strong> below 0 dB. When it takes a lot, they warn that it can sound
+rough.</p>
+<h2 id="the-settings-of-each-stage">The settings of each stage</h2>
+<h3 id="compressor">Compressor</h3>
+<table class="short ">
+<thead>
+<tr>
+<th>Kind</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clean</td>
+<td>Exact and neutral</td>
+</tr>
+<tr>
+<td>Leveller</td>
+<td>Holds still in pauses and moves slowly, for an even level</td>
+</tr>
+<tr>
+<td>Three bands</td>
+<td>Bass, middle and highs are each held on their own</td>
+</tr>
+</tbody>
+</table>
+<table class="short four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drive</td>
+<td>Turns the sound up before the compressor</td>
+<td>-12 to 12 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Threshold</td>
+<td>The level where it starts to turn down. Measured on the sound that
+reaches this stage</td>
+<td>-40 to 0 dB</td>
+<td>-12 dB</td>
+</tr>
+<tr>
+<td>Ratio</td>
+<td>How firmly it holds the sound</td>
+<td>1:1 to 10:1</td>
+<td>2:1</td>
+</tr>
+<tr>
+<td>Attack</td>
+<td>How fast it turns down</td>
+<td>0.1 to 300 ms</td>
+<td>30 ms</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>How fast it lets go</td>
+<td>10 to 2000 ms</td>
+<td>200 ms</td>
+</tr>
+<tr>
+<td>Mix</td>
+<td>How much of the compressed sound is used</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+</tbody>
+</table>
+<h3 id="limiter">Limiter</h3>
+<table class="short four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bands</td>
+<td>At 0 % every peak turns the whole sound down. Higher values turn
+down mostly the ranges that make the peak, so a bass drum leaves the
+highs alone. Adds 9 ms of delay. It always measures between the samples
+too, so Oversampling is not needed</td>
+<td>0 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Focus</td>
+<td>Which ranges give way first when Bands is up. To the right bass and
+top, so voices and the middle stay forward. To the left the middle</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Edge 1</td>
+<td>Where the lowest range ends</td>
+<td>80 to 400 Hz</td>
+<td>120 Hz</td>
+</tr>
+<tr>
+<td>Edge 2</td>
+<td>Where the second range ends</td>
+<td>300 Hz to 1.5 kHz</td>
+<td>600 Hz</td>
+</tr>
+<tr>
+<td>Edge 3</td>
+<td>Where the third range ends</td>
+<td>1.2 to 6 kHz</td>
+<td>2.5 kHz</td>
+</tr>
+<tr>
+<td>Edge 4</td>
+<td>Where the highest range begins</td>
+<td>4 to 14 kHz</td>
+<td>8 kHz</td>
+</tr>
+</tbody>
+</table>
+<h3 id="high-limiter">High limiter</h3>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Kind</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed level</td>
+<td>Highs never get louder than Threshold</td>
+</tr>
+<tr>
+<td>Relative</td>
+<td>Turns the highs down when they make up too much of the whole sound,
+at any loudness</td>
+</tr>
+</tbody>
+</table>
+<table class="short four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Threshold</td>
+<td>The level the highs may reach. Used with Fixed level</td>
+<td>-48 to 6 dB</td>
+<td>-18 dB</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>The most it takes away. Used with Relative</td>
+<td>0 to 18 dB</td>
+<td>6 dB</td>
+</tr>
+<tr>
+<td>Frequency</td>
+<td>Where the highs begin</td>
+<td>1.5 to 18 kHz</td>
+<td>8 kHz</td>
+</tr>
+<tr>
+<td>Mix</td>
+<td>How much of the effect is used</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+</tbody>
+</table>
+<h3 id="clipper">Clipper</h3>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Kind</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Whole sound</td>
+<td>Clips everything together. The strongest effect, and bass peaks take
+some highs with them</td>
+</tr>
+<tr>
+<td>Bass and highs</td>
+<td>Clips bass and highs separately, so a bass drum leaves the highs
+alone. Adds 8 ms of delay at 48 kHz</td>
+</tr>
+<tr>
+<td>Bass only</td>
+<td>Clips only the bass and leaves the rest alone. Adds 8 ms of delay at
+48 kHz</td>
+</tr>
+</tbody>
+</table>
+<table class="short four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clip at</td>
+<td>The clip level, counted from the ceiling. Lower clips more</td>
+<td>-12 to 12 dB</td>
+<td>3 dB</td>
+</tr>
+<tr>
+<td>Softness</td>
+<td>Bends the sound gently into the clip level. Cleaner edges, but it
+reaches more of the sound</td>
+<td>0 to 100 %</td>
+<td>20 %</td>
+</tr>
+<tr>
+<td>Bass edge</td>
+<td>Where the bass ends when bass and highs are treated apart</td>
+<td>80 to 500 Hz</td>
+<td>150 Hz</td>
+</tr>
+<tr>
+<td>Drive</td>
+<td>Turns the sound up before the clipper</td>
+<td>-12 to 12 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Mix</td>
+<td>How much of the clipping is used</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+</tbody>
+</table>
+<h1 id="loudness">Loudness</h1>
+<p>The meters show peaks for left and right, then momentary (M),
+short-term (S) and integrated (I) loudness.</p>
+<ul>
+<li><strong>Target:</strong> pick one under the meters: -9 LUFS is loud,
+-14 suits most streaming, -16 podcasts and Apple Music, -23 European and
+-24 American broadcast. <strong>Other</strong> takes any value from -40
+to -5 LUFS, and there can be no target. Or click the integrated loudness
+to use what you hear now. That way you can play a recording you like,
+click, then match your own.</li>
+<li><strong>Match</strong> sets Gain to reach the target, from what has
+been heard so far. When the limiter works hard, play the part again and
+press it once more. It only turns up: if the sound is too loud even at 0
+dB, the button says by how much.</li>
+<li><strong>Loudness range</strong> tells how far quiet and loud parts
+lie apart.</li>
+<li><strong>Measuring</strong> means that the integrated value may still
+move.</li>
+<li><strong>Pause</strong> holds the long readings,
+<strong>Restart</strong> begins again.</li>
+<li>Click M or S to start that reading again.</li>
+</ul>
+<p>Click the bars for their menu:</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Output scale</td>
+<td>60 dB even, 48, 32 or 16 dB with more room at the top, or K-20, K-14
+and K-12</td>
+</tr>
+<tr>
+<td>Output shows true peaks</td>
+<td>Includes the peaks between the samples</td>
+</tr>
+<tr>
+<td>Loudness scale</td>
+<td>Close: 9 above the target and 18 below. Wide: 18 above and 36
+below</td>
+</tr>
+<tr>
+<td>Numbers</td>
+<td>As LUFS, or as distance from the target</td>
+</tr>
+<tr>
+<td>Restart when playback starts</td>
+<td>Begins the long readings again each time</td>
+</tr>
+</tbody>
+</table>
+<h1 id="smart">Smart</h1>
+<figure>
+<img src="limiter-smart.png"
+alt="Smart has tried every Gain on the part it heard" />
+<figcaption aria-hidden="true">Smart has tried every Gain on the part it
+heard</figcaption>
+</figure>
+<p>Smart listens to your loudest part and tries every Gain on it. You
+see how loud and how lively each would come out. Pick a goal and press
+<strong>Set Gain</strong>. Nothing changes before that, and undo takes
+it back. Play at least five seconds. A minute is plenty.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Goal</th>
+<th>What it keeps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open</td>
+<td>Nearly all of the peaks: classical, jazz, acoustic</td>
+</tr>
+<tr>
+<td>Natural</td>
+<td>Livelier than most releases</td>
+</tr>
+<tr>
+<td>Dense</td>
+<td>As dense as much modern music</td>
+</tr>
+<tr>
+<td>Loud</td>
+<td>Very dense. Expect to hear the limiter</td>
+</tr>
+<tr>
+<td>My recordings</td>
+<td>As lively as the recordings you add. Press <strong>Add</strong>, or
+drop files on the window. Click one in the list to remove it</td>
+</tr>
+</tbody>
+</table>
+<p>It shows the loudness, the dynamics and the most reduction you will
+get. It also tells you if your music is already denser than the goal, or
+louder than most streaming services play it.</p>
+<p>The <strong>Styles</strong>, <strong>Release</strong> and
+<strong>Clipper</strong> pages play the same part through every choice,
+all at the same loudness, and show how much of the attacks each one
+keeps. <strong>Quieter</strong> and <strong>Louder</strong> set that
+loudness. Click a dot to take the setting together with its Gain, and
+again to go back.</p>
+<p>It counts attacks only, not distortion. The best number is not always
+the best sound.</p>
+<h1 id="the-display">The display</h1>
+<ul>
+<li>The pale line is the short-term loudness, the dashed line your
+target.</li>
+<li>Click a peak to read how loud it was and how far it was turned
+down.</li>
+<li>The time button shows 5, 10 or 20 seconds, 1 or 5 minutes, or
+everything since the last restart.</li>
+<li>Right-click for the height (18, 36, 48 or 60 dB), the labels of the
+biggest reductions, or to count from K-12, K-14 or K-20 instead of full
+scale.</li>
+<li>The output bars show the RMS level in full colour and the peak
+behind it. They turn yellow while Unity gain is on.</li>
+<li>The window button has a <strong>Compact</strong> size without the
+graph.</li>
+</ul>
+<h1 id="exporting">Exporting</h1>
+<p><strong>Dither</strong> is for exporting to a lower bit depth: 16,
+18, 20, 22 or 24 bit. Use it as the very last step.
+<strong>Shaping</strong> moves its noise to where the ear hears it
+least: mild, medium or strong. Strong moves the most, but adds the most
+noise in all.</p>
+<p><strong>Oversampling</strong>, from 2x to 32x, allows a shorter
+lookahead. The limiter is clean without it, so most material needs none.
+It is off while <strong>Bands</strong> or <strong>Middle and
+sides</strong> is in use, because these always measure between the
+samples.</p>
+<p><strong>Highest when exporting</strong>, at the bottom of the
+Oversampling menu, makes the exported file at the highest setting while
+you work at a light one. The delay is that of the highest setting in
+both, so nothing shifts. The host has to tell the plugin that it is
+exporting.</p>
+<h1 id="surround">Surround</h1>
+<p>On a surround track, up to 9.1.6, the <strong>Speakers</strong>
+button at the top sets how the speakers work together.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Speakers together</td>
+<td>Left: every speaker works alone. Middle: left and right work
+together. Right: all of them do</td>
+</tr>
+<tr>
+<td>Centre works with left and right</td>
+<td>The centre works as closely with the front pair as those two do with
+each other</td>
+</tr>
+<tr>
+<td>Centre joins in</td>
+<td>Off: the centre works alone, whatever the others do</td>
+</tr>
+<tr>
+<td>Sides and rear join in, tops join in</td>
+<td>Off: these pairs never follow the others. Each pair still works
+together</td>
+</tr>
+<tr>
+<td>LFE</td>
+<td><strong>LFE joins in:</strong> off, the LFE is held under the
+ceiling by itself. On, it also works together with all the others</td>
+</tr>
+</tbody>
+</table>
+<p>The numbers show how many dB each speaker is turned down.</p>
+<p><strong>In the limiter</strong>, Speakers has two sliders: how short
+peaks work together, and how the slower recovery does. The LFE is always
+held under the ceiling too, by itself.</p>
+<h1 id="every-control">Every control</h1>
+<p>The explanations are the same as in the plugin. Those of the stages
+are in <strong>The settings of each stage</strong>.</p>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Style</td>
+<td>How the volume moves</td>
+<td>Clear, Punch, Lively, Even, Bold, Full, Glue, Gentle</td>
+<td>Clear</td>
+</tr>
+<tr>
+<td>Gain</td>
+<td>Drives the sound into the ceiling</td>
+<td>0 to 30 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Lookahead</td>
+<td>How early the volume starts to dip before a peak. Longer is cleaner,
+shorter is louder</td>
+<td>0 to 5 ms</td>
+<td>0.25 ms</td>
+</tr>
+<tr>
+<td>Attack</td>
+<td>How long the sound must stay loud before the slow recovery takes
+over</td>
+<td>0 to 2000 ms</td>
+<td>36 ms</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>How fast the slow recovery returns to full volume</td>
+<td>1 to 5000 ms</td>
+<td>227 ms</td>
+</tr>
+<tr>
+<td>Auto release</td>
+<td>Recovers sooner on spiky sound and later on steady sound. Release
+sets the time for typical music</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Link peaks</td>
+<td>How far a peak on one side also turns down the other</td>
+<td>0 to 100 %</td>
+<td>75 %</td>
+</tr>
+<tr>
+<td>Link recovery</td>
+<td>How closely the two sides recover together</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Ceiling</td>
+<td>The level the output never passes</td>
+<td>-30 to 0 dB</td>
+<td>-1 dB</td>
+</tr>
+<tr>
+<td>True peak</td>
+<td>Also keeps peaks between samples under the ceiling</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Unity gain</td>
+<td>Takes the gain back off, so loudness does not sway your judgement.
+Turn off before export</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Removed</td>
+<td>Hear only what the limiter takes away</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>DC filter</td>
+<td>Removes a constant offset below 4 Hz</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Dither</td>
+<td>Adds a trace of noise when exporting to a lower bit depth. Use it
+last</td>
+<td>No dither, 24 bit, 22 bit, 20 bit, 18 bit, 16 bit</td>
+<td>No dither</td>
+</tr>
+<tr>
+<td>Shaping</td>
+<td>Moves dither noise to where the ear is least sensitive. Strong moves
+the most, but adds the most noise in all</td>
+<td>No shaping, Mild, Medium, Strong</td>
+<td>No shaping</td>
+</tr>
+<tr>
+<td>Steady bass</td>
+<td>Holds the volume still on deep notes, so bass stays clean. A little
+quieter</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Sidechain</td>
+<td>Also turns down when the sidechain input passes the ceiling</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Oversampling</td>
+<td>Works out the limiting at a higher rate. Lowers distortion and peaks
+between samples when True peak is off, and changes little when it is on.
+Bands and Middle and sides do not need it. Adds delay and uses more of
+the processor: 32x takes close to half a core</td>
+<td>Normal rate, 2x, 4x, 8x, 16x, 32x rate</td>
+<td>Normal rate</td>
+</tr>
+</tbody>
+</table>
+<h1 id="factory-presets">Factory presets</h1>
+<ul>
+<li>Streaming master</li>
+<li>Loud master</li>
+<li>Loud, clear highs</li>
+<li>Four gentle stages</li>
+<li>Loud, bass on its own</li>
+<li>Safety net</li>
+<li>Drum bus</li>
+<li>Mix glue</li>
+<li>Soft and clean</li>
+<li>16-bit delivery</li>
+</ul>
+<p><strong>Default</strong> brings back the settings the plugin starts
+with.</p>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<p><strong>Alt-drag Gain or Ceiling</strong>, and the other one goes the
+opposite way.</p>
+<h1 id="presets">Presets</h1>
+<p>Click the preset name to open the browser. The arrows beside it, or
+<code>[</code> and <code>]</code>, step through the presets.</p>
+<h2 id="in-the-browser">In the browser</h2>
+<ul>
+<li>Type to search names, folders and tags. The arrow keys try one
+preset after the other.</li>
+<li>On the left, choose all presets, the <strong>Favourites</strong>,
+the ones that came with the plugin or <strong>My presets</strong>. Click
+a star to add a favourite.</li>
+<li><strong>Save as</strong> makes a new preset. <strong>Save
+over</strong> replaces your own one with the settings you have now, and
+asks for a second click.</li>
+<li>Below one of your own presets you can write an author, tags with
+commas between them, and notes.</li>
+<li><strong>Set as default</strong> makes new instances open with your
+settings.</li>
+<li><strong>Copy</strong> and <strong>Paste</strong> carry every setting
+to another instance.</li>
+</ul>
+<p>The menu with more options can rename a preset or move it to the
+trash, open a preset file, show the preset folder, choose another
+folder, forget your default, and switch off searching while you
+type.</p>
+<p>Right-click the preset name for a short menu: favourite, save, copy
+and paste.</p>
+<p>In that menu, <strong>Keep the gain and output settings</strong>
+leaves Gain, Ceiling and the output settings as they are while you try
+presets.</p>
+<h2 id="where-they-are-kept">Where they are kept</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite/Limiter Presets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite\Limiter Presets</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite/Limiter Presets</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="comparing">Comparing</h1>
+<p><strong>A and B</strong> hold two versions of your settings. The
+arrow between them copies the one you hear to the other.</p>
+<p><strong>Bypass at equal loudness:</strong> right-click the bypass
+button. The untouched sound then plays as loud as the processed one was
+over the last three seconds, so you compare the sound and not the
+volume.</p>
+<h2 id="blind-test">Blind test</h2>
+<p><strong>Blind</strong> finds out if you really hear a difference, or
+which version you like better when you don't know which one is
+playing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compare</td>
+<td>The sound with and without the plugin, or A and B</td>
+</tr>
+<tr>
+<td>Question</td>
+<td><strong>Can I hear it?</strong> You say which of the two the hidden
+one is. <strong>Which do I like?</strong> You choose the better of
+two</td>
+</tr>
+<tr>
+<td>Tries</td>
+<td>10, 12 or 16</td>
+</tr>
+<tr>
+<td>At each switch</td>
+<td>Play from the start again, or carry on at the same place</td>
+</tr>
+<tr>
+<td>Passage</td>
+<td>6, 10 or 15 seconds</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Press start and play your music from the place you want to compare.
+This track alone is best. Recording begins with the first sound.</li>
+<li>The plugin makes both versions from it and sets them to the same
+loudness.</li>
+<li>Listen as often as you like, then answer. The host has to keep
+playing.</li>
+</ol>
+<p>The score stays hidden until the end. It then tells you how often
+luck alone would do as well. If no difference was found, there may still
+be one: this test just did not find it. An export never contains the
+test.</p>
+<h1 id="midi">MIDI</h1>
+<p><strong>MIDI</strong> links any knob, button or menu to a
+controller.</p>
+<ol type="1">
+<li>Choose <strong>Link knobs to a controller</strong>.</li>
+<li>Click a control, then move a knob or fader on your controller.</li>
+<li>Right-click a control to remove its link. Escape or Done ends
+it.</li>
+</ol>
+<p>The menu can also:</p>
+<ul>
+<li>remove one link or all of them</li>
+<li>use these links in new instances, or go back to the kept links</li>
+<li>switch MIDI control off for this instance</li>
+<li>let program changes choose presets</li>
+</ul>
+<h1 id="window">Window</h1>
+<p>Drag the corner or an edge, and everything grows or shrinks together.
+The window keeps its shape. The window button has sizes from 75 to 200
+%, and full screen. Escape leaves full screen. <strong>Compact</strong>
+shows it without the graph.</p>
+<p>Click the name at the top left for the version, the licence and links
+to the source code.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

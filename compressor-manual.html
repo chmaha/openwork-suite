@@ -1,0 +1,1204 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork Compressor manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork Compressor manual</h1><p>For version 0.9.2</p><div class="go"><a href="compressor-manual.pdf">Download as PDF</a><a href="compressor.html">About Openwork Compressor</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#the-displays" id="toc-the-displays">The displays</a></li>
+<li><a href="#main-controls" id="toc-main-controls">Main
+controls</a></li>
+<li><a href="#styles" id="toc-styles">Styles</a></li>
+<li><a href="#sidechain" id="toc-sidechain">Sidechain</a>
+<ul>
+<li><a href="#stereo" id="toc-stereo">Stereo</a></li>
+</ul></li>
+<li><a href="#timing" id="toc-timing">Timing</a></li>
+<li><a href="#colour" id="toc-colour">Colour</a></li>
+<li><a href="#levels" id="toc-levels">Levels</a></li>
+<li><a href="#smart" id="toc-smart">Smart</a></li>
+<li><a href="#surround" id="toc-surround">Surround</a></li>
+<li><a href="#every-control" id="toc-every-control">Every control</a>
+<ul>
+<li><a href="#compress-page" id="toc-compress-page">Compress
+page</a></li>
+<li><a href="#sidechain-page" id="toc-sidechain-page">Sidechain
+page</a></li>
+<li><a href="#timing-page" id="toc-timing-page">Timing page</a></li>
+<li><a href="#colour-page" id="toc-colour-page">Colour page</a></li>
+<li><a href="#levels-page" id="toc-levels-page">Levels page</a></li>
+<li><a href="#sidechain-bands" id="toc-sidechain-bands">Sidechain
+bands</a></li>
+</ul></li>
+<li><a href="#factory-presets" id="toc-factory-presets">Factory
+presets</a></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#presets" id="toc-presets">Presets</a>
+<ul>
+<li><a href="#in-the-browser" id="toc-in-the-browser">In the
+browser</a></li>
+<li><a href="#where-they-are-kept" id="toc-where-they-are-kept">Where
+they are kept</a></li>
+</ul></li>
+<li><a href="#comparing" id="toc-comparing">Comparing</a>
+<ul>
+<li><a href="#blind-test" id="toc-blind-test">Blind test</a></li>
+</ul></li>
+<li><a href="#midi" id="toc-midi">MIDI</a></li>
+<li><a href="#window" id="toc-window">Window</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork Compressor on a track and play it.</li>
+<li>Choose a <strong>Style</strong>. <strong>Clean</strong> or
+<strong>Master</strong> if you don't want to hear it,
+<strong>Punch</strong> for drums, <strong>Vocal</strong> for a
+voice.</li>
+<li>Lower the <strong>Threshold</strong> until the big number shows a
+few dB on the loud parts.</li>
+<li>Set <strong>Ratio</strong> for how firmly it holds them.</li>
+<li>Press <strong>Match</strong>, so the result is as loud as the input.
+Now switch bypass on and off: is it better, or only different?</li>
+</ol>
+<figure>
+<img src="img/openwork-compressor.png"
+alt="The curve on the left, level and reduction over time beside it" />
+<figcaption aria-hidden="true">The curve on the left, level and
+reduction over time beside it</figcaption>
+</figure>
+<h1 id="the-displays">The displays</h1>
+<p>The left graph shows how loud each level comes out. The dot is the
+sound right now. Drag the round handle for the threshold and the other
+one for the ratio. The wheel changes the knee.</p>
+<p>The display beside it shows the input, the output and the change in
+volume over time. <strong>Overlay</strong> lays the graph over it. The
+line under the big number shows the total change with makeup, and how
+long the compressor needs to let go.</p>
+<p><strong>Right-click</strong> the display for the scale, from 12 to 90
+dB, and for the place of the graph: beside the display, on top of it, or
+hidden. The time button shows 5 seconds to 5 minutes.</p>
+<h1 id="main-controls">Main controls</h1>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Threshold</td>
+<td>-60 to 0 dB. Where it starts</td>
+</tr>
+<tr>
+<td>Ratio</td>
+<td>1:1 to infinite. How firmly it holds</td>
+</tr>
+<tr>
+<td>Knee</td>
+<td>0 to 72 dB. How gradually it starts</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>0 to 60 dB. The most it may change the volume</td>
+</tr>
+<tr>
+<td>Attack</td>
+<td>0.005 to 250 ms</td>
+</tr>
+<tr>
+<td>Hold</td>
+<td>0 to 500 ms. Waits before letting go</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>10 to 2500 ms</td>
+</tr>
+<tr>
+<td>Lookahead</td>
+<td>0 to 20 ms. Starts before the peak arrives, and adds delay</td>
+</tr>
+<tr>
+<td>Auto release</td>
+<td>Lets go quickly after single hits and slowly after long loud
+parts</td>
+</tr>
+<tr>
+<td>Follow level</td>
+<td>Moves the threshold with the overall level, so quiet and loud
+recordings are treated alike</td>
+</tr>
+</tbody>
+</table>
+<h1 id="styles">Styles</h1>
+<table class="">
+
+<thead>
+<tr>
+<th>Style</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clean</td>
+<td>Exact and neutral. Recovers quickly from single hits, slower after
+long loud parts</td>
+</tr>
+<tr>
+<td>Punch</td>
+<td>One plain speed each way. Lets the front of each hit through and
+springs back evenly</td>
+</tr>
+<tr>
+<td>Glue</td>
+<td>Keeps gripping for a moment after a hit, then lets go slowly after
+long parts. For buses</td>
+</tr>
+<tr>
+<td>Opto</td>
+<td>Lets go slowly while it holds a lot, faster and faster as it nears
+rest</td>
+</tr>
+<tr>
+<td>Smooth</td>
+<td>Starts right at the threshold with a gentle ratio that grows with
+the level</td>
+</tr>
+<tr>
+<td>Electro</td>
+<td>Grips fast, settles slowly, and already leans in a little below the
+threshold</td>
+</tr>
+<tr>
+<td>Open</td>
+<td>Springs back at once from hits, and lets go in a straight line after
+long parts</td>
+</tr>
+<tr>
+<td>Vocal</td>
+<td>Only needs a threshold. Quick after single words, calm after long
+phrases</td>
+</tr>
+<tr>
+<td>Master</td>
+<td>Quick on hits, while a slow second path holds long parts still. For
+whole mixes</td>
+</tr>
+<tr>
+<td>Classic</td>
+<td>Listens to its own output with a quick and a slow half, so long
+parts take their time</td>
+</tr>
+<tr>
+<td>Valve</td>
+<td>Listens to its own output. The ratio grows as the sound gets
+louder</td>
+</tr>
+<tr>
+<td>Lift</td>
+<td>Turns up what is below the threshold and leaves peaks alone</td>
+</tr>
+<tr>
+<td>Two-speed</td>
+<td>One detector for short peaks, one for the steady level. Each lets go
+at its own speed</td>
+</tr>
+<tr>
+<td>Three-band</td>
+<td>Splits the sound in three, lifts what is quiet and holds down what
+is loud in each part</td>
+</tr>
+<tr>
+<td>Pump</td>
+<td>Holds on, then lets go in one swoop, for an audible bounce</td>
+</tr>
+</tbody>
+</table>
+<p>With <strong>Vocal</strong>, Ratio and Knee are off.</p>
+<h1 id="sidechain">Sidechain</h1>
+<p>This page sets what the compressor listens to.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What sets it off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>This track</td>
+<td>The sound itself</td>
+</tr>
+<tr>
+<td>Sidechain input</td>
+<td>Another track</td>
+</tr>
+<tr>
+<td>The beat</td>
+<td>The tempo of your song, every 4, 2, 1, 1/2 or 1/4 beats.
+<strong>Beat speed</strong> makes dotted notes at 67 % and triplets at
+150 %, <strong>Beat shift</strong> moves the ducking earlier or later,
+and <strong>Beat length</strong> sets how long each hit lasts</td>
+</tr>
+<tr>
+<td>MIDI notes</td>
+<td>A note, for as long as it sounds</td>
+</tr>
+</tbody>
+</table>
+<p>The beat and MIDI notes are not filtered by the graph.
+<strong>Level</strong> turns up what the compressor listens to, and
+<strong>Hear sidechain</strong> plays it.</p>
+<p>The graph changes only what it listens to, not the sound.
+Double-click to add a band, up to six. Drag it, turn the wheel for its
+Q, and right-click for the rest: shape, slope, which part of the stereo
+sound it changes, on or off, copy, paste and remove.</p>
+<p>The shapes are bell, low shelf, high shelf, low cut, high cut, notch,
+band pass, tilt, flat tilt and all pass. Slopes go from 3 to 96 dB per
+octave, or brickwall. You can also pull the curve itself up or down.</p>
+<table class="">
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wheel</td>
+<td>Q, or the slope of a cut. With Ctrl the gain</td>
+</tr>
+<tr>
+<td>Ctrl-drag</td>
+<td>Q</td>
+</tr>
+<tr>
+<td>Alt-drag</td>
+<td>Keep to one direction</td>
+</tr>
+<tr>
+<td>Ctrl-click, or drag a box</td>
+<td>Choose several</td>
+</tr>
+<tr>
+<td>Ctrl+A</td>
+<td>Choose all</td>
+</tr>
+<tr>
+<td>Ctrl+C, Ctrl+V</td>
+<td>Copy bands, also to another instance</td>
+</tr>
+<tr>
+<td>Delete</td>
+<td>Remove the chosen bands</td>
+</tr>
+</tbody>
+</table>
+<h2 id="stereo">Stereo</h2>
+<p><strong>Works on</strong> chooses stereo, mid only, side only, mid
+turns down sides, sides turn down mid, or mid and sides apart.
+<strong>Mid and sides apart</strong> compresses both at once, the sides
+by how wide the sound is. <strong>Width threshold</strong> sets how wide
+it may be, and the page shows the width now. With the middle or the
+sides only, <strong>Only that part</strong> sets how far the rest is
+left alone.</p>
+<p><strong>Stereo link</strong> makes both sides turn down together.
+<strong>Link below</strong> always links the bass.
+<strong>Difference</strong> sets how much the compressor hears of what
+differs between left and right.</p>
+<h1 id="timing">Timing</h1>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Auto attack</td>
+<td>Grips sooner on sudden hits</td>
+</tr>
+<tr>
+<td>Hold in pauses</td>
+<td>Keeps noise from coming up when the sound stops</td>
+</tr>
+<tr>
+<td>Inertia</td>
+<td>Makes deep reductions faster than light ones, or the other way
+round</td>
+</tr>
+<tr>
+<td>Long parts linger</td>
+<td>Adds a slow recovery after long loud parts, while short hits still
+let go fast. <strong>Builds up</strong> sets how long a part must last
+to count</td>
+</tr>
+<tr>
+<td>Attack shape</td>
+<td>As the style does it, straight in, or rounded, which lets the first
+moment through and then catches up</td>
+</tr>
+<tr>
+<td>Ride level</td>
+<td>Slowly evens out the level before the compressor, by up to 1 to 12
+dB. Differences under 1 dB are left alone</td>
+</tr>
+<tr>
+<td>Peak margin, Steady release</td>
+<td>For the Two-speed style only: how far short peaks must stand out,
+and how it recovers after steady loud sound</td>
+</tr>
+<tr>
+<td>Lookahead delay</td>
+<td>Fixes the delay at none, 1, 5 or 20 ms, so it stays the same while
+you turn Lookahead</td>
+</tr>
+</tbody>
+</table>
+<h1 id="colour">Colour</h1>
+<p><strong>Colour</strong> adds harmonics: Tube, Iron or Bright.
+<strong>Drive</strong> sets how hard, and its volume is made up.
+<strong>Colour first</strong> puts it before the compression. With
+<strong>Colour grows</strong>, it adds more the more the sound is turned
+down. Use it with oversampling, from 2x to 32x, which also helps very
+fast settings.</p>
+<p><strong>By frequency</strong> moves the reduction to the frequencies
+that cause it, so a loud bass note no longer dulls the cymbals. How much
+and how fast the sound is turned down stays the same. It adds about 43
+ms of delay as soon as it is above 0 %. It is not used with the
+Three-band style, the beat or MIDI notes. The picture shows the line set
+by Threshold, what goes in and what comes out.</p>
+<p><strong>Spares nothing</strong> is a menu: the lows, the highs or the
+area around a pitch can be turned down less than the rest. <strong>Spare
+frequency</strong> sets where, <strong>Spare amount</strong> how much of
+the reduction is given back.</p>
+<p><strong>Highest when exporting</strong>, at the bottom of the
+Oversampling menu, makes the exported file at the highest setting while
+you work at a light one. The delay is that of the highest setting in
+both, so nothing shifts. The host has to tell the plugin that it is
+exporting.</p>
+<h1 id="levels">Levels</h1>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Depth</td>
+<td>0 to 200 %. Scales the volume changes</td>
+</tr>
+<tr>
+<td>Mix</td>
+<td>Blends in the untouched sound</td>
+</tr>
+<tr>
+<td>Dry</td>
+<td>Adds the untouched sound on top</td>
+</tr>
+<tr>
+<td>Makeup</td>
+<td>The level of the compressed sound, before Mix</td>
+</tr>
+<tr>
+<td>Auto gain</td>
+<td>Makes up for the lost level, from the threshold and ratio</td>
+</tr>
+<tr>
+<td>Balances</td>
+<td>One each for the input, the compressed sound (middle or sides) and
+the output</td>
+</tr>
+<tr>
+<td>Removed</td>
+<td>Plays only what is taken away</td>
+</tr>
+<tr>
+<td>Match</td>
+<td>Sets Output so that the result is as loud as the input, judged from
+what has been heard so far</td>
+</tr>
+</tbody>
+</table>
+<p>There is no delay until you use Lookahead, oversampling or By
+frequency.</p>
+<h1 id="smart">Smart</h1>
+<p>Press <strong>Listen</strong> and play the loudest part, or open a
+recording: its loudest minute is used. Half a minute is plenty, five
+seconds the least. Say how much the loudest parts should lose, and
+whether to leave it alive or even it out. The knobs move along:
+threshold, ratio, knee, attack and release. <strong>Ride the level
+first</strong> evens out quiet and loud passages before the compressor,
+by at most the dB you choose.</p>
+<p>The text says how much of the sound it works on and how much the
+loudest parts lose. The bars show how often each level occurs, the white
+line how it will be afterwards.</p>
+<p><strong>Compare</strong> brings your earlier settings back for a
+moment. <strong>Back to the proposal</strong> returns to it after you
+turned a knob by hand. <strong>Use these</strong> keeps the new ones.
+Closing Smart without it goes back.</p>
+<p>It needs the compressor to listen to this track, and a style that
+turns loud parts down. It does not guess the instrument and does not
+judge the sound: it only measures how loud and how spiky it is.</p>
+<h1 id="surround">Surround</h1>
+<p>On a surround track, up to 9.1.6, the <strong>Speakers</strong>
+button at the top sets how the speakers work together.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Speakers together</td>
+<td>Left: every speaker works alone. Middle: left and right work
+together. Right: all of them do</td>
+</tr>
+<tr>
+<td>Centre works with left and right</td>
+<td>The centre works as closely with the front pair as those two do with
+each other</td>
+</tr>
+<tr>
+<td>Centre joins in</td>
+<td>Off: the centre works alone, whatever the others do</td>
+</tr>
+<tr>
+<td>Sides and rear join in, tops join in</td>
+<td>Off: these pairs never follow the others. Each pair still works
+together</td>
+</tr>
+<tr>
+<td>LFE</td>
+<td><strong>LFE on its own:</strong> off, the LFE passes unchanged. On,
+it is processed by itself and never moves the others</td>
+</tr>
+</tbody>
+</table>
+<p>The numbers show how many dB each speaker is turned down.</p>
+<h1 id="every-control">Every control</h1>
+<p>The explanations are the same as in the plugin.</p>
+<h2 id="compress-page">Compress page</h2>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Style</td>
+<td>How it reacts</td>
+<td>One of 15, see Styles</td>
+<td>Clean</td>
+</tr>
+<tr>
+<td>Threshold</td>
+<td>Sound above this level is turned down</td>
+<td>-60 to 0 dB</td>
+<td>-18 dB</td>
+</tr>
+<tr>
+<td>Ratio</td>
+<td>How strongly. At 4:1, 4 dB over the threshold comes out as 1 dB</td>
+<td>1:1 to Inf:1</td>
+<td>3:1</td>
+</tr>
+<tr>
+<td>Knee</td>
+<td>How gradually compression sets in around the threshold</td>
+<td>0 to 72 dB</td>
+<td>6 dB</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>The most the volume may change</td>
+<td>0 to 60 dB</td>
+<td>60 dB</td>
+</tr>
+<tr>
+<td>Attack</td>
+<td>Time to reach 90 % of the reduction</td>
+<td>0.005 to 250 ms</td>
+<td>5 ms</td>
+</tr>
+<tr>
+<td>Hold</td>
+<td>Keeps the reduction this long before letting go</td>
+<td>0 to 500 ms</td>
+<td>0 ms</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>Time to recover 90 % of the way</td>
+<td>10 to 2500 ms</td>
+<td>100 ms</td>
+</tr>
+<tr>
+<td>Lookahead</td>
+<td>Reacts this much before the sound arrives. Adds delay, which the
+host makes up for</td>
+<td>0 to 20 ms</td>
+<td>0 ms</td>
+</tr>
+<tr>
+<td>Auto release</td>
+<td>Lets go quickly after single hits and slowly after long loud
+parts</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Follow level</td>
+<td>The threshold moves with the overall level, so quiet and loud
+recordings are treated alike</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sidechain-page">Sidechain page</h2>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Listens to</td>
+<td>What the compressor listens to</td>
+<td>This track, Sidechain input, The beat, MIDI notes</td>
+<td>This track</td>
+</tr>
+<tr>
+<td>Works on</td>
+<td>Which part of the stereo sound is turned down</td>
+<td>Stereo, Mid only, Side only, Mid turns down sides, Sides turn down
+mid, Mid and sides apart</td>
+<td>Stereo</td>
+</tr>
+<tr>
+<td>Hear sidechain</td>
+<td>Hear what the compressor hears</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Stereo link</td>
+<td>At 100 % both sides always turn down together</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Level</td>
+<td>Turns up what the compressor listens to</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Difference</td>
+<td>How much it hears of what differs between left and right. At 0 %
+only what both sides share sets it off</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Link below</td>
+<td>Sound below this always turns both sides down together, whatever the
+stereo link says. All the way down is off</td>
+<td>Off to 2 kHz</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Width threshold</td>
+<td>With mid and sides apart: how wide the sound may be before the sides
+are turned down, as side level against mid level</td>
+<td>-48 to 12 dB</td>
+<td>-12 dB</td>
+</tr>
+<tr>
+<td>Only that part</td>
+<td>With mid or sides only: how far the rest is left alone. At 0 %
+everything turns down together, as with full stereo link</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Beat interval</td>
+<td>How often it ducks when it follows the beat</td>
+<td>4 beats, 2 beats, 1 beat, 1/2 beat, 1/4 beat</td>
+<td>1 beat</td>
+</tr>
+<tr>
+<td>Beat speed</td>
+<td>Runs the beat slower or faster, for dotted notes (67 %) and triplets
+(150 %)</td>
+<td>50 to 200 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Beat shift</td>
+<td>Moves the ducking earlier or later</td>
+<td>-50 to 50 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Beat length</td>
+<td>How long each hit lasts</td>
+<td>1 to 100 %</td>
+<td>10 %</td>
+</tr>
+</tbody>
+</table>
+<h2 id="timing-page">Timing page</h2>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Auto attack</td>
+<td>Grips sooner on sudden hits and later on steady sound. Attack sets
+the usual time</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Attack shape</td>
+<td>Straight in starts at once. Rounded lets the first moment through
+and then catches up</td>
+<td>Attack as the style, Attack straight in, Attack rounded</td>
+<td>Attack as the style</td>
+</tr>
+<tr>
+<td>Inertia</td>
+<td>To the right, deep reductions move faster and light ones slower. To
+the left it is the other way round</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Hold in pauses</td>
+<td>Keeps the reduction when the sound suddenly stops, so noise does not
+come up and the next note starts evenly</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Lookahead delay</td>
+<td>Keeps the delay the same while you turn Lookahead, which then goes
+no further than this. As needed: the shortest that does</td>
+<td>Delay as needed, No lookahead, 1 ms, 5 ms, 20 ms of delay</td>
+<td>Delay as needed</td>
+</tr>
+<tr>
+<td>Ride level</td>
+<td>Slowly evens out the level before the compressor, by up to the dB
+beside it. Differences under 1 dB are left alone</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Ride at most</td>
+<td>The most the level may be moved before the compressor</td>
+<td>1 to 12 dB</td>
+<td>4 dB</td>
+</tr>
+<tr>
+<td>Peak margin</td>
+<td>Two-speed only: how far above the threshold short peaks have to rise
+before they count</td>
+<td>0 to 24 dB</td>
+<td>5 dB</td>
+</tr>
+<tr>
+<td>Steady release</td>
+<td>Two-speed only: recovery after steady loud sound. Release sets the
+recovery after short peaks</td>
+<td>10 to 5000 ms</td>
+<td>300 ms</td>
+</tr>
+<tr>
+<td>Long parts linger</td>
+<td>A second, slower recovery. Long loud parts charge it, short hits
+hardly do. Works with every style</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Builds up</td>
+<td>How long the sound must be held down before the slow recovery has
+charged to 90 %</td>
+<td>10 to 5000 ms</td>
+<td>500 ms</td>
+</tr>
+<tr>
+<td>Slow release</td>
+<td>Time to recover 90 % of the way after long parts. Release sets the
+recovery after short hits</td>
+<td>50 to 10000 ms</td>
+<td>1500 ms</td>
+</tr>
+</tbody>
+</table>
+<h2 id="colour-page">Colour page</h2>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Colour</td>
+<td>Adds harmonics</td>
+<td>No colour, Tube, Iron, Bright</td>
+<td>No colour</td>
+</tr>
+<tr>
+<td>Oversampling</td>
+<td>Runs at a higher rate to keep fast settings and Colour clean. Uses
+more of the processor</td>
+<td>No oversampling, 2x, 4x, 8x, 16x, 32x oversampling</td>
+<td>No oversampling</td>
+</tr>
+<tr>
+<td>Colour first</td>
+<td>Puts Colour before the compression</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Colour grows</td>
+<td>Adds more colour the more the sound is turned down</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Drive</td>
+<td>How hard the colour is driven. Its volume is made up</td>
+<td>-12 to 24 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>By frequency</td>
+<td>Turned up, more and more of the reduction lands only where a
+frequency is over the line, so a loud bass note no longer dulls the
+cymbals. Adds about 43 ms of delay above 0 %. Not used with Three-band,
+the beat or MIDI notes</td>
+<td>0 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Spares</td>
+<td>Turns this part of the sound down less than the rest. While mid and
+sides are treated differently it needs By frequency</td>
+<td>Spares nothing, Spares the lows, Spares around a pitch, Spares the
+highs</td>
+<td>Spares nothing</td>
+</tr>
+<tr>
+<td>Spare frequency</td>
+<td>Where the spared part lies</td>
+<td>20 Hz to 20 kHz</td>
+<td>120 Hz</td>
+</tr>
+<tr>
+<td>Spare amount</td>
+<td>How much of the reduction is given back there</td>
+<td>0 to 100 %</td>
+<td>50 %</td>
+</tr>
+</tbody>
+</table>
+<h2 id="levels-page">Levels page</h2>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Input</td>
+<td>Level going in</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Input balance</td>
+<td>Turns down the left or right side on the way in</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Depth</td>
+<td>Scales the volume changes. 50 % halves them, 200 % doubles them</td>
+<td>0 to 200 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Makeup</td>
+<td>Level of the compressed sound, before Mix</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Mid or sides</td>
+<td>Turns down the middle or the sides of the compressed sound</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Mix</td>
+<td>Blends in the untouched sound</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Dry</td>
+<td>Adds the untouched sound on top, whatever Mix says</td>
+<td>Off to 12 dB</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>Level going out</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Output balance</td>
+<td>Turns down the left or right side on the way out</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Auto gain</td>
+<td>Makes up for the lost level from the threshold and ratio</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Removed</td>
+<td>Hear only what the compressor takes away</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sidechain-bands">Sidechain bands</h2>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hears</td>
+<td>Which part of the stereo sound this band changes for the
+compressor</td>
+<td>Stereo, Mid, Side</td>
+<td>Stereo</td>
+</tr>
+<tr>
+<td>On</td>
+<td>Switch this band on or off</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Shape</td>
+<td>What this band does to the sound the compressor hears</td>
+<td>Bell, low shelf, high shelf, low cut, high cut, notch, band pass,
+tilt, flat tilt, all pass</td>
+<td>Depends on where you click</td>
+</tr>
+<tr>
+<td>Slope</td>
+<td>How steep it is</td>
+<td>3, 6, 12, 18, 24, 36, 48, 72 or 96 dB per octave, or brickwall</td>
+<td>12 dB per octave</td>
+</tr>
+<tr>
+<td>Frequency</td>
+<td>Where the band works</td>
+<td>20 Hz to 20 kHz</td>
+<td>Where you click</td>
+</tr>
+<tr>
+<td>Gain</td>
+<td>How much louder or softer</td>
+<td>-30 to 30 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Q</td>
+<td>How narrow it is</td>
+<td>0.1 to 20</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<h1 id="factory-presets">Factory presets</h1>
+<ul>
+<li>Lead vocal</li>
+<li>Spoken word</li>
+<li>Drum bus punch</li>
+<li>Crushed drums in parallel</li>
+<li>Snare snap</li>
+<li>Bass, steady</li>
+<li>Acoustic guitar</li>
+<li>Mix bus glue</li>
+<li>Master, barely there</li>
+<li>Bring up the quiet parts</li>
+<li>Duck to the beat</li>
+<li>Duck to the sidechain</li>
+</ul>
+<p><strong>Default</strong> brings back the settings the plugin starts
+with.</p>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<p><strong>Alt-drag</strong> one of these, and its partner goes the
+opposite way: Threshold and Drive, Makeup and Dry, Input and Output.</p>
+<p>Click the meters to start them again. Right-click them for the scale,
+from 12 to 90 dB.</p>
+<p><strong>Hear sidechain:</strong> hold the button down to use it only
+for that moment.</p>
+<h1 id="presets">Presets</h1>
+<p>Click the preset name to open the browser. The arrows beside it, or
+<code>[</code> and <code>]</code>, step through the presets.</p>
+<h2 id="in-the-browser">In the browser</h2>
+<ul>
+<li>Type to search names, folders and tags. The arrow keys try one
+preset after the other.</li>
+<li>On the left, choose all presets, the <strong>Favourites</strong>,
+the ones that came with the plugin or <strong>My presets</strong>. Click
+a star to add a favourite.</li>
+<li><strong>Save as</strong> makes a new preset. <strong>Save
+over</strong> replaces your own one with the settings you have now, and
+asks for a second click.</li>
+<li>Below one of your own presets you can write an author, tags with
+commas between them, and notes.</li>
+<li><strong>Set as default</strong> makes new instances open with your
+settings.</li>
+<li><strong>Copy</strong> and <strong>Paste</strong> carry every setting
+to another instance.</li>
+</ul>
+<p>The menu with more options can rename a preset or move it to the
+trash, open a preset file, show the preset folder, choose another
+folder, forget your default, and switch off searching while you
+type.</p>
+<p>Right-click the preset name for a short menu: favourite, save, copy
+and paste.</p>
+<p>In that menu, <strong>Keep Follow level</strong> leaves that switch
+as it is while you try presets.</p>
+<h2 id="where-they-are-kept">Where they are kept</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite/Compressor Presets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite\Compressor Presets</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite/Compressor Presets</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="comparing">Comparing</h1>
+<p><strong>A and B</strong> hold two versions of your settings. The
+arrow between them copies the one you hear to the other.</p>
+<p><strong>Bypass at equal loudness:</strong> right-click the bypass
+button. The untouched sound then plays as loud as the processed one was
+over the last three seconds, so you compare the sound and not the
+volume.</p>
+<h2 id="blind-test">Blind test</h2>
+<p><strong>Blind</strong> finds out if you really hear a difference, or
+which version you like better when you don't know which one is
+playing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compare</td>
+<td>The sound with and without the plugin, or A and B</td>
+</tr>
+<tr>
+<td>Question</td>
+<td><strong>Can I hear it?</strong> You say which of the two the hidden
+one is. <strong>Which do I like?</strong> You choose the better of
+two</td>
+</tr>
+<tr>
+<td>Tries</td>
+<td>10, 12 or 16</td>
+</tr>
+<tr>
+<td>At each switch</td>
+<td>Play from the start again, or carry on at the same place</td>
+</tr>
+<tr>
+<td>Passage</td>
+<td>6, 10 or 15 seconds</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Press start and play your music from the place you want to compare.
+This track alone is best. Recording begins with the first sound.</li>
+<li>The plugin makes both versions from it and sets them to the same
+loudness.</li>
+<li>Listen as often as you like, then answer. The host has to keep
+playing.</li>
+</ol>
+<p>The score stays hidden until the end. It then tells you how often
+luck alone would do as well. If no difference was found, there may still
+be one: this test just did not find it. An export never contains the
+test.</p>
+<h1 id="midi">MIDI</h1>
+<p><strong>MIDI</strong> links any knob, button or menu to a
+controller.</p>
+<ol type="1">
+<li>Choose <strong>Link knobs to a controller</strong>.</li>
+<li>Click a control, then move a knob or fader on your controller.</li>
+<li>Right-click a control to remove its link. Escape or Done ends
+it.</li>
+</ol>
+<p>The menu can also:</p>
+<ul>
+<li>remove one link or all of them</li>
+<li>use these links in new instances, or go back to the kept links</li>
+<li>switch MIDI control off for this instance</li>
+<li>let program changes choose presets</li>
+</ul>
+<h1 id="window">Window</h1>
+<p>Drag the corner or an edge, and everything grows or shrinks together.
+The window keeps its shape. The window button has sizes from 75 to 200
+%, and full screen. Escape leaves full screen. <strong>Compact</strong>
+shows it without the graph.</p>
+<p>Click the name at the top left for the version, the licence and links
+to the source code.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

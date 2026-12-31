@@ -1,0 +1,430 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork Monitor manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork Monitor manual</h1><p>For version 0.6.2</p><div class="go"><a href="monitor-manual.pdf">Download as PDF</a><a href="monitor.html">About Openwork Monitor</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#exports-stay-clean" id="toc-exports-stay-clean">Exports
+stay clean</a></li>
+<li><a href="#the-way-of-the-sound" id="toc-the-way-of-the-sound">The
+way of the sound</a></li>
+<li><a href="#rooms" id="toc-rooms">Rooms</a></li>
+<li><a href="#everyday-speakers" id="toc-everyday-speakers">Everyday
+speakers</a></li>
+<li><a href="#checks" id="toc-checks">Checks</a></li>
+<li><a href="#codec" id="toc-codec">Codec</a></li>
+<li><a href="#reference" id="toc-reference">Reference</a></li>
+<li><a href="#headphone-correction"
+id="toc-headphone-correction">Headphone correction</a></li>
+<li><a href="#every-control" id="toc-every-control">Every
+control</a></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork Monitor last on the master track, and put on
+headphones.</li>
+<li>Set <strong>You listen on</strong> to Headphones.</li>
+<li>Click a room, such as <strong>Small studio</strong>. You hear your
+mix on loudspeakers in that room.</li>
+<li>Try <strong>Phone</strong>, <strong>Car</strong> and
+<strong>TV</strong>. Can you still hear the voice and the bass
+line?</li>
+<li>Click the chosen one again to switch it off.</li>
+</ol>
+<p>It changes only what you hear.</p>
+<figure>
+<img src="img/openwork-monitor.png"
+alt="The row at the top is the way of the sound" />
+<figcaption aria-hidden="true">The row at the top is the way of the
+sound</figcaption>
+</figure>
+<h1 id="exports-stay-clean">Exports stay clean</h1>
+<p>While the host exports, the sound passes through untouched. A few
+hosts do not tell plugins that they export. There, click
+<strong>Monitoring on</strong> to switch it off first.</p>
+<p><strong>Off while exporting</strong> does this. Switch it off only if
+you want the room or the codec in the file. A line at the bottom right
+then reminds you.</p>
+<h1 id="the-way-of-the-sound">The way of the sound</h1>
+<p>The round lights in the top row switch the codec, the room or
+speaker, and the headphone correction on and off. <code>[</code> and
+<code>]</code> step through the list.</p>
+<p><strong>Same loudness</strong> keeps every room, speaker and codec
+equally loud, so louder never wins. Sides, bass and highs alone are left
+as they are. If something would clip, it is turned down, and a line at
+the bottom right says so.</p>
+<h1 id="rooms">Rooms</h1>
+<p>Recordings of real loudspeakers in real rooms, made with a dummy
+head. They work on headphones only. <strong>Amount</strong> sets how
+much of the room you hear. The classroom and the lecture hall have two
+seats, <strong>Front</strong> and <strong>Back</strong>.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Room</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Small studio</td>
+<td>A studio of a university in Berlin with small speakers around the
+seat, 145 cubic metres</td>
+</tr>
+<tr>
+<td>Audio lab</td>
+<td>The audio lab of a university in Cologne, 74 cubic metres. Livelier
+than a control room</td>
+</tr>
+<tr>
+<td>Classroom</td>
+<td>An ordinary classroom in Cologne, 459 cubic metres, not treated for
+sound</td>
+</tr>
+<tr>
+<td>Lecture hall</td>
+<td>A large lecture hall in Cologne, 2560 cubic metres</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Plain crossfeed</strong> lets each ear hear a little of the
+other side, without a room.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cutoff</td>
+<td>300 to 2000 Hz. Below it, each ear also hears the other side</td>
+</tr>
+<tr>
+<td>Amount</td>
+<td>1 to 15 dB. How far the crossed sound stays below the direct one. A
+smaller number is stronger</td>
+</tr>
+<tr>
+<td>Delay</td>
+<td>0 to 0.7 ms. How much later the crossed sound arrives</td>
+</tr>
+</tbody>
+</table>
+<h1 id="everyday-speakers">Everyday speakers</h1>
+<p>Typical examples of their kind, set by hand, not copies of a
+product.</p>
+<table class="">
+
+<thead>
+<tr>
+<th>Speaker</th>
+<th>What it is like</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mix cube</td>
+<td>One small driver, mostly midrange. What works here works in most
+places</td>
+</tr>
+<tr>
+<td>Phone</td>
+<td>One tiny speaker, so everything is mono and there is no bass</td>
+</tr>
+<tr>
+<td>Laptop</td>
+<td>Thin and close together, a little below you</td>
+</tr>
+<tr>
+<td>TV</td>
+<td>A flat TV. The speakers point down or to the back, so voices sound
+boxed in</td>
+</tr>
+<tr>
+<td>Kitchen speaker</td>
+<td>A small mono box with boosted bass</td>
+</tr>
+<tr>
+<td>Car</td>
+<td>You sit to one side, with strong bass and glass all around</td>
+</tr>
+<tr>
+<td>Club</td>
+<td>Huge mono bass and loud highs in a large hall</td>
+</tr>
+</tbody>
+</table>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Loudness</td>
+<td>How far the speaker is turned up. Small ones give up when they are
+loud</td>
+</tr>
+<tr>
+<td>Faults</td>
+<td>Adds its distortion and uneven tone</td>
+</tr>
+</tbody>
+</table>
+<h1 id="checks">Checks</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Check</th>
+<th>What to listen for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mono</td>
+<td>Both sides added together. What gets quiet or thin here has a phase
+problem</td>
+</tr>
+<tr>
+<td>Sides only</td>
+<td>What differs between left and right. This disappears in mono</td>
+</tr>
+<tr>
+<td>Only the bass</td>
+<td>Below 120 Hz, to find clashes between kick and bass</td>
+</tr>
+<tr>
+<td>Fast changes</td>
+<td>Above 6 kHz: clicks, harsh attacks and sharp S sounds</td>
+</tr>
+<tr>
+<td>Very quiet</td>
+<td>As if turned far down: the ear loses bass first. What still stands
+out?</td>
+</tr>
+</tbody>
+</table>
+<p>Checks have no settings. The graph shows what the chosen room,
+speaker or check does to the sound. Green is what you hear.</p>
+<h1 id="codec">Codec</h1>
+<p>Really encodes and decodes while you listen, as MP3, AAC or Opus.</p>
+<table class="short ">
+<thead>
+<tr>
+<th>Codec</th>
+<th>Kilobits per second</th>
+<th>Delay at 48 kHz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Opus</td>
+<td>48, 96, 128, 160 or 192</td>
+<td>About 26 ms</td>
+</tr>
+<tr>
+<td>AAC</td>
+<td>96, 128, 192 or 256</td>
+<td>About 85 ms</td>
+</tr>
+<tr>
+<td>MP3</td>
+<td>128, 192, 256 or 320</td>
+<td>About 119 ms</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Hear only what gets lost</strong> plays the difference.</p>
+<p><strong>Peaks after the codec:</strong> encoding can raise the
+highest peak. The codec card shows the true peak before and after, and
+about how far to lower the master so that it does not clip there. Play
+the loudest part, or all of it. After lowering the master, click the
+numbers and play it again.</p>
+<h1 id="reference">Reference</h1>
+<p>Plays a song you choose, as loud as your mix. Choose it, or drop the
+file on the window, then switch between <strong>Your mix</strong> and
+<strong>Reference</strong>. Its menu starts it again from the beginning
+or removes it.</p>
+<h1 id="headphone-correction">Headphone correction</h1>
+<p>Reads a text file with one filter in each line, as <a
+href="https://autoeq.app">AutoEq</a> offers for thousands of headphones.
+Choose the parametric equaliser there, and drop the file on the window.
+The menu can also open a profile or paste one you copied.
+<strong>Amount</strong> sets how much of it is used.</p>
+<p><strong>Level</strong> turns everything down that you hear, by up to
+30 dB.</p>
+<h1 id="every-control">Every control</h1>
+<p>The explanations are the same as in the plugin.</p>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Room</td>
+<td>How much of the room you hear. At 0 only the direct sound of the
+speakers is left</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Cutoff</td>
+<td>Below this frequency each ear also hears the other side</td>
+<td>300 Hz to 2 kHz</td>
+<td>700 Hz</td>
+</tr>
+<tr>
+<td>Crossfeed</td>
+<td>How far the crossed sound stays below the direct one. A smaller
+number is stronger</td>
+<td>1 to 15 dB</td>
+<td>4.5 dB</td>
+</tr>
+<tr>
+<td>Delay</td>
+<td>How much later the crossed sound arrives at the other ear</td>
+<td>0 to 0.7 ms</td>
+<td>0.25 ms</td>
+</tr>
+<tr>
+<td>Loudness</td>
+<td>How far the speaker is turned up. Small ones give up when they are
+loud. What you hear stays equally loud</td>
+<td>60 to 100 %</td>
+<td>80 %</td>
+</tr>
+<tr>
+<td>Faults</td>
+<td>Distortion and uneven tone of the speaker. At 0 it only has its
+usual curve</td>
+<td>0 to 100 %</td>
+<td>50 %</td>
+</tr>
+<tr>
+<td>Correction</td>
+<td>How much of the headphone profile is used</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Level</td>
+<td>Turns everything down that you hear</td>
+<td>-30 to 0 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Codec</td>
+<td>Really encodes and decodes the sound while it plays. This adds some
+delay</td>
+<td>None, MP3, AAC, Opus</td>
+<td>None</td>
+</tr>
+<tr>
+<td>Hear only what gets lost</td>
+<td>Plays the difference between the sound before and after the
+codec</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Same loudness</td>
+<td>Keeps every choice equally loud, so louder never wins</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Off while exporting</td>
+<td>While the host exports, the sound passes through untouched. If your
+host does not tell plug-ins that it exports, switch monitoring off
+before you export</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+</tbody>
+</table>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

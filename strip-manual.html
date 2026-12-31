@@ -1,0 +1,976 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork Analog Channel Strip manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork Analog Channel Strip manual</h1><p>For version 0.6.2</p><div class="go"><a href="strip-manual.pdf">Download as PDF</a><a href="strip.html">About Openwork Analog Channel Strip</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#the-order" id="toc-the-order">The order</a></li>
+<li><a href="#console" id="toc-console">Console</a></li>
+<li><a href="#gate" id="toc-gate">Gate</a></li>
+<li><a href="#equaliser" id="toc-equaliser">Equaliser</a></li>
+<li><a href="#compressor" id="toc-compressor">Compressor</a></li>
+<li><a href="#out" id="toc-out">Out</a></li>
+<li><a href="#surround" id="toc-surround">Surround</a></li>
+<li><a href="#every-control" id="toc-every-control">Every
+control</a></li>
+<li><a href="#factory-presets" id="toc-factory-presets">Factory
+presets</a></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#presets" id="toc-presets">Presets</a>
+<ul>
+<li><a href="#in-the-browser" id="toc-in-the-browser">In the
+browser</a></li>
+<li><a href="#where-they-are-kept" id="toc-where-they-are-kept">Where
+they are kept</a></li>
+</ul></li>
+<li><a href="#comparing" id="toc-comparing">Comparing</a>
+<ul>
+<li><a href="#blind-test" id="toc-blind-test">Blind test</a></li>
+</ul></li>
+<li><a href="#midi" id="toc-midi">MIDI</a></li>
+<li><a href="#window" id="toc-window">Window</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork Analog Channel Strip on a track and play it. It is one
+channel of a mixing desk.</li>
+<li>In <strong>Console</strong>, choose a circuit and turn up
+<strong>Drive</strong> until you like the colour.</li>
+<li>Turn up <strong>Low cut</strong> in the equaliser until rumble is
+gone, then shape the sound.</li>
+<li>Lower the <strong>Threshold</strong> of the compressor until the
+needles or lamps show a few dB.</li>
+<li>Press <strong>Match loudness</strong>, and compare with bypass.</li>
+</ol>
+<figure>
+<img src="img/openwork-strip.png"
+alt="The sound goes through the sections from left to right" />
+<figcaption aria-hidden="true">The sound goes through the sections from
+left to right</figcaption>
+</figure>
+<h1 id="the-order">The order</h1>
+<p>Drag a section by its name, or drag its block in the <strong>Signal
+path</strong> box. The lamp in the box switches a section on or off.
+<strong>Out</strong> is always last. <strong>Input</strong>, before
+everything else, goes from -24 to +24 dB. Hold Alt while turning it, and
+the output goes the other way.</p>
+<h1 id="console">Console</h1>
+<table class="short ">
+<thead>
+<tr>
+<th>Circuit</th>
+<th>How it sounds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Op-amp</td>
+<td>The cleanest</td>
+</tr>
+<tr>
+<td>Discrete</td>
+<td>Warm when pushed</td>
+</tr>
+<tr>
+<td>FET</td>
+<td>Rich even at low levels</td>
+</tr>
+<tr>
+<td>Valve</td>
+<td>Mostly even harmonics</td>
+</tr>
+<tr>
+<td>Tape</td>
+<td>Rounds off peaks</td>
+</tr>
+</tbody>
+</table>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drive</td>
+<td>-12 to +30 dB. Pushes the sound into the circuit and keeps the
+volume about the same</td>
+</tr>
+<tr>
+<td>Iron</td>
+<td>Adds a transformer. Quiet bass gets a little fuller, loud bass
+bends</td>
+</tr>
+<tr>
+<td>Channel</td>
+<td>One of 24 channels that differ a little, with left and right never
+quite equal. <strong>Exact</strong> is a perfect one</td>
+</tr>
+<tr>
+<td>Hum, Hiss</td>
+<td>Off until you turn them up. The lower half is what a good console
+might have</td>
+</tr>
+</tbody>
+</table>
+<h1 id="gate">Gate</h1>
+<p>Turns down what is below its threshold.</p>
+<table class="short ">
+<thead>
+<tr>
+<th>Control</th>
+<th>Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Threshold</td>
+<td>-70 to 0 dB</td>
+</tr>
+<tr>
+<td>Ratio</td>
+<td>1:1 to 20:1</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>0 to 60 dB</td>
+</tr>
+<tr>
+<td>Attack</td>
+<td>0.05 to 30 ms</td>
+</tr>
+<tr>
+<td>Hold</td>
+<td>1 to 500 ms</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>10 to 2000 ms</td>
+</tr>
+</tbody>
+</table>
+<h1 id="equaliser">Equaliser</h1>
+<p>Five bands with up to 15 dB each way, and a low cut from 16 to 600 Hz
+and a high cut from 2.5 to 22 kHz. <strong>In</strong> switches each of
+them on or off. The three bands in the middle have a <strong>Q</strong>
+from 0.4 to 6. The lowest and the highest are shelves:
+<strong>Bell</strong> makes them work around their frequency,
+<strong>Steep</strong> gives a sharper bend with a small dip before it.
+On the curve, drag a dot for frequency and gain. The wheel changes its
+Q, and a double-click sets the gain back to zero. The menu next to the
+name chooses how the desk behaves:</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Desk</th>
+<th>How it behaves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Exact</td>
+<td>Just what the knobs say</td>
+</tr>
+<tr>
+<td>Firm</td>
+<td>Keeps small moves focused</td>
+</tr>
+<tr>
+<td>Supple</td>
+<td>Wide for small moves and tighter for big ones. Its shelves dip a
+little before they rise</td>
+</tr>
+<tr>
+<td>Punch</td>
+<td>Gets narrow when you push it</td>
+</tr>
+<tr>
+<td>Round</td>
+<td>Boosts broadly, cuts more narrowly, with soft shelves</td>
+</tr>
+<tr>
+<td>Sweep</td>
+<td>Wide bells, and filters that lift the sound just before they
+cut</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Peak</strong> lifts the sound where the low cut and high cut
+begin. With <strong>Vintage</strong> on, that peak gives way when the
+sound gets loud.</p>
+<h1 id="compressor">Compressor</h1>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Peak, Average, Feedback</td>
+<td>Follows every peak, is smoother, or listens to its own output</td>
+</tr>
+<tr>
+<td>Threshold</td>
+<td>-50 to 0 dB</td>
+</tr>
+<tr>
+<td>Ratio</td>
+<td>1:1 to 20:1</td>
+</tr>
+<tr>
+<td>Attack</td>
+<td>0.1 to 100 ms</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>20 to 2000 ms</td>
+</tr>
+<tr>
+<td>Knee</td>
+<td>0 to 24 dB</td>
+</tr>
+<tr>
+<td>Key low cut</td>
+<td>Makes it ignore the bass</td>
+</tr>
+<tr>
+<td>Auto</td>
+<td>Adapts attack and release to the sound</td>
+</tr>
+<tr>
+<td>Make-up</td>
+<td>0 to 24 dB</td>
+</tr>
+<tr>
+<td>Mix</td>
+<td>Blends in the untouched sound</td>
+</tr>
+</tbody>
+</table>
+<p>Both the gate and the compressor can listen to the sidechain
+input.</p>
+<h1 id="out">Out</h1>
+<p>The <strong>output stage</strong> is the last amplifier in the desk,
+and <strong>Push</strong> drives it.</p>
+<table class="">
+
+<thead>
+<tr>
+<th>Stage</th>
+<th>How it sounds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clean</td>
+<td>Adds nothing</td>
+</tr>
+<tr>
+<td>Fine</td>
+<td>Barely there</td>
+</tr>
+<tr>
+<td>Soft</td>
+<td>Rounds off peaks</td>
+</tr>
+<tr>
+<td>Sweet</td>
+<td>Mostly even harmonics</td>
+</tr>
+<tr>
+<td>Tape</td>
+<td>Tape without its softer highs</td>
+</tr>
+<tr>
+<td>Core</td>
+<td>A transformer that gives way in the bass</td>
+</tr>
+<tr>
+<td>Steel</td>
+<td>A transformer with magnetic memory, so it colours quiet sound
+too</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Match loudness</strong> sets the output so that the strip is
+as loud as the sound going in. <strong>Width</strong> goes from 0 %,
+mono, to 200 %. <strong>Balance</strong> turns down the left or right
+side. <strong>Flip polarity</strong> turns the wave upside down.</p>
+<p><strong>Needles</strong> move like a real VU meter, and 0 VU is -18
+dBFS. They can show the level going out, or, with <strong>Needles show
+reduction</strong>, how much the gate and the compressor turn down.
+Beside them you read the loudness going in and out and the highest peak.
+Click to start these numbers again.</p>
+<p>The strip adds 8 samples of delay at 44.1 and 48 kHz, 6 at 88.2 and
+96 kHz, and none above that.</p>
+<h1 id="surround">Surround</h1>
+<p>On a surround track, up to 9.1.6, the <strong>Speakers</strong>
+button at the top sets how the speakers work together.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Speakers together</td>
+<td>Left: every speaker works alone. Middle: left and right work
+together. Right: all of them do</td>
+</tr>
+<tr>
+<td>Centre works with left and right</td>
+<td>The centre works as closely with the front pair as those two do with
+each other</td>
+</tr>
+<tr>
+<td>Centre joins in</td>
+<td>Off: the centre works alone, whatever the others do</td>
+</tr>
+<tr>
+<td>Sides and rear join in, tops join in</td>
+<td>Off: these pairs never follow the others. Each pair still works
+together</td>
+</tr>
+<tr>
+<td>LFE</td>
+<td><strong>LFE on its own:</strong> off, the LFE passes unchanged. On,
+it is processed by itself and never moves the others</td>
+</tr>
+</tbody>
+</table>
+<p>The numbers show how many dB each speaker is turned down.</p>
+<p><strong>In the channel strip</strong>, each needle shows the loudest
+speaker on its side, and the centre counts for both.</p>
+<h1 id="every-control">Every control</h1>
+<p>The explanations are the same as in the plugin.</p>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Console In</td>
+<td>Switches the console on. It is the sound of the desk itself</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Drive</td>
+<td>How hard the sound is pushed into the circuit. The volume stays
+about the same</td>
+<td>-12 to 30 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Iron</td>
+<td>Adds a transformer. Quiet bass gets a little fuller and loud bass
+bends. Drive pushes it harder</td>
+<td>0 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Channel</td>
+<td>Picks one of 24 channels. Each is a little different, and left and
+right are never quite equal. Exact is a perfect one</td>
+<td>Exact to 24</td>
+<td>Exact</td>
+</tr>
+<tr>
+<td>Hum</td>
+<td>Adds the low hum of mains power</td>
+<td>Off to 100 %</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Hiss</td>
+<td>Adds the soft noise of old equipment</td>
+<td>Off to 100 %</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Gate In</td>
+<td>Switches the gate on. It turns the sound down when it gets
+quiet</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Gate Threshold</td>
+<td>Below this level the sound is turned down</td>
+<td>-70 to 0 dB</td>
+<td>-40 dB</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>The most it is turned down</td>
+<td>0 to 60 dB</td>
+<td>40 dB</td>
+</tr>
+<tr>
+<td>Gate Ratio</td>
+<td>How fast it falls away below the threshold</td>
+<td>1:1 to 20:1</td>
+<td>4:1</td>
+</tr>
+<tr>
+<td>Gate Attack</td>
+<td>Time to open</td>
+<td>0.05 to 30 ms</td>
+<td>0.5 ms</td>
+</tr>
+<tr>
+<td>Hold</td>
+<td>Keeps the gate open a little longer</td>
+<td>1 to 500 ms</td>
+<td>40 ms</td>
+</tr>
+<tr>
+<td>Gate Release</td>
+<td>Time to close</td>
+<td>10 to 2000 ms</td>
+<td>150 ms</td>
+</tr>
+<tr>
+<td>Gate Sidechain</td>
+<td>The gate listens to the sidechain input</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Equaliser In</td>
+<td>Switches the equaliser on</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Style</td>
+<td>How the equaliser behaves: how wide each move is and how the shelves
+and filters are shaped</td>
+<td>Exact, Firm, Supple, Punch, Round, Sweep</td>
+<td>Firm</td>
+</tr>
+<tr>
+<td>Low cut</td>
+<td>Takes away everything below this</td>
+<td>16 to 600 Hz</td>
+<td>60 Hz</td>
+</tr>
+<tr>
+<td>Low Cut In</td>
+<td>Switches the low cut on</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>High cut</td>
+<td>Takes away everything above this</td>
+<td>2.5 to 22 kHz</td>
+<td>18 kHz</td>
+</tr>
+<tr>
+<td>High Cut In</td>
+<td>Switches the high cut on</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Peak</td>
+<td>Lifts the sound right where the filters begin to cut</td>
+<td>0 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Vintage</td>
+<td>The peak gives way when the sound gets loud, as in old filters</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Low gain</td>
+<td>Turns the lows up or down</td>
+<td>-15 to 15 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Low frequency</td>
+<td>Where the lows end</td>
+<td>30 to 450 Hz</td>
+<td>100 Hz</td>
+</tr>
+<tr>
+<td>Low bell</td>
+<td>Works around the frequency instead of everything below it</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Low steep</td>
+<td>A sharper bend, with a small dip before it</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Low in</td>
+<td>Switches this band on</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Low mid gain</td>
+<td>Turns the low mids up or down</td>
+<td>-15 to 15 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Low mid frequency</td>
+<td>Centre of the band</td>
+<td>80 Hz to 2 kHz</td>
+<td>350 Hz</td>
+</tr>
+<tr>
+<td>Low mid Q</td>
+<td>Higher is narrower</td>
+<td>0.4 to 6</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Low mid in</td>
+<td>Switches this band on</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Mid gain</td>
+<td>Turns the mids up or down</td>
+<td>-15 to 15 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Mid frequency</td>
+<td>Centre of the band</td>
+<td>300 Hz to 6 kHz</td>
+<td>1.2 kHz</td>
+</tr>
+<tr>
+<td>Mid Q</td>
+<td>Higher is narrower</td>
+<td>0.4 to 6</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Mid in</td>
+<td>Switches this band on</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>High mid gain</td>
+<td>Turns the high mids up or down</td>
+<td>-15 to 15 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>High mid frequency</td>
+<td>Centre of the band</td>
+<td>1 to 12 kHz</td>
+<td>3.5 kHz</td>
+</tr>
+<tr>
+<td>High mid Q</td>
+<td>Higher is narrower</td>
+<td>0.4 to 6</td>
+<td>1</td>
+</tr>
+<tr>
+<td>High mid in</td>
+<td>Switches this band on</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>High gain</td>
+<td>Turns the highs up or down</td>
+<td>-15 to 15 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>High frequency</td>
+<td>Where the highs begin</td>
+<td>1.5 to 20 kHz</td>
+<td>9 kHz</td>
+</tr>
+<tr>
+<td>High bell</td>
+<td>Works around the frequency instead of everything above it</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>High steep</td>
+<td>A sharper bend, with a small dip before it</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>High in</td>
+<td>Switches this band on</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Compressor In</td>
+<td>Switches the compressor on. It turns the sound down when it gets
+loud</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Compressor Threshold</td>
+<td>Above this level the sound is turned down</td>
+<td>-50 to 0 dB</td>
+<td>-18 dB</td>
+</tr>
+<tr>
+<td>Compressor Ratio</td>
+<td>How much it is turned down</td>
+<td>1:1 to 20:1</td>
+<td>4:1</td>
+</tr>
+<tr>
+<td>Compressor Attack</td>
+<td>Time to turn down</td>
+<td>0.1 to 100 ms</td>
+<td>10 ms</td>
+</tr>
+<tr>
+<td>Compressor Release</td>
+<td>Time to come back</td>
+<td>20 to 2000 ms</td>
+<td>120 ms</td>
+</tr>
+<tr>
+<td>Knee</td>
+<td>How gently it begins at the threshold</td>
+<td>0 to 24 dB</td>
+<td>6 dB</td>
+</tr>
+<tr>
+<td>Key low cut</td>
+<td>The compressor ignores the sound below this</td>
+<td>Off to 500 Hz</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Make-up</td>
+<td>Turns the sound up again afterwards</td>
+<td>0 to 24 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Mix</td>
+<td>Mixes in the sound from before the compressor</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Detection</td>
+<td>Peak follows every peak. Average is smoother. Feedback listens to
+its own output, for a relaxed sound</td>
+<td>Peak, Average, Feedback</td>
+<td>Peak</td>
+</tr>
+<tr>
+<td>Auto</td>
+<td>Attack and release adapt to the sound</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Compressor Sidechain</td>
+<td>The compressor listens to the sidechain input</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Input</td>
+<td>Level coming in, before everything else. Hold Alt to turn the output
+the other way</td>
+<td>-24 to 24 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>Level going out</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Output stage</td>
+<td>The last amplifier in the desk. Clean adds nothing</td>
+<td>Clean, Fine, Soft, Sweet, Tape, Core, Steel</td>
+<td>Clean</td>
+</tr>
+<tr>
+<td>Push</td>
+<td>How hard the sound is pushed into the output stage. The volume stays
+about the same</td>
+<td>-12 to 24 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Width</td>
+<td>0 % is mono, 200 % is extra wide</td>
+<td>0 to 200 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Balance</td>
+<td>Turns down the left or right side. Centre speakers stay as they
+are</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Flip polarity</td>
+<td>Turns the wave upside down</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Circuit</td>
+<td>The amplifier of the console</td>
+<td>Op-amp, Discrete, FET, Valve, Tape</td>
+<td>Discrete</td>
+</tr>
+</tbody>
+</table>
+<h1 id="factory-presets">Factory presets</h1>
+<ul>
+<li>Voice, close and warm</li>
+<li>Voice, up front</li>
+<li>Kick, weight and click</li>
+<li>Snare, crack</li>
+<li>Bass, even and thick</li>
+<li>Electric guitar, sits back</li>
+<li>Acoustic guitar, open</li>
+<li>Whole mix, a touch of desk</li>
+<li>Tape, soft and round</li>
+</ul>
+<p><strong>Default</strong> brings back the settings the plugin starts
+with.</p>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<p><strong>Alt-drag Input or Output</strong>, and the other one goes the
+opposite way.</p>
+<h1 id="presets">Presets</h1>
+<p>Click the preset name to open the browser. The arrows beside it, or
+<code>[</code> and <code>]</code>, step through the presets.</p>
+<h2 id="in-the-browser">In the browser</h2>
+<ul>
+<li>Type to search names, folders and tags. The arrow keys try one
+preset after the other.</li>
+<li>On the left, choose all presets, the <strong>Favourites</strong>,
+the ones that came with the plugin or <strong>My presets</strong>. Click
+a star to add a favourite.</li>
+<li><strong>Save as</strong> makes a new preset. <strong>Save
+over</strong> replaces your own one with the settings you have now, and
+asks for a second click.</li>
+<li>Below one of your own presets you can write an author, tags with
+commas between them, and notes.</li>
+<li><strong>Set as default</strong> makes new instances open with your
+settings.</li>
+<li><strong>Copy</strong> and <strong>Paste</strong> carry every setting
+to another instance.</li>
+</ul>
+<p>The menu with more options can rename a preset or move it to the
+trash, open a preset file, show the preset folder, choose another
+folder, forget your default, and switch off searching while you
+type.</p>
+<p>Right-click the preset name for a short menu: favourite, save, copy
+and paste.</p>
+<h2 id="where-they-are-kept">Where they are kept</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite/Analog Channel Strip Presets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite\Analog Channel Strip Presets</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite/Analog Channel Strip Presets</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="comparing">Comparing</h1>
+<p><strong>A and B</strong> hold two versions of your settings. The
+arrow between them copies the one you hear to the other.</p>
+<p><strong>Bypass at equal loudness:</strong> right-click the bypass
+button. The untouched sound then plays as loud as the processed one was
+over the last three seconds, so you compare the sound and not the
+volume.</p>
+<h2 id="blind-test">Blind test</h2>
+<p><strong>Blind</strong> finds out if you really hear a difference, or
+which version you like better when you don't know which one is
+playing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compare</td>
+<td>The sound with and without the plugin, or A and B</td>
+</tr>
+<tr>
+<td>Question</td>
+<td><strong>Can I hear it?</strong> You say which of the two the hidden
+one is. <strong>Which do I like?</strong> You choose the better of
+two</td>
+</tr>
+<tr>
+<td>Tries</td>
+<td>10, 12 or 16</td>
+</tr>
+<tr>
+<td>At each switch</td>
+<td>Play from the start again, or carry on at the same place</td>
+</tr>
+<tr>
+<td>Passage</td>
+<td>6, 10 or 15 seconds</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Press start and play your music from the place you want to compare.
+This track alone is best. Recording begins with the first sound.</li>
+<li>The plugin makes both versions from it and sets them to the same
+loudness.</li>
+<li>Listen as often as you like, then answer. The host has to keep
+playing.</li>
+</ol>
+<p>The score stays hidden until the end. It then tells you how often
+luck alone would do as well. If no difference was found, there may still
+be one: this test just did not find it. An export never contains the
+test.</p>
+<h1 id="midi">MIDI</h1>
+<p><strong>MIDI</strong> links any knob, button or menu to a
+controller.</p>
+<ol type="1">
+<li>Choose <strong>Link knobs to a controller</strong>.</li>
+<li>Click a control, then move a knob or fader on your controller.</li>
+<li>Right-click a control to remove its link. Escape or Done ends
+it.</li>
+</ol>
+<p>The menu can also:</p>
+<ul>
+<li>remove one link or all of them</li>
+<li>use these links in new instances, or go back to the kept links</li>
+<li>switch MIDI control off for this instance</li>
+<li>let program changes choose presets</li>
+</ul>
+<h1 id="window">Window</h1>
+<p>Drag the corner or an edge, and everything grows or shrinks together.
+The window keeps its shape. The window button has sizes from 75 to 200
+%, and full screen. Escape leaves full screen.</p>
+<p>Click the name at the top left for the version, the licence and links
+to the source code.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

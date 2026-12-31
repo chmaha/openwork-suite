@@ -1,0 +1,422 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork Align manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork Align manual</h1><p>For version 0.4.2</p><div class="go"><a href="align-manual.pdf">Download as PDF</a><a href="align.html">About Openwork Align</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#what-it-does" id="toc-what-it-does">What it does</a></li>
+<li><a href="#reading-the-answer" id="toc-reading-the-answer">Reading
+the answer</a></li>
+<li><a href="#controls" id="toc-controls">Controls</a></li>
+<li><a href="#when-to-leave-it-alone"
+id="toc-when-to-leave-it-alone">When to leave it alone</a></li>
+<li><a href="#every-control" id="toc-every-control">Every
+control</a></li>
+<li><a href="#factory-presets" id="toc-factory-presets">Factory
+presets</a></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#presets" id="toc-presets">Presets</a>
+<ul>
+<li><a href="#in-the-browser" id="toc-in-the-browser">In the
+browser</a></li>
+<li><a href="#where-they-are-kept" id="toc-where-they-are-kept">Where
+they are kept</a></li>
+</ul></li>
+<li><a href="#comparing" id="toc-comparing">Comparing</a>
+<ul>
+<li><a href="#blind-test" id="toc-blind-test">Blind test</a></li>
+</ul></li>
+<li><a href="#midi" id="toc-midi">MIDI</a></li>
+<li><a href="#window" id="toc-window">Window</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork Align on the track of a close microphone.</li>
+<li>Send the main pair to its sidechain.</li>
+<li>Press <strong>Listen</strong> and play a part where this instrument
+is clearly heard. A whole piece is best.</li>
+<li>When the text says <strong>Clear</strong>, press <strong>Use this
+delay</strong>.</li>
+<li>Listen to both together. If it is not better, switch it off.</li>
+</ol>
+<figure>
+<img src="img/openwork-align.png"
+alt="One tall hill, and the dots in one column: a clear answer" />
+<figcaption aria-hidden="true">One tall hill, and the dots in one
+column: a clear answer</figcaption>
+</figure>
+<h1 id="what-it-does">What it does</h1>
+<p>A microphone close to an instrument hears it earlier than the main
+pair, by about 3 milliseconds for each metre. Align makes it wait.</p>
+<h1 id="reading-the-answer">Reading the answer</h1>
+<p>The first answer comes after 15 seconds of sound. It says
+<strong>Clear</strong> after a minute and a half at the earliest,
+because in less time even two unrelated recordings can seem to agree. It
+stops listening after 15 minutes.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>The text says</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Only this microphone is heard</td>
+<td>Send the main pair to the sidechain</td>
+</tr>
+<tr>
+<td>Keep playing</td>
+<td>There are too few passages yet</td>
+</tr>
+<tr>
+<td>Clear</td>
+<td>The passages agree. You can use the delay</td>
+</tr>
+<tr>
+<td>Likely, but not certain</td>
+<td>Play more, or a part where this instrument plays alone</td>
+</tr>
+<tr>
+<td>Not clear</td>
+<td>Many players, or a lot of other sound. Measure with a tape, or set
+the line by ear</td>
+</tr>
+<tr>
+<td>The main pair hears this sound first</td>
+<td>It looks like a room microphone. Leave it as it is</td>
+</tr>
+</tbody>
+</table>
+<p>It also says how many passages agree, and how loud this microphone is
+against the main pair before any fader.</p>
+<ul>
+<li><strong>The hills</strong> show how much sound reaches the main pair
+a certain time after this microphone. One tall hill is a clear answer.
+Several players in front of one microphone make several hills.</li>
+<li><strong>The dots</strong> are the answers from separate passages of
+15 seconds. When they stand in one column, the answer can be trusted.
+When they are scattered, the text says so.</li>
+</ul>
+<h1 id="controls">Controls</h1>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Use this delay</td>
+<td>Sets <strong>Delay</strong> to the white line. Drag the line to
+choose another place, or click one of the <strong>Other hills</strong>.
+A double-click brings it back</td>
+</tr>
+<tr>
+<td>Delay</td>
+<td>How long this microphone waits</td>
+</tr>
+<tr>
+<td>Later on purpose</td>
+<td>Added to the delay, so the close microphone never arrives before the
+main pair. The blue line shows the sum. At 0 both arrive together</td>
+</tr>
+<tr>
+<td>Distance</td>
+<td>For a distance you measured with a tape, up to 34 m. The finder then
+looks no further</td>
+</tr>
+<tr>
+<td>Level</td>
+<td>The level of this microphone</td>
+</tr>
+<tr>
+<td>Reverse</td>
+<td>Turns the wave upside down</td>
+</tr>
+<tr>
+<td>Line up</td>
+<td>Switches the delay on or off, to compare</td>
+</tr>
+<tr>
+<td>Listen, Listen on, Stop</td>
+<td>Starts, goes on or ends the listening. Silence is left out</td>
+</tr>
+<tr>
+<td>Forget</td>
+<td>Clears what was heard. Delay stays as it is</td>
+</tr>
+</tbody>
+</table>
+<h1 id="when-to-leave-it-alone">When to leave it alone</h1>
+<ul>
+<li><strong>Room microphones</strong> hear everything after the main
+pair. Align says so and advises leaving them alone. Lining them up can
+flatten the depth.</li>
+<li><strong>No clear main pair:</strong> a delay may do more harm than
+good. Trust your ears.</li>
+<li><strong>Reversed microphones:</strong> it cannot tell. Try
+<strong>Reverse</strong> and keep the fuller sound.</li>
+</ul>
+<h1 id="every-control">Every control</h1>
+<p>The explanations are the same as in the plugin.</p>
+<table class="short four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Delay</td>
+<td>How long this microphone waits for the main pair. Click the number
+to type it in</td>
+<td>Off to 100 ms</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Later on purpose</td>
+<td>Added to the delay, so this microphone never arrives before the main
+pair. It counts only while Delay is on</td>
+<td>0 to 20 ms</td>
+<td>1 ms</td>
+</tr>
+<tr>
+<td>Distance</td>
+<td>The distance from this microphone to the main pair, if you measured
+it. The finder then looks no further. Click the number to type it
+in</td>
+<td>None to 34 m</td>
+<td>None</td>
+</tr>
+<tr>
+<td>Level</td>
+<td>Level of this microphone</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Reverse</td>
+<td>Turns the wave upside down. Try both and keep the fuller sound</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+</tbody>
+</table>
+<h1 id="factory-presets">Factory presets</h1>
+<ul>
+<li>Exactly together</li>
+<li>Keep some distance</li>
+</ul>
+<p><strong>Default</strong> brings back the settings the plugin starts
+with.</p>
+<p><strong>Exactly together</strong> adds nothing on purpose.
+<strong>Keep some distance</strong> adds 5 ms. When you try presets, the
+delay and the distance you found can stay: see the preset menu.</p>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<h1 id="presets">Presets</h1>
+<p>Click the preset name to open the browser. The arrows beside it, or
+<code>[</code> and <code>]</code>, step through the presets.</p>
+<h2 id="in-the-browser">In the browser</h2>
+<ul>
+<li>Type to search names, folders and tags. The arrow keys try one
+preset after the other.</li>
+<li>On the left, choose all presets, the <strong>Favourites</strong>,
+the ones that came with the plugin or <strong>My presets</strong>. Click
+a star to add a favourite.</li>
+<li><strong>Save as</strong> makes a new preset. <strong>Save
+over</strong> replaces your own one with the settings you have now, and
+asks for a second click.</li>
+<li>Below one of your own presets you can write an author, tags with
+commas between them, and notes.</li>
+<li><strong>Set as default</strong> makes new instances open with your
+settings.</li>
+<li><strong>Copy</strong> and <strong>Paste</strong> carry every setting
+to another instance.</li>
+</ul>
+<p>The menu with more options can rename a preset or move it to the
+trash, open a preset file, show the preset folder, choose another
+folder, forget your default, and switch off searching while you
+type.</p>
+<p>Right-click the preset name for a short menu: favourite, save, copy
+and paste.</p>
+<p>In that menu, <strong>Keep the delay</strong> leaves the delay and
+the distance as they are while you try presets.</p>
+<h2 id="where-they-are-kept">Where they are kept</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite/Align Presets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite\Align Presets</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite/Align Presets</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="comparing">Comparing</h1>
+<p><strong>A and B</strong> hold two versions of your settings. The
+arrow between them copies the one you hear to the other.</p>
+<p><strong>Bypass at equal loudness:</strong> right-click the bypass
+button. The untouched sound then plays as loud as the processed one was
+over the last three seconds, so you compare the sound and not the
+volume.</p>
+<h2 id="blind-test">Blind test</h2>
+<p><strong>Blind</strong> finds out if you really hear a difference, or
+which version you like better when you don't know which one is
+playing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compare</td>
+<td>The sound with and without the plugin, or A and B</td>
+</tr>
+<tr>
+<td>Question</td>
+<td><strong>Can I hear it?</strong> You say which of the two the hidden
+one is. <strong>Which do I like?</strong> You choose the better of
+two</td>
+</tr>
+<tr>
+<td>Tries</td>
+<td>10, 12 or 16</td>
+</tr>
+<tr>
+<td>At each switch</td>
+<td>Play from the start again, or carry on at the same place</td>
+</tr>
+<tr>
+<td>Passage</td>
+<td>6, 10 or 15 seconds</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Press start and play your music from the place you want to compare.
+This track alone is best. Recording begins with the first sound.</li>
+<li>The plugin makes both versions from it and sets them to the same
+loudness.</li>
+<li>Listen as often as you like, then answer. The host has to keep
+playing.</li>
+</ol>
+<p>The score stays hidden until the end. It then tells you how often
+luck alone would do as well. If no difference was found, there may still
+be one: this test just did not find it. An export never contains the
+test.</p>
+<h1 id="midi">MIDI</h1>
+<p><strong>MIDI</strong> links any knob, button or menu to a
+controller.</p>
+<ol type="1">
+<li>Choose <strong>Link knobs to a controller</strong>.</li>
+<li>Click a control, then move a knob or fader on your controller.</li>
+<li>Right-click a control to remove its link. Escape or Done ends
+it.</li>
+</ol>
+<p>The menu can also:</p>
+<ul>
+<li>remove one link or all of them</li>
+<li>use these links in new instances, or go back to the kept links</li>
+<li>switch MIDI control off for this instance</li>
+<li>let program changes choose presets</li>
+</ul>
+<h1 id="window">Window</h1>
+<p>Drag the corner or an edge, and everything grows or shrinks together.
+The window keeps its shape. The window button has sizes from 75 to 200
+%, and full screen. Escape leaves full screen.</p>
+<p>Click the name at the top left for the version, the licence and links
+to the source code.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

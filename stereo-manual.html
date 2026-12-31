@@ -1,0 +1,556 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork Stereo manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork Stereo manual</h1><p>For version 0.7.2</p><div class="go"><a href="stereo-manual.pdf">Download as PDF</a><a href="stereo.html">About Openwork Stereo</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#the-curve" id="toc-the-curve">The curve</a></li>
+<li><a href="#finding-a-setting" id="toc-finding-a-setting">Finding a
+setting</a></li>
+<li><a href="#controls" id="toc-controls">Controls</a></li>
+<li><a href="#listening" id="toc-listening">Listening</a></li>
+<li><a href="#every-control" id="toc-every-control">Every
+control</a></li>
+<li><a href="#factory-presets" id="toc-factory-presets">Factory
+presets</a></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#presets" id="toc-presets">Presets</a>
+<ul>
+<li><a href="#in-the-browser" id="toc-in-the-browser">In the
+browser</a></li>
+<li><a href="#where-they-are-kept" id="toc-where-they-are-kept">Where
+they are kept</a></li>
+</ul></li>
+<li><a href="#comparing" id="toc-comparing">Comparing</a>
+<ul>
+<li><a href="#blind-test" id="toc-blind-test">Blind test</a></li>
+</ul></li>
+<li><a href="#midi" id="toc-midi">MIDI</a></li>
+<li><a href="#window" id="toc-window">Window</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork Stereo on a stereo track and play it.</li>
+<li>Turn <strong>Width</strong> for the whole sound, or double-click the
+curve and drag the point to make only that range wider or narrower.</li>
+<li>Drag the yellow <strong>Mono below</strong> handle to about 100 Hz,
+so the bass sits in the middle.</li>
+<li>Press <strong>Mono check</strong> and play the loudest part. It
+tells you if something would get lost in mono.</li>
+</ol>
+<figure>
+<img src="img/openwork-stereo.png"
+alt="The curve is how wide each frequency becomes, the blue area how wide the sound is now" />
+<figcaption aria-hidden="true">The curve is how wide each frequency
+becomes, the blue area how wide the sound is now</figcaption>
+</figure>
+<h1 id="the-curve">The curve</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Double-click</td>
+<td>Add a point, or remove one. There are up to eight</td>
+</tr>
+<tr>
+<td>Drag a point</td>
+<td>Move it. Shift for the frequency only, Ctrl for the width only</td>
+</tr>
+<tr>
+<td>Drag the yellow handle</td>
+<td><strong>Mono below</strong>: everything under it goes to the
+middle</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Reset curve</strong> removes all points and Mono below. A
+point goes from 0 to 200 %.</p>
+<p>At 100 % on the scale, the sides are as loud as the middle. The
+middle of the sound is never touched, so the mono version stays the
+same.</p>
+<h1 id="finding-a-setting">Finding a setting</h1>
+<h3 id="match">Match</h3>
+<p>Draws a curve that makes your track as wide as a recording you
+like.</p>
+<ol type="1">
+<li><strong>Open a recording</strong>, drop it on the window, or press
+<strong>Listen to it here</strong> and play it through this track. It
+needs two channels and at least five seconds.</li>
+<li>Play your own track and press <strong>Listen</strong>. A typical
+part is best.</li>
+<li>Press <strong>Draw the curve</strong>. It never moves more than 6 dB
+from where the curve is, and you can change it afterwards.</li>
+</ol>
+<h3 id="mono-check">Mono check</h3>
+<p>Press <strong>Listen</strong> and play the loudest part. It tells you
+which range would lose the most in mono, and by how much. If something
+stands out, <strong>Use the gentler curve</strong> changes only that
+range. Listen again to see what is left.</p>
+<h3 id="line-up">Line up</h3>
+<p>For two microphones or a wrong cable. Play the track and press
+<strong>Listen</strong>. It finds out whether one side is late or
+reversed, and <strong>Correct it</strong> makes one correction for the
+whole track. If both sides have too little in common, it says so, and
+nothing should be changed.</p>
+<h1 id="controls">Controls</h1>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gain and pan, left and right</td>
+<td>-24 to +24 dB for each side, and where it sits. Reverse, mute or
+swap the sides</td>
+</tr>
+<tr>
+<td>Middle and sides</td>
+<td>A level, a pan and a balance of their own. Each can be muted</td>
+</tr>
+<tr>
+<td>Width</td>
+<td>0 to 200 %. Moves the whole curve</td>
+</tr>
+<tr>
+<td>Spread</td>
+<td>Makes a mono sound wide, while its mono version stays exactly the
+same</td>
+</tr>
+<tr>
+<td>Rotate</td>
+<td>-45 to +45°. Turns the picture without changing the level</td>
+</tr>
+<tr>
+<td>Delay</td>
+<td>Up to 20 ms. Holds one side back</td>
+</tr>
+<tr>
+<td>Convert</td>
+<td>Turns left and right into middle and sides, or back. For example for
+a pair of middle and side microphones</td>
+</tr>
+<tr>
+<td>Centre, Surroundings</td>
+<td>Turns what both sides share, and the rest, up or down by 12 dB</td>
+</tr>
+</tbody>
+</table>
+<p>Centre and surroundings adds 85 ms of delay at 48 kHz while it is on.
+Everything else works without delay.</p>
+<h1 id="listening">Listening</h1>
+<p>The scope shows a line straight up for mono and a line lying flat for
+sound that cancels in mono. <strong>Correlation</strong> says the same
+as a number: 1 is alike, 0 unrelated, below 0 cancels.
+<strong>Freeze</strong> holds the picture still.</p>
+<p><strong>Hear mono</strong> and <strong>Hear sides</strong> change
+what you export as well. <strong>Switch them off before you
+export.</strong></p>
+<h1 id="every-control">Every control</h1>
+<p>The explanations are the same as in the plugin.</p>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gain L</td>
+<td>Level of the left side as it comes in</td>
+<td>-24 to 24 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Pan L</td>
+<td>Where the left side goes</td>
+<td>Left to right</td>
+<td>100 % left</td>
+</tr>
+<tr>
+<td>Pan R</td>
+<td>Where the right side goes</td>
+<td>Left to right</td>
+<td>100 % right</td>
+</tr>
+<tr>
+<td>Gain R</td>
+<td>Level of the right side as it comes in</td>
+<td>-24 to 24 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Rev L</td>
+<td>Reverses the left side</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Rev R</td>
+<td>Reverses the right side</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Mute L</td>
+<td>Switches the left side off</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Mute R</td>
+<td>Switches the right side off</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Swap left and right</td>
+<td>Exchanges the two sides as they come in</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Middle</td>
+<td>Level of what both sides have in common</td>
+<td>-24 to 24 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Pan</td>
+<td>Moves the middle to one side</td>
+<td>Left to right</td>
+<td>Middle</td>
+</tr>
+<tr>
+<td>Balance</td>
+<td>Leans the sides to the left or right</td>
+<td>Left to right</td>
+<td>Middle</td>
+</tr>
+<tr>
+<td>Sides</td>
+<td>Level of the difference between left and right</td>
+<td>-24 to 24 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Mute middle</td>
+<td>Leaves only the sides</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Mute sides</td>
+<td>Leaves only the middle</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Convert</td>
+<td>To M/S: the left output is the middle and the right output the
+sides. From M/S: the other way round, for a pair of middle and side
+microphones</td>
+<td>Stereo, To M/S, From M/S</td>
+<td>Stereo</td>
+</tr>
+<tr>
+<td>Width</td>
+<td>Moves the whole curve. 0 % is mono, 100 % leaves the sound as it
+is</td>
+<td>0 to 200 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Spread</td>
+<td>Makes a mono sound wide. Its mono version stays exactly the same.
+The curve and Mono below shape it too</td>
+<td>0 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Rotate</td>
+<td>Turns the whole picture to the left or right without changing the
+level</td>
+<td>-45 to 45°</td>
+<td>0°</td>
+</tr>
+<tr>
+<td>Delay</td>
+<td>Holds one side back. Below zero it is the left side</td>
+<td>-20 to 20 ms</td>
+<td>0 ms</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>Level at the end</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>On</td>
+<td>Turns what both sides share, and the rest, up or down. It adds delay
+while it is on</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Centre</td>
+<td>Level of what both sides share</td>
+<td>-12 to 12 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Surroundings</td>
+<td>Level of everything else, such as the room</td>
+<td>-12 to 12 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Mono below</td>
+<td>Everything below goes to the middle</td>
+<td>Off to 500 Hz</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Point width</td>
+<td>How wide a point of the curve is</td>
+<td>0 to 200 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Hear</td>
+<td>What you hear, and export</td>
+<td>Everything, Mono, Sides</td>
+<td>Everything</td>
+</tr>
+</tbody>
+</table>
+<h1 id="factory-presets">Factory presets</h1>
+<ul>
+<li>Bass in the middle</li>
+<li>Wider highs</li>
+<li>Wide but safe in mono</li>
+<li>Room for the voice</li>
+<li>Narrow</li>
+<li>Mono sound made wide</li>
+<li>Mono</li>
+<li>Swap left and right</li>
+<li>Right side reversed</li>
+<li>Left side only, in the middle</li>
+<li>Middle and side microphones</li>
+<li>Less room</li>
+<li>More room</li>
+</ul>
+<p><strong>Default</strong> brings back the settings the plugin starts
+with.</p>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<h1 id="presets">Presets</h1>
+<p>Click the preset name to open the browser. The arrows beside it, or
+<code>[</code> and <code>]</code>, step through the presets.</p>
+<h2 id="in-the-browser">In the browser</h2>
+<ul>
+<li>Type to search names, folders and tags. The arrow keys try one
+preset after the other.</li>
+<li>On the left, choose all presets, the <strong>Favourites</strong>,
+the ones that came with the plugin or <strong>My presets</strong>. Click
+a star to add a favourite.</li>
+<li><strong>Save as</strong> makes a new preset. <strong>Save
+over</strong> replaces your own one with the settings you have now, and
+asks for a second click.</li>
+<li>Below one of your own presets you can write an author, tags with
+commas between them, and notes.</li>
+<li><strong>Set as default</strong> makes new instances open with your
+settings.</li>
+<li><strong>Copy</strong> and <strong>Paste</strong> carry every setting
+to another instance.</li>
+</ul>
+<p>The menu with more options can rename a preset or move it to the
+trash, open a preset file, show the preset folder, choose another
+folder, forget your default, and switch off searching while you
+type.</p>
+<p>Right-click the preset name for a short menu: favourite, save, copy
+and paste.</p>
+<h2 id="where-they-are-kept">Where they are kept</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite/Stereo Presets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite\Stereo Presets</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite/Stereo Presets</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="comparing">Comparing</h1>
+<p><strong>A and B</strong> hold two versions of your settings. The
+arrow between them copies the one you hear to the other.</p>
+<p><strong>Bypass at equal loudness:</strong> right-click the bypass
+button. The untouched sound then plays as loud as the processed one was
+over the last three seconds, so you compare the sound and not the
+volume.</p>
+<h2 id="blind-test">Blind test</h2>
+<p><strong>Blind</strong> finds out if you really hear a difference, or
+which version you like better when you don't know which one is
+playing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compare</td>
+<td>The sound with and without the plugin, or A and B</td>
+</tr>
+<tr>
+<td>Question</td>
+<td><strong>Can I hear it?</strong> You say which of the two the hidden
+one is. <strong>Which do I like?</strong> You choose the better of
+two</td>
+</tr>
+<tr>
+<td>Tries</td>
+<td>10, 12 or 16</td>
+</tr>
+<tr>
+<td>At each switch</td>
+<td>Play from the start again, or carry on at the same place</td>
+</tr>
+<tr>
+<td>Passage</td>
+<td>6, 10 or 15 seconds</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Press start and play your music from the place you want to compare.
+This track alone is best. Recording begins with the first sound.</li>
+<li>The plugin makes both versions from it and sets them to the same
+loudness.</li>
+<li>Listen as often as you like, then answer. The host has to keep
+playing.</li>
+</ol>
+<p>The score stays hidden until the end. It then tells you how often
+luck alone would do as well. If no difference was found, there may still
+be one: this test just did not find it. An export never contains the
+test.</p>
+<h1 id="midi">MIDI</h1>
+<p><strong>MIDI</strong> links any knob, button or menu to a
+controller.</p>
+<ol type="1">
+<li>Choose <strong>Link knobs to a controller</strong>.</li>
+<li>Click a control, then move a knob or fader on your controller.</li>
+<li>Right-click a control to remove its link. Escape or Done ends
+it.</li>
+</ol>
+<p>The menu can also:</p>
+<ul>
+<li>remove one link or all of them</li>
+<li>use these links in new instances, or go back to the kept links</li>
+<li>switch MIDI control off for this instance</li>
+<li>let program changes choose presets</li>
+</ul>
+<h1 id="window">Window</h1>
+<p>Drag the corner or an edge, and everything grows or shrinks together.
+The window keeps its shape. The window button has sizes from 75 to 200
+%, and full screen. Escape leaves full screen.</p>
+<p>Click the name at the top left for the version, the licence and links
+to the source code.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

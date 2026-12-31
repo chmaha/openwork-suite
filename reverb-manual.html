@@ -1,0 +1,782 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork Reverb manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork Reverb manual</h1><p>For version 0.8.2</p><div class="go"><a href="reverb-manual.pdf">Download as PDF</a><a href="reverb.html">About Openwork Reverb</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#styles" id="toc-styles">Styles</a></li>
+<li><a href="#main-controls" id="toc-main-controls">Main
+controls</a></li>
+<li><a href="#drawing-the-decay-and-the-tone"
+id="toc-drawing-the-decay-and-the-tone">Drawing the decay and the
+tone</a></li>
+<li><a href="#finding-a-setting" id="toc-finding-a-setting">Finding a
+setting</a></li>
+<li><a href="#more" id="toc-more">More</a></li>
+<li><a href="#surround" id="toc-surround">Surround</a></li>
+<li><a href="#every-control" id="toc-every-control">Every
+control</a></li>
+<li><a href="#factory-presets" id="toc-factory-presets">Factory
+presets</a>
+<ul>
+<li><a href="#clean" id="toc-clean">Clean</a></li>
+<li><a href="#vintage" id="toc-vintage">Vintage</a></li>
+<li><a href="#plate" id="toc-plate">Plate</a></li>
+</ul></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#presets" id="toc-presets">Presets</a>
+<ul>
+<li><a href="#in-the-browser" id="toc-in-the-browser">In the
+browser</a></li>
+<li><a href="#where-they-are-kept" id="toc-where-they-are-kept">Where
+they are kept</a></li>
+</ul></li>
+<li><a href="#comparing" id="toc-comparing">Comparing</a>
+<ul>
+<li><a href="#blind-test" id="toc-blind-test">Blind test</a></li>
+</ul></li>
+<li><a href="#midi" id="toc-midi">MIDI</a></li>
+<li><a href="#window" id="toc-window">Window</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork Reverb on a send track with <strong>Mix</strong> at 100
+%, or on the track itself with a low Mix.</li>
+<li>Choose a preset by what it is for. There are 300, sorted by
+style.</li>
+<li>Set <strong>Decay</strong> for how long it lasts, and
+<strong>Distance</strong> for how far away the sound is.</li>
+<li>If the bass booms, click the white line at the left and drag it
+down. The bass then dies away sooner.</li>
+<li>Switch on <strong>Lock mix</strong> before you try more presets, so
+your Mix stays.</li>
+</ol>
+<figure>
+<img src="img/openwork-reverb.png"
+alt="The white line is the decay for each frequency, in seconds" />
+<figcaption aria-hidden="true">The white line is the decay for each
+frequency, in seconds</figcaption>
+</figure>
+<h1 id="styles">Styles</h1>
+<ul>
+<li><strong>Clean</strong> is dense and even from the start.</li>
+<li><strong>Vintage</strong> starts grainy, is warmer, and drifts in
+pitch as you turn up Movement.</li>
+<li><strong>Plate</strong> is bright and dense at once, with high notes
+arriving first, like a sheet of steel. It suits voices and drums.</li>
+</ul>
+<h1 id="main-controls">Main controls</h1>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decay</td>
+<td>0.2 to 20 s. How long the reverb lasts</td>
+</tr>
+<tr>
+<td>Distance</td>
+<td>From close, with clear first reflections, to far, where the sound
+builds up slowly</td>
+</tr>
+<tr>
+<td>Build-up</td>
+<td>Makes the reverb arrive at once or swell slowly, without changing
+its length</td>
+</tr>
+<tr>
+<td>Predelay</td>
+<td>0 to 500 ms before it begins. With <strong>Sync to tempo</strong>, a
+note from 1/32 to 1/2, which the knob makes shorter or longer: 150 % is
+dotted, 67 % a triplet. D and T in the list are the same</td>
+</tr>
+<tr>
+<td>Brightness</td>
+<td>Darker or brighter</td>
+</tr>
+<tr>
+<td>Body</td>
+<td>Lifts the quiet parts of the reverb, or lets them fall away</td>
+</tr>
+<tr>
+<td>Movement</td>
+<td>Keeps the tail changing slowly</td>
+</tr>
+<tr>
+<td>Width</td>
+<td>0 to 120 %</td>
+</tr>
+<tr>
+<td>Ducking</td>
+<td>Turns the reverb down while you play or sing</td>
+</tr>
+<tr>
+<td>Auto gate</td>
+<td>Cuts the reverb off a set time after the sound stops</td>
+</tr>
+<tr>
+<td>Freeze</td>
+<td>Holds the tail and keeps new sound out. Keep the mouse down to
+freeze only for that time</td>
+</tr>
+<tr>
+<td>Mix</td>
+<td>From dry to reverb only</td>
+</tr>
+</tbody>
+</table>
+<h1 id="drawing-the-decay-and-the-tone">Drawing the decay and the
+tone</h1>
+<p><strong>Decay</strong> and <strong>Tone</strong> choose what the
+graph edits. Decay sets how long each frequency rings, Tone how loud it
+is in the reverb.</p>
+<table class="">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Click the line and drag</td>
+<td>Add a point</td>
+</tr>
+<tr>
+<td>Mouse wheel</td>
+<td>Width of the point</td>
+</tr>
+<tr>
+<td>Double-click near the bottom of the decay curve</td>
+<td>A notch, for a note that rings too long</td>
+</tr>
+<tr>
+<td>Double-click a point</td>
+<td>Type its values</td>
+</tr>
+<tr>
+<td>Ctrl-click, or drag a box</td>
+<td>Choose several</td>
+</tr>
+<tr>
+<td>Ctrl+A, Ctrl+C, Ctrl+V</td>
+<td>Choose all, copy, paste</td>
+</tr>
+<tr>
+<td>Delete, Escape</td>
+<td>Remove the point, or let go of it</td>
+</tr>
+<tr>
+<td>Alt-click a point</td>
+<td>Off, without losing it</td>
+</tr>
+<tr>
+<td>Right-click a point</td>
+<td>Its shape, on or off, reset, copy and remove. A tone point also has
+a slope, from 6 to 96 dB per octave, and works on stereo, left, right,
+middle or sides</td>
+</tr>
+<tr>
+<td>Right-click the empty graph</td>
+<td>Paste points, select all, match an impulse response, and the scale
+for Tone: ±6, 12, 24 or 36 dB</td>
+</tr>
+</tbody>
+</table>
+<p>You can grab the points of the dashed curve as well, without
+switching first. <strong>Keys</strong> shows a piano and lets points
+snap to notes. Hold Shift to move freely, and right-click the keys for
+the tuning, from 392 to 466 Hz.</p>
+<p>Decay points can be a bell, a low shelf, a high shelf or a notch,
+from 12.5 to 400 % of Decay. Tone points can also be a low cut or a high
+cut, with up to 30 dB each way.</p>
+<p>The bright moving line is the reverb right now. The lines rising
+behind it show how it sounded a moment ago. <strong>Analyser</strong>
+chooses what is shown behind the curves: the reverb as it fades, the
+reverb and the output, before and after, or nothing.</p>
+<h1 id="finding-a-setting">Finding a setting</h1>
+<p><strong>Suggest</strong> listens to a part you play and proposes a
+decay with its curve, a predelay and a mix. The slider goes from close
+to far away. It also shows how many notes a second it heard and how much
+reverb the recording already has. Under Music you can say what kind it
+is: the decay then stays within what is usual in good halls and
+churches. Nothing changes until you press the button.</p>
+<p><strong>Room</strong> opens readings beside the graph: the decay,
+what it sounds like while the music goes on, the clarity, the first
+echo, and how long bass and treble last against the middle. With
+<strong>Compare with</strong>, the usual range for a kind of music is
+marked in green. It is only a guide and changes nothing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Reading</th>
+<th>What it tells</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decay</td>
+<td>How long the reverb lasts</td>
+</tr>
+<tr>
+<td>Sounds like</td>
+<td>How long it seems while the music goes on</td>
+</tr>
+<tr>
+<td>Clarity, reverb alone</td>
+<td>How much of the sound comes early. Higher is clearer. Below, the
+same with your sound at this Mix</td>
+</tr>
+<tr>
+<td>First echo after</td>
+<td>How large the room seems</td>
+</tr>
+<tr>
+<td>Bass against middle, treble against middle</td>
+<td>Whether they ring longer or shorter than the middle</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Match</strong>, under More, listens to the recording of a
+room, a hall or a device (an impulse response) and finds settings that
+sound like it. You can also drop the file on the window. It says when
+the match is only a rough one, or when the file is not an impulse
+response. It takes a few seconds, never plays the recording itself, and
+leaves Mix, Ducking and Movement as they are.</p>
+<h1 id="more">More</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decay rate</td>
+<td>25 to 400 %. Makes the tail longer or shorter without changing how
+it starts</td>
+</tr>
+<tr>
+<td>Focus</td>
+<td>Lets Ducking turn down only the frequencies of the original
+sound</td>
+</tr>
+<tr>
+<td>Gate time</td>
+<td>0 to 1000 ms. With <strong>Gate to tempo</strong>, a note</td>
+</tr>
+<tr>
+<td>Reverb level</td>
+<td>The level of the reverb only</td>
+</tr>
+<tr>
+<td>Mono below</td>
+<td>Keeps the bass of the reverb the same on both sides</td>
+</tr>
+<tr>
+<td>Input and balance</td>
+<td>The level going into the reverb, and its balance</td>
+</tr>
+</tbody>
+</table>
+<h1 id="surround">Surround</h1>
+<p>On a surround track, <strong>Speakers</strong> opens the room around
+you. <strong>Share between pairs</strong> sets how much each pair of
+speakers hears of the others, from 0 %, where every pair has a reverb of
+its own, to 200 %. Below it, make a knob such as Decay or Mix stronger
+at the front or at the rear.</p>
+<p>You can do this for Decay, Distance, Mix, Width, Predelay, Build-up,
+Brightness, Body, Ducking and Movement. To the left there is more at the
+front, to the right more at the rear, and a double-click makes them
+equal.</p>
+<p>Click a speaker to set its row: the level up to +12 dB or off, a
+delay up to 200 ms, and a width from 0 to 200 %, on top of Width. The
+LFE has no reverb until you turn its level up. On the
+<strong>Points</strong> page, choose which speakers a decay or tone
+point works on. A tone point can also work on one side, the middle or
+the sides within each pair.</p>
+<h1 id="every-control">Every control</h1>
+<p>The explanations are the same as in the plugin.</p>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decay</td>
+<td>How long the reverb lasts. The curve in the graph shows it for every
+frequency</td>
+<td>0.2 to 20 s</td>
+<td>2.6 s</td>
+</tr>
+<tr>
+<td>Decay rate</td>
+<td>Makes the reverb longer or shorter than Decay, without changing how
+it builds up</td>
+<td>25 to 400 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Distance</td>
+<td>Close: more of the first reflections. Far: the sound builds up
+slowly and sits further back</td>
+<td>0 to 100 %</td>
+<td>58 %</td>
+</tr>
+<tr>
+<td>Build-up</td>
+<td>Left: the reverb is there at once. Right: it swells slowly. Its
+length stays the same</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Predelay</td>
+<td>Time before the reverb starts</td>
+<td>0 to 500 ms</td>
+<td>18 ms</td>
+</tr>
+<tr>
+<td>Sync to tempo</td>
+<td>Set the predelay as a note length at the tempo of the song</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Predelay note</td>
+<td>Predelay as a note length. D is dotted, T is a triplet</td>
+<td>1/32 to 1/2, also dotted (D) and triplet (T)</td>
+<td>1/16</td>
+</tr>
+<tr>
+<td>Note length</td>
+<td>Makes the note shorter or longer: 150 % is dotted, 67 % a
+triplet</td>
+<td>50 to 200 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Brightness</td>
+<td>Brighter and longer at the top, or darker</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Body</td>
+<td>Up: quiet parts of the reverb are lifted and warmed. Down: they fall
+away</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Movement</td>
+<td>Slow changes inside the reverb that keep the tail alive. At zero it
+stands still</td>
+<td>0 to 100 %</td>
+<td>30 %</td>
+</tr>
+<tr>
+<td>Width</td>
+<td>0 % is mono. At 100 % each side only answers its own side</td>
+<td>0 to 120 %</td>
+<td>70 %</td>
+</tr>
+<tr>
+<td>Freeze</td>
+<td>Hold the tail for as long as this is on. New sound is kept out. Keep
+the mouse down to hold it only for that time</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Ducking</td>
+<td>Turns the reverb down while the sound plays, so it opens up in the
+gaps</td>
+<td>0 to 48 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Focus</td>
+<td>Where Ducking works. At 0 % it turns the whole reverb down, at 100 %
+only the frequencies of the original sound</td>
+<td>0 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Auto gate</td>
+<td>Cuts the reverb off a set time after the sound stops</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Mix</td>
+<td>Balance of the original sound and the reverb</td>
+<td>0 to 100 %</td>
+<td>30 %</td>
+</tr>
+<tr>
+<td>Gate time</td>
+<td>How long the reverb rings after the sound stops, before the gate
+cuts it off</td>
+<td>0 to 1000 ms</td>
+<td>250 ms</td>
+</tr>
+<tr>
+<td>Gate to tempo</td>
+<td>Set the gate time as a note length at the tempo of the song</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Gate note</td>
+<td>Gate time as a note length. D is dotted, T is a triplet</td>
+<td>1/32 to 1/2, also dotted (D) and triplet (T)</td>
+<td>1/8</td>
+</tr>
+<tr>
+<td>Mono below</td>
+<td>Below this the reverb is the same on both sides, for a firm
+bass</td>
+<td>Off to 500 Hz</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Input</td>
+<td>Level going into the reverb. The original sound stays as it is</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Input Balance</td>
+<td>Which side feeds the reverb</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Reverb level</td>
+<td>Level of the reverb only</td>
+<td>-36 to 12 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>Level of everything</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Output Balance</td>
+<td>Left or right side of the output quieter</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Style</td>
+<td>The kind of reverb</td>
+<td>Clean, Vintage, Plate</td>
+<td>Clean</td>
+</tr>
+</tbody>
+</table>
+<h1 id="factory-presets">Factory presets</h1>
+<h2 id="clean">Clean</h2>
+<p><strong>Halls:</strong> Large Hall, Concert Hall, Cathedral, Front of
+the Stage, Warm Wooden Hall, Bright Modern Hall, Town Hall, Back Row,
+Chamber Hall, Opera House, Recital Hall, Grand Concert Hall, Velvet
+Hall, Marble Hall, Winter Hall, Balcony Seat, Conductor's Place,
+Ballroom, Museum Hall, Chapel, Abbey, Basilica, Ruined Cathedral,
+Festival Hall, Radio Hall, Distant Hall, Wide Open Hall.</p>
+<p><strong>Rooms:</strong> Wood Studio, Drum Room, Stone Chamber, Tiled
+Bathroom, Living Room, Garage, Stairwell, Vocal Booth, Rehearsal Room,
+Kitchen, Attic, Concrete Cellar, Library, Art Gallery, Glass Corridor,
+Carpeted Lounge, Warehouse, Sports Hall, Small Chamber, Echo Chamber,
+Bright Chamber, Mirror Room, Long Corridor, Underground Car Park.</p>
+<p><strong>Vocals:</strong> Close Vocal Room, Ballad Vocal Hall, Spoken
+Word, Lead Vocal Air, Backing Vocals, Choir Loft, Whispered Hall,
+Natural Voice Room, Intimate Vocal Hall, Vocal Halo, Gospel Hall, Rap
+Ambience, Narrator's Room, Falsetto Hall, Duet Hall, Vocal Chamber,
+Distant Choir, Harmony Stack.</p>
+<p><strong>Drums:</strong> Tight Kit, Percussion Hall, Overhead Air, Big
+Live Room, Garage Kit, Jazz Kit Room, Rock Drum Hall, Brush Kit, Cymbal
+Air, Tom Room, Kick Space, Percussion Stage, Tight Ambience.</p>
+<p><strong>Instruments:</strong> Grand Piano Hall, Solo Cello, Acoustic
+Guitar Room, Church Organ, Brass Section, String Stage, Upright Piano
+Parlour, Violin Solo Hall, Woodwind Hall, Classical Guitar Hall, Harp
+Hall, Electric Guitar Room, Bass Room, Orchestra Far Back.</p>
+<p><strong>Ambient:</strong> Endless Space, Frozen Lake, Underwater,
+Deep Cavern.</p>
+<h2 id="vintage">Vintage</h2>
+<p><strong>Halls:</strong> Eighties Hall, Dark Digital Hall, Bright
+Digital Hall, Slow Hall, Soft Focus Hall, Arena, Pocket Hall, Rotating
+Hall, Velour Hall, Silver Hall, Cinema Hall, Cloudy Hall, Old Concert
+Hall, Night Hall, Early Digital Hall, Bronze Hall, Plastic Hall, Ghost
+Hall, Stadium Dusk, Grand Vintage Hall.</p>
+<p><strong>Rooms:</strong> Grainy Room, Small Digital Space, Rack Room,
+Dark Booth, Wide Ambience, Boxy Room, Lo-fi Chamber, Small Rack Space,
+Fluttering Room, Warm Rack Room, Bright Rack Room, Hollow Room, Tin
+Room, Cupboard, Practice Room Tape, Neon Room, Slapped Room, Broken
+Speaker.</p>
+<p><strong>Vocals:</strong> Warm Vintage Vocal, Power Ballad, Synth Pop
+Vocal, Breathy Vocal, Doubled Space, Soul Vocal, Dream Vocal, Disco
+Vocal, New Wave Vocal, Velvet Vocal, Glossy Vocal, Whisper Cloud, Reggae
+Vocal, Chorus Vocal Hall, Megaphone Hall, Late Night Vocal, Choir in the
+Mist, Talk Box Room.</p>
+<p><strong>Drums:</strong> Gated Snare, Tom Thunder, Big Eighties Snare,
+Gated Toms, Drum Machine, Clap Space, Short Gate, Stadium Snare, Wide
+Gate, Heavy Gate, Electronic Toms, Hip Hop Kit, Rim Shot Space, Hi-hat
+Mist, Breakbeat Room, Dub Snare, Metal Percussion.</p>
+<p><strong>Synths:</strong> Drifting Pad, Electric Piano Glow, Analogue
+Strings, Bell Tones, Bass Halo, Arpeggio Space, Dark Drone, Polysynth
+Hall, Soft Lead, Bright Lead Hall, Sequencer Room, Choir Pad, Pluck
+Trails, Organ Whirl, Sub Shadow, String Machine Hall.</p>
+<p><strong>Ambient:</strong> Tape Memory, Shifting Fog, Neon, Lost
+Signal, Wide Night, Frozen Radio, Satellite, Slow Tide, Mirage, Fading
+Photograph, Red Planet.</p>
+<h2 id="plate">Plate</h2>
+<p><strong>Vocals:</strong> Vocal Plate, Airy Vocal Plate, Dark Vocal
+Plate, Long Vocal Plate, Pop Vocal Plate, Backing Vocal Plate, Ducked
+Vocal Plate, Crooner Plate, Modern Vocal Plate, Close Vocal Plate, Silky
+Vocal Plate, Smoky Vocal Plate, Wide Vocal Plate, Narrow Vocal Plate,
+Ballad Plate, Rap Plate, Choir Plate, Gentle Vocal Plate, Forward Vocal
+Plate, Whisper Plate, Country Vocal Plate, Soul Plate, Doubled Vocal
+Plate, Opera Plate.</p>
+<p><strong>Drums:</strong> Snare Plate, Drum Bus Plate, Bright Snare
+Plate, Fat Snare Plate, Gated Plate, Percussion Plate, Thud Plate, Long
+Snare Plate, Tight Snare Plate, Dark Snare Plate, Crack Plate, Room Kit
+Plate, Tom Plate, Hi-hat Plate, Explosive Plate, Rim Plate, Brush Plate,
+Wide Gated Plate, Dark Gated Plate, Clap Plate, Ballad Snare Plate,
+Conga Plate.</p>
+<p><strong>Instruments:</strong> Acoustic Guitar Plate, String Plate,
+Horn Plate, Organ Plate, Synth Lead Plate, Harp Plate, Electric Guitar
+Plate, Nylon Guitar Plate, Twelve String Plate, Lead Guitar Plate, Clean
+Guitar Plate, Rhodes Plate, Violin Plate, Saxophone Plate, Trumpet
+Plate, Pad Plate, Bass Plate, Bell Plate, Accordion Plate, Mallet
+Plate.</p>
+<p><strong>Classic plates:</strong> Heavy Steel, Damped Steel, Cold
+Plate, Rusty Plate, Thin Foil, Basement Plate, Worn Plate, Bright Studio
+Plate, Dark Studio Plate, Vintage Mono Plate, Open Plate, Short Tension,
+Loose Tension, Loft Plate, Copper Plate, Tin Plate, Heavy Damping,
+Broadcast Plate, Driven Plate.</p>
+<p><strong>Ambient:</strong> Silver Cloud, Steel Horizon, Glass Drift,
+Iron Fog, Shivering Rail, Endless Sheet, Aurora Plate, Black Steel, Slow
+Shimmer, Hanging Metal, White Noise Bay, Distant Factory, Rain on Metal,
+Sunken Plate, Mercury.</p>
+<p>There is one preset for each name. Each group is a folder in the
+browser.</p>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<p><strong>Alt-drag Input or Output</strong>, and the other one goes the
+opposite way.</p>
+<p>Click the output meter to start it again. Right-click it for the
+scale, 20 to 100 dB, or to hide it.</p>
+<h1 id="presets">Presets</h1>
+<p>Click the preset name to open the browser. The arrows beside it, or
+<code>[</code> and <code>]</code>, step through the presets.</p>
+<h2 id="in-the-browser">In the browser</h2>
+<ul>
+<li>Type to search names, folders and tags. The arrow keys try one
+preset after the other.</li>
+<li>On the left, choose all presets, the <strong>Favourites</strong>,
+the ones that came with the plugin or <strong>My presets</strong>. Click
+a star to add a favourite.</li>
+<li><strong>Save as</strong> makes a new preset. <strong>Save
+over</strong> replaces your own one with the settings you have now, and
+asks for a second click.</li>
+<li>Below one of your own presets you can write an author, tags with
+commas between them, and notes.</li>
+<li><strong>Set as default</strong> makes new instances open with your
+settings.</li>
+<li><strong>Copy</strong> and <strong>Paste</strong> carry every setting
+to another instance.</li>
+</ul>
+<p>The menu with more options can rename a preset or move it to the
+trash, open a preset file, show the preset folder, choose another
+folder, forget your default, and switch off searching while you
+type.</p>
+<p>Right-click the preset name for a short menu: favourite, save, copy
+and paste.</p>
+<h2 id="where-they-are-kept">Where they are kept</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite/Reverb Presets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite\Reverb Presets</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite/Reverb Presets</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="comparing">Comparing</h1>
+<p><strong>A and B</strong> hold two versions of your settings. The
+arrow between them copies the one you hear to the other.</p>
+<p><strong>Bypass at equal loudness:</strong> right-click the bypass
+button. The untouched sound then plays as loud as the processed one was
+over the last three seconds, so you compare the sound and not the
+volume.</p>
+<h2 id="blind-test">Blind test</h2>
+<p><strong>Blind</strong> finds out if you really hear a difference, or
+which version you like better when you don't know which one is
+playing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compare</td>
+<td>The sound with and without the plugin, or A and B</td>
+</tr>
+<tr>
+<td>Question</td>
+<td><strong>Can I hear it?</strong> You say which of the two the hidden
+one is. <strong>Which do I like?</strong> You choose the better of
+two</td>
+</tr>
+<tr>
+<td>Tries</td>
+<td>10, 12 or 16</td>
+</tr>
+<tr>
+<td>At each switch</td>
+<td>Play from the start again, or carry on at the same place</td>
+</tr>
+<tr>
+<td>Passage</td>
+<td>6, 10 or 15 seconds</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Press start and play your music from the place you want to compare.
+This track alone is best. Recording begins with the first sound.</li>
+<li>The plugin makes both versions from it and sets them to the same
+loudness.</li>
+<li>Listen as often as you like, then answer. The host has to keep
+playing.</li>
+</ol>
+<p>The score stays hidden until the end. It then tells you how often
+luck alone would do as well. If no difference was found, there may still
+be one: this test just did not find it. An export never contains the
+test.</p>
+<h1 id="midi">MIDI</h1>
+<p><strong>MIDI</strong> links any knob, button or menu to a
+controller.</p>
+<ol type="1">
+<li>Choose <strong>Link knobs to a controller</strong>.</li>
+<li>Click a control, then move a knob or fader on your controller.</li>
+<li>Right-click a control to remove its link. Escape or Done ends
+it.</li>
+</ol>
+<p>The menu can also:</p>
+<ul>
+<li>remove one link or all of them</li>
+<li>use these links in new instances, or go back to the kept links</li>
+<li>switch MIDI control off for this instance</li>
+<li>let program changes choose presets</li>
+</ul>
+<h1 id="window">Window</h1>
+<p>Drag the corner or an edge, and everything grows or shrinks together.
+The window keeps its shape. The window button has sizes from 75 to 200
+%, and full screen. Escape leaves full screen.</p>
+<p>Click the name at the top left for the version, the licence and links
+to the source code.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

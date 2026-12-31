@@ -1,0 +1,602 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork Space manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork Space manual</h1><p>For version 0.4.2</p><div class="go"><a href="space-manual.pdf">Download as PDF</a><a href="space.html">About Openwork Space</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a>
+<ul>
+<li><a href="#hear-a-stereo-song-around-you"
+id="toc-hear-a-stereo-song-around-you">Hear a stereo song around
+you</a></li>
+<li><a href="#make-a-real-surround-file-from-stereo"
+id="toc-make-a-real-surround-file-from-stereo">Make a real surround file
+from stereo</a></li>
+<li><a href="#fold-surround-down" id="toc-fold-surround-down">Fold
+surround down</a></li>
+</ul></li>
+<li><a href="#placing-sounds" id="toc-placing-sounds">Placing
+sounds</a></li>
+<li><a href="#added-from-the-recording"
+id="toc-added-from-the-recording">Added from the recording</a></li>
+<li><a href="#folding-down" id="toc-folding-down">Folding down</a></li>
+<li><a href="#what-leaves-the-plugin"
+id="toc-what-leaves-the-plugin">What leaves the plugin</a></li>
+<li><a href="#every-control" id="toc-every-control">Every
+control</a></li>
+<li><a href="#factory-presets" id="toc-factory-presets">Factory
+presets</a></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#presets" id="toc-presets">Presets</a>
+<ul>
+<li><a href="#in-the-browser" id="toc-in-the-browser">In the
+browser</a></li>
+<li><a href="#where-they-are-kept" id="toc-where-they-are-kept">Where
+they are kept</a></li>
+</ul></li>
+<li><a href="#comparing" id="toc-comparing">Comparing</a>
+<ul>
+<li><a href="#blind-test" id="toc-blind-test">Blind test</a></li>
+</ul></li>
+<li><a href="#midi" id="toc-midi">MIDI</a></li>
+<li><a href="#window" id="toc-window">Window</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<h2 id="hear-a-stereo-song-around-you">Hear a stereo song around
+you</h2>
+<ol type="1">
+<li>Put Openwork Space on a stereo track and put on headphones.</li>
+<li>Play. It already makes 5.1 out of the song and plays it on
+headphones.</li>
+<li>Choose a larger layout under <strong>Loudspeakers</strong>, up to
+9.1.6.</li>
+</ol>
+<p>What you hear is also what you export: an ordinary stereo file for
+headphones.</p>
+<h2 id="make-a-real-surround-file-from-stereo">Make a real surround file
+from stereo</h2>
+<ol type="1">
+<li>Give the track as many channels as the layout needs: 6 for 5.1, 16
+for 9.1.6.</li>
+<li>Set <strong>In</strong> to Stereo and choose the layout.
+<strong>Hear</strong> switches to the loudspeakers by itself.</li>
+</ol>
+<h2 id="fold-surround-down">Fold surround down</h2>
+<p>Set <strong>Loudspeakers</strong> to the smaller layout, or choose
+Stereo, Mono or 5.1 under <strong>Hear</strong>.</p>
+<figure>
+<img src="img/openwork-space.png"
+alt="The sounds from above, from the side, and back in stereo" />
+<figcaption aria-hidden="true">The sounds from above, from the side, and
+back in stereo</figcaption>
+</figure>
+<h1 id="placing-sounds">Placing sounds</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a dot around the circle</td>
+<td>Opens or closes the pair</td>
+</tr>
+<tr>
+<td>Drag a dot outwards</td>
+<td>Moves it away</td>
+</tr>
+<tr>
+<td>Drag the ring between two dots, or hold Ctrl</td>
+<td>Turns the pair</td>
+</tr>
+<tr>
+<td>Mouse wheel</td>
+<td>Size</td>
+</tr>
+<tr>
+<td>Double-click, or <strong>Put it back</strong></td>
+<td>Puts it back. <strong>Put all back</strong> does so for every
+sound</td>
+</tr>
+<tr>
+<td>Drag a dot up in <strong>From the side</strong></td>
+<td>Raises it. Needs loudspeakers above, such as 5.1.4</td>
+</tr>
+</tbody>
+</table>
+<table class="short ">
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Turn</td>
+<td>-180 to 180°</td>
+</tr>
+<tr>
+<td>Opening</td>
+<td>0 to 180° between left and right</td>
+</tr>
+<tr>
+<td>Height</td>
+<td>0 to 90°</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>From a point to a wide sound</td>
+</tr>
+<tr>
+<td>Distance</td>
+<td>0.5 to 4 times the normal distance</td>
+</tr>
+<tr>
+<td>Level, Delay</td>
+<td>Up to +12 dB, up to 100 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Everything can be automated. The dots that can move depend on what
+comes in: a pair for the front, others for the sides, the rear and the
+tops.</p>
+<h1 id="added-from-the-recording">Added from the recording</h1>
+<p>Works when there are more loudspeakers than channels.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Centre</td>
+<td>Moves what is in the middle to the centre loudspeaker</td>
+</tr>
+<tr>
+<td>Around</td>
+<td>Adds the room sound of the recording around you, and leaves the
+front as it is</td>
+</tr>
+<tr>
+<td>Above, Wides</td>
+<td>How much of it goes there</td>
+</tr>
+<tr>
+<td>Softness</td>
+<td>Takes off highs</td>
+</tr>
+<tr>
+<td>Lateness</td>
+<td>0 to 40 ms. Holds it back</td>
+</tr>
+<tr>
+<td>LFE</td>
+<td>Sends bass there, from -40 to 0 dB. Off to begin with. Music seldom
+needs it</td>
+</tr>
+</tbody>
+</table>
+<p>A dry recording has little room sound to add. Put a surround reverb
+such as Openwork Reverb behind it.</p>
+<h1 id="folding-down">Folding down</h1>
+<p>Sets how loud the centre, surrounds and tops arrive when there are
+fewer loudspeakers. Each goes from 0 to -24 dB or off. They start 3 dB
+lower, and the LFE is off, as is usual.</p>
+<p><strong>Back in stereo</strong> compares the result, folded down to
+stereo, with what came in. The flatter the line, the safer it is for
+people who listen in stereo.</p>
+<h1 id="what-leaves-the-plugin">What leaves the plugin</h1>
+<p><strong>In</strong> says what comes in. As the track is right for
+most, and Stereo for a stereo recording on a track with more
+channels.</p>
+<p><strong>Hear</strong> decides what leaves: automatic, speakers,
+headphones, stereo, mono or 5.1. Automatic uses loudspeakers if the
+track has enough channels, otherwise headphones. If you choose Speakers
+and the track has too few channels, it tells you how many it needs.</p>
+<p>The layouts are mono, stereo, 3.0, 4.0, 5.0, 5.1, 7.0, 7.1 and those
+with loudspeakers above, up to 9.1.6.</p>
+<p><strong>Output</strong> is the level at the end. <strong>Equally
+loud</strong> makes the versions comparable. <strong>Switch it off
+before you export.</strong></p>
+<p><strong>On headphones</strong>, heads differ. If the front seems to
+come from inside your head or from above, try more or less
+<strong>Room</strong>, from 0 to 150 %. It is how much you hear of the
+studio the loudspeakers stand in.</p>
+<p>It delays the sound by 85 ms at 48 kHz while it makes more
+loudspeakers out of stereo or surround. Moving sounds, folding down and
+headphones alone add no delay.</p>
+<p>It is not Dolby Atmos. It makes ordinary channels, which you can take
+into tools for it.</p>
+<h1 id="every-control">Every control</h1>
+<p>The explanations are the same as in the plugin.</p>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Input</td>
+<td>What comes in. Choose Stereo if a stereo recording sits on a track
+with more channels</td>
+<td>As the track, or any layout from mono to 9.1.6</td>
+<td>As the track</td>
+</tr>
+<tr>
+<td>Loudspeakers</td>
+<td>The loudspeakers to make. Automatic takes those of the track, or 5.1
+on a stereo track</td>
+<td>Automatic, or any layout from mono to 9.1.6</td>
+<td>Automatic</td>
+</tr>
+<tr>
+<td>Turn</td>
+<td>Turns the sound around you. Above zero is to the left</td>
+<td>-180 to 180°</td>
+<td>0°</td>
+</tr>
+<tr>
+<td>Opening</td>
+<td>How far left and right are from their middle</td>
+<td>0 to 180°</td>
+<td>As the layout</td>
+</tr>
+<tr>
+<td>Height</td>
+<td>Raises the sound. It needs loudspeakers above you</td>
+<td>0 to 90°</td>
+<td>As the layout</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>Spreads the sound over more loudspeakers</td>
+<td>0 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Distance</td>
+<td>Farther away is quieter, with softer highs. 1 is as far as the
+loudspeakers</td>
+<td>0.5 to 4x</td>
+<td>1x</td>
+</tr>
+<tr>
+<td>Level</td>
+<td>Level of this sound</td>
+<td>Off to 12 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Delay</td>
+<td>Holds this sound back</td>
+<td>0 to 100 ms</td>
+<td>0 ms</td>
+</tr>
+<tr>
+<td>Centre</td>
+<td>Takes what is in the middle of left and right into the centre
+loudspeaker</td>
+<td>0 to 100 %</td>
+<td>50 %</td>
+</tr>
+<tr>
+<td>Around</td>
+<td>Adds the room sound of the recording to the loudspeakers around you.
+The front stays as it is</td>
+<td>0 to 100 %</td>
+<td>60 %</td>
+</tr>
+<tr>
+<td>Above</td>
+<td>How much of it comes from above</td>
+<td>0 to 100 %</td>
+<td>50 %</td>
+</tr>
+<tr>
+<td>Wides</td>
+<td>How much of it comes from the wide loudspeakers of 9.1</td>
+<td>0 to 100 %</td>
+<td>40 %</td>
+</tr>
+<tr>
+<td>Softness</td>
+<td>Takes highs off the room sound behind and above you</td>
+<td>0 to 100 %</td>
+<td>40 %</td>
+</tr>
+<tr>
+<td>Lateness</td>
+<td>Holds the room sound back, so that you still hear the music in
+front</td>
+<td>0 to 40 ms</td>
+<td>12 ms</td>
+</tr>
+<tr>
+<td>Bass to LFE</td>
+<td>Sends bass to the LFE loudspeaker. Music seldom needs it</td>
+<td>Off to 0 dB</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Fold Centre</td>
+<td>Level of the centre when there is no centre loudspeaker</td>
+<td>Off to 0 dB</td>
+<td>-3 dB</td>
+</tr>
+<tr>
+<td>Surrounds</td>
+<td>Level of the sides and rears when there are no loudspeakers around
+you</td>
+<td>Off to 0 dB</td>
+<td>-3 dB</td>
+</tr>
+<tr>
+<td>Tops</td>
+<td>Level of the sound from above when there are no loudspeakers above
+you</td>
+<td>Off to 0 dB</td>
+<td>-3 dB</td>
+</tr>
+<tr>
+<td>Fold LFE</td>
+<td>Level of the LFE when there is no LFE loudspeaker. Usually it is
+left out</td>
+<td>Off to 0 dB</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Room</td>
+<td>Headphones only: how much you hear of the studio the loudspeakers
+stand in</td>
+<td>0 to 150 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>Level at the end</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Equally loud</td>
+<td>Plays headphones, stereo, mono and 5.1 as loud as the loudspeakers,
+to compare them. Switch it off before you export</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Hear</td>
+<td>How you hear it, and what leaves the plugin</td>
+<td>Automatic, Speakers, Headphones, Stereo, Mono, 5.1</td>
+<td>Automatic</td>
+</tr>
+</tbody>
+</table>
+<h1 id="factory-presets">Factory presets</h1>
+<ul>
+<li>Stereo to 5.1, natural</li>
+<li>Stereo to 5.1, large hall</li>
+<li>Stereo to 7.1.4</li>
+<li>Stereo to 9.1.6</li>
+<li>Phantom centre stays</li>
+<li>5.1 on headphones</li>
+<li>7.1.4 on headphones</li>
+<li>9.1.6 on headphones</li>
+<li>Two speakers on headphones</li>
+<li>Down to 5.1</li>
+<li>Down to stereo</li>
+<li>Down to mono</li>
+<li>Choir behind you</li>
+<li>High and wide</li>
+</ul>
+<p><strong>Default</strong> brings back the settings the plugin starts
+with.</p>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<h1 id="presets">Presets</h1>
+<p>Click the preset name to open the browser. The arrows beside it, or
+<code>[</code> and <code>]</code>, step through the presets.</p>
+<h2 id="in-the-browser">In the browser</h2>
+<ul>
+<li>Type to search names, folders and tags. The arrow keys try one
+preset after the other.</li>
+<li>On the left, choose all presets, the <strong>Favourites</strong>,
+the ones that came with the plugin or <strong>My presets</strong>. Click
+a star to add a favourite.</li>
+<li><strong>Save as</strong> makes a new preset. <strong>Save
+over</strong> replaces your own one with the settings you have now, and
+asks for a second click.</li>
+<li>Below one of your own presets you can write an author, tags with
+commas between them, and notes.</li>
+<li><strong>Set as default</strong> makes new instances open with your
+settings.</li>
+<li><strong>Copy</strong> and <strong>Paste</strong> carry every setting
+to another instance.</li>
+</ul>
+<p>The menu with more options can rename a preset or move it to the
+trash, open a preset file, show the preset folder, choose another
+folder, forget your default, and switch off searching while you
+type.</p>
+<p>Right-click the preset name for a short menu: favourite, save, copy
+and paste.</p>
+<h2 id="where-they-are-kept">Where they are kept</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite/Space Presets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite\Space Presets</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite/Space Presets</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="comparing">Comparing</h1>
+<p><strong>A and B</strong> hold two versions of your settings. The
+arrow between them copies the one you hear to the other.</p>
+<p><strong>Bypass at equal loudness:</strong> right-click the bypass
+button. The untouched sound then plays as loud as the processed one was
+over the last three seconds, so you compare the sound and not the
+volume.</p>
+<h2 id="blind-test">Blind test</h2>
+<p><strong>Blind</strong> finds out if you really hear a difference, or
+which version you like better when you don't know which one is
+playing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compare</td>
+<td>The sound with and without the plugin, or A and B</td>
+</tr>
+<tr>
+<td>Question</td>
+<td><strong>Can I hear it?</strong> You say which of the two the hidden
+one is. <strong>Which do I like?</strong> You choose the better of
+two</td>
+</tr>
+<tr>
+<td>Tries</td>
+<td>10, 12 or 16</td>
+</tr>
+<tr>
+<td>At each switch</td>
+<td>Play from the start again, or carry on at the same place</td>
+</tr>
+<tr>
+<td>Passage</td>
+<td>6, 10 or 15 seconds</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Press start and play your music from the place you want to compare.
+This track alone is best. Recording begins with the first sound.</li>
+<li>The plugin makes both versions from it and sets them to the same
+loudness.</li>
+<li>Listen as often as you like, then answer. The host has to keep
+playing.</li>
+</ol>
+<p>The score stays hidden until the end. It then tells you how often
+luck alone would do as well. If no difference was found, there may still
+be one: this test just did not find it. An export never contains the
+test.</p>
+<h1 id="midi">MIDI</h1>
+<p><strong>MIDI</strong> links any knob, button or menu to a
+controller.</p>
+<ol type="1">
+<li>Choose <strong>Link knobs to a controller</strong>.</li>
+<li>Click a control, then move a knob or fader on your controller.</li>
+<li>Right-click a control to remove its link. Escape or Done ends
+it.</li>
+</ol>
+<p>The menu can also:</p>
+<ul>
+<li>remove one link or all of them</li>
+<li>use these links in new instances, or go back to the kept links</li>
+<li>switch MIDI control off for this instance</li>
+<li>let program changes choose presets</li>
+</ul>
+<h1 id="window">Window</h1>
+<p>Drag the corner or an edge, and everything grows or shrinks together.
+The window keeps its shape. The window button has sizes from 75 to 200
+%, and full screen. Escape leaves full screen.</p>
+<p>Click the name at the top left for the version, the licence and links
+to the source code.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

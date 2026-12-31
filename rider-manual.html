@@ -1,0 +1,489 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork Rider manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork Rider manual</h1><p>For version 0.6.2</p><div class="go"><a href="rider-manual.pdf">Download as PDF</a><a href="rider.html">About Openwork Rider</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#listening" id="toc-listening">Listening</a></li>
+<li><a href="#the-target" id="toc-the-target">The target</a></li>
+<li><a href="#one-volume" id="toc-one-volume">One volume</a></li>
+<li><a href="#ride" id="toc-ride">Ride</a></li>
+<li><a href="#live" id="toc-live">Live</a></li>
+<li><a href="#every-control" id="toc-every-control">Every
+control</a></li>
+<li><a href="#factory-presets" id="toc-factory-presets">Factory
+presets</a></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#presets" id="toc-presets">Presets</a>
+<ul>
+<li><a href="#in-the-browser" id="toc-in-the-browser">In the
+browser</a></li>
+<li><a href="#where-they-are-kept" id="toc-where-they-are-kept">Where
+they are kept</a></li>
+</ul></li>
+<li><a href="#comparing" id="toc-comparing">Comparing</a></li>
+<li><a href="#midi" id="toc-midi">MIDI</a></li>
+<li><a href="#window" id="toc-window">Window</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork Rider on your main output, or on one piece.</li>
+<li>Press <strong>Listen</strong> and play the piece from start to end.
+Or open or drop its file, which is quicker.</li>
+<li>Click the row you want to aim for, such as
+<strong>Integrated</strong>, and set the target with the knob
+below.</li>
+<li>Choose <strong>One volume</strong> to keep the music just as it is,
+or <strong>Ride</strong> to bring quiet and loud closer together.</li>
+<li>Read the text at the right: it says whether the target is
+reached.</li>
+</ol>
+<figure>
+<img src="img/openwork-rider.png"
+alt="Before in blue, after in violet. Below, the planned fader moves" />
+<figcaption aria-hidden="true">Before in blue, after in violet. Below,
+the planned fader moves</figcaption>
+</figure>
+<h1 id="listening">Listening</h1>
+<p>It stops by itself when playback stops. Files can be opened with
+<strong>Open the file</strong>. <strong>Forget</strong> clears what was
+heard, and the volume goes back to 0 dB.</p>
+<p>Silence, a damaged or an unknown file: it says so and changes
+nothing.</p>
+<p>What it heard is saved in the project.</p>
+<p><strong>After a change</strong>, start playback just before it and
+listen again: only what you play is measured anew. If everything after
+it moved, play to the end. If the piece became shorter, click
+<strong>Remove the older end</strong>.</p>
+<h1 id="the-target">The target</h1>
+<table class="short ">
+<thead>
+<tr>
+<th>Row</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Integrated</td>
+<td>The loudness of the whole piece</td>
+</tr>
+<tr>
+<td>Max short-term</td>
+<td>The loudest three seconds</td>
+</tr>
+<tr>
+<td>Max momentary</td>
+<td>The loudest 0.4 seconds</td>
+</tr>
+<tr>
+<td>True peak</td>
+<td>The highest peak</td>
+</tr>
+</tbody>
+</table>
+<p>Click a row to aim for it. The knob takes its name. Click the number
+to type an exact value, such as <code>-23.45</code>.</p>
+<p><strong>Ceiling</strong> is the highest true peak you allow.
+<strong>There is no limiter inside.</strong> If peaks are in the way, it
+says how many and how much is missing, and marks them in the graph.</p>
+<p><strong>Loudness range</strong> shows how far quiet and loud passages
+lie apart, before and after. It is there to look at, not to aim for. A
+symphony often has 10 to 20 LU, pop about 6.</p>
+<p>The text at the right tells how the piece will end: at the target,
+how far short of it the ceiling stops it, how far under the ceiling the
+peaks stay, or how many peaks are turned down and by how much.</p>
+<h1 id="one-volume">One volume</h1>
+<p>Turns the whole piece up or down. The difference between quiet and
+loud stays as it was recorded.</p>
+<p><strong>An album:</strong> put it on the master, play everything from
+start to end, and use One volume. The pieces stay as far apart as you
+made them. If your DAW allows effects on single items, one Rider on each
+brings each piece to its own target instead. Do that first, then listen
+on the master.</p>
+<h1 id="ride">Ride</h1>
+<p>Plans slow fader moves. It turns down in the quiet before a loud
+passage, so the loud entry keeps its force, and it never rises while the
+sound dies away. Where it still turns down in a build-up, the curve is
+yellow: listen there.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ride</td>
+<td>How far quiet and loud come together. More than about 40 % only
+helps with faster speeds</td>
+</tr>
+<tr>
+<td>Most down, Most up</td>
+<td>0 to 15 dB. The limits of its moves</td>
+</tr>
+<tr>
+<td>Down speed</td>
+<td>0.05 to 0.4 dB per second</td>
+</tr>
+<tr>
+<td>Up speed</td>
+<td>0.02 to 0.4 dB per second</td>
+</tr>
+<tr>
+<td>No lift below</td>
+<td>-60 to -25 LUFS. Sound this quiet is not turned up, so the noise of
+the room stays where it is</td>
+</tr>
+</tbody>
+</table>
+<p><strong>By hand:</strong> drag in the lower graph to change the plan,
+about 15 seconds to each side. A double-click removes the change.</p>
+<p><strong>Single peaks</strong> still above the ceiling get a very
+short dip, by no more than <strong>Most</strong>, from 0 to 10 dB. Click
+a peak to leave it alone. If the text says the ceiling is still passed,
+lower the target or put a limiter behind it.</p>
+<p>Ride follows the song position of the host. A host that does not tell
+it gets one volume for the whole piece. If the piece from a file starts
+later in your song, put the cursor there and click <strong>Starts
+here</strong>. If the sound no longer fits what was heard, it tells
+you.</p>
+<h1 id="live">Live</h1>
+<p>For sound it has not heard before. It only looks back, so it reacts
+late. Put a limiter behind it.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Time</td>
+<td>10 to 290 seconds. How much of what was just heard counts. Longer is
+calmer</td>
+</tr>
+<tr>
+<td>Most down, Most up</td>
+<td>0 to 20 dB. The limits of its moves</td>
+</tr>
+<tr>
+<td>Down speed, Up speed</td>
+<td>The same as in Ride</td>
+</tr>
+<tr>
+<td>Hold below</td>
+<td>-60 to -25 LUFS. The volume stands still while the sound is quieter,
+so pauses are not pulled up</td>
+</tr>
+<tr>
+<td>Restart</td>
+<td>Starts again from 0 dB</td>
+</tr>
+</tbody>
+</table>
+<p>The first seconds start without any change.</p>
+<p>Rider adds no delay in any mode.</p>
+<h1 id="every-control">Every control</h1>
+<p>The explanations are the same as in the plugin. Only the controls of
+the chosen mode are on show.</p>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Integrated</td>
+<td>The loudness of the whole piece you are aiming for. Click the number
+to type it in</td>
+<td>-40 to 0 LUFS</td>
+<td>-23 LUFS</td>
+</tr>
+<tr>
+<td>Max short-term</td>
+<td>How loud the loudest three seconds should be. Click the number to
+type it in</td>
+<td>-40 to 0 LUFS</td>
+<td>-14 LUFS</td>
+</tr>
+<tr>
+<td>Max momentary</td>
+<td>How loud the loudest 0.4 seconds should be. Click the number to type
+it in</td>
+<td>-40 to 0 LUFS</td>
+<td>-11 LUFS</td>
+</tr>
+<tr>
+<td>True peak</td>
+<td>Where the highest peak should stand. Click the number to type it
+in</td>
+<td>-20 to 0 dBTP</td>
+<td>-1 dBTP</td>
+</tr>
+<tr>
+<td>Ceiling</td>
+<td>The true peak that is never passed, whatever you aim for. Click the
+number to type it in</td>
+<td>-12 to 0 dBTP</td>
+<td>-1 dBTP</td>
+</tr>
+<tr>
+<td>Ride</td>
+<td>How far quiet and loud passages are brought together. At 0 % only
+single peaks are turned down</td>
+<td>0 to 100 %</td>
+<td>40 %</td>
+</tr>
+<tr>
+<td>Most Down</td>
+<td>The most a loud passage is turned down</td>
+<td>0 to 15 dB</td>
+<td>8 dB</td>
+</tr>
+<tr>
+<td>Most Up</td>
+<td>The most a quiet passage is turned up</td>
+<td>0 to 15 dB</td>
+<td>4 dB</td>
+</tr>
+<tr>
+<td>Down speed</td>
+<td>How fast the volume may go down. Slower moves begin earlier before a
+loud passage</td>
+<td>0.05 to 0.4 dB/s</td>
+<td>0.2 dB/s</td>
+</tr>
+<tr>
+<td>Up speed</td>
+<td>How fast the volume may come back. It never rises while the sound
+dies away</td>
+<td>0.02 to 0.4 dB/s</td>
+<td>0.08 dB/s</td>
+</tr>
+<tr>
+<td>No lift below</td>
+<td>Sound this quiet is not turned up, so the noise of the room stays
+where it is</td>
+<td>-60 to -25 LUFS</td>
+<td>-45 LUFS</td>
+</tr>
+<tr>
+<td>Most</td>
+<td>The most a single peak may be turned down to stay under the
+ceiling</td>
+<td>0 to 10 dB</td>
+<td>2 dB</td>
+</tr>
+<tr>
+<td>Time</td>
+<td>How much of what was just heard counts. Longer is calmer</td>
+<td>10 to 290 s</td>
+<td>60 s</td>
+</tr>
+<tr>
+<td>Most Down, Live</td>
+<td>The most it turns down</td>
+<td>0 to 20 dB</td>
+<td>10 dB</td>
+</tr>
+<tr>
+<td>Most Up, Live</td>
+<td>The most it turns up</td>
+<td>0 to 20 dB</td>
+<td>6 dB</td>
+</tr>
+<tr>
+<td>Hold below</td>
+<td>The volume stands still while the sound is quieter than this, so
+pauses are not pulled up</td>
+<td>-60 to -25 LUFS</td>
+<td>-45 LUFS</td>
+</tr>
+<tr>
+<td>Mode</td>
+<td>How it works</td>
+<td>One volume, Ride, Live</td>
+<td>One volume</td>
+</tr>
+<tr>
+<td>Aim for</td>
+<td>Which row counts</td>
+<td>Integrated, Max short-term, Max momentary, True peak</td>
+<td>Integrated</td>
+</tr>
+</tbody>
+</table>
+<h1 id="factory-presets">Factory presets</h1>
+<ul>
+<li>Streaming</li>
+<li>Podcast</li>
+<li>European broadcast</li>
+<li>American broadcast</li>
+<li>As loud as it goes</li>
+<li>Gentle ride</li>
+<li>Ride for the car</li>
+<li>Only the peaks in the way</li>
+<li>Live speech</li>
+<li>Live music</li>
+</ul>
+<p><strong>Default</strong> brings back the settings the plugin starts
+with.</p>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<h1 id="presets">Presets</h1>
+<p>Click the preset name to open the browser. The arrows beside it, or
+<code>[</code> and <code>]</code>, step through the presets.</p>
+<h2 id="in-the-browser">In the browser</h2>
+<ul>
+<li>Type to search names, folders and tags. The arrow keys try one
+preset after the other.</li>
+<li>On the left, choose all presets, the <strong>Favourites</strong>,
+the ones that came with the plugin or <strong>My presets</strong>. Click
+a star to add a favourite.</li>
+<li><strong>Save as</strong> makes a new preset. <strong>Save
+over</strong> replaces your own one with the settings you have now, and
+asks for a second click.</li>
+<li>Below one of your own presets you can write an author, tags with
+commas between them, and notes.</li>
+<li><strong>Set as default</strong> makes new instances open with your
+settings.</li>
+<li><strong>Copy</strong> and <strong>Paste</strong> carry every setting
+to another instance.</li>
+</ul>
+<p>The menu with more options can rename a preset or move it to the
+trash, open a preset file, show the preset folder, choose another
+folder, forget your default, and switch off searching while you
+type.</p>
+<p>Right-click the preset name for a short menu: favourite, save, copy
+and paste.</p>
+<h2 id="where-they-are-kept">Where they are kept</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite/Rider Presets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite\Rider Presets</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite/Rider Presets</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="comparing">Comparing</h1>
+<p><strong>A and B</strong> hold two versions of your settings. The
+arrow between them copies the one you hear to the other.</p>
+<p><strong>Bypass at equal loudness:</strong> right-click the bypass
+button. The untouched sound then plays as loud as the processed one was
+over the last three seconds, so you compare the sound and not the
+volume.</p>
+<h1 id="midi">MIDI</h1>
+<p><strong>MIDI</strong> links any knob, button or menu to a
+controller.</p>
+<ol type="1">
+<li>Choose <strong>Link knobs to a controller</strong>.</li>
+<li>Click a control, then move a knob or fader on your controller.</li>
+<li>Right-click a control to remove its link. Escape or Done ends
+it.</li>
+</ol>
+<p>The menu can also:</p>
+<ul>
+<li>remove one link or all of them</li>
+<li>use these links in new instances, or go back to the kept links</li>
+<li>switch MIDI control off for this instance</li>
+<li>let program changes choose presets</li>
+</ul>
+<h1 id="window">Window</h1>
+<p>Drag the corner or an edge, and everything grows or shrinks together.
+The window keeps its shape. The window button has sizes from 75 to 200
+%, and full screen. Escape leaves full screen.</p>
+<p>Click the name at the top left for the version, the licence and links
+to the source code.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

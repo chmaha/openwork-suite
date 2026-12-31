@@ -1,0 +1,905 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork Analyser manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork Analyser manual</h1><p>For version 0.8.2</p><div class="go"><a href="analyser-manual.pdf">Download as PDF</a><a href="analyser.html">About Openwork Analyser</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#arranging" id="toc-arranging">Arranging</a></li>
+<li><a href="#loudness-and-level" id="toc-loudness-and-level">Loudness
+and level</a></li>
+<li><a href="#frequency" id="toc-frequency">Frequency</a></li>
+<li><a href="#stereo" id="toc-stereo">Stereo</a></li>
+<li><a href="#sight-for-sore-ears" id="toc-sight-for-sore-ears">Sight
+for Sore Ears</a></li>
+<li><a href="#every-setting" id="toc-every-setting">Every setting</a>
+<ul>
+<li><a href="#loudness-settings" id="toc-loudness-settings">Loudness:
+settings</a></li>
+<li><a href="#true-peak-settings" id="toc-true-peak-settings">True Peak:
+settings</a></li>
+<li><a href="#k-meter-settings" id="toc-k-meter-settings">K-Meter:
+settings</a></li>
+<li><a href="#vu-meter-settings" id="toc-vu-meter-settings">VU Meter:
+settings</a></li>
+<li><a href="#needle-meter-settings"
+id="toc-needle-meter-settings">Needle Meter: settings</a></li>
+<li><a href="#bit-meter-settings" id="toc-bit-meter-settings">Bit Meter:
+settings</a></li>
+<li><a href="#spectrum-settings" id="toc-spectrum-settings">Spectrum:
+settings</a></li>
+<li><a href="#spectrogram-settings"
+id="toc-spectrogram-settings">Spectrogram: settings</a></li>
+<li><a href="#tuner-settings" id="toc-tuner-settings">Tuner:
+settings</a></li>
+<li><a href="#stereo-phase-scope-settings"
+id="toc-stereo-phase-scope-settings">Stereo Phase Scope:
+settings</a></li>
+<li><a href="#correlation-meter-settings"
+id="toc-correlation-meter-settings">Correlation Meter: settings</a></li>
+<li><a href="#mix-check-settings" id="toc-mix-check-settings">Mix Check:
+settings</a></li>
+<li><a href="#multiband-correlation-settings"
+id="toc-multiband-correlation-settings">Multiband Correlation:
+settings</a></li>
+<li><a href="#phasefrequency-wheel-settings"
+id="toc-phasefrequency-wheel-settings">Phase/Frequency Wheel:
+settings</a></li>
+<li><a href="#stereofrequency-scope-settings"
+id="toc-stereofrequency-scope-settings">Stereo/Frequency Scope:
+settings</a></li>
+<li><a href="#oscilloscope-settings"
+id="toc-oscilloscope-settings">Oscilloscope: settings</a></li>
+<li><a href="#sight-for-sore-ears-settings"
+id="toc-sight-for-sore-ears-settings">Sight for Sore Ears:
+settings</a></li>
+</ul></li>
+<li><a href="#reports" id="toc-reports">Reports</a></li>
+<li><a href="#surround" id="toc-surround">Surround</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork Analyser anywhere and play. It never changes the
+sound.</li>
+<li>Click the name in the middle and choose a layout.</li>
+<li>Press <strong>Modules</strong> to show or hide what you want.</li>
+<li>Drag a module by its title to another place. Double-click it to fill
+the window, and again to come back.</li>
+<li>Right-click a module, or click its dots, for its settings.</li>
+</ol>
+<figure>
+<img src="img/openwork-analyser.png"
+alt="The Overview layout" />
+<figcaption aria-hidden="true">The Overview layout</figcaption>
+</figure>
+<h1 id="arranging">Arranging</h1>
+<table class="short ">
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a module onto the edge of another</td>
+<td>Puts it beside</td>
+</tr>
+<tr>
+<td>Drag it onto the middle of another</td>
+<td>Trades places</td>
+</tr>
+<tr>
+<td>Drag the space between two modules</td>
+<td>Shares it differently</td>
+</tr>
+<tr>
+<td>Double-click, or Escape</td>
+<td>Fills the window, and back</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Layouts:</strong> Overview, Mastering, Stereo image, Old
+school, Tuning and tone, Visual and Everything. The arrows beside the
+name, or <code>[</code> and <code>]</code>, step through them. In the
+same menu:</p>
+<ul>
+<li><strong>Save this layout as</strong> offers it in every session.
+<strong>Delete</strong> removes one of yours.</li>
+<li><strong>Start new ones like this, settings too</strong> makes new
+instances open this way. <strong>Start new ones as delivered</strong>
+takes that back.</li>
+</ul>
+<p>The small buttons on a module open its settings, fill the window or
+hide it. <strong>Usual settings</strong>, in the settings, puts them
+back.</p>
+<p>Settings and layout are saved with the session. A hidden module uses
+no processor time.</p>
+<p><strong>Freeze</strong>, or the F key, stops every picture at the
+same moment. The numbers go on in the background.
+<strong>Restart</strong> clears peaks, numbers and histories.</p>
+<h1 id="loudness-and-level">Loudness and level</h1>
+<p><strong>Loudness</strong> measures as M (0.4 seconds), S (three
+seconds), I (the whole) and the range, with the highest value of
+each.</p>
+<p><strong>True Peak</strong> shows the highest peaks between the
+samples, for each speaker, against the limit you choose.</p>
+<p><strong>K-Meter</strong> shows the average level, the bars, and the
+peaks above it. On K-12, K-14 and K-20, 0 lies 12, 14 or 20 dB below
+full scale: the higher the number, the more room for peaks.</p>
+<p><strong>Loudness</strong> has a moving graph. The small button on it
+changes to a radar and back, and the settings also have a view of how
+often each loudness occurred. <strong>Dynamics</strong> is the distance
+from the highest true peak to the integrated loudness, <strong>Dynamics
+now</strong> the same for the last three seconds.</p>
+<p><strong>VU Meter:</strong> choose the level that reads 0 VU. The
+standard needle takes 300 ms.</p>
+<p><strong>Needle Meter</strong> has the BBC, EBU, DIN and Nordic
+scales, and the BBC one for middle and sides.</p>
+<p><strong>Bit Meter</strong> shows which bits are in use. A 16-bit file
+turned up or down by a plugin uses more than 16. <strong>More
+numbers</strong> adds the highest level, the quietest that is not 0, how
+much reached full scale, and the DC offset.</p>
+<p><strong>Mix Check</strong> shows how far the sound leans to one side,
+how much of it is lost in mono, and how often and when the peaks went
+over 0 dBTP. Unrelated sides lose 3 dB.</p>
+<h1 id="frequency">Frequency</h1>
+<p><strong>Spectrum</strong> compares left with right or middle with
+sides, and can show the difference.</p>
+<p>To compare with a <strong>reference</strong>, play it and press
+<strong>Keep</strong>, or choose a file in the settings.
+<strong>Forget</strong> removes it again. Then play your own music: pink
+is the kept one, green the average of yours since Restart, and the strip
+below shows where yours is louder or softer. Both are brought to the
+same level first. The average counts what plays while the module is on
+show.</p>
+<p><strong>Spectrogram</strong> can run from left to right, from bottom
+to top or from top to bottom. One of its colour sets goes by frequency,
+from red lows to blue highs.</p>
+<p><strong>Oscilloscope</strong> draws the wave: both sides on one line,
+one below the other, or left against right (XY). It can stand still on a
+rising wave, or hold the picture.</p>
+<p><strong>Tuner</strong> follows one note at a time. It can also
+compare with one fixed note or frequency.</p>
+<h1 id="stereo">Stereo</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Module</th>
+<th>How to read it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stereo Phase Scope</td>
+<td>A line straight up is mono. A line lying flat cancels in mono</td>
+</tr>
+<tr>
+<td>Correlation Meter</td>
+<td>1 is alike, 0 unrelated, below 0 cancels in mono. The thin line
+marks the lowest since Restart</td>
+</tr>
+<tr>
+<td>Multiband Correlation</td>
+<td>The same for each part of the spectrum</td>
+</tr>
+<tr>
+<td>Phase/Frequency Wheel</td>
+<td>Lows in the middle, highs at the rim. The angle is the phase between
+left and right</td>
+</tr>
+<tr>
+<td>Stereo/Frequency Scope</td>
+<td>A mist from the centre to where each frequency sits, lows at the
+bottom. The louder, the denser</td>
+</tr>
+</tbody>
+</table>
+<p>In the Stereo/Frequency Scope, <strong>Colours</strong> goes by
+level, by side, or by one of five plain sets.</p>
+<h1 id="sight-for-sore-ears">Sight for Sore Ears</h1>
+<p>Moves with the music. Choose a scene and colours, or let the scenes
+change by themselves: every 30 seconds, every minute or every 3 minutes.
+<strong>Detail</strong> takes more of your computer the higher it
+goes.</p>
+<h1 id="every-setting">Every setting</h1>
+<p>Right-click a module, or click its dots.</p>
+<h2 id="loudness-settings">Loudness: settings</h2>
+<table class="">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Show</td>
+<td>Moving graph, Radar, How often</td>
+<td>Moving graph</td>
+</tr>
+<tr>
+<td>Time shown</td>
+<td>30 s, 60 s, 120 s, 240 s, 300 s, 600 s</td>
+<td>120 s</td>
+</tr>
+<tr>
+<td>Picture follows</td>
+<td>Short-term, Momentary</td>
+<td>Short-term</td>
+</tr>
+<tr>
+<td>Numbers in</td>
+<td>LUFS; LU, distance from the reference</td>
+<td>LUFS</td>
+</tr>
+<tr>
+<td>Reference</td>
+<td>-9 LUFS, -12 LUFS, -14 LUFS, -16 LUFS, -18 LUFS, -20 LUFS, -23 LUFS,
+-24 LUFS, -27 LUFS</td>
+<td>-23 LUFS</td>
+</tr>
+<tr>
+<td>Scale</td>
+<td>Narrow, 9 LU above the reference; Wide, 18 LU above the
+reference</td>
+<td>Wide, 18 LU above the reference</td>
+</tr>
+<tr>
+<td>Highest values and peaks</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Dynamics, peak over loudness</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+</tbody>
+</table>
+<h2 id="true-peak-settings">True Peak: settings</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Limit</td>
+<td>0 dB, -1 dB, -2 dB, -3 dB, -6 dB</td>
+<td>-1 dB</td>
+</tr>
+</tbody>
+</table>
+<h2 id="k-meter-settings">K-Meter: settings</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scale</td>
+<td>K-12, K-14, K-20</td>
+<td>K-14</td>
+</tr>
+<tr>
+<td>Numbers</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+</tbody>
+</table>
+<h2 id="vu-meter-settings">VU Meter: settings</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 VU at</td>
+<td>-24 to -6 dBFS</td>
+<td>-18 dBFS</td>
+</tr>
+<tr>
+<td>Needle rises</td>
+<td>Standard, 300 ms; Twice as fast; Half as fast; A quarter as
+fast</td>
+<td>Standard, 300 ms</td>
+</tr>
+<tr>
+<td>Needle falls</td>
+<td>Standard, 300 ms; Twice as fast; Half as fast; A quarter as
+fast</td>
+<td>Standard, 300 ms</td>
+</tr>
+<tr>
+<td>Mono, one needle</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Dark scale</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+</tbody>
+</table>
+<h2 id="needle-meter-settings">Needle Meter: settings</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Style</td>
+<td>BBC PPM, EBU PPM, DIN PPM, Nordic PPM, BBC M/S</td>
+<td>BBC PPM</td>
+</tr>
+<tr>
+<td>Reference level (TEST, 4 on the BBC scale, -9 on the DIN scale)</td>
+<td>-30 to 0 dBFS</td>
+<td>-18 dBFS</td>
+</tr>
+<tr>
+<td>Sides 20 dB louder (BBC M/S)</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Both needles on one scale</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+</tbody>
+</table>
+<h2 id="bit-meter-settings">Bit Meter: settings</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Show</td>
+<td>Now, Since Restart</td>
+<td>Now</td>
+</tr>
+<tr>
+<td>Listen to</td>
+<td>Both, Left, Right</td>
+<td>Both</td>
+</tr>
+<tr>
+<td>More numbers</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+</tbody>
+</table>
+<h2 id="spectrum-settings">Spectrum: settings</h2>
+<table class="">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Show</td>
+<td>Left and right together; Left, and right as a line; Middle, and
+sides as a line; Left; Right; Middle; Sides</td>
+<td>Left and right together</td>
+</tr>
+<tr>
+<td>Difference between the two</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>1024, 2048, 4096, 8192, 16384</td>
+<td>8192</td>
+</tr>
+<tr>
+<td>Window</td>
+<td>Hann, Blackman-Harris, Flat top</td>
+<td>Hann</td>
+</tr>
+<tr>
+<td>Slope</td>
+<td>0 dB/oct, 3 dB/oct, 4.5 dB/oct, 6 dB/oct</td>
+<td>4.5 dB/oct</td>
+</tr>
+<tr>
+<td>Peaks</td>
+<td>Off, Fall slowly, Hold</td>
+<td>Fall slowly</td>
+</tr>
+<tr>
+<td>Movement</td>
+<td>Fast, Medium, Slow, Very slow</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>48 dB, 72 dB, 90 dB, 120 dB</td>
+<td>90 dB</td>
+</tr>
+<tr>
+<td>Average since Restart</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Difference from the kept one</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Kept one at the same level</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+</tbody>
+</table>
+<h2 id="spectrogram-settings">Spectrogram: settings</h2>
+<table class="">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Show</td>
+<td>Scroll, Waterfall</td>
+<td>Scroll</td>
+</tr>
+<tr>
+<td>Direction</td>
+<td>Left to right, Bottom to top, Top to bottom</td>
+<td>Left to right</td>
+</tr>
+<tr>
+<td>Frequencies</td>
+<td>All; Bass, 20 to 300 Hz; Middle, 200 Hz to 4 kHz; Highs, 2 to 22
+kHz</td>
+<td>All</td>
+</tr>
+<tr>
+<td>Time shown</td>
+<td>3 s, 6 s, 12 s, 24 s, 60 s</td>
+<td>12 s</td>
+</tr>
+<tr>
+<td>Colours</td>
+<td>Openwork; Fire; Ice; Green; Grey; By frequency, red lows to blue
+highs</td>
+<td>Openwork</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>48 dB, 72 dB, 96 dB, 120 dB</td>
+<td>72 dB</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>1024, exact in time; 2048; 4096; 8192, exact in pitch</td>
+<td>4096</td>
+</tr>
+<tr>
+<td>Listen to</td>
+<td>Left and right together, Left, Right, Middle, Sides</td>
+<td>Left and right together</td>
+</tr>
+</tbody>
+</table>
+<h2 id="tuner-settings">Tuner: settings</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compare with</td>
+<td>Nearest note, One note, One frequency</td>
+<td>Nearest note</td>
+</tr>
+<tr>
+<td>Tuning of A</td>
+<td>415 Hz, 430 Hz, 432 Hz, 435 Hz, 438 Hz, 439 Hz, 440 Hz, 441 Hz, 442
+Hz, 443 Hz, 444 Hz, 446 Hz, 466 Hz, or type your own</td>
+<td>440 Hz</td>
+</tr>
+<tr>
+<td>The note</td>
+<td>A0 to C8</td>
+<td>A4</td>
+</tr>
+<tr>
+<td>The frequency</td>
+<td>50 Hz, 60 Hz, 100 Hz, 120 Hz, 440 Hz, 1000 Hz, or type your own</td>
+<td>100 Hz</td>
+</tr>
+<tr>
+<td>Listen to</td>
+<td>Left and right together, Left, Right, Middle, Sides</td>
+<td>Left and right together</td>
+</tr>
+</tbody>
+</table>
+<h2 id="stereo-phase-scope-settings">Stereo Phase Scope: settings</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Zoom</td>
+<td>Automatic, 1, 2, 4, 8</td>
+<td>Automatic</td>
+</tr>
+<tr>
+<td>Draw</td>
+<td>Lines, Dots</td>
+<td>Lines</td>
+</tr>
+<tr>
+<td>Colour</td>
+<td>Violet, Blue, Cyan, Green, Amber, Orange, Red, White</td>
+<td>Violet</td>
+</tr>
+<tr>
+<td>Afterglow</td>
+<td>Short, Medium, Long</td>
+<td>Medium</td>
+</tr>
+</tbody>
+</table>
+<h2 id="correlation-meter-settings">Correlation Meter: settings</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Average over</td>
+<td>50 ms, 100 ms, 300 ms, 500 ms, 1000 ms, 2000 ms, 3000 ms</td>
+<td>300 ms</td>
+</tr>
+<tr>
+<td>Listen to</td>
+<td>All frequencies; Below 2 kHz, steadier</td>
+<td>All frequencies</td>
+</tr>
+<tr>
+<td>Mark the lowest since Restart</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+</tbody>
+</table>
+<h2 id="mix-check-settings">Mix Check: settings</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Average over</td>
+<td>0.3 s, 1 s, 3 s, 10 s</td>
+<td>3 s</td>
+</tr>
+<tr>
+<td>Count peaks over</td>
+<td>0 dBTP, -1 dBTP, -2 dBTP, -3 dBTP</td>
+<td>0 dBTP</td>
+</tr>
+</tbody>
+</table>
+<h2 id="multiband-correlation-settings">Multiband Correlation:
+settings</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bands</td>
+<td>4, 8, 16, 24, 32, 48, 64</td>
+<td>32</td>
+</tr>
+<tr>
+<td>Average over</td>
+<td>50 ms, 100 ms, 250 ms, 500 ms, 1000 ms, 2000 ms, 3000 ms</td>
+<td>1000 ms</td>
+</tr>
+<tr>
+<td>Bands are</td>
+<td>Side by side, Narrower, Wide</td>
+<td>Side by side</td>
+</tr>
+</tbody>
+</table>
+<h2 id="phasefrequency-wheel-settings">Phase/Frequency Wheel:
+settings</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bands</td>
+<td>Every line, Octaves, 1/3 octave, 1/6 octave, 1/12 octave, 1/24
+octave</td>
+<td>Every line</td>
+</tr>
+<tr>
+<td>Afterglow</td>
+<td>Short, Medium, Long</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>36 dB, 60 dB, 90 dB</td>
+<td>60 dB</td>
+</tr>
+<tr>
+<td>Louder highs, like the spectrum</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>256, quickest; 512; 1024; 2048; 4096; 8192; 16384, exact in
+pitch</td>
+<td>1024</td>
+</tr>
+<tr>
+<td>Gain</td>
+<td>Automatic, 0 dB, 10 dB, 20 dB, 30 dB, 40 dB</td>
+<td>20 dB</td>
+</tr>
+</tbody>
+</table>
+<h2 id="stereofrequency-scope-settings">Stereo/Frequency Scope:
+settings</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Colours</td>
+<td>By level, red for loud to blue for quiet; By side, blue left to red
+right; Openwork; Fire; Ice; Green; Grey</td>
+<td>By level, red for loud to blue for quiet</td>
+</tr>
+<tr>
+<td>Afterglow</td>
+<td>Short, Medium, Long</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>40 dB, 60 dB, 80 dB, 100 dB</td>
+<td>80 dB</td>
+</tr>
+<tr>
+<td>Louder highs, like the spectrum</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>256, quickest; 512; 1024; 2048; 4096; 8192; 16384, exact in
+pitch</td>
+<td>1024</td>
+</tr>
+</tbody>
+</table>
+<h2 id="oscilloscope-settings">Oscilloscope: settings</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Show</td>
+<td>Left and right on one line; One below the other; XY, left across and
+right up</td>
+<td>Left and right on one line</td>
+</tr>
+<tr>
+<td>Time across</td>
+<td>1 ms, 2 ms, 5 ms, 10 ms, 20 ms, 50 ms, 100 ms</td>
+<td>20 ms</td>
+</tr>
+<tr>
+<td>Zoom</td>
+<td>Automatic, 1, 2, 4, 8, 16</td>
+<td>Automatic</td>
+</tr>
+<tr>
+<td>Hold still on a rising wave</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Hold the picture</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sight-for-sore-ears-settings">Sight for Sore Ears: settings</h2>
+<table class="">
+
+<thead>
+<tr>
+<th>Setting</th>
+<th>Choices</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scene</td>
+<td>Plasma, Lava Lamp, Nebula, Kaleidoscope, Tunnel, Starfield,
+Ridgelines, Aurora, Fireworks, Silk, Phosphor, Stained Glass, Julia,
+Cymatics, Skyline, Chroma Wheel, Live Score, Constellations, Bloom,
+Digital Rain, Slime, Galaxy, Synthwave, Plasma Globe, Harmonograph</td>
+<td>Plasma</td>
+</tr>
+<tr>
+<td>Colours</td>
+<td>Neon, Sunset, Ocean, Acid, Ember, Aurora, Candy, Forest, Moonlight,
+Vaporwave, Gold, Electric</td>
+<td>Neon</td>
+</tr>
+<tr>
+<td>Sensitivity</td>
+<td>Very low, Low, Normal, High, Very high</td>
+<td>Normal</td>
+</tr>
+<tr>
+<td>Speed</td>
+<td>Very low, Low, Normal, High, Very high</td>
+<td>Normal</td>
+</tr>
+<tr>
+<td>Detail</td>
+<td>Low, Medium, High, Ultra</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Live Score look</td>
+<td>Smoke, Paint</td>
+<td>Smoke</td>
+</tr>
+<tr>
+<td>Name the scene when it starts</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Next scene by itself</td>
+<td>Never, Every 30 s, Every minute, Every 3 minutes</td>
+<td>Never</td>
+</tr>
+</tbody>
+</table>
+<h1 id="reports">Reports</h1>
+<p><strong>Report</strong> writes down what was played, or whole files
+you choose, as PDF, web page or plain text. It holds measurements only,
+with no comparisons with other music.</p>
+<h1 id="surround">Surround</h1>
+<p>Loudness, True Peak and K-Meter show every speaker. The rest shows
+the mix to stereo, or the group you choose under
+<strong>Speakers</strong>.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

@@ -1,0 +1,872 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork EQ manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork EQ manual</h1><p>For version 0.8.2</p><div class="go"><a href="eq-manual.pdf">Download as PDF</a><a href="eq.html">About Openwork EQ</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#the-window" id="toc-the-window">The window</a></li>
+<li><a href="#working-on-the-graph"
+id="toc-working-on-the-graph">Working on the graph</a>
+<ul>
+<li><a href="#adding-bands" id="toc-adding-bands">Adding bands</a></li>
+<li><a href="#changing-bands" id="toc-changing-bands">Changing
+bands</a></li>
+<li><a href="#the-menus" id="toc-the-menus">The menus</a></li>
+<li><a href="#selecting-several" id="toc-selecting-several">Selecting
+several</a></li>
+<li><a href="#the-controls-beside-a-band"
+id="toc-the-controls-beside-a-band">The controls beside a band</a></li>
+<li><a href="#zooming" id="toc-zooming">Zooming</a></li>
+</ul></li>
+<li><a href="#band-controls" id="toc-band-controls">Band
+controls</a></li>
+<li><a href="#dynamic-and-spectral-bands"
+id="toc-dynamic-and-spectral-bands">Dynamic and spectral bands</a>
+<ul>
+<li><a href="#sidechain" id="toc-sidechain">Sidechain</a></li>
+<li><a href="#everything-else" id="toc-everything-else">Everything
+else</a></li>
+</ul></li>
+<li><a href="#smart" id="toc-smart">Smart</a>
+<ul>
+<li><a href="#the-targets" id="toc-the-targets">The targets</a></li>
+<li><a href="#how-long-to-listen" id="toc-how-long-to-listen">How long
+to listen</a></li>
+<li><a href="#match" id="toc-match">Match</a></li>
+<li><a href="#resonances" id="toc-resonances">Resonances</a></li>
+<li><a href="#cuts" id="toc-cuts">Cuts</a></li>
+<li><a href="#width" id="toc-width">Width</a></li>
+</ul></li>
+<li><a href="#drawing-and-tools" id="toc-drawing-and-tools">Drawing and
+tools</a>
+<ul>
+<li><a href="#analyser-menu" id="toc-analyser-menu">Analyser
+menu</a></li>
+</ul></li>
+<li><a href="#phase-character-and-output"
+id="toc-phase-character-and-output">Phase, character and output</a>
+<ul>
+<li><a href="#phase-modes" id="toc-phase-modes">Phase modes</a></li>
+<li><a href="#whole-plugin" id="toc-whole-plugin">Whole plugin</a></li>
+</ul></li>
+<li><a href="#surround" id="toc-surround">Surround</a></li>
+<li><a href="#factory-presets" id="toc-factory-presets">Factory
+presets</a></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#presets" id="toc-presets">Presets</a>
+<ul>
+<li><a href="#in-the-browser" id="toc-in-the-browser">In the
+browser</a></li>
+<li><a href="#where-they-are-kept" id="toc-where-they-are-kept">Where
+they are kept</a></li>
+</ul></li>
+<li><a href="#comparing" id="toc-comparing">Comparing</a>
+<ul>
+<li><a href="#blind-test" id="toc-blind-test">Blind test</a></li>
+</ul></li>
+<li><a href="#midi" id="toc-midi">MIDI</a></li>
+<li><a href="#window" id="toc-window">Window</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork EQ on a track and play it. The moving line behind the
+graph is your sound.</li>
+<li>Click the white line and drag. You get a bell, or a shelf at the far
+left or right.</li>
+<li>Drag the band's dot: sideways for frequency, up and down for gain.
+Turn the mouse wheel to make it narrower or wider.</li>
+<li>Double-click a band to type exact values.</li>
+<li>Alt-click a band to switch it off and on, and hear what it
+does.</li>
+<li>To remove it, select it and press Delete. Ctrl+Z brings it
+back.</li>
+</ol>
+<figure>
+<img src="img/openwork-eq.png"
+alt="The graph with four bands. The controls of band 3 float beside it, those of the selected band 4 are below" />
+<figcaption aria-hidden="true">The graph with four bands. The controls
+of band 3 float beside it, those of the selected band 4 are
+below</figcaption>
+</figure>
+<h1 id="the-window">The window</h1>
+<p><strong>Top row:</strong> presets, undo and redo, A and B, the blind
+test, MIDI, window size, phase mode and resolution, polarity (Ø) and
+bypass.</p>
+<p><strong>Graph:</strong> the white line is the result of all bands.
+The scale on the right shows gain in dB, the one on the left the level
+of the spectrum. <strong>Auto</strong>, at the right under the graph,
+chooses the height: automatic, or 3, 6, 12 or 30 dB.</p>
+<p><strong>Under the graph:</strong> Analyser, Sketch, Keys, Smart, Low
+mono and Everything else.</p>
+<p><strong>Bottom row:</strong> the controls of the selected band on the
+left, and those of the whole plugin on the right.</p>
+<h1 id="working-on-the-graph">Working on the graph</h1>
+<h2 id="adding-bands">Adding bands</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Click the line and drag</td>
+<td>A bell, or a shelf at the far left or right</td>
+</tr>
+<tr>
+<td>The same with Alt</td>
+<td>A dynamic band. With Alt and Shift, a spectral one</td>
+</tr>
+<tr>
+<td>Double-click the graph</td>
+<td>A band whose shape depends on the place. Far down makes a notch</td>
+</tr>
+<tr>
+<td>Drag a peak in the spectrum</td>
+<td>A bell that fits the peak. Rest the mouse there for a moment and the
+spectrum holds still</td>
+</tr>
+</tbody>
+</table>
+<p>While no band is selected, one click on the empty graph is
+enough.</p>
+<h2 id="changing-bands">Changing bands</h2>
+<table class="">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a band</td>
+<td>Frequency and gain. Shift for fine moves, Alt to keep to one
+direction</td>
+</tr>
+<tr>
+<td>Ctrl-drag</td>
+<td>Q</td>
+</tr>
+<tr>
+<td>Mouse wheel</td>
+<td>Q, or the slope of a cut</td>
+</tr>
+<tr>
+<td>Ctrl and wheel</td>
+<td>Gain</td>
+</tr>
+<tr>
+<td>Alt and wheel</td>
+<td>Range. With Ctrl and Alt, gain is traded for range</td>
+</tr>
+<tr>
+<td>Drag the small mark of a dynamic band</td>
+<td>Range</td>
+</tr>
+<tr>
+<td>Double-click</td>
+<td>Type the values. Tab goes to the next one</td>
+</tr>
+<tr>
+<td>Alt-click</td>
+<td>On or off. With Ctrl too, the next shape. With Shift too, the next
+slope</td>
+</tr>
+<tr>
+<td>Right-click</td>
+<td>The band menu, see below</td>
+</tr>
+<tr>
+<td>Delete</td>
+<td>Removes the chosen bands</td>
+</tr>
+<tr>
+<td>Left and right arrow keys</td>
+<td>The band before or after</td>
+</tr>
+<tr>
+<td>Escape</td>
+<td>Lets go of the band</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-menus">The menus</h2>
+<p><strong>Right-click a band</strong> for its shape, slope and
+placement, and to:</p>
+<ul>
+<li>link gain and Q, for a bell</li>
+<li>make it dynamic or spectral, or clear its dynamics</li>
+<li>split it into left and right, or into mid and side</li>
+<li>turn it off or on, reset its gain, copy it or remove it</li>
+<li>choose its speakers, on a surround track</li>
+<li>reset the placement, when a band for the side or one channel ends up
+on a mono track</li>
+</ul>
+<p><strong>Right-click the empty graph</strong> to copy all bands, paste
+bands or select all, and to choose two helpers:</p>
+<ul>
+<li><strong>Preview new bands</strong> shows where a new band would go
+before you click.</li>
+<li><strong>Show controls beside bands</strong> switches the floating
+controls on or off.</li>
+</ul>
+<p><strong>Right-click the frequency scale</strong> for piano keys,
+their tuning, and to show all frequencies again.</p>
+<h2 id="selecting-several">Selecting several</h2>
+<p>Ctrl-click adds a band to the selection, Shift-click selects a run,
+and dragging a box selects what is inside. Ctrl+A selects all. Every
+knob, button and menu then changes all of them, and gains keep their
+proportion. Ctrl+C and Ctrl+V copy bands, also to another EQ.</p>
+<h2 id="the-controls-beside-a-band">The controls beside a band</h2>
+<p>Point at a band to see them. Drag a value, or double-click it to
+type. Right-click the background to hide them for good.</p>
+<p>Hold the headphones to hear only the part the band works on. Drag
+sideways to search by ear, up or down for the listening level, or with
+Ctrl for the Q. A short click keeps them on. The arrows beside the band
+number go to the previous and the next band.</p>
+<h2 id="zooming">Zooming</h2>
+<p>Drag the frequency scale sideways to move along it, and up or down to
+zoom. The wheel zooms too. A double-click shows everything.</p>
+<h1 id="band-controls">Band controls</h1>
+<p>There are 24 bands.</p>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Shape</td>
+<td>Bell, low shelf, high shelf, low cut, high cut, notch, band pass,
+tilt shelf, flat tilt or all pass</td>
+</tr>
+<tr>
+<td>Slope</td>
+<td>How steep the band is, up to 96 dB per octave or brickwall. Click
+for the usual steps, drag for values between</td>
+</tr>
+<tr>
+<td>Placement</td>
+<td>Stereo, left, right, mid or side</td>
+</tr>
+<tr>
+<td>On</td>
+<td>Switches the band off without losing it</td>
+</tr>
+<tr>
+<td>Frequency</td>
+<td>10 Hz to 30 kHz. You can type <code>1.5k</code> or a note such as
+<code>A4</code></td>
+</tr>
+<tr>
+<td>Gain</td>
+<td>-30 to +30 dB</td>
+</tr>
+<tr>
+<td>Q</td>
+<td>How narrow the band is, from about 0.04 to 56</td>
+</tr>
+<tr>
+<td>Chain between Gain and Q</td>
+<td>Links them for a bell: the more gain, the narrower the bell</td>
+</tr>
+</tbody>
+</table>
+<p>Cuts and band passes start at 0 dB per octave, which is flat. Shelves
+start at 6, bells and notches at 12.</p>
+<p>When bands work on left, right, mid or side only, the graph shows a
+line for each. A new band joins the line you click. To treat both parts
+apart, right-click a band and split it.</p>
+<h1 id="dynamic-and-spectral-bands">Dynamic and spectral bands</h1>
+<p>Turn <strong>Range</strong> away from zero, and the band moves by up
+to that amount when the sound passes the threshold. Gain sets where it
+rests, Range how far it goes from there.</p>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Range</td>
+<td>-30 to +30 dB. The yellow line shows how far the gain moves right
+now</td>
+</tr>
+<tr>
+<td>Threshold</td>
+<td>-90 to 0 dB. Where it starts to react. The ring shows the level the
+band hears. All the way up is <strong>Auto</strong>, which follows the
+sound</td>
+</tr>
+<tr>
+<td>Attack, Release</td>
+<td>How fast it moves and how fast it comes back. Lower is faster</td>
+</tr>
+<tr>
+<td>Dynamics</td>
+<td>Switches the movement off and on, and keeps the range</td>
+</tr>
+<tr>
+<td>Spectral</td>
+<td>Moves only the frequencies that pass the threshold, not the whole
+band</td>
+</tr>
+<tr>
+<td>Density</td>
+<td>Spectral only: how narrow the cuts are</td>
+</tr>
+<tr>
+<td>Tilt</td>
+<td>Spectral only: highs react as readily as lows</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Spectral bands add delay</strong>, set by Resolution at the
+top: 48, 91, 181 or 363 ms at 48 kHz, from Low to Very high. Low reacts
+more tightly in time, Very high separates bass notes best.</p>
+<h2 id="sidechain">Sidechain</h2>
+<p><strong>Sidechain</strong> chooses what the band listens to:</p>
+<ul>
+<li>the main signal, or the sidechain input</li>
+<li>only around the band, or a range of its own from 10 Hz to 20 kHz,
+which you drag on the graph</li>
+<li>for a band on one part, also the opposite one: the middle can move
+the sides, or the left the right</li>
+</ul>
+<p><strong>Hear what the band hears</strong> plays exactly that. How to
+send a track to the sidechain differs from DAW to DAW.</p>
+<h2 id="everything-else">Everything else</h2>
+<p>One dynamic gain for all that no other dynamic band covers. Give the
+parts you care about a dynamic band of their own, then let this hold the
+rest back.</p>
+<figure>
+<img src="rest.png"
+alt="Everything else holds back all but the two bands" />
+<figcaption aria-hidden="true">Everything else holds back all but the
+two bands</figcaption>
+</figure>
+<p><strong>Turn down</strong> works when the rest gets loud,
+<strong>Turn up</strong> lifts it when it is quiet, and
+<strong>Expand</strong> turns quiet parts further down. Drag the dot at
+the right edge for the range, or use the knobs. It adds no delay. If
+your dynamic bands cover everything, it tells you that nothing is left
+over.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>Range</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Threshold</td>
+<td>-80 to 0 dB</td>
+<td>Turn down acts above it, Turn up and Expand below it. It counts only
+what the other dynamic bands leave</td>
+</tr>
+<tr>
+<td>Ratio</td>
+<td>1:1 to 20:1</td>
+<td>How strongly</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>0 to 30 dB</td>
+<td>The most it may change</td>
+</tr>
+<tr>
+<td>Attack</td>
+<td>0.1 to 500 ms</td>
+<td>Time to reach 90 % when the sound gets louder</td>
+</tr>
+<tr>
+<td>Release</td>
+<td>5 to 3000 ms</td>
+<td>Time to reach 90 % when the sound gets quieter</td>
+</tr>
+</tbody>
+</table>
+<p>Click the dot and press Delete to switch it off.</p>
+<h1 id="smart">Smart</h1>
+<p>Smart listens to your sound and suggests bands. You hear every
+suggestion before you keep it, and your own bands are left alone.</p>
+<ol type="1">
+<li><strong>Listen:</strong> play a typical part. The ring turns green
+when more listening would change little. What it heard is kept with the
+session.</li>
+<li><strong>Target:</strong> a kind of music, speech, recordings of your
+own, the sidechain, a saved target, pink noise or a tilted line. You can
+drop WAV, AIFF, FLAC, Ogg or MP3 files on the window.</li>
+<li><strong>Choose what to do:</strong> Match, Resonances, Cuts or
+Width.</li>
+<li><strong>Keep</strong> turns the suggestions into normal bands. One
+undo removes them. <strong>Hear only the change</strong> plays what the
+EQ adds or takes away, your own bands included.</li>
+</ol>
+<h2 id="the-targets">The targets</h2>
+<table class="">
+
+<thead>
+<tr>
+<th>Target</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Any music</td>
+<td>The average of 12,345 popular recordings, and how much they
+differ</td>
+</tr>
+<tr>
+<td>Pop, Rock, Metal, Electronic, Hip-hop, R&amp;B, Folk, Jazz, Reggae,
+Ambient, Classical</td>
+<td>Many recordings of that kind, with every artist or composer counted
+equally</td>
+</tr>
+<tr>
+<td>Orchestra, Chamber music, Piano, Choir and orchestra, Vocal
+ensemble</td>
+<td>The same for kinds of classical music</td>
+</tr>
+<tr>
+<td>Speech, lower voice and higher voice</td>
+<td>Natural speech in several languages, not a produced voice</td>
+</tr>
+<tr>
+<td>Audio files</td>
+<td>The average of your own recordings, and how much they differ</td>
+</tr>
+<tr>
+<td>Listen to the sidechain</td>
+<td>Another track. You can also listen to your sound and the sidechain
+at once</td>
+</tr>
+<tr>
+<td>Use what I just listened to</td>
+<td>Your own sound as a target for later</td>
+</tr>
+<tr>
+<td>Saved targets</td>
+<td>Targets you kept with <strong>Save this target</strong></td>
+</tr>
+<tr>
+<td>Pink noise</td>
+<td>The same strength in every octave</td>
+</tr>
+<tr>
+<td>Straight tilt</td>
+<td>A straight line you can tilt</td>
+</tr>
+</tbody>
+</table>
+<h2 id="how-long-to-listen">How long to listen</h2>
+<p>The text under the ring tells you where it stands: still changing, or
+settled. You can stop earlier, but then take the result with care. Too
+short or silent, and it asks you to try again.</p>
+<h2 id="match">Match</h2>
+<p>Moves the sound towards the target.</p>
+<figure>
+<img src="smart-match.png"
+alt="Match: your sound in blue, the target and its usual range in violet, the suggestion in white" />
+<figcaption aria-hidden="true">Match: your sound in blue, the target and
+its usual range in violet, the suggestion in white</figcaption>
+</figure>
+<ul>
+<li><strong>Amount</strong> sets how much. Below zero it does the
+opposite.</li>
+<li><strong>Most bands</strong> limits how many it may use.</li>
+<li><strong>Only what stands out</strong> corrects only what lies
+outside the shaded range, and leaves the character alone.</li>
+<li><strong>Moving bands</strong> act only while they are needed.</li>
+<li>Drag the two edges on the graph to choose the range.</li>
+</ul>
+<h2 id="resonances">Resonances</h2>
+<p>Lists steady, narrow peaks. Hear each one, then cut it or leave it,
+or use <strong>Cut all</strong> and <strong>Leave all</strong>. It tells
+you when a peak looks like a held note: that is usually music, so listen
+before you cut. <strong>Only while it rings</strong> cuts only while the
+resonance sounds. The arrows go to the previous and the next peak. For
+each one you see how far it stands above its surroundings, and whether
+it is as thin as a single tone, which points to a held note or hum, or
+wider and steady.</p>
+<figure>
+<img src="smart-rings.png"
+alt="Resonances: one peak chosen, with its cut" />
+<figcaption aria-hidden="true">Resonances: one peak chosen, with its
+cut</figcaption>
+</figure>
+<h2 id="cuts">Cuts</h2>
+<p>Suggests a low and a high cut where your sound ends. Nothing is cut
+until you switch each one on. If your sound fills the whole range, it
+says that no cut is needed.</p>
+<h2 id="width">Width</h2>
+<p>Compares how wide your sound is at each frequency with a stereo
+recording of your own, and offers up to four bands that act on the sides
+only. A difference between left and right is shown, not changed. A mono
+sound has no sides to change.</p>
+<h1 id="drawing-and-tools">Drawing and tools</h1>
+<p><strong>Sketch:</strong> draw the curve you want in one stroke. Go
+back while drawing to erase. When you let go, it becomes a few ordinary
+bands, and one undo removes them all.</p>
+<p><strong>Keys:</strong> a piano along the bottom. Bands snap to notes
+while you drag, unless you hold Shift. Click a key to move the selected
+band there. Right-click the frequency scale for the tuning, from 392 to
+466 Hz.</p>
+<p><strong>Low mono:</strong> fades the sides out below a frequency from
+20 to 500 Hz, so the bass sits in the middle. It adds no delay.</p>
+<h2 id="analyser-menu">Analyser menu</h2>
+<table class="">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Show before EQ, after EQ, sidechain</td>
+<td>Which spectra you see</td>
+</tr>
+<tr>
+<td>Grab peaks</td>
+<td>Lets you drag a peak of the spectrum to make a band</td>
+</tr>
+<tr>
+<td>Freeze, keeping the highest</td>
+<td>Holds the highest level at each frequency</td>
+</tr>
+<tr>
+<td>Speed</td>
+<td>Slow, medium or fast</td>
+</tr>
+<tr>
+<td>Resolution</td>
+<td>Low, medium, high or highest. Higher is more exact in the bass and
+slower</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>60, 90 or 120 dB</td>
+</tr>
+<tr>
+<td>Tilt</td>
+<td>None, 3, 4.5 or 6 dB per octave. With 4.5, most music looks roughly
+level</td>
+</tr>
+</tbody>
+</table>
+<h1 id="phase-character-and-output">Phase, character and output</h1>
+<h2 id="phase-modes">Phase modes</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Mode</th>
+<th>When to use it</th>
+<th>Delay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Zero latency</td>
+<td>The one to start with, also while recording</td>
+<td>None, unless a band is spectral</td>
+</tr>
+<tr>
+<td>Natural phase</td>
+<td>The phase of analogue filters right up to the highest
+frequencies</td>
+<td>320 samples</td>
+</tr>
+<tr>
+<td>Linear phase</td>
+<td>When the phase must stay as it is, such as for parallel tracks</td>
+<td>48, 96, 192, 405 or 811 ms at 48 kHz</td>
+</tr>
+</tbody>
+</table>
+<p>The five linear phase delays belong to the five resolutions, from Low
+to Highest. The longer ones are for narrow bands in deep bass.</p>
+<h2 id="whole-plugin">Whole plugin</h2>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gain scale</td>
+<td>Scales the gain of all bands, from 0 to 200 %</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>From silence to +36 dB</td>
+</tr>
+<tr>
+<td>Pan</td>
+<td>Turns one side down and leaves the other alone. With
+<strong>M/S</strong>, between middle and sides</td>
+</tr>
+<tr>
+<td>Character</td>
+<td><strong>Subtle</strong> rounds off peaks above full scale.
+<strong>Warm</strong> adds second harmonics, most in the bass</td>
+</tr>
+<tr>
+<td>Auto gain</td>
+<td>Evens out the change in level, judged from the drawn curve</td>
+</tr>
+<tr>
+<td>Ø</td>
+<td>Flips the polarity</td>
+</tr>
+</tbody>
+</table>
+<h1 id="surround">Surround</h1>
+<p>The EQ works on tracks up to 9.1.6. <strong>Speakers</strong> sets
+which ones a band works on: all, all but the LFE, or one group such as
+the centre or the tops. Click a speaker in the picture, or right-click
+the band. New bands leave the LFE alone. The graph and its analyser show
+the speakers you chose. <strong>Within each pair</strong>, a band works
+on both speakers, the left, the right, the middle or the sides. If a
+later track doesn't have those speakers, the band rests and keeps its
+choice.</p>
+<h1 id="factory-presets">Factory presets</h1>
+<ul>
+<li>Rumble off</li>
+<li>Open the top</li>
+<li>Warm and round</li>
+<li>Clear the mud</li>
+<li>Voice, gentle shape</li>
+<li>Tame boomy lows</li>
+<li>Soften harshness</li>
+<li>Resonance control</li>
+<li>Tilt brighter</li>
+<li>Tilt darker</li>
+<li>Fuller at low volume</li>
+<li>Leaner at high volume</li>
+</ul>
+<p><strong>Default</strong> brings back the settings the plugin starts
+with.</p>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<p><strong>Alt-drag Gain or Range</strong>, and the other one goes the
+opposite way.</p>
+<p>Click the output meter to start it again. Right-click it for the
+scale, 20 to 100 dB, or to hide it.</p>
+<h1 id="presets">Presets</h1>
+<p>Click the preset name to open the browser. The arrows beside it, or
+<code>[</code> and <code>]</code>, step through the presets.</p>
+<h2 id="in-the-browser">In the browser</h2>
+<ul>
+<li>Type to search names, folders and tags. The arrow keys try one
+preset after the other.</li>
+<li>On the left, choose all presets, the <strong>Favourites</strong>,
+the ones that came with the plugin or <strong>My presets</strong>. Click
+a star to add a favourite.</li>
+<li><strong>Save as</strong> makes a new preset. <strong>Save
+over</strong> replaces your own one with the settings you have now, and
+asks for a second click.</li>
+<li>Below one of your own presets you can write an author, tags with
+commas between them, and notes.</li>
+<li><strong>Set as default</strong> makes new instances open with your
+settings.</li>
+<li><strong>Copy</strong> and <strong>Paste</strong> carry every setting
+to another instance.</li>
+</ul>
+<p>The menu with more options can rename a preset or move it to the
+trash, open a preset file, show the preset folder, choose another
+folder, forget your default, and switch off searching while you
+type.</p>
+<p>Right-click the preset name for a short menu: favourite, save, copy
+and paste.</p>
+<h2 id="where-they-are-kept">Where they are kept</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite/EQ Presets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite\EQ Presets</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite/EQ Presets</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="comparing">Comparing</h1>
+<p><strong>A and B</strong> hold two versions of your settings. The
+arrow between them copies the one you hear to the other.</p>
+<p><strong>Bypass at equal loudness:</strong> right-click the bypass
+button. The untouched sound then plays as loud as the processed one was
+over the last three seconds, so you compare the sound and not the
+volume.</p>
+<h2 id="blind-test">Blind test</h2>
+<p><strong>Blind</strong> finds out if you really hear a difference, or
+which version you like better when you don't know which one is
+playing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compare</td>
+<td>The sound with and without the plugin, or A and B</td>
+</tr>
+<tr>
+<td>Question</td>
+<td><strong>Can I hear it?</strong> You say which of the two the hidden
+one is. <strong>Which do I like?</strong> You choose the better of
+two</td>
+</tr>
+<tr>
+<td>Tries</td>
+<td>10, 12 or 16</td>
+</tr>
+<tr>
+<td>At each switch</td>
+<td>Play from the start again, or carry on at the same place</td>
+</tr>
+<tr>
+<td>Passage</td>
+<td>6, 10 or 15 seconds</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Press start and play your music from the place you want to compare.
+This track alone is best. Recording begins with the first sound.</li>
+<li>The plugin makes both versions from it and sets them to the same
+loudness.</li>
+<li>Listen as often as you like, then answer. The host has to keep
+playing.</li>
+</ol>
+<p>The score stays hidden until the end. It then tells you how often
+luck alone would do as well. If no difference was found, there may still
+be one: this test just did not find it. An export never contains the
+test.</p>
+<h1 id="midi">MIDI</h1>
+<p><strong>MIDI</strong> links any knob, button or menu to a
+controller.</p>
+<ol type="1">
+<li>Choose <strong>Link knobs to a controller</strong>.</li>
+<li>Click a control, then move a knob or fader on your controller.</li>
+<li>Right-click a control to remove its link. Escape or Done ends
+it.</li>
+</ol>
+<p>A link to a knob of a band follows the band you have chosen. Hold
+Shift while you click to link it to this band only.</p>
+<p>The menu can also:</p>
+<ul>
+<li>remove one link or all of them</li>
+<li>use these links in new instances, or go back to the kept links</li>
+<li>switch MIDI control off for this instance</li>
+<li>let program changes choose presets</li>
+</ul>
+<h1 id="window">Window</h1>
+<p>Drag the corner or an edge, and everything grows or shrinks together.
+The window keeps its shape. The window button has sizes from 75 to 200
+%, and full screen. Escape leaves full screen.</p>
+<p>Click the name at the top left for the version, the licence and links
+to the source code.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>

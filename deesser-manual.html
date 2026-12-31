@@ -1,0 +1,621 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork De-Esser manual</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html" class=here>Manuals</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Openwork De-Esser manual</h1><p>For version 0.9.2</p><div class="go"><a href="deesser-manual.pdf">Download as PDF</a><a href="deesser.html">About Openwork De-Esser</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#quick-start" id="toc-quick-start">Quick start</a></li>
+<li><a href="#what-sets-it-off" id="toc-what-sets-it-off">What sets it
+off</a></li>
+<li><a href="#what-is-turned-down" id="toc-what-is-turned-down">What is
+turned down</a></li>
+<li><a href="#main-controls" id="toc-main-controls">Main
+controls</a></li>
+<li><a href="#sidechain-and-balance"
+id="toc-sidechain-and-balance">Sidechain and balance</a></li>
+<li><a href="#thumps" id="toc-thumps">Thumps</a></li>
+<li><a href="#colour" id="toc-colour">Colour</a></li>
+<li><a href="#surround" id="toc-surround">Surround</a></li>
+<li><a href="#every-control" id="toc-every-control">Every
+control</a></li>
+<li><a href="#factory-presets" id="toc-factory-presets">Factory
+presets</a></li>
+<li><a href="#knobs-and-numbers" id="toc-knobs-and-numbers">Knobs and
+numbers</a></li>
+<li><a href="#presets" id="toc-presets">Presets</a>
+<ul>
+<li><a href="#in-the-browser" id="toc-in-the-browser">In the
+browser</a></li>
+<li><a href="#where-they-are-kept" id="toc-where-they-are-kept">Where
+they are kept</a></li>
+</ul></li>
+<li><a href="#comparing" id="toc-comparing">Comparing</a>
+<ul>
+<li><a href="#blind-test" id="toc-blind-test">Blind test</a></li>
+</ul></li>
+<li><a href="#midi" id="toc-midi">MIDI</a></li>
+<li><a href="#window" id="toc-window">Window</a></li>
+<li><a href="#installing" id="toc-installing">Installing</a></li>
+<li><a href="#help-and-licence" id="toc-help-and-licence">Help and
+licence</a></li>
+</ul></aside><article><h1 id="quick-start">Quick start</h1>
+<ol type="1">
+<li>Put Openwork De-Esser on a voice and play a part with sharp S
+sounds.</li>
+<li>Lower the <strong>Threshold</strong> until they are turned down.
+They light up in amber.</li>
+<li>Set <strong>Range</strong> to the most you ever want taken
+away.</li>
+<li>Switch on <strong>Hear caught</strong>. You should hear S sounds
+only. If you hear words, raise the threshold.</li>
+<li>Switch Hear caught off, and listen to the whole voice.</li>
+</ol>
+<figure>
+<img src="img/openwork-deesser.png"
+alt="Above, what is turned down. Below, the range it listens to" />
+<figcaption aria-hidden="true">Above, what is turned down. Below, the
+range it listens to</figcaption>
+</figure>
+<p>Or let <strong>Suggest</strong> do it: play a part with at least five
+S sounds, and it proposes a band and a threshold. Each dot is one S, and
+the slider sets how many are reached. It is made for a voice alone,
+because cymbals look like an S to it. Nothing changes until you press
+the button.</p>
+<h1 id="what-sets-it-off">What sets it off</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Mode</th>
+<th>When to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Voice</td>
+<td>Reacts only when the highs stand out from the vowels, as they do in
+an S</td>
+</tr>
+<tr>
+<td>Voice, at any level</td>
+<td>Has no threshold: treats a whispered S like a shouted one</td>
+</tr>
+<tr>
+<td>Everything</td>
+<td>Reacts to all highs. For cymbals or a full mix</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Stands out</strong> sets how far the highs must rise above
+the rest. Drag the two handles on the lower graph to choose which highs
+it listens for, from 2 to 20 kHz. Drag between them to move both. At 20
+kHz the upper edge stays open. Right-click for the scale. The readings
+show the worst peak and how much the rest of the S is turned down.</p>
+<h1 id="what-is-turned-down">What is turned down</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>When to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The whole sound</td>
+<td>The natural choice for a single voice</td>
+</tr>
+<tr>
+<td>Only the highs</td>
+<td>Better for a full mix. Keeps the phase, and adds 4 ms of delay</td>
+</tr>
+<tr>
+<td>Only the highs, no delay</td>
+<td>Turns the phase a little instead</td>
+</tr>
+</tbody>
+</table>
+<h1 id="main-controls">Main controls</h1>
+<table class="">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Input, Output</td>
+<td>The level going in and coming out</td>
+</tr>
+<tr>
+<td>Threshold</td>
+<td>-72 to 0 dB. Where it starts</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>0 to 24 dB. The most it takes away</td>
+</tr>
+<tr>
+<td>Low edge, High edge</td>
+<td>The highs it listens for</td>
+</tr>
+<tr>
+<td>Look ahead</td>
+<td>Starts before the S arrives, by the time set with
+<strong>Lookahead</strong>, up to 15 ms. Adds 15 ms of delay while it is
+on</td>
+</tr>
+<tr>
+<td>Hear band</td>
+<td>Plays only what it listens to</td>
+</tr>
+<tr>
+<td>Hear caught</td>
+<td>Plays every sound that sets it off, at full level</td>
+</tr>
+<tr>
+<td>Removed</td>
+<td>Plays only what is taken away</td>
+</tr>
+</tbody>
+</table>
+<h1 id="sidechain-and-balance">Sidechain and balance</h1>
+<p><strong>Sidechain input</strong> listens to another track, and
+<strong>Sidechain level</strong> turns up what it hears. The
+<strong>Input</strong> and <strong>Output balance</strong> turn down one
+side on the way in or out. <strong>Stereo link</strong> sets how closely
+left and right move together. At full link both follow the middle of the
+sound, so lower it to catch an S that is only on one side. <strong>Sides
+or middle</strong> works more and more on one of them only.</p>
+<h1 id="thumps">Thumps</h1>
+<p>Turns down the lows for a moment when a P or T blows into the
+microphone. It is made for a single voice: drums and bass set it off
+too. With a deep voice, lower <strong>Below</strong> or turn up its
+<strong>Stands out</strong>, from -12 to 12 dB. The amount goes up to 24
+dB, and 0 is off.</p>
+<h1 id="colour">Colour</h1>
+<p>Shapes the S instead of only turning it down. Choose
+<strong>Soft</strong>, which falls towards the highs,
+<strong>Balanced</strong>, which stays level, or <strong>Sharp</strong>,
+which rises, and turn up <strong>Shaping</strong>: what sticks out of
+that shape goes first, and the S keeps its air. The graph shows each
+narrow band, the dashed line it is held against and how much it loses.
+At 0 % nothing changes.</p>
+<h1 id="surround">Surround</h1>
+<p>On a surround track, up to 9.1.6, the <strong>Speakers</strong>
+button at the top sets how the speakers work together.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Speakers together</td>
+<td>Left: every speaker works alone. Middle: left and right work
+together. Right: all of them do</td>
+</tr>
+<tr>
+<td>Centre works with left and right</td>
+<td>The centre works as closely with the front pair as those two do with
+each other</td>
+</tr>
+<tr>
+<td>Centre joins in</td>
+<td>Off: the centre works alone, whatever the others do</td>
+</tr>
+<tr>
+<td>Sides and rear join in, tops join in</td>
+<td>Off: these pairs never follow the others. Each pair still works
+together</td>
+</tr>
+<tr>
+<td>LFE</td>
+<td><strong>LFE on its own:</strong> off, the LFE passes unchanged. On,
+it is processed by itself and never moves the others</td>
+</tr>
+</tbody>
+</table>
+<p>The numbers show how many dB each speaker is turned down.</p>
+<h1 id="every-control">Every control</h1>
+<p>The explanations are the same as in the plugin.</p>
+<table class="four">
+
+<thead>
+<tr>
+<th>Control</th>
+<th>What it does</th>
+<th>Range</th>
+<th>Starts at</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mode</td>
+<td>Voice reacts only when the highs stand out, as they do in an S.
+Everything reacts to all highs. Voice at any level looks only at how far
+the highs stand out, so a whispered S counts like a shouted one</td>
+<td>Voice, Everything, Voice, at any level</td>
+<td>Voice</td>
+</tr>
+<tr>
+<td>Turns down</td>
+<td>The whole sound stays natural on a single voice. Only the highs is
+better for a full mix. It keeps the phase as it is and adds 4 ms of
+delay, the choice without delay turns the phase a little</td>
+<td>The whole sound, Only the highs, Only the highs, no delay</td>
+<td>The whole sound</td>
+</tr>
+<tr>
+<td>Input</td>
+<td>Level coming in, before the threshold</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Threshold</td>
+<td>Highs louder than this are turned down. The louder they are, the
+more. All the way down, every S is turned down alike</td>
+<td>Off to 0 dB</td>
+<td>-36 dB</td>
+</tr>
+<tr>
+<td>Stands Out</td>
+<td>Voice only: how far the highs must stand out from the vowels to
+count as an S. Turn it up for a bright voice, down for a dark one</td>
+<td>-12 to 18 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Range</td>
+<td>The most that is ever taken away</td>
+<td>0 to 24 dB</td>
+<td>8 dB</td>
+</tr>
+<tr>
+<td>Low edge</td>
+<td>Where the band it listens to begins</td>
+<td>2 to 20 kHz</td>
+<td>5.5 kHz</td>
+</tr>
+<tr>
+<td>High edge</td>
+<td>Where that band ends. At 20 kHz it stays open</td>
+<td>2 to 20 kHz</td>
+<td>14 kHz</td>
+</tr>
+<tr>
+<td>Lookahead</td>
+<td>Starts turning down this much before the S. Works when Look ahead is
+on</td>
+<td>0 to 15 ms</td>
+<td>10 ms</td>
+</tr>
+<tr>
+<td>Look ahead</td>
+<td>Lets it start before the S. Adds 15 ms of delay, which the host
+makes up for</td>
+<td>On or off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Output</td>
+<td>Level going out</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Hear band</td>
+<td>Hear only the highs it listens to</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Hear caught</td>
+<td>Hear every sound that sets it off, at full level. Range must be
+above zero</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Removed</td>
+<td>Hear only what is taken away</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Sidechain input</td>
+<td>Listen to the sidechain input instead of this track</td>
+<td>On or off</td>
+<td>Off</td>
+</tr>
+<tr>
+<td>Level</td>
+<td>Turns up what it listens to</td>
+<td>-36 to 36 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Stereo link</td>
+<td>At 100 % both sides hear the middle of the sound and always turn
+down together</td>
+<td>0 to 100 %</td>
+<td>100 %</td>
+</tr>
+<tr>
+<td>Sides or middle</td>
+<td>Turn it right to work more and more on the middle only, left for the
+sides only. In the centre it works on both</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Input balance</td>
+<td>Turns down the left or right side on the way in</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Output balance</td>
+<td>Turns down the left or right side on the way out</td>
+<td>-100 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Colour</td>
+<td>The shape the S should have. Soft falls towards the highs, Sharp
+rises, Balanced stays level</td>
+<td>Soft, Balanced, Sharp</td>
+<td>Balanced</td>
+</tr>
+<tr>
+<td>Shaping</td>
+<td>At 0 % every S is turned down evenly. Turned up, only what sticks
+out of the wanted shape is, so whistling peaks go first and the S keeps
+its air. It only cuts, by at most Range. Threshold moves the line</td>
+<td>0 to 100 %</td>
+<td>0 %</td>
+</tr>
+<tr>
+<td>Thumps</td>
+<td>The most the lows are turned down when a P or T blows into the
+microphone. At zero it is off. Made for a single voice: drums and bass
+set it off too</td>
+<td>0 to 24 dB</td>
+<td>0 dB</td>
+</tr>
+<tr>
+<td>Below</td>
+<td>Only sound below this is turned down</td>
+<td>50 to 300 Hz</td>
+<td>120 Hz</td>
+</tr>
+<tr>
+<td>Thumps Stand Out</td>
+<td>How far the lows must stand out from the rest of the voice to count
+as a thump. Turn it up if a deep voice sets it off</td>
+<td>-12 to 12 dB</td>
+<td>0 dB</td>
+</tr>
+</tbody>
+</table>
+<h1 id="factory-presets">Factory presets</h1>
+<ul>
+<li>Higher voice</li>
+<li>Deeper voice</li>
+<li>Spoken word</li>
+<li>Close voice, P and S</li>
+<li>Whispers and shouts</li>
+<li>Barely there</li>
+<li>Strong, highs only</li>
+<li>Cymbals, tamed</li>
+<li>Mix, highs in the middle</li>
+</ul>
+<p><strong>Default</strong> brings back the settings the plugin starts
+with.</p>
+<h1 id="knobs-and-numbers">Knobs and numbers</h1>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Drag a knob, or use the wheel</td>
+<td>Change it. Hold Shift for fine moves</td>
+</tr>
+<tr>
+<td>Double-click or Ctrl-click a knob</td>
+<td>Reset it</td>
+</tr>
+<tr>
+<td>Click the number under a knob</td>
+<td>Type a value: <code>1.5k</code>, <code>A4</code> or
+<code>C#3+13</code> for a frequency, <code>2x</code> for a gain,
+<code>50%</code> for the middle of the knob</td>
+</tr>
+<tr>
+<td>Point at anything</td>
+<td>A short explanation appears</td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac, use Cmd wherever this manual says Ctrl.</p>
+<p><strong>Alt-drag Input or Output</strong>, and the other one goes the
+opposite way.</p>
+<p>Click the meters to start them again. Right-click them for the scale,
+from 12 to 90 dB.</p>
+<p><strong>Hear band:</strong> hold the button down to use it only for
+that moment.</p>
+<h1 id="presets">Presets</h1>
+<p>Click the preset name to open the browser. The arrows beside it, or
+<code>[</code> and <code>]</code>, step through the presets.</p>
+<h2 id="in-the-browser">In the browser</h2>
+<ul>
+<li>Type to search names, folders and tags. The arrow keys try one
+preset after the other.</li>
+<li>On the left, choose all presets, the <strong>Favourites</strong>,
+the ones that came with the plugin or <strong>My presets</strong>. Click
+a star to add a favourite.</li>
+<li><strong>Save as</strong> makes a new preset. <strong>Save
+over</strong> replaces your own one with the settings you have now, and
+asks for a second click.</li>
+<li>Below one of your own presets you can write an author, tags with
+commas between them, and notes.</li>
+<li><strong>Set as default</strong> makes new instances open with your
+settings.</li>
+<li><strong>Copy</strong> and <strong>Paste</strong> carry every setting
+to another instance.</li>
+</ul>
+<p>The menu with more options can rename a preset or move it to the
+trash, open a preset file, show the preset folder, choose another
+folder, forget your default, and switch off searching while you
+type.</p>
+<p>Right-click the preset name for a short menu: favourite, save, copy
+and paste.</p>
+<h2 id="where-they-are-kept">Where they are kept</h2>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite/De-Esser Presets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite\De-Esser Presets</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite/De-Esser Presets</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="comparing">Comparing</h1>
+<p><strong>A and B</strong> hold two versions of your settings. The
+arrow between them copies the one you hear to the other.</p>
+<p><strong>Bypass at equal loudness:</strong> right-click the bypass
+button. The untouched sound then plays as loud as the processed one was
+over the last three seconds, so you compare the sound and not the
+volume.</p>
+<h2 id="blind-test">Blind test</h2>
+<p><strong>Blind</strong> finds out if you really hear a difference, or
+which version you like better when you don't know which one is
+playing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>Choice</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compare</td>
+<td>The sound with and without the plugin, or A and B</td>
+</tr>
+<tr>
+<td>Question</td>
+<td><strong>Can I hear it?</strong> You say which of the two the hidden
+one is. <strong>Which do I like?</strong> You choose the better of
+two</td>
+</tr>
+<tr>
+<td>Tries</td>
+<td>10, 12 or 16</td>
+</tr>
+<tr>
+<td>At each switch</td>
+<td>Play from the start again, or carry on at the same place</td>
+</tr>
+<tr>
+<td>Passage</td>
+<td>6, 10 or 15 seconds</td>
+</tr>
+</tbody>
+</table>
+<ol type="1">
+<li>Press start and play your music from the place you want to compare.
+This track alone is best. Recording begins with the first sound.</li>
+<li>The plugin makes both versions from it and sets them to the same
+loudness.</li>
+<li>Listen as often as you like, then answer. The host has to keep
+playing.</li>
+</ol>
+<p>The score stays hidden until the end. It then tells you how often
+luck alone would do as well. If no difference was found, there may still
+be one: this test just did not find it. An export never contains the
+test.</p>
+<h1 id="midi">MIDI</h1>
+<p><strong>MIDI</strong> links any knob, button or menu to a
+controller.</p>
+<ol type="1">
+<li>Choose <strong>Link knobs to a controller</strong>.</li>
+<li>Click a control, then move a knob or fader on your controller.</li>
+<li>Right-click a control to remove its link. Escape or Done ends
+it.</li>
+</ol>
+<p>The menu can also:</p>
+<ul>
+<li>remove one link or all of them</li>
+<li>use these links in new instances, or go back to the kept links</li>
+<li>switch MIDI control off for this instance</li>
+<li>let program changes choose presets</li>
+</ul>
+<h1 id="window">Window</h1>
+<p>Drag the corner or an edge, and everything grows or shrinks together.
+The window keeps its shape. The window button has sizes from 75 to 200
+%, and full screen. Escape leaves full screen. <strong>Compact</strong>
+shows it without the graph.</p>
+<p>Click the name at the top left for the version, the licence and links
+to the source code.</p>
+<h1 id="installing">Installing</h1>
+<p>The download holds the plugin as VST3 and CLAP. Copy the one your DAW
+uses, or both, then rescan plugins.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>On a Mac</strong>, open Terminal, type <code>sh</code> and a
+space, drag the install file from the download into the window, and
+press Return. There is no Audio Unit version yet, so it does not work in
+Logic Pro or GarageBand.</p>
+<p>It needs Ubuntu 22.04, Debian 12 or newer, 64-bit Windows, or macOS
+11 on Apple chips and 10.15 on Intel.</p>
+<h1 id="help-and-licence">Help and licence</h1>
+<p>Report a problem at <a
+href="https://github.com/chmaha/openwork-suite/issues">github.com/chmaha/openwork-suite</a>.
+Say which system and DAW you use, and what you did before it
+happened.</p>
+<p>Openwork is free and open source, under the GNU GPL, version 3. You
+may use it, share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>
