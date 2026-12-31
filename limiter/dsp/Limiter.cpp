@@ -199,6 +199,23 @@ double Limiter::drawn (Channel& ch, double recover, int from, int length)
     return std::max (held, std::min (0.9999, slow));
 }
 
+bool Limiter::settled (int count) const
+{
+    for (size_t c = 0; c < (size_t) count; ++c)
+        if (const auto& ch = channel[c]; ch.slow > 0 || ch.extra > 0 || (settings.style.quick > 0 && ch.brisk > 0) || ch.gain < 1 || ch.quiet < taps) return false;
+    return true;
+}
+
+void Limiter::idle (int samples)
+{
+    most = power = calm = 0;
+    for (int n = 0; n < samples; ++n)
+    {
+        level += (target - level) * glide;
+        drift();
+    }
+}
+
 void Limiter::measure (const double* const* audio, const double* const* key, int count, int n)
 {
     const int size = reach + Peaks::delay + 1;
@@ -224,8 +241,7 @@ double Limiter::act (double* const* audio, int count, int n, double pairing, dou
     const int size = reach + Peaks::delay + 1, room = 2 * far + 2;
     const bool draws = settings.style.draw != Style::Draw::none;
     const double linkFast = settings.linkFast * pairing, linkSlow = settings.linkSlow * calmPairing;
-    average += (power - average) * crest;
-    tallest = std::max (power, tallest + (power - tallest) * crest);
+    drift();
     const double recover = ! settings.automatic ? down : std::min (1.0, 1000 / (std::max (0.01, back) * rate) * std::clamp (average > 1e-20 ? tallest / average : usualCrest, leastCrest, mostCrest) / usualCrest);
     const auto away = [] (double p) { return p > 1 ? 1 - 1 / p : 0; };
     const bool due = factor == 1 || n == (reach + Peaks::delay) % factor;

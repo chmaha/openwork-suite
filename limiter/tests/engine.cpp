@@ -872,6 +872,42 @@ int main()
         check ("oversampled removed part and output add up", left, 1e-9);
     }
 
+    // Rest in silence changes nothing
+
+    {
+        double apart = 0, missed = 0, worked = 0;
+        for (size_t style = 0; style < styles.size(); ++style)
+            for (int doublings : { 0, 2 })
+            {
+                Settings s;
+                s.gain = 9;
+                s.release = 1;
+                s.automatic = style % 2 == 0;
+                s.style = styles[style].style;
+                auto rests = std::make_unique<Master>(), wakes = std::make_unique<Master>();
+                wakes->stayAwake (true);
+                for (auto* m : { rests.get(), wakes.get() }) { m->prepare (48000); m->set (s, doublings); m->reset(); }
+                auto x = noise (48000 * 14, 0.3, (unsigned) style + 90);
+                for (auto& c : x) std::fill (c.begin() + 48000, c.begin() + 48000 * 13, 0);
+                auto y = x;
+                bool rested = false;
+                for (size_t i = 0; i + 250 <= x[0].size(); i += 250)
+                {
+                    if (i == 48000 * 11) { s.gain = 4; for (auto* m : { rests.get(), wakes.get() }) m->set (s, doublings); }
+                    double *a[] { x[0].data() + i, x[1].data() + i }, *b[] { y[0].data() + i, y[1].data() + i };
+                    std::vector<double> down (250);
+                    rests->process (a, nullptr, 2, 250, [&] (int n, double d) { down[(size_t) n] = d; });
+                    wakes->process (b, nullptr, 2, 250, [&] (int n, double d) { apart = std::max (apart, std::abs (d - down[(size_t) n])); });
+                    rested = rested || rests->resting();
+                    if (wakes->resting()) ++worked;
+                }
+                if (! rested || rests->resting()) ++missed;
+                for (size_t c = 0; c < 2; ++c) for (size_t i = 0; i < x[c].size(); ++i) apart = std::max (apart, std::abs (x[c][i] - y[c][i]));
+            }
+        check ("resting in silence, difference to one that never rests", apart, 0);
+        check ("limiters that did not rest or did not wake", missed + worked, 0);
+    }
+
     // Speed
 
     auto minute = noise (48000 * 20, 0.3, 11);

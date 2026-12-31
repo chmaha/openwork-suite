@@ -147,6 +147,13 @@ void Master::limit (Master* const* all, const Crew& crew, const Pointers* audio,
     double* const* sound[Crew::most];
     const double* const* side[Crew::most];
     for (size_t g = 0; g < crew.size; ++g) { chains[g] = &all[g]->chain; sound[g] = audio[g].data(); side[g] = key != nullptr ? key[g].data() : nullptr; }
+    bool rests = true;
+    for (size_t g = 0; g < crew.size; ++g) rests = chains[g]->rests (sound[g], side[g], crew.channels[g], samples) && rests;
+    if (rests)
+    {
+        for (size_t g = 0; g < crew.size; ++g) chains[g]->idle (samples);
+        return;
+    }
     for (int n = 0; n < samples; ++n)
     {
         double d[Crew::most];

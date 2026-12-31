@@ -13,14 +13,14 @@ class Peaks
 public:
     static constexpr int phases = 8, taps = 96, delay = taps / 2;
     Peaks();
-    void reset() { past.fill (0); head = 0; last = {}; }
+    void reset() { past.fill (0); head = quiet = 0; last = {}; }
     double next (double x);
 
 private:
     std::array<std::array<float, phases>, taps> filter {};
     std::array<float, 2 * taps> past {};
     std::array<double, 2> last {};
-    int head = 0;
+    int head = 0, quiet = 0;
 };
 
 inline constexpr std::array<std::array<float, 12>, 2> standardPeaks {{
@@ -54,6 +54,9 @@ inline Peaks::Peaks()
 
 inline double Peaks::next (double x)
 {
+    if (x != 0) quiet = 0;
+    else if (quiet > taps) return 0;
+    else ++quiet;
     past[(size_t) head] = past[(size_t) (head + taps)] = (float) x;
     head = (head + 1) % taps;
     const float* from = past.data() + head;

@@ -124,8 +124,9 @@ double Trim::act (double* sound, int count)
 
 // Works out the gain at a higher rate and applies it once to the original sound
 
-void Chain::prepare (double rate)
+void Chain::prepare (double r)
 {
+    rate = r;
     plain.prepare (rate);
     bands.prepare (rate);
     trim.prepare (rate);
@@ -182,12 +183,14 @@ void Chain::reset()
     }
     for (auto& l : line) std::fill (l.begin(), l.end(), 0);
     head = 0;
+    calm = 0;
     level = target;
 }
 
 void Chain::set (const Settings& s, int doublings)
 {
     const int was = latency();
+    if (s != settings) calm = 0;
     const bool before = std::exchange (settings, s).truePeak;
     target = std::pow (10, s.gain / 20);
     ceiling = std::pow (10, s.ceiling / 20);
@@ -204,6 +207,27 @@ void Chain::set (const Settings& s, int doublings)
     else if (over == 0) plain.set (inner);
     else { stages[(size_t) over - 1].inner.set (inner); follow (stages[(size_t) over - 1]); }
     if (moved || latency() != was) reset();
+}
+
+bool Chain::rests (const double* const* audio, const double* const* key, int count, int samples)
+{
+    const auto silent = [&] (const double* const* all)
+    {
+        for (int c = 0; c < count; ++c)
+            for (int n = 0; n < samples; ++n) if (all[c][n] != 0) return false;
+        return true;
+    };
+    const bool rested = resting(), same = std::exchange (keyed, key != nullptr) == (key != nullptr);
+    if (awake || banded || ! same || ! silent (audio) || (key != nullptr && ! silent (key)) || ! (over == 0 ? plain : stages[(size_t) over - 1].inner).settled (count)) { calm = 0; return false; }
+    if (! rested) calm += samples;
+    return rested;
+}
+
+void Chain::idle (int samples)
+{
+    for (int n = 0; n < samples; ++n) level += (target - level) * glide;
+    if (over == 0) plain.idle (samples);
+    else stages[(size_t) over - 1].inner.idle (samples * stages[(size_t) over - 1].factor);
 }
 
 double Chain::cut (int c)

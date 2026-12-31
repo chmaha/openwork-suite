@@ -73,6 +73,13 @@ public:
 
     static void tick (Chain* const* all, const Crew&, double* const* const* audio, const double* const* const* key, int n, double* down);
 
+    // After a second of nothing in and nothing left inside, silence needs no work
+
+    bool rests (const double* const* audio, const double* const* key, int count, int samples);
+    void idle (int samples);
+    void stayAwake (bool stays) { awake = stays; }
+    bool resting() const { return calm >= (long long) rate; }
+
 private:
     int main() const { return banded ? bands.latency() : over == 0 ? plain.latency() : stages[(size_t) over - 1].latency; }
     static void higher (Chain* const* all, const Crew&, const double* const* const* key, int n, double* down);
@@ -94,6 +101,8 @@ private:
     Settings settings;
     double level = 1, target = 1, glide = 0, ceiling = 1;
     int over = 0, head = 0, top = most;
-    bool banded = false;
+    bool banded = false, keyed = false, awake = false;
+    double rate = 48000;
+    long long calm = 0;
 };
 }

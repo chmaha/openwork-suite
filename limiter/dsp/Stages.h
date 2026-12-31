@@ -17,6 +17,8 @@ public:
     double cut (int c) { return chain.cut (c); }
     double cutOf (int band) { return chain.cutOf (band); }
     double taken (int block) { return block == (int) Kind::clipper ? clipper.cut() : std::exchange (deep[(size_t) block], 0.0); }
+    void stayAwake (bool stays) { chain.stayAwake (stays); }
+    bool resting() const { return chain.resting(); }
     bool guarded() const { return guard; }
     void play (Bond::Part p) { if (std::exchange (role, p) != p) clear(); }
     double fell() { return std::exchange (lately, 0.0); }

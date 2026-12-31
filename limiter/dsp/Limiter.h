@@ -14,12 +14,14 @@ namespace openwork::limiter
 {
 struct Curve
 {
+    bool operator== (const Curve&) const = default;
     double base = 0, part = 0, power = 1, most = 1e9;
     double at (double x) const { return std::min (most, base + part * std::pow (x, power)); }
 };
 
 struct Style
 {
+    bool operator== (const Style&) const = default;
     double attack = 1, release = 1, share = 1;
     bool held = false;
     double extra = 0, extraAttack = 1, extraRelease = 1;
@@ -36,6 +38,7 @@ enum class Kind { compressor, limiter, high, clipper };
 
 struct Settings
 {
+    bool operator== (const Settings&) const = default;
     double gain = 0, drive = 0, ceiling = 0, look = 0.2, attack = 36, release = 227;
     double linkFast = 0.75, linkSlow = 1;
     bool steady = false, automatic = false, truePeak = true, removed = false, unity = false;
@@ -50,8 +53,8 @@ struct Settings
     bool apart = false;
     std::array<double, ranges - 1> edges { 120, 600, 2500, 8000 };
     int hear = -1;
-    struct Body { bool on = false, apart = false; int way = 0; double drive = 0, threshold = -12, ratio = 2, attack = 30, release = 200, mix = 1; } body;
-    struct Highs { bool on = false, apart = false, relative = false; double threshold = -18, range = 6, hertz = 8000, mix = 1; } highs;
+    struct Body { bool operator== (const Body&) const = default; bool on = false, apart = false; int way = 0; double drive = 0, threshold = -12, ratio = 2, attack = 30, release = 200, mix = 1; } body;
+    struct Highs { bool operator== (const Highs&) const = default; bool on = false, apart = false, relative = false; double threshold = -18, range = 6, hertz = 8000, mix = 1; } highs;
     Style style {};
 };
 
@@ -98,6 +101,11 @@ public:
         crew.share ([&] (size_t g) -> double& { return get (g).power; }, crew.calmAll, crew.calmPairs);
     }
 
+    // In silence only the slow averages go on
+
+    bool settled (int count) const;
+    void idle (int samples);
+
 private:
     double tick (double* const* audio, const double* const* key, int count, int n)
     {
@@ -118,6 +126,11 @@ private:
     };
 
     void arrange();
+    void drift()
+    {
+        average += (power - average) * crest;
+        tallest = std::max (power, tallest + (power - tallest) * crest);
+    }
     double smoothed (const Channel&) const;
     double drawn (Channel&, double recover, int from, int length);
     std::array<Channel, channels> channel;
