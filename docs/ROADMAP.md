@@ -32,7 +32,7 @@ The version of a plugin says how much is left to add. 0.9 means that nothing is,
 | Rider | 0.6 | Saving finished files as louder or quieter copies |
 | Space | 0.4 | A choice of heads, or a file of your own. A hall for dry recordings. Less processor use at 192 kHz |
 | Align | 0.4 | A warning when two pairs are nearly equally loud. A place for the close microphone from left to right |
-| The whole suite | | Installers. A manual and a web page |
+| The whole suite | | Installers. A help page on the website |
 
 ## Openwork EQ
 
