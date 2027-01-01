@@ -6,7 +6,7 @@ Free, open source mixing and mastering plugins, as VST3 and CLAP.
 
 ### [Website](https://chmaha.github.io/openwork-suite/) · [Download](https://chmaha.github.io/openwork-suite/#download) · [Manuals](https://chmaha.github.io/openwork-suite/manuals.html)
 
-Every plugin has its own page and a full manual, to read online or as a PDF. The PDFs are linked in the table below.
+Downloads are ready for Linux (Intel, AMD and ARM), Windows and macOS. Every plugin has its own page and a full manual, to read online or as a PDF. The PDFs are linked in the table below.
 
 Openwork is an original design built on published research. It is not affiliated with or endorsed by any other plugin maker. [SOURCES.md](docs/SOURCES.md) lists what each part rests on.
 
@@ -425,7 +425,16 @@ It adds 8 samples of delay at 44.1 and 48 kHz, 6 at 88.2 and 96 kHz, and none ab
 
 ## Build
 
-Releases, named by year and month, will hold one download each for Linux, Windows and macOS. Until the first one is out, you build it yourself. It is developed and listened to on Linux, so please report anything that needs fixing elsewhere.
+You only need this to change the code, or for a system without a download. [Releases](https://github.com/chmaha/openwork-suite/releases) are named by year and month and hold every plugin, together or one by one:
+
+| System | Needs |
+|---|---|
+| Linux, Intel and AMD | Ubuntu 22.04, Debian 12 or newer |
+| Linux, ARM (aarch64) | Ubuntu 22.04, Debian 12 or newer, 64-bit |
+| Windows | 64-bit |
+| macOS | macOS 11 on Apple chips, 10.15 on Intel |
+
+It is developed and listened to on Linux with an Intel or AMD processor. The ARM version passes the same automatic tests, but nobody has listened to it yet. Please report anything that needs fixing elsewhere.
 
 You need Git, CMake 3.22 or later, Ninja and a C++20 compiler. On Debian or Ubuntu:
 
