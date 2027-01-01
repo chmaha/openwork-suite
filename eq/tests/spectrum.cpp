@@ -374,7 +374,17 @@ int main()
 
     // Speed
 
-    const auto time = [&] (auto&& work) { const auto t = std::chrono::steady_clock::now(); work(); return 100 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count() * rate / n; };
+    const auto time = [&] (auto&& work)
+    {
+        double best = 1e9;
+        for (int turn = 0; turn < 3; ++turn)
+        {
+            const auto t = std::chrono::steady_clock::now();
+            work();
+            best = std::min (best, 100 * std::chrono::duration<double> (std::chrono::steady_clock::now() - t).count() * rate / n);
+        }
+        return best;
+    };
     fill();
     {
         Spectral s;

@@ -214,6 +214,7 @@ int main()
         bands[0].frequency = 200; bands[0].range = -4; bands[0].q = 1;
         bands[1].frequency = 3000; bands[1].range = 4; bands[1].q = 0.7;
         const std::vector<double> tones { 40, 200, 800, 3000, 12000 };
+        bool untouched = false;
         const auto play = [&] (Rest& e, const Rest::Wish& w, std::vector<double> sizes, const std::array<Band, maxBands>& with)
         {
             for (int i = 0; i < n; ++i)
@@ -225,15 +226,14 @@ int main()
             const auto before = l;
             e.prepare (rate, 480);
             for (int i = 0; i < n; i += 480) { e.set (w, with); e.sense (&l[(size_t) i], &r[(size_t) i], 480); e.process (&l[(size_t) i], &r[(size_t) i], 480); }
+            untouched = l == before && r == before;
             std::vector<double> change;
             for (double hz : tones) change.push_back (level (l, hz) - level (before, hz));
             return change;
         };
         const auto rest = std::make_unique<Rest>();
-        const auto off = play (*rest, {}, { 0.1, 0.1, 0.1, 0.1, 0.1 }, bands);
-        double most = 0;
-        for (double x : off) most = std::max (most, std::abs (x));
-        check ("everything else, off: nothing changes", most, 0);
+        play (*rest, {}, { 0.1, 0.1, 0.1, 0.1, 0.1 }, bands);
+        check ("everything else, off: nothing changes", untouched ? 0 : 1, 0);
         Rest::Wish w { true, Rest::Kind::down, -30, 4, 24, 5, 100 };
         const auto plain = play (*rest, w, { 0, 0, 0.5, 0, 0 }, {});
         check ("alone it is a compressor, dB", std::abs (plain[2] + (30 - 6.02) * 0.75), 0.15);
