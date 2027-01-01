@@ -389,5 +389,4 @@ MIDI links reach every knob, value and stage. In the EQ, the compressor's sidech
 Each plugin has its own version number, from 0.1 to 0.9, that says how close to finished it is. None becomes 1.0 before people have used it and said what is wrong. The suite carries the year and month of its release.
 
 - Installers for Linux, Windows and macOS
-- A help page on the website
 - Linux on ARM: try it in a DAW and listen
