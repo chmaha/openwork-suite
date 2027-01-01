@@ -1,0 +1,194 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Openwork help</title><link rel="stylesheet" href="site.css">
+<nav><a class="home" href="index.html"><svg viewBox="0 0 28 28" aria-hidden="true"><g stroke-linejoin="round" stroke-width="1.5"><path fill="#f4b13f" stroke="#f4b13f" d="M14 2l5 5-5 5-5-5z"/><path fill="#4c9dff" stroke="#4c9dff" d="M7 9l5 5-5 5-5-5z"/><path fill="#f2587f" stroke="#f2587f" d="M21 9l5 5-5 5-5-5z"/><path fill="#a574ff" stroke="#a574ff" d="M14 16l5 5-5 5-5-5z"/></g></svg><span>Openwork <b>Suite</b></span></a><a href="index.html#plugins">Plugins</a><a href="index.html#download">Download</a><a href="manuals.html">Manuals</a><a href="help.html" class=here>Help</a><a href="index.html#news">News</a></nav>
+<main><link rel="stylesheet" href="manual/screen.css"><section class="band head panel"><h1>Help</h1><p>Installing, finding what went wrong, and telling us about it</p><div class="go"><a href="#a-plugin-does-not-show-up">A plugin does not show up</a><a href="#report-a-problem">Report a problem</a><a href="manuals.html">All manuals</a></div></section><section class="band book"><aside id="toc"><h2>Contents</h2><ul>
+<li><a href="#installing" id="toc-installing">Installing</a>
+<ul>
+<li><a href="#on-a-mac" id="toc-on-a-mac">On a Mac</a></li>
+<li><a href="#on-linux" id="toc-on-linux">On Linux</a></li>
+</ul></li>
+<li><a href="#a-plugin-does-not-show-up"
+id="toc-a-plugin-does-not-show-up">A plugin does not show up</a></li>
+<li><a href="#updating-and-removing"
+id="toc-updating-and-removing">Updating and removing</a></li>
+<li><a href="#while-you-work" id="toc-while-you-work">While you work</a>
+<ul>
+<li><a href="#the-sound-comes-late-when-i-record"
+id="toc-the-sound-comes-late-when-i-record">The sound comes late when I
+record</a></li>
+<li><a href="#it-needs-too-much-processor-time"
+id="toc-it-needs-too-much-processor-time">It needs too much processor
+time</a></li>
+<li><a href="#the-window-is-too-big-or-too-small"
+id="toc-the-window-is-too-big-or-too-small">The window is too big or too
+small</a></li>
+</ul></li>
+<li><a href="#report-a-problem" id="toc-report-a-problem">Report a
+problem</a></li>
+<li><a href="#cost-and-licence" id="toc-cost-and-licence">Cost and
+licence</a></li>
+</ul></aside><article><h1 id="installing">Installing</h1>
+<p>Get the whole suite from the <a href="index.html#download">home
+page</a>, or one plugin from its own page. Close your DAW, unpack the
+download, then copy the plugins to these folders. Make a folder if it is
+missing.</p>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>VST3</th>
+<th>CLAP</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.vst3</code></td>
+<td><code>~/.clap</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>C:\Program Files\Common Files\VST3</code></td>
+<td><code>C:\Program Files\Common Files\CLAP</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Audio/Plug-Ins/VST3</code></td>
+<td><code>~/Library/Audio/Plug-Ins/CLAP</code></td>
+</tr>
+</tbody>
+</table>
+<p>VST3 and CLAP are two versions of the same plugin. Copy the one your
+DAW uses, or both, then open the DAW and rescan plugins.</p>
+<h2 id="on-a-mac">On a Mac</h2>
+<p>Use the install file in the download. It copies the plugins for you
+and clears the mark that can make macOS refuse them.</p>
+<ol type="1">
+<li>Open the Terminal app.</li>
+<li>Type <code>sh</code> and a space.</li>
+<li>Drag the file whose name begins with "Install" from the download
+into the window, and press Return.</li>
+</ol>
+<h2 id="on-linux">On Linux</h2>
+<p>There are two downloads, one for Intel and AMD processors and one for
+ARM. To find out which you have, type <code>uname -m</code> in a
+terminal: <code>x86_64</code> is Intel or AMD, <code>aarch64</code> is
+ARM.</p>
+<p>The ARM version passes the same automatic tests as the others, but
+nobody has tried it in a DAW yet. If you do, please tell us how it
+went.</p>
+<h1 id="a-plugin-does-not-show-up">A plugin does not show up</h1>
+<p>Go through these in order:</p>
+<ol type="1">
+<li><strong>Rescan.</strong> Some DAWs remember a plugin that failed
+once and skip it. Look for a choice that clears the list or scans
+everything again.</li>
+<li><strong>Check the folder.</strong> The plugins belong in the folders
+above. In the DAW's settings, see that it looks there too.</li>
+<li><strong>Copy the whole plugin.</strong> On Linux, Windows and Mac, a
+VST3 is a folder with more folders inside. Copy
+<code>Openwork EQ.vst3</code> as it is, not only the file deep inside
+it.</li>
+<li><strong>Try the other version.</strong> Not every DAW can use CLAP.
+If yours cannot, take the VST3.</li>
+<li><strong>Check your system</strong>, with the lists below.</li>
+</ol>
+<table class="short ">
+
+<thead>
+<tr>
+<th>System</th>
+<th>What it needs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td>Ubuntu 22.04, Debian 12 or newer. On others,
+<code>ldd --version</code> must say 2.35 or higher</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td>64-bit Windows and a 64-bit DAW</td>
+</tr>
+<tr>
+<td>Mac</td>
+<td>macOS 11 on Apple chips, macOS 10.15 on Intel</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Logic Pro and GarageBand</strong> only use Audio Units, and
+there is no Audio Unit version yet.</p>
+<p><strong>macOS says it cannot open the plugin:</strong> run the
+install file as described above, even if you have copied the plugins
+already.</p>
+<p><strong>Windows on ARM:</strong> there is no special version. The
+normal one works in a DAW made for Intel and AMD processors, but needs
+more processor time there.</p>
+<h1 id="updating-and-removing">Updating and removing</h1>
+<p><strong>To update</strong>, close the DAW and install the new version
+over the old one. Your presets are kept in another folder and stay.</p>
+<p><strong>To remove a plugin</strong>, delete it from the folders
+above. Your presets and settings stay in this folder, which you can
+delete too:</p>
+<table class="short ">
+<thead>
+<tr>
+<th>System</th>
+<th>Folder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Openwork Suite</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>%APPDATA%\Openwork Suite</code></td>
+</tr>
+<tr>
+<td>Mac</td>
+<td><code>~/Library/Openwork Suite</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="while-you-work">While you work</h1>
+<h2 id="the-sound-comes-late-when-i-record">The sound comes late when I
+record</h2>
+<p>Some settings need to hear a little ahead, and that takes time. Your
+DAW lines the tracks up when it plays, but you notice it while you
+record. In the EQ, choose <strong>Zero latency</strong> and no spectral
+bands. In the Compressor, Gate, De-Esser and Multiband, turn off
+lookahead, and oversampling where they have it. The Limiter always needs
+at least 6 ms, so take it out while you record. The <a
+href="manuals.html">manuals</a> say more about each plugin.</p>
+<h2 id="it-needs-too-much-processor-time">It needs too much processor
+time</h2>
+<p>Lower <strong>Oversampling</strong> first. In the Limiter, Compressor
+and Gate, <strong>Highest when exporting</strong> at the bottom of that
+menu still makes the exported file at the highest setting, if your DAW
+tells the plugin that it is exporting.</p>
+<h2 id="the-window-is-too-big-or-too-small">The window is too big or too
+small</h2>
+<p>Drag its corner, or use the window button at the top for sizes from
+75 to 200 %.</p>
+<h1 id="report-a-problem">Report a problem</h1>
+<p>Write it down on the <a
+href="https://github.com/chmaha/openwork-suite/issues">problem page at
+GitHub</a>. You need a free GitHub account, and everyone can read what
+you write. These details help most:</p>
+<ul>
+<li>the plugin and its version. Click the name at its top left to see
+it</li>
+<li>your system, and your DAW with its version</li>
+<li>whether you use the VST3 or the CLAP</li>
+<li>what you did, what happened, and what you expected</li>
+<li>a preset or a picture, if it shows the problem</li>
+</ul>
+<p>Wishes are welcome there too.</p>
+<h1 id="cost-and-licence">Cost and licence</h1>
+<p>Openwork is free, with no trial, account or licence key. You may use
+it for paid work. It is open source under the GNU GPL, version 3, so you
+may also share it and change it.</p></article></section></main>
+<footer><p>Free software under the GNU GPL, version 3. Openwork is an original design built on published research, not affiliated with or endorsed by any other plugin maker.</p><a href="https://github.com/chmaha/openwork-suite">Source code</a><a href="https://github.com/chmaha/openwork-suite/blob/main/docs/SOURCES.md">Sources and credits</a><a href="https://github.com/chmaha/openwork-suite/issues">Report a problem</a></footer></html>
